@@ -3,6 +3,7 @@ use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
 use anyhow::{Context, Result};
 use reqwest::Client;
 
+#[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
     config: Config,

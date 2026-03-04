@@ -1,13 +1,13 @@
 # LLM Proxy - Correcteur de Tool Calls
 
-Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab). Le proxy porte la clé d'API Étalabpour ses clients.
+Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab). Le proxy porte la clé d'API Étalab pour ses clients.
 
 ## Téléchargements
-Sur [https://llm.iut-rodez.fr/llm-proxy/downloads]
+Sur https://llm.iut-rodez.fr/llm-proxy/downloads
 
 ## ⚙️ Configuration du proxy
 
-Créez un fichier `.env` à la racine du projet. Un fichier `.env.example` est fourni comme template.
+Créez un fichier `.env` dans le répertoire du binaire téléchargé. Un fichier `.env.example` est fourni comme template.
 
 ```bash
 # Requis
@@ -87,17 +87,17 @@ Dans le fichier .qwen/settings.json, ajouter le `"modelProvider"` dans l'objet p
 Puis choisir le modèle `openweight-code` dans la liste des modèles disponibles avec la commande `/model` dans QwenCode.
 
 ### Codex CLI
-Ne fonctionne pas avec Codex CLI depuis que le client utilise la nouvelleAPI /responses à la place de l'ancienne API /chat/completions.
+Ne fonctionne pas avec Codex CLI depuis que le client utilise la nouvelle API /responses d'OpenAI à la place de l'ancienne API /chat/completions.
 
 ## Usage
-Sur votre machine, lancez le proxy avec la commande suivante :
+Sur votre machine, dans le répertoire où vous avez téléchargé le binaire, lancez le proxy avec la commande suivante :
 ```bash
 llm-proxy
 ```
 et utilisez votre client CLI configuré pour utiliser le proxy local.   
 
 Vous pouvez tester les tools en demandant à Openweight-code :   
-`Écris le mot "toto" dans un fichier toto.txt à créer dans ce répertoire avec les tools` 
+`Écris le mot "toto" dans un fichier toto.txt à créer dans ce répertoire avec les tools`   
 Normalement, le CLI devrait traiter correctement le tool call émis par le LLM.  
 
 
@@ -163,32 +163,9 @@ git clone <votre-repo>
 cd llm-proxy
 cargo build --release
 ```
-
-## ⚙️ Configuration
-
-### Variables d'environnement
-
-Créez un fichier `.env` à la racine du projet :
-
-```bash
-# Requis
-ALBERT_API_KEY=votre_clé_api_ici
-
-# Optionnel (valeurs par défaut)
-PROXY_HOST=127.0.0.1
-PROXY_PORT=8080
-ALBERT_API_URL=https://albert.api.etalab.gouv.fr/v1
-```
-
-Un fichier `.env.example` est fourni comme template.
-
-### Obtenir une clé API Albert
-
-1. Rendez-vous sur [albert.api.etalab.gouv.fr](https://albert.api.etalab.gouv.fr)
-2. Créez un compte et générez une clé API
-3. Copiez la clé dans votre `.env`
-
 ## 🏃 Utilisation
+### Configuration
+Placez un fichier `.env` dans le répertoire du binaire téléchargé. Un fichier `.env.example` est fourni comme template.
 
 ### Démarrer le proxy
 
@@ -214,18 +191,6 @@ Ce script teste la transformation XML → JSON avec le modèle `openweight-code`
 
 Ce script vérifie que le proxy ne modifie pas les réponses déjà correctes du modèle `openweight-large`.
 
-### Utiliser avec un CLI
-
-Configurez votre client CLI pour pointer vers le proxy au lieu de l'API Albert directement :
-
-#### Exemple avec OpenAI CLI
-```bash
-export OPENAI_API_BASE=http://127.0.0.1:8080/v1
-export OPENAI_API_KEY=votre_clé_albert
-
-# Vos commandes CLI fonctionneront maintenant avec les tool calls corrigés
-```
-
 #### Exemple avec une requête curl manuelle
 ```bash
 curl -X POST http://127.0.0.1:8080/v1/chat/completions \
@@ -235,7 +200,7 @@ curl -X POST http://127.0.0.1:8080/v1/chat/completions \
     "messages": [
       {
         "role": "user",
-        "content": "écris '\''hello'\'' dans hello.txt"
+        "content": "écris '\''hello'\'' dans hello.txt en utilisant les tools"
       }
     ],
     "tools": [{

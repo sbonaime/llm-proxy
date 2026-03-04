@@ -1,14 +1,48 @@
+//! # Conversion au format SSE (Server-Sent Events)
+//!
+//! Ce module contient la logique de conversion d'une réponse complète (`ChatCompletionResponse`)
+//! en format de streaming SSE compatible avec l'API OpenAI.
+//!
+//! ## Format SSE
+//!
+//! Le format SSE est un flux de texte où chaque événement est préfixé par `data: ` :
+//! ```
+//! data: {"id":"...", "object":"chat.completion.chunk", ...}
+//! 
+//! data: {"id":"...", ...}
+//! 
+//! data: [DONE]
+//! 
+//! ```
+//!
+//! ## Structure des chunks
+//!
+//! 1. **Chunk initial** : Contient uniquement le rôle de l'assistant
+//! 2. **Chunks de contenu** : Contiennent le texte ou les tool_calls
+//! 3. **Chunk final** : Contient le `finish_reason` et les métadonnées d'usage
+//! 4. **Marqueur de fin** : Message `[DONE]` signalant la fin du flux
+
 use crate::models::openai::{
     ChatCompletionChunk, ChatCompletionResponse, ChunkChoice, Delta, MessageContent,
     ToolCallDelta,
 };
 
 /// Convertit une ChatCompletionResponse en format SSE (Server-Sent Events)
-/// 
-/// Génère un flux SSE au format OpenAI avec:
+///
+/// Cette fonction transforme une réponse complète en un flux SSE compatible avec l'API OpenAI.
+/// Chaque événement est formaté selon le protocole SSE avec le préfixe `data: `.
+///
+/// # Arguments
+/// * `response` - La réponse complète à convertir en flux SSE
+///
+/// # Retour
+/// Une chaîne de caractères contenant tous les événements SSE formatés
+///
+/// # Format généré
 /// - Un chunk initial avec le rôle
 /// - Un ou plusieurs chunks avec le contenu/tool_calls
-/// - Un chunk final [DONE]
+/// - Un chunk final avec `finish_reason` et statistiques d'usage
+/// - Un marqueur `[DONE]` de fin de flux
 pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow::Error> {
     let mut sse_output = String::new();
 

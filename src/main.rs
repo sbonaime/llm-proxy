@@ -1,3 +1,9 @@
+//! # LLM Proxy - Point d'entrée principal
+//!
+//! Ce module contient le serveur HTTP principal du proxy LLM.
+//! Il expose l'endpoint `/v1/chat/completions` compatible OpenAI et applique
+//! automatiquement les intercepteurs de correction sur les réponses des backends.
+
 mod backend;
 mod config;
 mod interceptors;
@@ -20,6 +26,7 @@ use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber;
 
+/// État partagé de l'application contenant le backend et le pipeline d'intercepteurs
 #[derive(Clone)]
 struct AppState {
     backend: AlbertBackend,
@@ -63,6 +70,14 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Handler pour l'endpoint `/v1/chat/completions`
+///
+/// Ce handler :
+/// 1. Reçoit une requête compatible OpenAI (avec ou sans streaming)
+/// 2. Force `stream=false` vers le backend pour obtenir une réponse complète
+/// 3. Applique le pipeline d'intercepteurs pour corriger les tool calls XML
+/// 4. Si streaming demandé, convertit la réponse en format SSE
+/// 5. Sinon, retourne la réponse JSON corrigée
 async fn chat_completions_handler(
     State(state): State<AppState>,
     Json(mut request): Json<ChatCompletionRequest>,
@@ -106,6 +121,7 @@ async fn chat_completions_handler(
     }
 }
 
+/// Wrapper pour les erreurs de l'application permettant la conversion en réponse HTTP
 struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {

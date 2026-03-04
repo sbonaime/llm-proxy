@@ -1,3 +1,32 @@
+//! # Intercepteur de correction des tool calls XML
+//!
+//! Ce module contient l'intercepteur principal qui détecte et corrige les tool calls
+//! au format XML mal formé en les convertissant au format JSON standard d'OpenAI.
+//!
+//! ## Formats supportés
+//!
+//! L'intercepteur supporte deux formats XML :
+//!
+//! ### Format 1 : Avec wrapper `<tool_call>`
+//! ```xml
+//! <tool_call>
+//! <function=write_file>
+//! <parameter=filename>toto.txt</parameter>
+//! <parameter=content>Hello</parameter>
+//! </function>
+//! </tool_call>
+//! ```
+//!
+//! ### Format 2 : Sans wrapper (format OpenCode)
+//! ```xml
+//! <function=write_file>
+//! <parameter=filename>toto.txt</parameter>
+//! <parameter=content>Hello</parameter>
+//! </function>
+//! ```
+//!
+//! Ces deux formats sont automatiquement détectés et convertis en format JSON OpenAI standard.
+
 use crate::interceptors::traits::ResponseInterceptor;
 use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
 use crate::utils::xml_tool_call::{contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls};
@@ -5,6 +34,12 @@ use anyhow::Result;
 use uuid::Uuid;
 
 /// Intercepteur qui corrige les tool calls au format XML en les convertissant au format JSON OpenAI
+///
+/// Cet intercepteur analyse le contenu textuel de chaque réponse et :
+/// 1. Détecte la présence de tool calls XML (avec ou sans wrapper)
+/// 2. Parse les tool calls XML pour extraire fonction et paramètres
+/// 3. Convertit en format JSON OpenAI standard avec génération d'ID unique
+/// 4. Nettoie le message (supprime le contenu, ajoute les tool_calls, change finish_reason)
 pub struct ToolCallFixerInterceptor;
 
 impl ToolCallFixerInterceptor {
@@ -38,6 +73,7 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                         _ => continue,
                     }
                 }
+                None => continue,
                 _ => continue,
             };
 

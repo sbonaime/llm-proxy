@@ -1,0 +1,272 @@
+use crate::interceptors::traits::ResponseInterceptor;
+use crate::models::openai::{ChatCompletionResponse, FunctionCall, ToolCall};
+use crate::utils::xml_tool_call::{contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls};
+use anyhow::Result;
+use uuid::Uuid;
+
+/// Intercepteur qui corrige les tool calls au format XML en les convertissant au format JSON OpenAI
+pub struct ToolCallFixerInterceptor;
+
+impl ToolCallFixerInterceptor {
+    pub fn new() -> Self {
+        Self
+    }
+
+    /// Génère un ID unique pour un tool call (format: call_xxxxxxxx)
+    fn generate_tool_call_id() -> String {
+        format!("call_{}", Uuid::new_v4().simple().to_string()[..24].to_string())
+    }
+}
+
+impl Default for ToolCallFixerInterceptor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ResponseInterceptor for ToolCallFixerInterceptor {
+    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+        for choice in &mut response.choices {
+            // Vérifier si le message a du contenu
+            let content = match &choice.message.content {
+                Some(c) if !c.is_empty() => c,
+                _ => continue,
+            };
+
+            // Détecter la présence de tool calls XML
+            if !contains_xml_tool_calls(content) {
+                continue;
+            }
+
+            tracing::debug!("Tool calls XML détectés dans la réponse, correction en cours...");
+
+            // Parser les tool calls XML
+            let parsed_tool_calls = match parse_xml_tool_calls(content) {
+                Ok(calls) => calls,
+                Err(e) => {
+                    tracing::warn!("Erreur lors du parsing des tool calls XML: {}", e);
+                    continue;
+                }
+            };
+
+            if parsed_tool_calls.is_empty() {
+                continue;
+            }
+
+            tracing::info!("Correction de {} tool call(s)", parsed_tool_calls.len());
+
+            // Convertir les tool calls parsés en format OpenAI
+            let mut tool_calls = Vec::new();
+            for parsed in parsed_tool_calls {
+                let arguments = match parameters_to_json(&parsed.parameters) {
+                    Ok(json) => json,
+                    Err(e) => {
+                        tracing::warn!(
+                            "Erreur lors de la conversion des paramètres en JSON pour {}: {}",
+                            parsed.function_name,
+                            e
+                        );
+                        continue;
+                    }
+                };
+
+                tool_calls.push(ToolCall {
+                    id: Self::generate_tool_call_id(),
+                    tool_type: "function".to_string(),
+                    function: FunctionCall {
+                        name: parsed.function_name.clone(),
+                        arguments,
+                    },
+                });
+
+                tracing::debug!("Tool call corrigé: {}", parsed.function_name);
+            }
+
+            // Appliquer les corrections au message
+            if !tool_calls.is_empty() {
+                choice.message.tool_calls = Some(tool_calls);
+                choice.message.content = None;
+                choice.finish_reason = Some("tool_calls".to_string());
+
+                tracing::info!("Réponse corrigée avec succès");
+            }
+        }
+
+        Ok(response)
+    }
+
+    fn name(&self) -> &str {
+        "ToolCallFixerInterceptor"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::openai::{Choice, Message};
+
+    fn create_malformed_response(content: &str) -> ChatCompletionResponse {
+        ChatCompletionResponse {
+            id: "chatcmpl-test".to_string(),
+            object: "chat.completion".to_string(),
+            created: 1234567890,
+            model: "openweight-code".to_string(),
+            choices: vec![Choice {
+                index: 0,
+                message: Message {
+                    role: "assistant".to_string(),
+                    content: Some(content.to_string()),
+                    tool_calls: None,
+                    tool_call_id: None,
+                    name: None,
+                },
+                finish_reason: Some("stop".to_string()),
+                logprobs: None,
+            }],
+            usage: None,
+            system_fingerprint: None,
+            service_tier: None,
+        }
+    }
+
+    #[test]
+    fn test_fix_single_tool_call() {
+        let xml_content = r#"<tool_call>
+<function=write_file>
+<parameter=filename>
+toto.txt
+</parameter>
+<parameter=content>
+toto
+</parameter>
+</function>
+</tool_call>"#;
+
+        let response = create_malformed_response(xml_content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        
+        let result = interceptor.intercept(response).unwrap();
+
+        assert_eq!(result.choices.len(), 1);
+        let choice = &result.choices[0];
+
+        // Le contenu doit être vide
+        assert!(choice.message.content.is_none());
+
+        // finish_reason doit être "tool_calls"
+        assert_eq!(choice.finish_reason.as_deref(), Some("tool_calls"));
+
+        // tool_calls doit être rempli
+        assert!(choice.message.tool_calls.is_some());
+        let tool_calls = choice.message.tool_calls.as_ref().unwrap();
+        assert_eq!(tool_calls.len(), 1);
+
+        // Vérifier le tool call
+        let tool_call = &tool_calls[0];
+        assert!(tool_call.id.starts_with("call_"));
+        assert_eq!(tool_call.tool_type, "function");
+        assert_eq!(tool_call.function.name, "write_file");
+
+        // Vérifier les arguments JSON
+        let args: serde_json::Value = serde_json::from_str(&tool_call.function.arguments).unwrap();
+        assert_eq!(args["filename"], "toto.txt");
+        assert_eq!(args["content"], "toto");
+    }
+
+    #[test]
+    fn test_fix_multiple_tool_calls() {
+        let xml_content = r#"<tool_call>
+<function=read_file>
+<parameter=filename>input.txt</parameter>
+</function>
+</tool_call>
+<tool_call>
+<function=write_file>
+<parameter=filename>output.txt</parameter>
+<parameter=content>result</parameter>
+</function>
+</tool_call>"#;
+
+        let response = create_malformed_response(xml_content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        
+        let result = interceptor.intercept(response).unwrap();
+
+        let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
+        assert_eq!(tool_calls.len(), 2);
+        
+        assert_eq!(tool_calls[0].function.name, "read_file");
+        assert_eq!(tool_calls[1].function.name, "write_file");
+
+        // Vérifier que les IDs sont uniques
+        assert_ne!(tool_calls[0].id, tool_calls[1].id);
+    }
+
+    #[test]
+    fn test_no_modification_for_normal_response() {
+        let normal_content = "Ceci est une réponse textuelle normale sans tool calls.";
+        let response = create_malformed_response(normal_content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        
+        let result = interceptor.intercept(response.clone()).unwrap();
+
+        // Rien ne doit changer
+        assert_eq!(
+            result.choices[0].message.content.as_deref(),
+            Some(normal_content)
+        );
+        assert!(result.choices[0].message.tool_calls.is_none());
+        assert_eq!(result.choices[0].finish_reason.as_deref(), Some("stop"));
+    }
+
+    #[test]
+    fn test_no_modification_for_empty_content() {
+        let mut response = create_malformed_response("");
+        response.choices[0].message.content = None;
+        
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        assert!(result.choices[0].message.content.is_none());
+        assert!(result.choices[0].message.tool_calls.is_none());
+    }
+
+    #[test]
+    fn test_tool_call_id_generation() {
+        let id1 = ToolCallFixerInterceptor::generate_tool_call_id();
+        let id2 = ToolCallFixerInterceptor::generate_tool_call_id();
+
+        assert!(id1.starts_with("call_"));
+        assert!(id2.starts_with("call_"));
+        assert_ne!(id1, id2);
+        assert_eq!(id1.len(), 29); // "call_" + 24 chars
+    }
+
+    #[test]
+    fn test_real_albert_malformed_response() {
+        // Exemple réel de réponse Albert
+        let xml_content = r#"<tool_call>
+<function=write_file>
+<parameter=filename>
+toto.txt
+</parameter>
+<parameter=content>
+toto
+</parameter>
+</function>
+</tool_call>"#;
+
+        let mut response = create_malformed_response(xml_content);
+        response.id = "chatcmpl-9886eb55d592c8cb".to_string();
+        
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        assert!(result.choices[0].message.content.is_none());
+        assert_eq!(result.choices[0].finish_reason.as_deref(), Some("tool_calls"));
+        
+        let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
+        assert_eq!(tool_calls.len(), 1);
+        assert_eq!(tool_calls[0].function.name, "write_file");
+    }
+}

@@ -135,56 +135,55 @@ pub struct InterceptorPipeline {
 
 ## Plan de travail
 
-### Étape 1 : Structures de données et configuration
+### Étape 1 : Structures de données et configuration ✅
 **Objectif** : Définir les types Rust pour l'API OpenAI et la configuration
 
-- [ ] Créer `src/models/openai.rs` avec les structures :
+- [x] Créer `src/models/openai.rs` avec les structures :
   - `ChatCompletionRequest`
   - `ChatCompletionResponse`
   - `Message`, `ToolCall`, `Function`
   - Tous les types avec `serde` pour sérialisation/désérialisation
-- [ ] Créer `src/config.rs` :
+- [x] Créer `src/config.rs` :
   - Structure `Config` avec URL backend et clé API
   - Chargement depuis variables d'environnement
-- [ ] **Test** : Vérifier que les structures désérialisent correctement un exemple de réponse Albert
+- [x] **Test** : Vérifier que les structures désérialisent correctement un exemple de réponse Albert
 
-### Étape 2 : Client backend HTTP
+### Étape 2 : Parser XML pour tool calls ✅
+**Objectif** : Créer un parser pour extraire les tool calls du format XML
+
+- [x] Créer `src/utils/xml_tool_call.rs` :
+  - Fonction `contains_xml_tool_calls()` pour détecter la présence de XML
+  - Fonction `parse_xml_tool_calls()` pour extraire les tool calls
+  - Structure `ParsedToolCall` avec nom de fonction et paramètres
+  - Fonction `parameters_to_json()` pour convertir en JSON
+- [x] **Test** : Parser différents formats XML (simple, multiple, avec texte autour)
+
+### Étape 3 : Client backend HTTP ✅
 **Objectif** : Envoyer des requêtes à l'API Albert et récupérer les réponses brutes
 
-- [ ] Créer `src/backend.rs` :
+- [x] Créer `src/backend/albert_client.rs` :
   - Structure `AlbertBackend` avec client `reqwest`
   - Méthode `send_request()` qui forward la requête
   - Gestion des headers (Authorization Bearer)
   - Gestion des erreurs HTTP
-- [ ] **Test** : Envoyer une vraie requête à Albert et afficher la réponse brute
+  - Timeout de 120 secondes
+  - Logging avec tracing
+- [x] **Test** : Test unitaire de création + test d'intégration (ignoré par défaut)
 
-### Étape 3 : Parser XML des tool calls
-**Objectif** : Extraire et parser les tool calls encodés en XML
-
-- [ ] Créer `src/parsers/xml_tool_call.rs` :
-  - Structure `XmlToolCall` représentant un tool call parsé
-  - Fonction `parse_xml_tool_calls(content: &str) -> Vec<XmlToolCall>`
-  - Parser avec regex ou parser XML simple
-  - Gestion des cas : un seul tool call, multiples, paramètres variés
-- [ ] **Test** : Parser plusieurs exemples de XML avec des cas edge :
-  - Tool call unique
-  - Multiples tool calls
-  - Paramètres avec caractères spéciaux
-  - XML absent (retourner vec vide)
-
-### Étape 4 : Trait et pipeline d'intercepteurs
+### Étape 4 : Trait et Pipeline d'interception ✅
 **Objectif** : Créer l'infrastructure pour appliquer des transformations
 
-- [ ] Créer `src/interceptors/response_interceptor.rs` :
-  - Définir trait `ResponseInterceptor`
-  - Implémenter `InterceptorPipeline`
-  - Méthode `apply_all()` qui applique tous les intercepteurs séquentiellement
-- [ ] **Test** : Créer un intercepteur dummy qui modifie un champ et vérifier le pipeline
+- [x] Créer `src/interceptors/traits.rs` :
+  - Définir trait `ResponseInterceptor` avec méthode `intercept()`
+  - Structure `InterceptorPipeline` pour chaîner les intercepteurs
+  - Méthode `apply()` qui applique tous les intercepteurs séquentiellement
+  - Pattern builder pour ajouter des intercepteurs
+- [x] **Test** : Intercepteurs dummy (PrefixInterceptor, FinishReasonInterceptor) pour valider le pipeline
 
-### Étape 5 : Intercepteur de correction des tool calls
+### Étape 5 : Intercepteur de correction des tool calls ✅
 **Objectif** : Transformer les réponses XML en format JSON OpenAI
 
-- [ ] Créer `src/interceptors/tool_call_fixer.rs` :
+- [x] Créer `src/interceptors/tool_call_fixer.rs` :
   - Structure `ToolCallFixerInterceptor`
   - Implémenter `ResponseInterceptor`
   - Logique :
@@ -196,10 +195,12 @@ pub struct InterceptorPipeline {
        - Injecter dans `message.tool_calls`
        - Vider `message.content`
        - Changer `choice.finish_reason` en "tool_calls"
-- [ ] **Test** : Appliquer l'intercepteur sur une réponse Albert malformée et vérifier :
+- [x] **Test** : Appliquer l'intercepteur sur une réponse Albert malformée et vérifier :
   - `tool_calls` est correctement rempli
   - `content` est vide
   - `finish_reason` est "tool_calls"
+  - Réponses normales non modifiées
+  - Multiple tool calls supportés
 
 ### Étape 6 : Serveur HTTP Axum
 **Objectif** : Créer le proxy HTTP qui reçoit et transmet les requêtes

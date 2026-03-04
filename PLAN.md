@@ -15,4 +15,225 @@ Réflexion initiale sur la façon d'aborder l'architecture avec abstraction de P
 https://gemini.google.com/share/eb2bb4076bc5
 
 
+## Description technique de la problématique initiale
+
+### Contexte
+L'API Albert d'Étalab (https://albert.api.etalab.gouv.fr) se veut compatible avec l'API OpenAI pour le endpoint `/v1/chat/completions`. Cependant, certains modèles comme `openweight-code` retournent des réponses malformées lors de l'utilisation du tool calling (appels de fonctions).
+
+### Le problème
+Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle génère bien un appel de fonction, mais dans un format incorrect :
+
+**Format retourné (incorrect) :**
+```json
+{
+  "choices": [{
+    "message": {
+      "role": "assistant",
+      "content": "<tool_call>\n<function=write_file>\n<parameter=filename>\ntoto.txt\n</parameter>\n<parameter=content>\ntoto\n</parameter>\n</function>\n</tool_call>",
+      "tool_calls": []
+    },
+    "finish_reason": "stop"
+  }]
+}
+```
+
+**Format attendu (correct selon OpenAI) :**
+```json
+{
+  "choices": [{
+    "message": {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [{
+        "id": "call_xxx",
+        "type": "function",
+        "function": {
+          "name": "write_file",
+          "arguments": "{\"filename\": \"toto.txt\", \"content\": \"toto\"}"
+        }
+      }]
+    },
+    "finish_reason": "tool_calls"
+  }]
+}
+```
+
+### Problèmes identifiés
+1. **L'appel de fonction est encodé en XML dans `content`** au lieu d'être structuré en JSON dans `tool_calls`
+2. **Le tableau `tool_calls` est vide** alors qu'il devrait contenir les appels de fonctions
+3. **Le `finish_reason` est "stop"** au lieu de "tool_calls"
+4. Les clients CLI standards (Gemini CLI, QwenCode CLI, etc.) ignorent cette réponse car ils cherchent les tool calls dans la structure JSON, pas dans le texte
+
+### Objectif du proxy
+Intercepter les réponses de l'API Albert, détecter les tool calls encodés en XML dans le `content`, les parser et les transformer en structure JSON conforme au standard OpenAI avant de les renvoyer au client CLI.
+
+## Approche d'implémentation
+
+### Architecture modulaire en 3 couches
+
+#### 1. Layer HTTP (Axum)
+Serveur HTTP simple écoutant sur `localhost:8080` qui :
+- Reçoit les requêtes POST du CLI sur `/v1/chat/completions`
+- Passe la requête au pipeline d'intercepteurs
+- Retourne la réponse transformée au CLI
+
+#### 2. Layer Transformation (Pipeline d'intercepteurs)
+Pipeline modulaire utilisant le pattern **Trait Interceptor** :
+- Chaque intercepteur implémente un trait `ResponseInterceptor`
+- Les intercepteurs s'appliquent séquentiellement sur la réponse
+- Facilement extensible pour ajouter d'autres transformations
+
+**Intercepteur initial** : `ToolCallFixerInterceptor`
+- Détecte le XML dans `message.content`
+- Parse la structure XML des tool calls
+- Transforme en structure JSON OpenAI conforme
+- Place le résultat dans `message.tool_calls`
+- Vide `content` et change `finish_reason` en "tool_calls"
+
+#### 3. Layer Backend
+Client HTTP qui :
+- Transmet la requête originale vers l'API Albert
+- Récupère la réponse brute
+- La passe au pipeline d'intercepteurs
+
+### Structure du projet
+
+```
+src/
+├── main.rs                    # Point d'entrée, serveur Axum
+├── config.rs                  # Configuration (URLs, API keys)
+├── models/
+│   ├── mod.rs
+│   └── openai.rs             # Structures Request/Response OpenAI
+├── interceptors/
+│   ├── mod.rs
+│   ├── response_interceptor.rs  # Trait + pipeline
+│   └── tool_call_fixer.rs       # Correcteur XML -> JSON
+├── parsers/
+│   ├── mod.rs
+│   └── xml_tool_call.rs      # Parser XML tool calls
+└── backend.rs                # Client HTTP vers Albert
+
+tests/
+├── integration_test.rs       # Tests end-to-end
+└── fixtures/
+    └── albert_responses.json # Réponses exemples
+```
+
+### Pattern Interceptor
+
+```rust
+#[async_trait]
+pub trait ResponseInterceptor: Send + Sync {
+    async fn intercept(&self, response: &mut ChatCompletionResponse) -> Result<(), Error>;
+}
+
+pub struct InterceptorPipeline {
+    interceptors: Vec<Box<dyn ResponseInterceptor>>,
+}
+```
+
 ## Plan de travail
+
+### Étape 1 : Structures de données et configuration
+**Objectif** : Définir les types Rust pour l'API OpenAI et la configuration
+
+- [ ] Créer `src/models/openai.rs` avec les structures :
+  - `ChatCompletionRequest`
+  - `ChatCompletionResponse`
+  - `Message`, `ToolCall`, `Function`
+  - Tous les types avec `serde` pour sérialisation/désérialisation
+- [ ] Créer `src/config.rs` :
+  - Structure `Config` avec URL backend et clé API
+  - Chargement depuis variables d'environnement
+- [ ] **Test** : Vérifier que les structures désérialisent correctement un exemple de réponse Albert
+
+### Étape 2 : Client backend HTTP
+**Objectif** : Envoyer des requêtes à l'API Albert et récupérer les réponses brutes
+
+- [ ] Créer `src/backend.rs` :
+  - Structure `AlbertBackend` avec client `reqwest`
+  - Méthode `send_request()` qui forward la requête
+  - Gestion des headers (Authorization Bearer)
+  - Gestion des erreurs HTTP
+- [ ] **Test** : Envoyer une vraie requête à Albert et afficher la réponse brute
+
+### Étape 3 : Parser XML des tool calls
+**Objectif** : Extraire et parser les tool calls encodés en XML
+
+- [ ] Créer `src/parsers/xml_tool_call.rs` :
+  - Structure `XmlToolCall` représentant un tool call parsé
+  - Fonction `parse_xml_tool_calls(content: &str) -> Vec<XmlToolCall>`
+  - Parser avec regex ou parser XML simple
+  - Gestion des cas : un seul tool call, multiples, paramètres variés
+- [ ] **Test** : Parser plusieurs exemples de XML avec des cas edge :
+  - Tool call unique
+  - Multiples tool calls
+  - Paramètres avec caractères spéciaux
+  - XML absent (retourner vec vide)
+
+### Étape 4 : Trait et pipeline d'intercepteurs
+**Objectif** : Créer l'infrastructure pour appliquer des transformations
+
+- [ ] Créer `src/interceptors/response_interceptor.rs` :
+  - Définir trait `ResponseInterceptor`
+  - Implémenter `InterceptorPipeline`
+  - Méthode `apply_all()` qui applique tous les intercepteurs séquentiellement
+- [ ] **Test** : Créer un intercepteur dummy qui modifie un champ et vérifier le pipeline
+
+### Étape 5 : Intercepteur de correction des tool calls
+**Objectif** : Transformer les réponses XML en format JSON OpenAI
+
+- [ ] Créer `src/interceptors/tool_call_fixer.rs` :
+  - Structure `ToolCallFixerInterceptor`
+  - Implémenter `ResponseInterceptor`
+  - Logique :
+    1. Pour chaque `choice.message` avec `content` non vide
+    2. Tenter de parser le XML avec `parse_xml_tool_calls()`
+    3. Si tool calls trouvés :
+       - Créer les structures `ToolCall` conformes OpenAI
+       - Générer des IDs uniques (ex: `call_xxx`)
+       - Injecter dans `message.tool_calls`
+       - Vider `message.content`
+       - Changer `choice.finish_reason` en "tool_calls"
+- [ ] **Test** : Appliquer l'intercepteur sur une réponse Albert malformée et vérifier :
+  - `tool_calls` est correctement rempli
+  - `content` est vide
+  - `finish_reason` est "tool_calls"
+
+### Étape 6 : Serveur HTTP Axum
+**Objectif** : Créer le proxy HTTP qui reçoit et transmet les requêtes
+
+- [ ] Créer `src/main.rs` :
+  - Setup serveur Axum sur `localhost:8080`
+  - Route POST `/v1/chat/completions`
+  - Handler qui :
+    1. Reçoit la requête du CLI
+    2. L'envoie au backend Albert
+    3. Applique le pipeline d'intercepteurs sur la réponse
+    4. Retourne la réponse transformée
+  - Gestion des erreurs et logging
+- [ ] **Test** : Lancer le proxy et envoyer une vraie requête avec curl
+
+### Étape 7 : Tests d'intégration end-to-end
+**Objectif** : Valider le comportement complet du proxy
+
+- [ ] Créer `tests/integration_test.rs` :
+  - Test avec réponse Albert malformée simulée
+  - Vérifier que la sortie est conforme OpenAI
+  - Test avec réponse déjà conforme (pas de modification)
+  - Test avec réponse sans tool calls
+- [ ] Créer `tests/fixtures/albert_responses.json` avec exemples
+- [ ] **Test** : Exécuter `cargo test` et vérifier tous les tests passent
+
+### Étape 8 : Documentation et finalisation
+**Objectif** : Documenter l'utilisation et déployer
+
+- [ ] Compléter `README.md` avec :
+  - Installation (`cargo build --release`)
+  - Configuration (variables d'environnement)
+  - Utilisation (comment pointer le CLI vers le proxy)
+  - Exemples de requêtes
+- [ ] Ajouter logging avec `tracing` ou `env_logger`
+- [ ] Créer un exemple de configuration pour les différents CLIs
+- [ ] **Test** : Tester avec au moins un vrai CLI (Gemini CLI ou autre)

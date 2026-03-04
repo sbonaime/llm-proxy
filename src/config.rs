@@ -27,10 +27,6 @@ impl Config {
         })
     }
 
-    pub fn proxy_address(&self) -> String {
-        format!("{}:{}", self.proxy_host, self.proxy_port)
-    }
-
     pub fn albert_completions_url(&self) -> String {
         format!("{}/chat/completions", self.albert_api_url)
     }

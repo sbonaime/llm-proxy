@@ -47,7 +47,10 @@ impl AlbertBackend {
             let error_text = response
                 .text()
                 .await
-                .unwrap_or_else(|_| "Impossible de lire le corps de l'erreur".to_string());
+                .unwrap_or_else(|e| {
+                    tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
+                    "Corps d'erreur illisible".to_string()
+                });
             anyhow::bail!(
                 "Erreur HTTP {} depuis Albert API: {}",
                 status,
@@ -63,7 +66,15 @@ impl AlbertBackend {
         tracing::trace!("Réponse brute: {}", response_body);
 
         let completion_response: ChatCompletionResponse = serde_json::from_str(&response_body)
-            .context("Impossible de désérialiser la réponse d'Albert")?;
+            .with_context(|| {
+                format!("Impossible de désérialiser la réponse d'Albert. Corps: {}", 
+                    if response_body.len() > 200 { 
+                        format!("{}...", &response_body[..200])
+                    } else {
+                        response_body.clone()
+                    }
+                )
+            })?;
 
         tracing::debug!(
             "Réponse reçue: id={}, model={}, choices={}",
@@ -84,6 +95,9 @@ mod tests {
     #[tokio::test]
     #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
     async fn test_real_request_to_albert() {
+        dotenvy::dotenv().ok();
+        
+        // Ce test peut panic car il nécessite ALBERT_API_KEY
         let config = Config::from_env().expect("Config invalide");
         let backend = AlbertBackend::new(config).expect("Impossible de créer le backend");
 

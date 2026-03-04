@@ -42,16 +42,6 @@ impl InterceptorPipeline {
         tracing::debug!("Pipeline appliqué avec succès");
         Ok(response)
     }
-
-    /// Retourne le nombre d'intercepteurs dans le pipeline
-    pub fn len(&self) -> usize {
-        self.interceptors.len()
-    }
-
-    /// Vérifie si le pipeline est vide
-    pub fn is_empty(&self) -> bool {
-        self.interceptors.is_empty()
-    }
 }
 
 impl Default for InterceptorPipeline {

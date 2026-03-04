@@ -14,7 +14,8 @@ impl ToolCallFixerInterceptor {
 
     /// Génère un ID unique pour un tool call (format: call_xxxxxxxx)
     fn generate_tool_call_id() -> String {
-        format!("call_{}", Uuid::new_v4().simple().to_string()[..24].to_string())
+        let uuid_str = Uuid::new_v4().simple().to_string();
+        format!("call_{}", &uuid_str[..24])
     }
 }
 

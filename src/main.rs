@@ -2,11 +2,12 @@ mod backend;
 mod config;
 mod interceptors;
 mod models;
+mod streaming;
 mod utils;
 
 use axum::{
     extract::State,
-    http::StatusCode,
+    http::{header, StatusCode},
     response::{IntoResponse, Response},
     routing::post,
     Json, Router,
@@ -14,7 +15,7 @@ use axum::{
 use backend::albert_client::AlbertBackend;
 use config::Config;
 use interceptors::{tool_call_fixer::ToolCallFixerInterceptor, traits::InterceptorPipeline};
-use models::openai::{ChatCompletionRequest, ChatCompletionResponse};
+use models::openai::ChatCompletionRequest;
 use std::sync::Arc;
 use tracing::{error, info};
 use tracing_subscriber;
@@ -64,13 +65,19 @@ async fn main() -> anyhow::Result<()> {
 
 async fn chat_completions_handler(
     State(state): State<AppState>,
-    Json(request): Json<ChatCompletionRequest>,
-) -> Result<Json<ChatCompletionResponse>, AppError> {
+    Json(mut request): Json<ChatCompletionRequest>,
+) -> Result<Response, AppError> {
+    let is_streaming = request.stream.unwrap_or(false);
+
     info!(
-        "📥 Requête reçue: model={}, messages={}",
+        "📥 Requête reçue: model={}, messages={}, stream={}",
         request.model,
-        request.messages.len()
+        request.messages.len(),
+        is_streaming
     );
+
+    // Forcer stream=false vers le backend pour obtenir une réponse complète
+    request.stream = Some(false);
 
     let response = state.backend.send_request(request).await?;
 
@@ -78,9 +85,25 @@ async fn chat_completions_handler(
 
     let corrected_response = state.pipeline.apply(response)?;
 
-    info!("✅ Réponse traitée et envoyée au client");
-
-    Ok(Json(corrected_response))
+    if is_streaming {
+        info!("🌊 Conversion en format SSE");
+        let sse_data = streaming::convert_to_sse(corrected_response)?;
+        
+        // Retourner une réponse SSE
+        let response = axum::response::Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "text/event-stream")
+            .header(header::CACHE_CONTROL, "no-cache")
+            .header(header::CONNECTION, "keep-alive")
+            .body(axum::body::Body::from(sse_data))
+            .map_err(|e| anyhow::anyhow!("Erreur création réponse SSE: {}", e))?;
+        
+        info!("✅ Réponse SSE envoyée au client");
+        Ok(response)
+    } else {
+        info!("✅ Réponse JSON envoyée au client");
+        Ok(Json(corrected_response).into_response())
+    }
 }
 
 struct AppError(anyhow::Error);

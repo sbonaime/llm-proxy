@@ -248,3 +248,261 @@ pub struct InterceptorPipeline {
 - [x] Logging avec `tracing` (déjà implémenté dans tout le code)
 - [x] Exemples de configuration pour CLIs
 - [x] **Test** : Documentation complète et validée ✅
+
+---
+
+## Phase 2 : Support du streaming
+
+### Problématique identifiée
+
+Lors des tests avec QwenCLI, une incompatibilité majeure a été découverte :
+
+**Symptôme** :
+- QwenCLI envoie `"stream": true` dans la requête
+- Le CLI s'attend à recevoir une réponse SSE (Server-Sent Events)
+- Le proxy retourne du JSON complet
+- Erreur côté CLI : `[API Error: Model stream ended without a finish reason.]`
+
+**Tentative de workaround** :
+- Forcer `"stream": false` dans la configuration du CLI → ignoré par QwenCLI
+- Forcer `"stream": false` dans la requête vers Albert → ne résout pas le problème côté client
+
+**Analyse de la contrainte technique** :
+
+La correction XML → JSON **nécessite d'avoir le message complet** :
+```
+❌ Impossible de parser du XML fragmenté en streaming :
+   Chunk 1: "<tool_call>\n<fun"
+   Chunk 2: "ction=write_file>\n<pa"
+   Chunk 3: "rameter=filename>toto.txt"
+   → On ne peut pas détecter/parser tant qu'on n'a pas reçu </tool_call>
+```
+
+**Décision architecturale** :
+
+✅ **Architecture hybride** : Non-streaming vers Albert, streaming simulé vers le client
+
+```
+┌─────────┐  stream: true   ┌───────────┐  stream: false  ┌────────────┐
+│   CLI   │ ──────SSE────> │   Proxy   │ ────JSON────>  │   Albert   │
+└─────────┘                 └───────────┘                 └────────────┘
+                                  │
+                                  │ 1. Reçoit JSON complet
+                                  │ 2. Applique les intercepteurs
+                                  │    (correction XML → JSON)
+                                  │ 3. Convertit en SSE
+                                  ↓
+                            Réponse SSE simulée
+```
+
+**Justification de cette approche** :
+
+1. **Nécessité technique** : La transformation XML → JSON est impossible en streaming
+2. **Transparence pour le client** : Le CLI ne voit aucune différence avec une vraie API
+3. **Simplicité** : Albert ne supporte peut-être pas bien le streaming de tool calls de toute façon
+4. **Performance** : Pour des réponses de tool calling (courtes), la latence est négligeable
+5. **Extensibilité** : On garde la possibilité d'ajouter du vrai streaming plus tard si nécessaire
+
+### Architecture de la solution streaming
+
+#### 1. Détection du mode streaming
+
+Dans le handler principal (`chat_completions_handler`) :
+```rust
+if request.stream.unwrap_or(false) {
+    // Mode streaming : réponse SSE
+    return handle_streaming_request(request, state).await;
+} else {
+    // Mode non-streaming : réponse JSON (comportement actuel)
+    return handle_non_streaming_request(request, state).await;
+}
+```
+
+#### 2. Flux de données en mode streaming
+
+```
+CLI Request → Proxy → Albert (stream: false)
+                ↓
+         JSON complet reçu
+                ↓
+      Pipeline d'intercepteurs
+      (correction XML → JSON)
+                ↓
+         Conversion en SSE
+                ↓
+           CLI Response
+```
+
+#### 3. Format SSE à générer
+
+Une réponse SSE OpenAI-compatible contient :
+
+**Premier chunk** (contenu de la réponse) :
+```
+data: {"id":"chatcmpl-xxx","object":"chat.completion.chunk","created":1234567890,"model":"openweight-code","choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_xxx","type":"function","function":{"name":"write_file","arguments":"{\"filename\":\"toto.txt\",\"content\":\"toto\"}"}}]},"finish_reason":"tool_calls"}]}
+
+```
+
+**Chunk final** :
+```
+data: [DONE]
+
+```
+
+#### 4. Implémentation
+
+**Modules à créer/modifier** :
+
+1. **`src/streaming/mod.rs`** : Module pour gestion SSE
+   - `convert_to_sse()` : Convertit `ChatCompletionResponse` en format SSE
+   - `build_completion_chunk()` : Construit un objet `chat.completion.chunk`
+   - Génère les lignes `data: {...}\n\n` et `data: [DONE]\n\n`
+
+2. **`src/models/openai.rs`** : Ajouter structures SSE
+   - `ChatCompletionChunk` : Structure pour `object: "chat.completion.chunk"`
+   - `ChunkChoice` : Choice avec `delta` au lieu de `message`
+   - `Delta` : Contient `role`, `content`, `tool_calls`
+
+3. **`src/main.rs`** : Split du handler
+   - `handle_non_streaming_request()` : Comportement actuel
+   - `handle_streaming_request()` : Nouvelle logique SSE
+   - Détection automatique du mode via `request.stream`
+
+**Headers HTTP pour SSE** :
+```rust
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: keep-alive
+X-Accel-Buffering: no  // Pour nginx si déployé derrière
+```
+
+### Plan de travail Phase 2
+
+#### Étape 9 : Structures SSE ⏳
+**Objectif** : Définir les types Rust pour le format SSE
+
+- [ ] Ajouter dans `src/models/openai.rs` :
+  - `ChatCompletionChunk` avec `object: "chat.completion.chunk"`
+  - `ChunkChoice` avec `delta: Delta` et `finish_reason`
+  - `Delta` avec `role`, `content`, `tool_calls` optionnels
+  - `ToolCallDelta` pour représenter un tool call dans un delta
+- [ ] Ajouter tests de sérialisation
+- [ ] **Test** : Vérifier qu'un `ChatCompletionChunk` se sérialise correctement
+
+#### Étape 10 : Module de conversion SSE ⏳
+**Objectif** : Transformer une réponse JSON complète en format SSE
+
+- [ ] Créer `src/streaming/mod.rs` :
+  - `pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String>`
+  - Logique :
+    1. Changer `object` de "chat.completion" en "chat.completion.chunk"
+    2. Pour chaque choice, transformer `message` en `delta`
+    3. Générer ligne `data: {...}\n\n`
+    4. Ajouter ligne `data: [DONE]\n\n` à la fin
+- [ ] Créer `src/streaming/chunk_builder.rs` :
+  - Fonction `response_to_chunk()` : Conversion des structures
+  - Préserver tous les champs : id, created, model, usage
+- [ ] Tests unitaires avec fixtures
+- [ ] **Test** : 
+  ```rust
+  let json_response = ChatCompletionResponse { ... };
+  let sse = convert_to_sse(json_response)?;
+  assert!(sse.starts_with("data: "));
+  assert!(sse.ends_with("data: [DONE]\n\n"));
+  ```
+
+#### Étape 11 : Handler streaming ⏳
+**Objectif** : Gérer les requêtes avec `stream: true`
+
+- [ ] Modifier `src/main.rs` :
+  - Détecter `request.stream` dans le handler
+  - Créer `handle_streaming_request()` :
+    1. Forcer `stream: false` vers Albert (déjà fait)
+    2. Recevoir réponse JSON complète
+    3. Appliquer pipeline d'intercepteurs
+    4. Convertir en SSE avec `convert_to_sse()`
+    5. Retourner avec headers SSE appropriés
+  - Extraire le code actuel dans `handle_non_streaming_request()`
+- [ ] Configurer headers SSE :
+  ```rust
+  use axum::response::{Response, IntoResponse};
+  use http::header;
+  
+  Response::builder()
+      .header(header::CONTENT_TYPE, "text/event-stream")
+      .header(header::CACHE_CONTROL, "no-cache")
+      .header(header::CONNECTION, "keep-alive")
+      .body(sse_body)?
+  ```
+- [ ] **Test** : Le serveur compile et démarre
+
+#### Étape 12 : Tests end-to-end streaming ⏳
+**Objectif** : Valider le comportement avec QwenCLI
+
+- [ ] Créer `test_proxy_streaming.sh` :
+  - Envoyer requête avec `"stream": true`
+  - Parser la réponse SSE (lignes `data:`)
+  - Vérifier présence de `data: [DONE]`
+  - Vérifier structure du chunk avec tool_calls
+- [ ] Tester avec QwenCLI réel pointant vers le proxy
+- [ ] Vérifier logs du proxy :
+  - "Mode streaming détecté"
+  - "Réponse convertie en SSE"
+  - Pas d'erreurs de désérialisation
+- [ ] **Test** : 
+  ```bash
+  # Terminal 1
+  cargo run
+  
+  # Terminal 2
+  ./test_proxy_streaming.sh  # Test curl
+  
+  # Terminal 3
+  # Tester avec QwenCLI configuré pour utiliser le proxy
+  ```
+
+#### Étape 13 : Documentation Phase 2 ⏳
+**Objectif** : Documenter le support du streaming
+
+- [ ] Mettre à jour `README.md` :
+  - Section "Architecture hybride"
+  - Expliquer pourquoi non-streaming vers Albert
+  - Documenter le format SSE généré
+  - Ajouter exemple de réponse SSE
+- [ ] Mettre à jour `PLAN.md` :
+  - Marquer Phase 2 comme terminée
+  - Documenter les choix d'architecture
+- [ ] Logging explicite :
+  - "📡 Mode streaming activé"
+  - "🔄 Conversion JSON → SSE"
+  - "✅ Réponse SSE envoyée"
+- [ ] **Test** : Documentation claire et complète
+
+### Considérations techniques
+
+**Points d'attention** :
+
+1. **Gestion des erreurs en SSE** : Si la transformation échoue, envoyer un chunk d'erreur :
+   ```
+   data: {"error": {"message": "...", "type": "...", "code": "..."}}
+   
+   data: [DONE]
+   
+   ```
+
+2. **Performances** : La conversion JSON → SSE est quasi instantanée (quelques microsecondes)
+
+3. **Compatibilité** : Le format SSE généré doit être strictement compatible OpenAI
+
+4. **Tests** : Valider avec plusieurs CLIs si possible (QwenCLI, Aider, Continue, etc.)
+
+5. **Limitations connues** :
+   - Pas de vrai streaming token par token (pas nécessaire pour tool calling)
+   - Si Albert supporte mal les tool calls en streaming, cette approche est optimale
+
+**Résultat attendu** :
+
+✅ Un CLI envoyant `stream: true` reçoit une réponse SSE valide  
+✅ La correction XML → JSON fonctionne toujours  
+✅ Aucun changement de configuration nécessaire côté CLI  
+✅ Le proxy reste simple et maintenable

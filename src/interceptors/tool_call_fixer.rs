@@ -1,5 +1,5 @@
 use crate::interceptors::traits::ResponseInterceptor;
-use crate::models::openai::{ChatCompletionResponse, FunctionCall, ToolCall};
+use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
 use crate::utils::xml_tool_call::{contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls};
 use anyhow::Result;
 use uuid::Uuid;
@@ -28,9 +28,16 @@ impl Default for ToolCallFixerInterceptor {
 impl ResponseInterceptor for ToolCallFixerInterceptor {
     fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
         for choice in &mut response.choices {
-            // Vérifier si le message a du contenu
+            // Extraire le contenu textuel du message
             let content = match &choice.message.content {
-                Some(c) if !c.is_empty() => c,
+                Some(MessageContent::Text(text)) if !text.is_empty() => text,
+                Some(MessageContent::Parts(parts)) => {
+                    // Chercher la première partie texte dans les parties multimodales
+                    match parts.iter().find_map(|p| p.text.as_ref()) {
+                        Some(text) if !text.is_empty() => text,
+                        _ => continue,
+                    }
+                }
                 _ => continue,
             };
 
@@ -104,7 +111,7 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::openai::{Choice, Message};
+    use crate::models::openai::{Choice, Message, MessageContent};
 
     fn create_malformed_response(content: &str) -> ChatCompletionResponse {
         ChatCompletionResponse {
@@ -116,7 +123,7 @@ mod tests {
                 index: 0,
                 message: Message {
                     role: "assistant".to_string(),
-                    content: Some(content.to_string()),
+                    content: Some(MessageContent::Text(content.to_string())),
                     tool_calls: None,
                     tool_call_id: None,
                     name: None,
@@ -213,8 +220,8 @@ toto
 
         // Rien ne doit changer
         assert_eq!(
-            result.choices[0].message.content.as_deref(),
-            Some(normal_content)
+            result.choices[0].message.content,
+            Some(MessageContent::Text(normal_content.to_string()))
         );
         assert!(result.choices[0].message.tool_calls.is_none());
         assert_eq!(result.choices[0].finish_reason.as_deref(), Some("stop"));

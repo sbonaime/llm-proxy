@@ -21,9 +21,13 @@ impl AlbertBackend {
 
     pub async fn send_request(
         &self,
-        request: ChatCompletionRequest,
+        mut request: ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
+
+        // Forcer stream: false pour éviter les réponses SSE
+        // Le proxy ne gère pas encore le streaming
+        request.stream = Some(false);
 
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
@@ -90,7 +94,7 @@ impl AlbertBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::openai::Message;
+    use crate::models::openai::{Message, MessageContent};
 
     #[tokio::test]
     #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
@@ -105,7 +109,7 @@ mod tests {
             model: "openweight-code".to_string(),
             messages: vec![Message {
                 role: "user".to_string(),
-                content: Some("Dis bonjour".to_string()),
+                content: Some(MessageContent::Text("Dis bonjour".to_string())),
                 tool_calls: None,
                 tool_call_id: None,
                 name: None,

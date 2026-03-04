@@ -53,7 +53,7 @@ impl Default for InterceptorPipeline {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::openai::{Choice, Message};
+    use crate::models::openai::{Choice, Message, MessageContent};
 
     /// Intercepteur de test qui ajoute un préfixe au contenu du message
     struct PrefixInterceptor {
@@ -63,8 +63,8 @@ mod tests {
     impl ResponseInterceptor for PrefixInterceptor {
         fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
             for choice in &mut response.choices {
-                if let Some(content) = &choice.message.content {
-                    choice.message.content = Some(format!("{}{}", self.prefix, content));
+                if let Some(MessageContent::Text(text)) = &choice.message.content {
+                    choice.message.content = Some(MessageContent::Text(format!("{}{}", self.prefix, text)));
                 }
             }
             Ok(response)
@@ -103,7 +103,7 @@ mod tests {
                 index: 0,
                 message: Message {
                     role: "assistant".to_string(),
-                    content: Some(content.to_string()),
+                    content: Some(MessageContent::Text(content.to_string())),
                     tool_calls: None,
                     tool_call_id: None,
                     name: None,
@@ -120,8 +120,8 @@ mod tests {
     #[test]
     fn test_empty_pipeline() {
         let pipeline = InterceptorPipeline::new();
-        assert_eq!(pipeline.len(), 0);
-        assert!(pipeline.is_empty());
+        assert_eq!(pipeline.interceptors.len(), 0);
+        assert!(pipeline.interceptors.is_empty());
 
         let response = create_test_response("Hello");
         let result = pipeline.apply(response.clone()).unwrap();
@@ -137,14 +137,14 @@ mod tests {
                 prefix: "[PREFIX] ".to_string(),
             });
 
-        assert_eq!(pipeline.len(), 1);
+        assert_eq!(pipeline.interceptors.len(), 1);
 
         let response = create_test_response("Hello");
         let result = pipeline.apply(response).unwrap();
 
         assert_eq!(
-            result.choices[0].message.content.as_deref(),
-            Some("[PREFIX] Hello")
+            result.choices[0].message.content,
+            Some(MessageContent::Text("[PREFIX] Hello".to_string()))
         );
     }
 
@@ -158,15 +158,15 @@ mod tests {
                 prefix: "[B] ".to_string(),
             });
 
-        assert_eq!(pipeline.len(), 2);
+        assert_eq!(pipeline.interceptors.len(), 2);
 
         let response = create_test_response("Hello");
         let result = pipeline.apply(response).unwrap();
 
         // Les intercepteurs s'appliquent dans l'ordre
         assert_eq!(
-            result.choices[0].message.content.as_deref(),
-            Some("[B] [A] Hello")
+            result.choices[0].message.content,
+            Some(MessageContent::Text("[B] [A] Hello".to_string()))
         );
     }
 
@@ -184,8 +184,8 @@ mod tests {
         let result = pipeline.apply(response).unwrap();
 
         assert_eq!(
-            result.choices[0].message.content.as_deref(),
-            Some(">> Test")
+            result.choices[0].message.content,
+            Some(MessageContent::Text(">> Test".to_string()))
         );
         assert_eq!(
             result.choices[0].finish_reason.as_deref(),

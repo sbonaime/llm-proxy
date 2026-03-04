@@ -63,7 +63,14 @@ mod tests {
         let message = &response.choices[0].message;
         assert_eq!(message.role, "assistant");
         assert!(message.content.is_some());
-        assert!(message.content.as_ref().unwrap().contains("<tool_call>"));
+        
+        // Vérifier que le contenu est du texte et contient "<tool_call>"
+        if let Some(MessageContent::Text(text)) = &message.content {
+            assert!(text.contains("<tool_call>"));
+        } else {
+            panic!("Le contenu devrait être du texte");
+        }
+        
         assert_eq!(response.choices[0].finish_reason.as_deref(), Some("stop"));
     }
 
@@ -140,8 +147,166 @@ mod tests {
         assert!(response.is_ok());
         
         let response = response.unwrap();
-        assert_eq!(response.choices[0].message.content.as_deref(), 
-                   Some("Ceci est une réponse textuelle normale."));
+        
+        // Vérifier que le contenu est du texte
+        if let Some(MessageContent::Text(text)) = &response.choices[0].message.content {
+            assert_eq!(text, "Ceci est une réponse textuelle normale.");
+        } else {
+            panic!("Le contenu devrait être du texte");
+        }
+        
         assert!(response.choices[0].message.tool_calls.is_none());
+    }
+
+    #[test]
+    fn test_deserialize_multimodal_content() {
+        let json_response = r#"{
+            "id": "chatcmpl-test456",
+            "object": "chat.completion",
+            "created": 1234567890,
+            "model": "openweight-code",
+            "choices": [{
+                "index": 0,
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Décris cette image"
+                        },
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": "https://example.com/image.png"
+                            }
+                        }
+                    ]
+                },
+                "finish_reason": "stop"
+            }],
+            "usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 20,
+                "total_tokens": 30
+            }
+        }"#;
+
+        let response: Result<ChatCompletionResponse, _> = serde_json::from_str(json_response);
+        assert!(response.is_ok());
+        
+        let response = response.unwrap();
+        
+        // Vérifier que le contenu est multimodal
+        if let Some(MessageContent::Parts(parts)) = &response.choices[0].message.content {
+            assert_eq!(parts.len(), 2);
+            assert_eq!(parts[0].part_type, "text");
+            assert_eq!(parts[0].text.as_deref(), Some("Décris cette image"));
+            assert_eq!(parts[1].part_type, "image_url");
+        } else {
+            panic!("Le contenu devrait être multimodal");
+        }
+    }
+
+    #[test]
+    fn test_serialize_chunk_simple() {
+        let chunk = ChatCompletionChunk {
+            id: "chatcmpl-test123".to_string(),
+            object: "chat.completion.chunk".to_string(),
+            created: 1234567890,
+            model: "openweight-code".to_string(),
+            choices: vec![ChunkChoice {
+                index: 0,
+                delta: Delta {
+                    role: Some("assistant".to_string()),
+                    content: Some("Hello".to_string()),
+                    tool_calls: None,
+                },
+                finish_reason: None,
+                logprobs: None,
+            }],
+            usage: None,
+            system_fingerprint: None,
+        };
+
+        let json = serde_json::to_string(&chunk);
+        assert!(json.is_ok());
+        
+        let json_str = json.unwrap();
+        assert!(json_str.contains(r#""object":"chat.completion.chunk""#));
+        assert!(json_str.contains(r#""role":"assistant""#));
+        assert!(json_str.contains(r#""content":"Hello""#));
+    }
+
+    #[test]
+    fn test_serialize_chunk_with_tool_calls() {
+        let chunk = ChatCompletionChunk {
+            id: "chatcmpl-test456".to_string(),
+            object: "chat.completion.chunk".to_string(),
+            created: 1234567890,
+            model: "openweight-code".to_string(),
+            choices: vec![ChunkChoice {
+                index: 0,
+                delta: Delta {
+                    role: Some("assistant".to_string()),
+                    content: None,
+                    tool_calls: Some(vec![ToolCallDelta {
+                        index: 0,
+                        id: Some("call_abc123".to_string()),
+                        tool_type: Some("function".to_string()),
+                        function: Some(FunctionCallDelta {
+                            name: Some("write_file".to_string()),
+                            arguments: Some(r#"{"filename":"toto.txt"}"#.to_string()),
+                        }),
+                    }]),
+                },
+                finish_reason: Some("tool_calls".to_string()),
+                logprobs: None,
+            }],
+            usage: Some(Usage {
+                prompt_tokens: 20,
+                completion_tokens: 40,
+                total_tokens: 60,
+                cost: None,
+                carbon: None,
+                requests: None,
+            }),
+            system_fingerprint: None,
+        };
+
+        let json = serde_json::to_string(&chunk);
+        assert!(json.is_ok());
+        
+        let json_str = json.unwrap();
+        assert!(json_str.contains(r#""object":"chat.completion.chunk""#));
+        assert!(json_str.contains(r#""tool_calls""#));
+        assert!(json_str.contains(r#""write_file""#));
+        assert!(json_str.contains(r#""finish_reason":"tool_calls""#));
+    }
+
+    #[test]
+    fn test_deserialize_chunk() {
+        let json_chunk = r#"{
+            "id": "chatcmpl-test789",
+            "object": "chat.completion.chunk",
+            "created": 1234567890,
+            "model": "openweight-code",
+            "choices": [{
+                "index": 0,
+                "delta": {
+                    "role": "assistant",
+                    "content": "Test content"
+                },
+                "finish_reason": null
+            }]
+        }"#;
+
+        let chunk: Result<ChatCompletionChunk, _> = serde_json::from_str(json_chunk);
+        assert!(chunk.is_ok());
+        
+        let chunk = chunk.unwrap();
+        assert_eq!(chunk.object, "chat.completion.chunk");
+        assert_eq!(chunk.choices[0].delta.role.as_deref(), Some("assistant"));
+        assert_eq!(chunk.choices[0].delta.content.as_deref(), Some("Test content"));
+        assert!(chunk.choices[0].finish_reason.is_none());
     }
 }

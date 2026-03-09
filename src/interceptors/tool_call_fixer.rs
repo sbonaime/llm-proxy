@@ -47,10 +47,13 @@ impl ToolCallFixerInterceptor {
         Self
     }
 
-    /// Génère un ID unique pour un tool call (format: call_xxxxxxxx)
+    /// Génère un ID court pour un tool call (9 caractères hexadécimaux)
+    ///
+    /// L'API Albert rejette les IDs de tool calls trop longs.
+    /// On génère directement un ID court et unique.
     fn generate_tool_call_id() -> String {
         let uuid_str = Uuid::new_v4().simple().to_string();
-        format!("call_{}", &uuid_str[..24])
+        uuid_str[..9].to_string()
     }
 }
 
@@ -280,10 +283,11 @@ toto
         let id1 = ToolCallFixerInterceptor::generate_tool_call_id();
         let id2 = ToolCallFixerInterceptor::generate_tool_call_id();
 
-        assert!(id1.starts_with("call_"));
-        assert!(id2.starts_with("call_"));
+        assert!(id1.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(id2.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(id1, id2);
-        assert_eq!(id1.len(), 29); // "call_" + 24 chars
+        assert_eq!(id1.len(), 9);
+        assert_eq!(id2.len(), 9);
     }
 
     #[test]

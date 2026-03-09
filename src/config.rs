@@ -23,7 +23,7 @@ impl Config {
             albert_api_url: env::var("ALBERT_API_URL")
                 .unwrap_or_else(|_| "https://albert.api.etalab.gouv.fr/v1".to_string()),
             albert_api_key: env::var("ALBERT_API_KEY")
-                .context("ALBERT_API_KEY doit être défini dans les variables d'environnement")?,
+                .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,
         })
     }
 

@@ -251,14 +251,26 @@ fn extract_function_blocks(content: &str) -> Result<Vec<String>> {
 /// Transforme la HashMap de paramètres en une chaîne JSON valide qui peut être
 /// utilisée dans le champ `arguments` d'un tool call OpenAI.
 ///
+/// Chaque valeur est d'abord tentée en tant que JSON valide (tableau, objet,
+/// nombre, booléen). Si le parsing réussit, la valeur est intégrée telle quelle.
+/// Sinon, elle est traitée comme une chaîne de caractères.
+///
+/// Exemple : `todos` contenant `[{"id":1}]` → `{"todos":[{"id":1}]}` (array)
+///           et non `{"todos":"[{\"id\":1}]"}` (string).
+///
 /// # Arguments
 /// * `parameters` - HashMap des paramètres (nom -> valeur)
 ///
 /// # Retour
 /// Une chaîne JSON représentant les paramètres
 pub fn parameters_to_json(parameters: &HashMap<String, String>) -> Result<String> {
-    let json_value = serde_json::to_value(parameters)?;
-    Ok(serde_json::to_string(&json_value)?)
+    let mut map = serde_json::Map::new();
+    for (key, value) in parameters {
+        let json_value = serde_json::from_str(value)
+            .unwrap_or_else(|_| serde_json::Value::String(value.clone()));
+        map.insert(key.clone(), json_value);
+    }
+    Ok(serde_json::to_string(&serde_json::Value::Object(map))?)
 }
 
 #[cfg(test)]
@@ -331,6 +343,40 @@ toto
         
         assert_eq!(parsed.get("filename").unwrap(), "test.txt");
         assert_eq!(parsed.get("content").unwrap(), "hello world");
+    }
+
+    #[test]
+    fn test_parameters_to_json_with_json_value() {
+        // Cas réel : todowrite avec un tableau JSON dans le paramètre "todos"
+        let mut params = HashMap::new();
+        params.insert(
+            "todos".to_string(),
+            r#"[{"id":"1","content":"test","status":"pending"}]"#.to_string(),
+        );
+
+        let json = parameters_to_json(&params).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+
+        // "todos" doit être un tableau, pas une string
+        assert!(parsed["todos"].is_array(), "todos doit être un array JSON");
+        assert_eq!(parsed["todos"][0]["content"], "test");
+    }
+
+    #[test]
+    fn test_parameters_to_json_mixed_types() {
+        let mut params = HashMap::new();
+        params.insert("name".to_string(), "simple string".to_string());
+        params.insert("count".to_string(), "42".to_string());
+        params.insert("flag".to_string(), "true".to_string());
+        params.insert("data".to_string(), r#"{"key":"value"}"#.to_string());
+
+        let json = parameters_to_json(&params).unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(parsed["name"], "simple string"); // reste string
+        assert_eq!(parsed["count"], 42);             // devient number
+        assert_eq!(parsed["flag"], true);            // devient bool
+        assert!(parsed["data"].is_object());         // devient objet
     }
 
     #[test]

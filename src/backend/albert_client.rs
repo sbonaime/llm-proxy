@@ -1,7 +1,9 @@
 use crate::config::Config;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
+use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
 use anyhow::{Context, Result};
 use reqwest::Client;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 
 #[derive(Clone)]
 pub struct AlbertBackend {
@@ -25,9 +27,11 @@ impl AlbertBackend {
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
 
-        // Forcer stream: false pour éviter les réponses SSE
-        // Le proxy ne gère pas encore le streaming
+        // Forcer stream: false — le proxy gère lui-même la conversion SSE
         request.stream = Some(false);
+
+        // Nettoyer les champs incompatibles avec l'API Albert
+        request.messages = request.messages.into_iter().map(sanitize_message).collect();
 
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
@@ -91,6 +95,49 @@ impl AlbertBackend {
     }
 }
 
+/// Réduit un ID de tool call à 9 caractères de façon déterministe.
+///
+/// L'API Albert impose une limite de longueur sur les IDs de tool calls.
+/// Cette fonction produit toujours la même sortie pour une même entrée,
+/// ce qui garantit la cohérence dans les conversations multi-tours.
+fn shorten_id(id: &str) -> String {
+    if id.len() <= 9 {
+        return id.to_string();
+    }
+    let mut hasher = DefaultHasher::new();
+    id.hash(&mut hasher);
+    format!("{:09x}", hasher.finish() % 0x1_0000_0000_0u64)
+}
+
+/// Nettoie un message avant envoi à l'API Albert.
+///
+/// Corrections appliquées :
+/// - `tool_calls: []` vide → supprimé (champ absent)
+/// - `tool_calls[].id` trop long → tronqué à 9 caractères
+/// - `tool_call_id` trop long → tronqué à 9 caractères
+fn sanitize_message(mut msg: Message) -> Message {
+    // Supprimer tool_calls vide
+    if let Some(ref tcs) = msg.tool_calls {
+        if tcs.is_empty() {
+            msg.tool_calls = None;
+        }
+    }
+
+    // Raccourcir les IDs de tool calls individuels
+    if let Some(ref mut tcs) = msg.tool_calls {
+        for tc in tcs.iter_mut() {
+            tc.id = shorten_id(&tc.id);
+        }
+    }
+
+    // Raccourcir le tool_call_id de référence (messages role: "tool")
+    if let Some(ref id) = msg.tool_call_id.clone() {
+        msg.tool_call_id = Some(shorten_id(id));
+    }
+
+    msg
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +191,46 @@ mod tests {
 
         let backend = AlbertBackend::new(config);
         assert!(backend.is_ok());
+    }
+
+    #[test]
+    fn test_shorten_id_short_unchanged() {
+        assert_eq!(shorten_id("abc123"), "abc123");
+        assert_eq!(shorten_id("123456789"), "123456789"); // exactement 9 chars
+    }
+
+    #[test]
+    fn test_shorten_id_long_truncated() {
+        let long_id = "call_550e8400e29b41d4a716446655440000";
+        let short = shorten_id(long_id);
+        assert_eq!(short.len(), 9);
+        // Déterministe : même entrée → même sortie
+        assert_eq!(shorten_id(long_id), short);
+    }
+
+    #[test]
+    fn test_sanitize_message_empty_tool_calls() {
+        let msg = Message {
+            role: "assistant".to_string(),
+            content: None,
+            tool_calls: Some(vec![]),
+            tool_call_id: None,
+            name: None,
+        };
+        let sanitized = sanitize_message(msg);
+        assert!(sanitized.tool_calls.is_none());
+    }
+
+    #[test]
+    fn test_sanitize_message_long_tool_call_id() {
+        let msg = Message {
+            role: "tool".to_string(),
+            content: Some(MessageContent::Text("résultat".to_string())),
+            tool_calls: None,
+            tool_call_id: Some("call_550e8400e29b41d4a716446655440000".to_string()),
+            name: None,
+        };
+        let sanitized = sanitize_message(msg);
+        assert_eq!(sanitized.tool_call_id.unwrap().len(), 9);
     }
 }

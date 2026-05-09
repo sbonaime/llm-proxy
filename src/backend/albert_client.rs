@@ -1,3 +1,4 @@
+use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
 use anyhow::{Context, Result};
@@ -9,6 +10,7 @@ use std::hash::{Hash, Hasher};
 pub struct AlbertBackend {
     client: Client,
     config: Config,
+    throttle: ThrottleState,
 }
 
 impl AlbertBackend {
@@ -18,7 +20,11 @@ impl AlbertBackend {
             .build()
             .context("Impossible de créer le client HTTP")?;
 
-        Ok(Self { client, config })
+        Ok(Self {
+            client,
+            config,
+            throttle: ThrottleState::new(),
+        })
     }
 
     pub async fn send_request(
@@ -36,40 +42,17 @@ impl AlbertBackend {
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
 
-        let response = self
-            .client
-            .post(&url)
-            .header("Content-Type", "application/json")
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.config.albert_api_key),
-            )
-            .json(&request)
-            .send()
-            .await
-            .context("Erreur lors de l'envoi de la requête vers Albert")?;
+        let body_bytes = serde_json::to_vec(&request)
+            .context("Impossible de sérialiser la requête")?;
 
-        let status = response.status();
-        
-        if !status.is_success() {
-            let error_text = response
-                .text()
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
-                    "Corps d'erreur illisible".to_string()
-                });
-            anyhow::bail!(
-                "Erreur HTTP {} depuis Albert API: {}",
-                status,
-                error_text
-            );
-        }
-
-        let response_body = response
-            .text()
-            .await
-            .context("Impossible de lire le corps de la réponse")?;
+        let response_body = retry::execute_with_retry(
+            &self.client,
+            &url,
+            &self.config.albert_api_key,
+            &body_bytes,
+            &self.throttle,
+        )
+        .await?;
 
         tracing::trace!("Réponse brute: {}", response_body);
 

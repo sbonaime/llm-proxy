@@ -26,9 +26,5 @@ mod classify;
 mod execute;
 mod throttle;
 
-pub use classify::{
-    classify_429, extract_detail, LimitKind, Resource, RetryDecision, BACKOFF_SECONDS,
-    MAX_RETRIES, MAX_RETRY_AFTER_SECONDS,
-};
-pub use execute::execute_with_retry;
+pub use execute::{execute_simple, execute_with_retry};
 pub use throttle::ThrottleState;

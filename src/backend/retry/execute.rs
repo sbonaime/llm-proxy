@@ -12,6 +12,41 @@ use super::throttle::{
 use anyhow::{Context, Result};
 use reqwest::{Client, StatusCode};
 
+/// Envoie une requête HTTP unique sans retry ni cooldown.
+///
+/// Utilisé quand la résilience 429 est désactivée via `RETRY_ENABLED=false` :
+/// reproduit le comportement historique du proxy (un seul essai, l'erreur
+/// remonte directement au client).
+pub async fn execute_simple(
+    client: &Client,
+    url: &str,
+    auth_token: &str,
+    body_bytes: &[u8],
+) -> Result<String> {
+    let response = client
+        .post(url)
+        .header("Content-Type", "application/json")
+        .header("Authorization", format!("Bearer {}", auth_token))
+        .body(body_bytes.to_vec())
+        .send()
+        .await
+        .context("Erreur lors de l'envoi de la requête vers Albert")?;
+
+    let status = response.status();
+    if !status.is_success() {
+        let error_text = response.text().await.unwrap_or_else(|e| {
+            tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
+            "Corps d'erreur illisible".to_string()
+        });
+        anyhow::bail!("Erreur HTTP {} depuis Albert API: {}", status, error_text);
+    }
+
+    response
+        .text()
+        .await
+        .context("Impossible de lire le corps de la réponse")
+}
+
 /// Envoie une requête HTTP à Albert avec gestion complète des 429.
 ///
 /// - Refuse localement si un cooldown backend est actif (quota long-terme ou

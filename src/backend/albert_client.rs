@@ -20,6 +20,14 @@ impl AlbertBackend {
             .build()
             .context("Impossible de créer le client HTTP")?;
 
+        if config.retry_enabled {
+            tracing::info!("🛡  Résilience 429 activée (RETRY_ENABLED=true)");
+        } else {
+            tracing::info!(
+                "🚫 Résilience 429 désactivée (RETRY_ENABLED=false ou non défini)"
+            );
+        }
+
         Ok(Self {
             client,
             config,
@@ -45,14 +53,24 @@ impl AlbertBackend {
         let body_bytes = serde_json::to_vec(&request)
             .context("Impossible de sérialiser la requête")?;
 
-        let response_body = retry::execute_with_retry(
-            &self.client,
-            &url,
-            &self.config.albert_api_key,
-            &body_bytes,
-            &self.throttle,
-        )
-        .await?;
+        let response_body = if self.config.retry_enabled {
+            retry::execute_with_retry(
+                &self.client,
+                &url,
+                &self.config.albert_api_key,
+                &body_bytes,
+                &self.throttle,
+            )
+            .await?
+        } else {
+            retry::execute_simple(
+                &self.client,
+                &url,
+                &self.config.albert_api_key,
+                &body_bytes,
+            )
+            .await?
+        };
 
         tracing::trace!("Réponse brute: {}", response_body);
 
@@ -170,6 +188,7 @@ mod tests {
             proxy_port: 8080,
             albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
             albert_api_key: "test_key".to_string(),
+            retry_enabled: true,
         };
 
         let backend = AlbertBackend::new(config);

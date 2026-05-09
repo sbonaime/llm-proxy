@@ -78,6 +78,30 @@ pub(super) fn format_duration_human(d: Duration) -> String {
 ///
 /// Tous les champs sont des `Arc<Mutex<...>>` pour rester partagés à travers
 /// les `clone()` que fait Axum sur l'`AppState`.
+///
+/// ## Choix de `std::sync::Mutex` plutôt que `tokio::sync::Mutex`
+///
+/// La doc Tokio recommande explicitement `std::sync::Mutex` quand le verrou
+/// n'est jamais tenu à travers un `await` :
+/// <https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html>
+///
+/// Toutes nos sections critiques sont des accès en mémoire de quelques
+/// nanosecondes (lecture/écriture d'un `Option<Instant>`), sans I/O ni
+/// `await` à l'intérieur. `std::sync::Mutex` est strictement plus performant
+/// dans ce cas (pas de futur, pas de scheduling Tokio).
+///
+/// ## Gestion du poison silencieuse
+///
+/// Si un thread panique en tenant l'un de ces verrous, les `lock()`
+/// suivants renverront un `Err(PoisonError)` — qu'on traite comme « pas
+/// d'info disponible » : `was_recently_throttled` renvoie `false`,
+/// `cooldown_remaining` renvoie `None`, `record_*` ne fait rien.
+///
+/// Conséquence : après une panique interne, le throttling se désactive
+/// silencieusement et les requêtes passent en direct (comportement
+/// fail-open). C'est un compromis volontaire : on préfère laisser passer
+/// du trafic plutôt que de bloquer le proxy sur un état incohérent. Aucun
+/// risque de sécurité (la panique est interne au proxy, pas attacker-controlled).
 #[derive(Clone, Default)]
 pub struct ThrottleState {
     last_429_at: Arc<Mutex<Option<Instant>>>,

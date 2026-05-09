@@ -3,6 +3,12 @@ name = "llm-proxy"
 version = "0.2.0"
 edition = "2021"
 
+[dev-dependencies]
+# Serveur HTTP de mock pour les tests d'intégration
+wiremock = "0.6"
+# Active `start_paused = true` pour les tests qui dépendent du temps
+tokio = { version = "1", features = ["test-util"] }
+
 [dependencies]
 # Serveur HTTP asynchrone
 axum = "0.8.8"
@@ -12,6 +18,7 @@ tower-http = { version = "0.6.8", features = ["trace", "cors"] }
 
 # Client HTTP
 reqwest = { version = "0.13.2", features = ["json"] }
+bytes = "1"
 
 # Sérialisation
 serde = { version = "1.0", features = ["derive"] }

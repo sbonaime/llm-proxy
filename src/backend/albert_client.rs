@@ -50,15 +50,16 @@ impl AlbertBackend {
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
 
-        let body_bytes = serde_json::to_vec(&request)
-            .context("Impossible de sérialiser la requête")?;
+        let body = bytes::Bytes::from(
+            serde_json::to_vec(&request).context("Impossible de sérialiser la requête")?,
+        );
 
         let response_body = if self.config.retry_enabled {
             retry::execute_with_retry(
                 &self.client,
                 &url,
                 &self.config.albert_api_key,
-                &body_bytes,
+                body,
                 &self.throttle,
             )
             .await?
@@ -67,7 +68,7 @@ impl AlbertBackend {
                 &self.client,
                 &url,
                 &self.config.albert_api_key,
-                &body_bytes,
+                body,
             )
             .await?
         };

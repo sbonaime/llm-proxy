@@ -24,7 +24,7 @@ use interceptors::{tool_call_fixer::ToolCallFixerInterceptor, traits::Intercepto
 use models::openai::ChatCompletionRequest;
 use std::sync::Arc;
 use tracing::{error, info};
-use tracing_subscriber;
+use tracing_subscriber::EnvFilter;
 
 /// État partagé de l'application contenant le backend et le pipeline d'intercepteurs
 #[derive(Clone)]
@@ -35,7 +35,14 @@ struct AppState {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Lit la variable RUST_LOG (trace, debug, info, warn, error) ; tombe sur
+    // `info` par défaut si la variable est absente ou invalide. Sans cet
+    // EnvFilter, le filtre par défaut de `tracing_subscriber::fmt()` est
+    // figé à `info` et ignore RUST_LOG, ce qui empêche d'activer `debug`
+    // ou `trace` à chaud via le `.env`.
+    let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt()
+        .with_env_filter(env_filter)
         .with_target(false)
         .with_thread_ids(false)
         .with_level(true)

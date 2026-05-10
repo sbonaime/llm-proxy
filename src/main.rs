@@ -20,7 +20,11 @@ use axum::{
 };
 use backend::albert_client::AlbertBackend;
 use config::Config;
-use interceptors::{tool_call_fixer::ToolCallFixerInterceptor, traits::InterceptorPipeline};
+use interceptors::{
+    tool_call_fixer::ToolCallFixerInterceptor,
+    tool_call_sanitizer::ToolCallSanitizerInterceptor,
+    traits::InterceptorPipeline,
+};
 use models::openai::ChatCompletionRequest;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -49,8 +53,15 @@ async fn main() -> anyhow::Result<()> {
 
     let backend = AlbertBackend::new(config.clone())?;
 
+    // Ordre du pipeline :
+    //   1. ToolCallFixer convertit les tool_calls XML (parser proxy) en JSON.
+    //   2. ToolCallSanitizer filtre les tool_calls natifs Albert dont le name
+    //      est corrompu (parser greedy côté vLLM sur du markdown). Placé après
+    //      le fixer pour aussi sanitiser ce que le fixer a pu générer.
     let pipeline = Arc::new(
-        InterceptorPipeline::new().add(ToolCallFixerInterceptor::new()),
+        InterceptorPipeline::new()
+            .add(ToolCallFixerInterceptor::new())
+            .add(ToolCallSanitizerInterceptor::new()),
     );
 
     let state = AppState { backend, pipeline };

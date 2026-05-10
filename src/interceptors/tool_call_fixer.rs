@@ -208,9 +208,12 @@ toto
         let tool_calls = choice.message.tool_calls.as_ref().unwrap();
         assert_eq!(tool_calls.len(), 1);
 
-        // Vérifier le tool call
+        // Vérifier le tool call : ID de 9 caractères hexadécimaux, conforme
+        // à la contrainte de longueur imposée par l'API Albert (cf. shorten_id
+        // dans albert_client.rs et generate_tool_call_id ci-dessus).
         let tool_call = &tool_calls[0];
-        assert!(tool_call.id.starts_with("call_"));
+        assert_eq!(tool_call.id.len(), 9);
+        assert!(tool_call.id.chars().all(|c| c.is_ascii_hexdigit()));
         assert_eq!(tool_call.tool_type, "function");
         assert_eq!(tool_call.function.name, "write_file");
 

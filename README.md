@@ -17,6 +17,11 @@ ALBERT_API_KEY=votre_clé_api_ici
 PROXY_HOST=127.0.0.1
 PROXY_PORT=8080
 ALBERT_API_URL=https://albert.api.etalab.gouv.fr/v1
+
+# Résilience face aux 429 (rate-limit) : retry avec backoff
+# adaptatif et cooldown sur les quotas longs (RPD/TPD).
+# Défaut si absent : false (une seule tentative, erreur remontée au client).
+RETRY_ENABLED=false
 ```
 ## ⚙️ Configuration des clients
 
@@ -249,40 +254,58 @@ cargo run
 
 ```
 Client CLI
-    ↓ POST /v1/chat/completions
-┌─────────────────────────────────┐
-│   Axum HTTP Server (main.rs)   │
-└─────────────────────────────────┘
+    ↓ POST /v1/chat/completions (stream: true ou false)
+┌──────────────────────────────────────┐
+│   Axum HTTP Server (main.rs)         │
+└──────────────────────────────────────┘
     ↓ ChatCompletionRequest
-┌─────────────────────────────────┐
-│ AlbertBackend (albert_client.rs)│
-│   - reqwest client              │
-│   - Bearer auth                 │
-│   - 120s timeout                │
-└─────────────────────────────────┘
+┌──────────────────────────────────────┐
+│ AlbertBackend (albert_client.rs)     │
+│   - reqwest client / Bearer auth     │
+│   - 120s timeout                     │
+│   - sanitize_message (IDs raccourcis)│
+└──────────────────────────────────────┘
+    ↓ envoi via retry/ (si RETRY_ENABLED=true)
+┌──────────────────────────────────────┐
+│ retry::execute_with_retry            │
+│   - classify : RPM / RPD / TPD       │
+│   - throttle : cooldown long         │
+│   - backoff exponentiel 6 / 12 / 24s │
+└──────────────────────────────────────┘
     ↓ ChatCompletionResponse (brute)
-┌─────────────────────────────────┐
-│ InterceptorPipeline (traits.rs) │
-│   ↓                             │
-│ ToolCallFixerInterceptor        │
-│   - Détecte XML                 │
-│   - Parse <tool_call>           │
-│   - Transforme en JSON          │
-│   - Met à jour finish_reason    │
-└─────────────────────────────────┘
+┌──────────────────────────────────────┐
+│ InterceptorPipeline (traits.rs)      │
+│   ↓                                  │
+│ ToolCallFixerInterceptor             │
+│   - Détecte XML                      │
+│   - Parse <tool_call>                │
+│   - Transforme en JSON               │
+│   - Met à jour finish_reason         │
+└──────────────────────────────────────┘
     ↓ ChatCompletionResponse (corrigée)
+┌──────────────────────────────────────┐
+│ streaming.rs (si stream: true)       │
+│   - Conversion JSON → flux SSE       │
+└──────────────────────────────────────┘
+    ↓ JSON ou flux SSE
 Client CLI
 ```
 
 ### Composants clés
 
+- **`src/main.rs`** : Serveur Axum et orchestration
+- **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI
 - **`src/utils/xml_tool_call.rs`** : Parser XML custom (pas de dépendance externe)
-- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert
+- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, `sanitize_message`, IDs raccourcis)
+- **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
+  - `mod.rs` : façade exposée à `albert_client`
+  - `classify.rs` : classification des 429 (RPM, RPD, TPD) et calcul du backoff
+  - `throttle.rs` : cooldown partagé pour les quotas longs (RPD/TPD)
+  - `execute.rs` : boucle de retry avec backoff adaptatif
 - **`src/interceptors/traits.rs`** : Trait `ResponseInterceptor` et pipeline
-- **`src/interceptors/tool_call_fixer.rs`** : Intercepteur de correction XML→JSON
-- **`src/config.rs`** : Configuration via variables d'environnement
-- **`src/main.rs`** : Serveur Axum et orchestration
+- **`src/interceptors/tool_call_fixer.rs`** : Intercepteur de correction XML → JSON
+- **`src/streaming.rs`** : Conversion d'une réponse complète en flux SSE
 
 ## 🔧 Modularité
 

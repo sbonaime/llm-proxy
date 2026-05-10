@@ -77,13 +77,9 @@ impl AlbertBackend {
 
         let completion_response: ChatCompletionResponse = serde_json::from_str(&response_body)
             .with_context(|| {
-                format!("Impossible de désérialiser la réponse d'Albert. Corps: {}", 
-                    if response_body.len() > 200 { 
-                        format!("{}...", &response_body[..200])
-                    } else {
-                        response_body.clone()
-                    }
-                )
+                let preview: String = response_body.chars().take(200).collect();
+                let suffix = if preview.len() < response_body.len() { "..." } else { "" };
+                format!("Impossible de désérialiser la réponse d'Albert. Corps: {}{}", preview, suffix)
             })?;
 
         tracing::debug!(

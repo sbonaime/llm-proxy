@@ -23,6 +23,10 @@ pub const MAX_RETRIES: u32 = 3;
 /// Backoff par défaut (en secondes) quand aucun délai n'est imposé par le serveur.
 pub const BACKOFF_SECONDS: [u64; 3] = [6, 12, 24];
 
+/// Délai utilisé au-delà du dernier indice de `BACKOFF_SECONDS`.
+/// Évalué à la compilation : si `BACKOFF_SECONDS` était vide, ce serait une erreur de build.
+const FALLBACK_BACKOFF_SECONDS: u64 = BACKOFF_SECONDS[BACKOFF_SECONDS.len() - 1];
+
 /// Au-delà de ce délai, on considère que le serveur signale une limite longue
 /// (par jour, par heure) et on abandonne plutôt que d'attendre.
 pub const MAX_RETRY_AFTER_SECONDS: u64 = 120;
@@ -168,7 +172,7 @@ pub fn classify_429(
     let secs = BACKOFF_SECONDS
         .get(idx)
         .copied()
-        .unwrap_or_else(|| *BACKOFF_SECONDS.last().expect("BACKOFF_SECONDS non vide"));
+        .unwrap_or(FALLBACK_BACKOFF_SECONDS);
     (RetryDecision::RetryAfter(Duration::from_secs(secs)), kind)
 }
 

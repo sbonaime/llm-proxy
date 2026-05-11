@@ -1,3 +1,4 @@
+use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
 use anyhow::{Context, Result};
@@ -9,6 +10,7 @@ use std::hash::{Hash, Hasher};
 pub struct AlbertBackend {
     client: Client,
     config: Config,
+    throttle: ThrottleState,
 }
 
 impl AlbertBackend {
@@ -18,7 +20,19 @@ impl AlbertBackend {
             .build()
             .context("Impossible de créer le client HTTP")?;
 
-        Ok(Self { client, config })
+        if config.retry_enabled {
+            tracing::info!("🛡  Résilience 429 activée (RETRY_ENABLED=true)");
+        } else {
+            tracing::info!(
+                "🚫 Résilience 429 désactivée (RETRY_ENABLED=false ou non défini)"
+            );
+        }
+
+        Ok(Self {
+            client,
+            config,
+            throttle: ThrottleState::new(),
+        })
     }
 
     pub async fn send_request(
@@ -36,52 +50,36 @@ impl AlbertBackend {
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
 
-        let response = self
-            .client
-            .post(&url)
-            .header("Content-Type", "application/json")
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.config.albert_api_key),
+        let body = bytes::Bytes::from(
+            serde_json::to_vec(&request).context("Impossible de sérialiser la requête")?,
+        );
+
+        let response_body = if self.config.retry_enabled {
+            retry::execute_with_retry(
+                &self.client,
+                &url,
+                &self.config.albert_api_key,
+                body,
+                &self.throttle,
             )
-            .json(&request)
-            .send()
-            .await
-            .context("Erreur lors de l'envoi de la requête vers Albert")?;
-
-        let status = response.status();
-        
-        if !status.is_success() {
-            let error_text = response
-                .text()
-                .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
-                    "Corps d'erreur illisible".to_string()
-                });
-            anyhow::bail!(
-                "Erreur HTTP {} depuis Albert API: {}",
-                status,
-                error_text
-            );
-        }
-
-        let response_body = response
-            .text()
-            .await
-            .context("Impossible de lire le corps de la réponse")?;
+            .await?
+        } else {
+            retry::execute_simple(
+                &self.client,
+                &url,
+                &self.config.albert_api_key,
+                body,
+            )
+            .await?
+        };
 
         tracing::trace!("Réponse brute: {}", response_body);
 
         let completion_response: ChatCompletionResponse = serde_json::from_str(&response_body)
             .with_context(|| {
-                format!("Impossible de désérialiser la réponse d'Albert. Corps: {}", 
-                    if response_body.len() > 200 { 
-                        format!("{}...", &response_body[..200])
-                    } else {
-                        response_body.clone()
-                    }
-                )
+                let preview: String = response_body.chars().take(200).collect();
+                let suffix = if preview.len() < response_body.len() { "..." } else { "" };
+                format!("Impossible de désérialiser la réponse d'Albert. Corps: {}{}", preview, suffix)
             })?;
 
         tracing::debug!(
@@ -187,6 +185,7 @@ mod tests {
             proxy_port: 8080,
             albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
             albert_api_key: "test_key".to_string(),
+            retry_enabled: true,
         };
 
         let backend = AlbertBackend::new(config);

@@ -80,6 +80,19 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 _ => continue,
             };
 
+            // Garde anti-faux-positif : ne traiter le contenu que s'il
+            // commence directement par une balise XML de tool call. Sans ce
+            // garde, le parser attrapait des balises citées dans la prose
+            // (typiquement quand le modèle décrit la documentation de
+            // `xml_tool_call.rs` en montrant des exemples entre backticks),
+            // et fabriquait des tool_calls invalides remontés tels quels au
+            // client. Les vrais tool calls de Qwen3-Coder commencent toujours
+            // par `<tool_call>` ou `<function=` sans préambule.
+            let trimmed = content.trim_start();
+            if !trimmed.starts_with("<tool_call>") && !trimmed.starts_with("<function=") {
+                continue;
+            }
+
             // Détecter la présence de tool calls XML
             if !contains_xml_tool_calls(content) {
                 continue;
@@ -319,5 +332,52 @@ toto
         let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
         assert_eq!(tool_calls.len(), 1);
         assert_eq!(tool_calls[0].function.name, "write_file");
+    }
+
+    /// Reproduit le bug observé chez OpenCode le 2026-05-10 : quand l'utilisateur
+    /// demande au modèle de décrire `xml_tool_call.rs`, Qwen3-Coder répond avec
+    /// une prose qui *cite* du XML (typiquement dans des backticks markdown ou
+    /// des blocs de code). Le parser glouton attrapait ces mentions textuelles
+    /// et fabriquait des tool_calls invalides, faisant remonter à OpenCode
+    /// l'erreur « Model tried to call unavailable tool '...' ».
+    ///
+    /// L'intercepteur doit ignorer les contents qui ne *commencent pas* par
+    /// `<tool_call>` ou `<function=` (après trim_start).
+    #[test]
+    fn test_skip_when_content_is_prose_mentioning_xml() {
+        // Reproduit fidèlement le bug observé chez OpenCode le 2026-05-10.
+        // Quand l'utilisateur demande de décrire xml_tool_call.rs, Qwen3-Coder
+        // écrit une prose qui *cite* des balises complètes XML dans des
+        // backticks markdown :
+        //   - `<function=...></function>`
+        //   - `<tool_call><function=...></function></tool_call>`
+        // Le parser glouton attrapait ces blocs et fabriquait des tool_calls
+        // invalides (avec `name=...`), faisant remonter à OpenCode l'erreur
+        // « Model tried to call unavailable tool '...' ».
+        //
+        // L'intercepteur doit ignorer les contents qui ne commencent pas par
+        // `<tool_call>` ou `<function=` (après trim_start).
+        let prose_with_xml_examples = "Voici les deux formats supportés :\n\
+- avec wrapper : `<tool_call><function=foo></function></tool_call>`\n\
+- sans wrapper : `<function=bar></function>`";
+
+        let response = create_malformed_response(prose_with_xml_examples);
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        let choice = &result.choices[0];
+        assert!(
+            choice.message.content.is_some(),
+            "Le content ne doit pas avoir été vidé : aucun vrai tool call dans une prose"
+        );
+        assert!(
+            choice.message.tool_calls.is_none(),
+            "Aucun tool_call ne doit être fabriqué à partir de mentions textuelles"
+        );
+        assert_eq!(
+            choice.finish_reason.as_deref(),
+            Some("stop"),
+            "finish_reason ne doit pas avoir été modifié vers tool_calls"
+        );
     }
 }

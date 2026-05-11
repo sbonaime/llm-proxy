@@ -52,6 +52,13 @@ async fn main() -> anyhow::Result<()> {
         .with_level(true)
         .init();
 
+    info!(
+        "🚀 llm-proxy v{} ({}, build {})",
+        env!("CARGO_PKG_VERSION"),
+        env!("GIT_SHA"),
+        env!("BUILD_DATE"),
+    );
+
     let config = Config::from_env()?;
 
     info!("✅ Configuration chargée avec succès");

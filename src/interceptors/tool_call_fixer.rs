@@ -63,6 +63,54 @@ impl Default for ToolCallFixerInterceptor {
     }
 }
 
+/// Returns true if `<tool_call>` or `<function=` appears outside backtick-quoted segments.
+///
+/// Backtick segments (` `...` ` or ` ```...``` `) are stripped before checking,
+/// so XML cited as markdown examples does not trigger the interceptor.
+fn contains_xml_outside_backticks(content: &str) -> bool {
+    // Strip triple-backtick blocks first, then single-backtick spans.
+    let mut stripped = String::with_capacity(content.len());
+    let mut chars = content.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '`' {
+            // Check for triple backtick
+            if chars.peek() == Some(&'`') {
+                chars.next();
+                if chars.peek() == Some(&'`') {
+                    chars.next();
+                    // Skip until closing ```
+                    loop {
+                        match chars.next() {
+                            Some('`') if chars.peek() == Some(&'`') => {
+                                chars.next();
+                                if chars.peek() == Some(&'`') {
+                                    chars.next();
+                                    break;
+                                }
+                            }
+                            None => break,
+                            _ => {}
+                        }
+                    }
+                    continue;
+                }
+                // Two backticks, not triple: treat as empty inline code
+                continue;
+            }
+            // Single backtick: skip until closing backtick
+            loop {
+                match chars.next() {
+                    Some('`') | None => break,
+                    _ => {}
+                }
+            }
+            continue;
+        }
+        stripped.push(c);
+    }
+    contains_xml_tool_calls(&stripped)
+}
+
 impl ResponseInterceptor for ToolCallFixerInterceptor {
     fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
         for choice in &mut response.choices {
@@ -80,16 +128,14 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 _ => continue,
             };
 
-            // Garde anti-faux-positif : ne traiter le contenu que s'il
-            // commence directement par une balise XML de tool call. Sans ce
-            // garde, le parser attrapait des balises citées dans la prose
-            // (typiquement quand le modèle décrit la documentation de
-            // `xml_tool_call.rs` en montrant des exemples entre backticks),
-            // et fabriquait des tool_calls invalides remontés tels quels au
-            // client. Les vrais tool calls de Qwen3-Coder commencent toujours
-            // par `<tool_call>` ou `<function=` sans préambule.
-            let trimmed = content.trim_start();
-            if !trimmed.starts_with("<tool_call>") && !trimmed.starts_with("<function=") {
+            // Garde anti-faux-positif : ignorer les contenus où les balises
+            // XML de tool call n'apparaissent QUE dans des segments entre
+            // backticks (citations markdown). Un vrai tool call peut être
+            // précédé d'un préambule textuel (ex: "Je vais naviguer...\n
+            // <tool_call>..."), mais les citations sont toujours encadrées
+            // par des backticks. On retire tous les segments `...` du contenu
+            // puis on vérifie si les balises XML sont encore présentes.
+            if !contains_xml_outside_backticks(content) {
                 continue;
             }
 
@@ -332,6 +378,36 @@ toto
         let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
         assert_eq!(tool_calls.len(), 1);
         assert_eq!(tool_calls[0].function.name, "write_file");
+    }
+
+    /// Reproduit le bug observé le 2026-05-11 : Albert renvoie un préambule textuel
+    /// suivi d'un vrai tool call XML. L'ancien garde `starts_with` ignorait ce cas
+    /// car le content ne commençait pas par `<tool_call>`.
+    #[test]
+    fn test_fix_tool_call_with_text_preamble() {
+        let content = "I'll navigate to the specified directory. Let me check if it exists and then change to that directory.\n\
+                       <tool_call>\n\
+                       <function=bash>\n\
+                       <parameter=command>ls -la</parameter>\n\
+                       </function>\n\
+                       </tool_call>";
+
+        let response = create_malformed_response(content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        let choice = &result.choices[0];
+        assert!(
+            choice.message.content.is_none(),
+            "Le content doit être vidé quand un vrai tool call est présent après un préambule"
+        );
+        assert_eq!(choice.finish_reason.as_deref(), Some("tool_calls"));
+        let tool_calls = choice.message.tool_calls.as_ref().unwrap();
+        assert_eq!(tool_calls.len(), 1);
+        assert_eq!(tool_calls[0].function.name, "bash");
+        let args: serde_json::Value =
+            serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
+        assert_eq!(args["command"], "ls -la");
     }
 
     /// Reproduit le bug observé chez OpenCode le 2026-05-10 : quand l'utilisateur

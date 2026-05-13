@@ -1,0 +1,20 @@
+name: hello
+
+on:
+  push:
+    branches:
+      - experiment/forgejo-actions-hello
+
+jobs:
+  hello:
+    runs-on: docker
+    container:
+      image: docker.io/alpine:3.20
+    steps:
+      - name: Sanity check
+        run: |
+          echo "Forgejo Actions tourne sur Codeberg."
+          echo "Runner : $(uname -a)"
+          echo "Repo   : ${GITHUB_REPOSITORY:-unknown}"
+          echo "Ref    : ${GITHUB_REF:-unknown}"
+          echo "SHA    : ${GITHUB_SHA:-unknown}"

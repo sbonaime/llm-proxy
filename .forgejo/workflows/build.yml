@@ -128,7 +128,7 @@ jobs:
           {
             "tag_name": "$TAG",
             "name": "llm-proxy $TAG",
-            "body": "Proxy HTTP local pour l'API Albert d'Etalab, fork de jbousquie/llm-proxy. Build automatique via Forgejo Actions. Deux binaires attaches : llm-proxy-linux-x86_64 (Linux glibc) et llm-proxy-windows-x86_64.exe (Windows MSVC compatible, cross-compile avec mingw).",
+            "body": "Proxy HTTP local pour l'API Albert d'Étalab, fork de jbousquie/llm-proxy. Construction automatique via Forgejo Actions. Trois fichiers attachés à cette release : llm-proxy-linux-x86_64 (binaire Linux glibc), llm-proxy-windows-x86_64.exe (binaire Windows cross-compilé via mingw-w64) et SHA256SUMS (sommes de contrôle SHA-256 des deux binaires, vérifiables avec sha256sum -c).",
             "draft": false,
             "prerelease": false
           }

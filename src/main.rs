@@ -39,6 +39,15 @@ struct AppState {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Charge `.env` AVANT d'initialiser tracing_subscriber. EnvFilter lit
+    // RUST_LOG depuis l'environnement à sa création ; si dotenvy est appelé
+    // plus tard (par exemple depuis Config::from_env), `RUST_LOG=trace`
+    // ou `debug` écrit dans `.env` arrive trop tard et le filtre reste
+    // figé sur `info`. L'appel est volontairement redondant avec celui de
+    // Config::from_env : dotenvy ne réécrit pas une variable déjà présente
+    // et le coût d'une seconde lecture est négligeable.
+    dotenvy::dotenv().ok();
+
     // Lit la variable RUST_LOG (trace, debug, info, warn, error) ; tombe sur
     // `info` par défaut si la variable est absente ou invalide. Sans cet
     // EnvFilter, le filtre par défaut de `tracing_subscriber::fmt()` est

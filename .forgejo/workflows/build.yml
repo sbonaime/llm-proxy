@@ -93,11 +93,20 @@ jobs:
           mkdir -p dist
           cp target/release/llm-proxy dist/llm-proxy-linux-x86_64
           cp target/x86_64-pc-windows-gnu/release/llm-proxy.exe dist/llm-proxy-windows-x86_64.exe
+
+          # Sommes de controle SHA-256 des deux binaires.
+          # L'utilisateur peut verifier l'integrite du fichier telecharge avec :
+          #   sha256sum -c SHA256SUMS         (Linux)
+          #   certutil -hashfile <file> SHA256   (Windows, comparaison manuelle)
+          (cd dist && sha256sum llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe > SHA256SUMS)
+
           ls -lh dist/
           echo "Banniere Linux :"
           strings dist/llm-proxy-linux-x86_64 | grep "llm-proxy v" | head -1 || true
           echo "Banniere Windows :"
           strings dist/llm-proxy-windows-x86_64.exe | grep "llm-proxy v" | head -1 || true
+          echo "SHA256SUMS :"
+          cat dist/SHA256SUMS
 
       - name: Upload artifacts (toujours, meme sans tag)
         uses: actions/upload-artifact@v3

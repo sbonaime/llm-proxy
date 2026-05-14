@@ -24,7 +24,7 @@ jobs:
       - name: Install Rust toolchain
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-            sh -s -- --default-toolchain 1.85.0 --profile minimal -y
+            sh -s -- --default-toolchain stable --profile minimal -y
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Checkout
@@ -66,7 +66,7 @@ jobs:
       - name: Install Rust toolchain + Windows target
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-            sh -s -- --default-toolchain 1.85.0 --profile minimal \
+            sh -s -- --default-toolchain stable --profile minimal \
                      --target x86_64-pc-windows-gnu -y
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 

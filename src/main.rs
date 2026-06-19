@@ -160,10 +160,17 @@ struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        error!("❌ Erreur: {}", self.0);
+        // `{:#}` (Display alterné d'anyhow) imprime toute la chaîne de causes,
+        // séparée par " : ", au lieu du seul contexte de tête. Indispensable
+        // pour diagnostiquer une panne réseau : sans ça, on ne voit que
+        // "Erreur lors de l'envoi de la requête vers Albert" et jamais la
+        // vraie cause sous-jacente (erreur reqwest : TLS, proxy, connexion
+        // refusée, timeout...). On l'applique au log ET à la réponse renvoyée
+        // au client pour aider au diagnostic des deux côtés.
+        error!("❌ Erreur: {:#}", self.0);
         (
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Erreur interne: {}", self.0),
+            format!("Erreur interne: {:#}", self.0),
         )
             .into_response()
     }

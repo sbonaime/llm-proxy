@@ -15,8 +15,29 @@ pub struct AlbertBackend {
 
 impl AlbertBackend {
     pub fn new(config: Config) -> Result<Self> {
-        let client = Client::builder()
-            .timeout(std::time::Duration::from_secs(120))
+        let mut builder = Client::builder()
+            .timeout(std::time::Duration::from_secs(120));
+
+        // Proxy sortant (réseau filtré), si configuré.
+        if let Some(url) = &config.upstream_proxy {
+            let mut proxy = reqwest::Proxy::all(url)
+                .context("UPSTREAM_PROXY n'est pas une URL de proxy valide")?;
+
+            // Authentification basique, uniquement si un identifiant est fourni.
+            if let Some(user) = &config.upstream_proxy_user {
+                let password = config.upstream_proxy_password.as_deref().unwrap_or("");
+                proxy = proxy.basic_auth(user, password);
+                tracing::info!("🌐 Proxy sortant actif (avec authentification) : {}", url);
+            } else {
+                tracing::info!("🌐 Proxy sortant actif : {}", url);
+            }
+
+            builder = builder.proxy(proxy);
+        } else {
+            tracing::info!("🌐 Pas de proxy sortant (connexion directe)");
+        }
+
+        let client = builder
             .build()
             .context("Impossible de créer le client HTTP")?;
 
@@ -204,10 +225,51 @@ mod tests {
             albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
             albert_api_key: "test_key".to_string(),
             retry_enabled: true,
+            upstream_proxy: None,
+            upstream_proxy_user: None,
+            upstream_proxy_password: None,
         };
 
         let backend = AlbertBackend::new(config);
         assert!(backend.is_ok());
+    }
+
+    #[test]
+    fn test_backend_creation_avec_proxy_authentifie() {
+        // Un proxy sortant valide, avec identifiants, ne doit pas empêcher
+        // la création du backend.
+        let config = Config {
+            proxy_host: "127.0.0.1".to_string(),
+            proxy_port: 8080,
+            albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
+            albert_api_key: "test_key".to_string(),
+            retry_enabled: false,
+            upstream_proxy: Some("http://proxy.etab.fr:3128".to_string()),
+            upstream_proxy_user: Some("eleve".to_string()),
+            upstream_proxy_password: Some("secret".to_string()),
+        };
+
+        let backend = AlbertBackend::new(config);
+        assert!(backend.is_ok());
+    }
+
+    #[test]
+    fn test_backend_creation_proxy_url_invalide() {
+        // Une URL de proxy invalide doit produire une erreur claire plutôt
+        // qu'un panic.
+        let config = Config {
+            proxy_host: "127.0.0.1".to_string(),
+            proxy_port: 8080,
+            albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
+            albert_api_key: "test_key".to_string(),
+            retry_enabled: false,
+            upstream_proxy: Some("ce n'est pas une url".to_string()),
+            upstream_proxy_user: None,
+            upstream_proxy_password: None,
+        };
+
+        let backend = AlbertBackend::new(config);
+        assert!(backend.is_err());
     }
 
     #[test]

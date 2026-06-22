@@ -22,7 +22,17 @@ ALBERT_API_URL=https://albert.api.etalab.gouv.fr/v1
 # adaptatif et cooldown sur les quotas longs (RPD/TPD).
 # Défaut si absent : false (une seule tentative, erreur remontée au client).
 RETRY_ENABLED=false
+
+# Proxy sortant (réseau filtré).
+# Laisser vide pour une connexion directe vers l'API Albert.
+# Si le proxy demande une authentification, renseigner aussi
+# UPSTREAM_PROXY_USER et UPSTREAM_PROXY_PASSWORD.
+UPSTREAM_PROXY=
+UPSTREAM_PROXY_USER=
+UPSTREAM_PROXY_PASSWORD=
 ```
+
+Derrière un proxy, indiquez son URL dans `UPSTREAM_PROXY` (par exemple `http://proxy.mon-etab.fr:3128`). Tout le trafic sortant du proxy vers l'API Albert passe alors par lui. Si l'accès au proxy est protégé par un identifiant, ajoutez `UPSTREAM_PROXY_USER` et `UPSTREAM_PROXY_PASSWORD` ; sinon, laissez ces deux lignes vides.
 ## ⚙️ Configuration des clients
 
 ### Mistral Vibe CLI
@@ -294,7 +304,7 @@ Client CLI
 ### Composants clés
 
 - **`src/main.rs`** : Serveur Axum et orchestration
-- **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
+- **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED` et le proxy sortant `UPSTREAM_PROXY`)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI
 - **`src/utils/xml_tool_call.rs`** : Parser XML custom (pas de dépendance externe)
 - **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, `sanitize_message`, IDs raccourcis)

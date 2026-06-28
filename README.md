@@ -400,7 +400,9 @@ Le projet suit une approche incrémentale testée à chaque étape. Voir `PLAN.m
 
 ## 📄 Licence
 
-À définir
+Ce projet est publié sous la **Licence Ouverte 2.0** (Etalab).
+
+Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est également consultable sur le site d'Etalab : https://www.etalab.gouv.fr/licence-ouverte-open-licence/.
 
 ## 🙏 Remerciements
 

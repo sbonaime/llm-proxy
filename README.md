@@ -270,7 +270,7 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
 
 Remarque : Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls (c'est justement ce que ce proxy fiabilise), mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
 
-Claude Code affiche toujours Opus, Sonnet et Haiku dans son sélecteur `/model`. Sans passthrough, choisir l'un d'eux ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
+Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
 
 #### Passthrough Anthropic (routeur par modèle)
 

@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+#
+# releases.sh -- compile les binaires Linux x86_64 et Windows x86_64 puis
+# publie une release sur le fork obook/llm-proxy.
+#
+# IMPORTANT : ce script ne publie QUE sur le fork. L'upstream jbousquie/llm-proxy
+# a la fonction "Releases" desactivee (et pas de runner Actions) : toute
+# tentative de publication y echoue. Un garde-fou interdit tout depot != obook/*.
+#
+# Prerequis (une seule fois) :
+#   rustup target add x86_64-pc-windows-gnu
+#   sudo apt install -y gcc-mingw-w64-x86-64
+#
+# Usage :
+#   ./releases.sh [TAG]
+#   TAG par defaut = "v<version de Cargo.toml>".   Exemple : ./releases.sh v0.4.0
+#
+# Le jeton Codeberg (droit write:repository) est demande en local, saisie
+# masquee : il n'est ni affiche, ni enregistre dans l'historique du shell.
+#
+set -euo pipefail
+
+SERVER="https://codeberg.org"
+REPO="obook/llm-proxy"           # UNIQUEMENT le fork -- voir le garde-fou plus bas
+REMOTE="origin"                  # doit pointer sur le fork
+WIN_TARGET="x86_64-pc-windows-gnu"
+
+# Se placer a la racine du depot (le script y est versionne)
+cd "$(dirname "$0")"
+
+# --- Garde-fou : ne jamais publier ailleurs que sur le fork ---
+case "$REPO" in
+    obook/*) : ;;
+    *) echo "REFUS : REPO=$REPO n'est pas le fork obook/*. Publication interdite." >&2; exit 1 ;;
+esac
+
+# --- Version / tag ---
+VERSION=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+TAG="${1:-v$VERSION}"
+echo "=== Release $TAG -> $REPO ==="
+
+# --- Verification de la toolchain ---
+command -v cargo >/dev/null || { echo "ERREUR : cargo introuvable." >&2; exit 1; }
+rustup target list --installed | grep -q "$WIN_TARGET" || {
+    echo "ERREUR : cible $WIN_TARGET absente. Faire : rustup target add $WIN_TARGET" >&2; exit 1; }
+command -v x86_64-w64-mingw32-gcc >/dev/null || {
+    echo "ERREUR : linker mingw absent. Faire : sudo apt install -y gcc-mingw-w64-x86-64" >&2; exit 1; }
+
+# --- Compilation ---
+echo "-- Build Linux x86_64 (natif) --"
+cargo build --release --locked
+echo "-- Build Windows x86_64 (cross mingw) --"
+cargo build --release --target "$WIN_TARGET" --locked
+
+# --- Preparation des artefacts + sommes de controle ---
+rm -rf dist && mkdir -p dist
+cp target/release/llm-proxy               dist/llm-proxy-linux-x86_64
+cp "target/$WIN_TARGET/release/llm-proxy.exe" dist/llm-proxy-windows-x86_64.exe
+(cd dist && sha256sum llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe > SHA256SUMS)
+echo "-- Artefacts --"; ls -lh dist/
+echo "-- Version embarquee --"; strings dist/llm-proxy-linux-x86_64 | grep -m1 'llm-proxy v' || true
+
+# --- Tag : cree en local si absent, puis pousse sur le fork ---
+if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+    git tag -a "$TAG" -m "llm-proxy $TAG"
+    echo "Tag $TAG cree sur $(git rev-parse --short HEAD)."
+fi
+git push "$REMOTE" "$TAG"
+
+# --- Jeton (saisie masquee) ---
+read -rsp "Jeton Codeberg (write:repository) : " TOKEN; echo
+[ -n "$TOKEN" ] || { echo "ERREUR : jeton vide." >&2; exit 1; }
+AUTH="Authorization: token $TOKEN"
+
+# --- Creation de la release ---
+BODY="Proxy HTTP local pour l'API Albert d'Étalab, fork de jbousquie/llm-proxy. Binaires compilés localement (Rust stable). Trois fichiers attachés : llm-proxy-linux-x86_64 (binaire Linux glibc x86_64), llm-proxy-windows-x86_64.exe (binaire Windows x86_64, cross-compilé via mingw-w64) et SHA256SUMS (sommes de contrôle SHA-256, vérifiables avec sha256sum -c SHA256SUMS)."
+
+printf '{"tag_name":"%s","name":"llm-proxy %s","body":%s,"draft":false,"prerelease":false}\n' \
+    "$TAG" "$TAG" "$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')" \
+    > /tmp/releases-sh.json
+
+HTTP=$(curl -sS -o /tmp/releases-sh.resp -w '%{http_code}' \
+    -X POST "$SERVER/api/v1/repos/$REPO/releases" \
+    -H "$AUTH" -H "Content-Type: application/json" --data @/tmp/releases-sh.json)
+if [ "$HTTP" != "201" ]; then
+    echo "ECHEC creation release (HTTP $HTTP) :" >&2; cat /tmp/releases-sh.resp >&2; exit 1
+fi
+RID=$(python3 -c 'import json;print(json.load(open("/tmp/releases-sh.resp"))["id"])')
+echo "Release creee : id=$RID  tag=$TAG"
+
+# --- Upload des trois assets ---
+for f in llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe SHA256SUMS; do
+    echo "Upload de $f ..."
+    UP=$(curl -sS -o /tmp/releases-sh-asset.resp -w '%{http_code}' \
+        -X POST "$SERVER/api/v1/repos/$REPO/releases/$RID/assets?name=$f" \
+        -H "$AUTH" -H "Content-Type: application/octet-stream" --data-binary @"dist/$f")
+    if [ "$UP" != "201" ]; then
+        echo "ECHEC upload $f (HTTP $UP) :" >&2; cat /tmp/releases-sh-asset.resp >&2; exit 1
+    fi
+done
+
+echo
+echo "Termine. Release publiee : $SERVER/$REPO/releases/tag/$TAG"

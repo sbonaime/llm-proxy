@@ -46,7 +46,9 @@ flowchart TD
 ```
 
 ## Téléchargements
-Sur https://llm.iut-rodez.fr/llm-proxy/downloads
+
+Binaires Linux et Windows (avec sommes de contrôle SHA-256) sur la page des releases :
+https://codeberg.org/jbousquie/llm-proxy/releases
 
 ## ⚙️ Configuration du proxy
 

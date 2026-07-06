@@ -1,6 +1,8 @@
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
+use crate::models::openai::{
+    ChatCompletionRequest, ChatCompletionResponse, Message, ModelEntry, ModelList,
+};
 use anyhow::{Context, Result};
 use reqwest::Client;
 use std::collections::hash_map::DefaultHasher;
@@ -41,7 +43,7 @@ impl AlbertBackend {
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
 
-        // Forcer stream: false — le proxy gère lui-même la conversion SSE
+        // Forcer stream: false -- le proxy gère lui-même la conversion SSE
         request.stream = Some(false);
 
         // Nettoyer les champs incompatibles avec l'API Albert
@@ -92,6 +94,50 @@ impl AlbertBackend {
 
         Ok(completion_response)
     }
+
+    /// Récupère la liste des modèles exposés par Albert (`GET /v1/models`).
+    ///
+    /// Sert à alimenter la découverte de modèles de Claude Code. Un délai court
+    /// est appliqué car cette requête doit répondre vite (le client abandonne
+    /// la découverte au bout de quelques secondes).
+    pub async fn list_models(&self) -> Result<Vec<ModelEntry>> {
+        let url = format!("{}/models", self.config.albert_api_url);
+
+        let response = self
+            .client
+            .get(&url)
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.config.albert_api_key),
+            )
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+            .context("Erreur lors de la récupération des modèles Albert")?;
+
+        let statut = response.status();
+        let corps = response
+            .text()
+            .await
+            .context("Lecture de la réponse /models d'Albert")?;
+
+        if !statut.is_success() {
+            anyhow::bail!(
+                "Erreur HTTP {} depuis Albert /models: {}",
+                statut,
+                format_body_preview(&corps, 200)
+            );
+        }
+
+        let liste: ModelList = serde_json::from_str(&corps).with_context(|| {
+            format!(
+                "Impossible de désérialiser /models d'Albert. Corps: {}",
+                format_body_preview(&corps, 200)
+            )
+        })?;
+
+        Ok(liste.data)
+    }
 }
 
 /// Formate un corps de réponse pour l'inclusion dans un message d'erreur,
@@ -99,7 +145,7 @@ impl AlbertBackend {
 ///
 /// Le slicing par octets `&body[..N]` panique si l'octet `N` tombe au
 /// milieu d'un caractère UTF-8 multi-octets (situation très probable sur
-/// des réponses Albert en français : `é`, `è`, `à`, `ç`…). Cette fonction
+/// des réponses Albert en français : `é`, `è`, `à`, `ç`...). Cette fonction
 /// utilise `chars().take()` pour découper sur frontière de caractère, ce
 /// qui rend l'opération sûre quel que soit l'encodage du corps.
 fn format_body_preview(body: &str, max_chars: usize) -> String {
@@ -204,6 +250,12 @@ mod tests {
             albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
             albert_api_key: "test_key".to_string(),
             retry_enabled: true,
+            passthrough_enabled: false,
+            anthropic_api_url: "https://api.anthropic.com".to_string(),
+            anthropic_api_key: None,
+            passthrough_prefix: "claude".to_string(),
+            anthropic_version: "2023-06-01".to_string(),
+            fallback_model: "openweight-large".to_string(),
         };
 
         let backend = AlbertBackend::new(config);

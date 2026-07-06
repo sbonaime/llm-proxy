@@ -12,6 +12,27 @@ pub struct Config {
     /// remontée directement au client). Mettre `RETRY_ENABLED=true` pour
     /// activer la résilience.
     pub retry_enabled: bool,
+
+    /// Active le passthrough vers l'API Anthropic réelle sur `/v1/messages`.
+    /// Quand il est actif, une requête dont le modèle commence par
+    /// `passthrough_prefix` est relayée telle quelle vers Anthropic au lieu
+    /// d'être traduite vers Albert. Défaut : false.
+    pub passthrough_enabled: bool,
+    /// Racine de l'API Anthropic (sans `/v1/messages`). Défaut : l'API publique.
+    pub anthropic_api_url: String,
+    /// Clé de l'API Anthropic (en-tête `x-api-key`). Requise si le passthrough
+    /// est actif ; sinon le passthrough reste désactivé.
+    pub anthropic_api_key: Option<String>,
+    /// Préfixe de nom de modèle qui déclenche le passthrough. Défaut : `claude`.
+    pub passthrough_prefix: String,
+    /// Valeur par défaut de l'en-tête `anthropic-version` si le client n'en
+    /// fournit pas. Défaut : `2023-06-01`.
+    pub anthropic_version: String,
+    /// Modèle Albert de repli utilisé quand un modèle Claude est demandé alors
+    /// que le passthrough est désactivé. Évite de bloquer la session (Claude
+    /// Code propose toujours Opus/Sonnet/Haiku dans son sélecteur).
+    /// Défaut : `openweight-large`.
+    pub fallback_model: String,
 }
 
 impl Config {
@@ -25,16 +46,37 @@ impl Config {
                 .unwrap_or_else(|_| "8080".to_string())
                 .parse()
                 .context("PROXY_PORT doit être un nombre valide")?,
-            albert_api_url: env::var("ALBERT_API_URL")
-                .unwrap_or_else(|_| "https://albert.api.etalab.gouv.fr/v1".to_string()),
+            albert_api_url: env_ou_defaut("ALBERT_API_URL", "https://albert.api.etalab.gouv.fr/v1"),
             albert_api_key: env::var("ALBERT_API_KEY")
                 .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,
             retry_enabled: parse_bool_env("RETRY_ENABLED", false),
+            passthrough_enabled: parse_bool_env("PASSTHROUGH_ENABLED", false),
+            anthropic_api_url: env_ou_defaut("ANTHROPIC_API_URL", "https://api.anthropic.com"),
+            // Une clé vide vaut clé absente : le passthrough restera désactivé.
+            anthropic_api_key: env::var("ANTHROPIC_API_KEY")
+                .ok()
+                .filter(|cle| !cle.trim().is_empty()),
+            passthrough_prefix: env_ou_defaut("PASSTHROUGH_MODEL_PREFIX", "claude"),
+            anthropic_version: env_ou_defaut("ANTHROPIC_VERSION", "2023-06-01"),
+            fallback_model: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-large"),
         })
     }
 
     pub fn albert_completions_url(&self) -> String {
         format!("{}/chat/completions", self.albert_api_url)
+    }
+}
+
+/// Lit une variable d'environnement en tombant sur `defaut` si elle est absente
+/// OU vide (après trim).
+///
+/// Sans ce garde-fou, une variable définie mais vide (par ex.
+/// `PASSTHROUGH_MODEL_PREFIX=`) écraserait la valeur par défaut par une chaîne
+/// vide, ce qui casserait le routage (`starts_with("")` est toujours vrai).
+fn env_ou_defaut(name: &str, defaut: &str) -> String {
+    match env::var(name) {
+        Ok(valeur) if !valeur.trim().is_empty() => valeur,
+        _ => defaut.to_string(),
     }
 }
 

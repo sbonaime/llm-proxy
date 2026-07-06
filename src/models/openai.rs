@@ -195,3 +195,29 @@ pub struct FunctionCallDelta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
 }
+
+// ============================================================================
+// Liste des modèles (GET /v1/models, format OpenAI d'Albert)
+// ============================================================================
+
+/// Réponse de `GET /v1/models` d'Albert.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ModelList {
+    pub data: Vec<ModelEntry>,
+}
+
+/// Une entrée de la liste des modèles Albert.
+///
+/// Le champ `type` indique la nature du modèle (`text-generation`,
+/// `text-embeddings-inference`, `automatic-speech-recognition`...), ce qui
+/// permet de ne garder que les modèles utilisables en conversation. Le champ
+/// `aliases` fournit les noms courts stables (`openweight-*`) exposés par
+/// Albert pour chaque modèle.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ModelEntry {
+    pub id: String,
+    #[serde(default, rename = "type")]
+    pub model_type: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+}

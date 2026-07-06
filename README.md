@@ -232,7 +232,7 @@ export ANTHROPIC_AUTH_TOKEN="peu-importe"
 
 # Modèles Albert à utiliser
 export ANTHROPIC_MODEL="openweight-large"
-export ANTHROPIC_SMALL_FAST_MODEL="openweight-code"
+export ANTHROPIC_SMALL_FAST_MODEL="openweight-small"
 
 # Lancer Claude Code
 claude
@@ -263,7 +263,7 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8080",
     "ANTHROPIC_AUTH_TOKEN": "peu-importe",
     "ANTHROPIC_MODEL": "openweight-large",
-    "ANTHROPIC_SMALL_FAST_MODEL": "openweight-code"
+    "ANTHROPIC_SMALL_FAST_MODEL": "openweight-small"
   }
 }
 ```

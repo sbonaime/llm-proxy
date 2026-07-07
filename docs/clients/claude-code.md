@@ -1,0 +1,79 @@
+# Claude Code
+
+Claude Code parle le format Anthropic (`/v1/messages`), pas le format OpenAI. Le proxy le prend en charge via son endpoint `/v1/messages`, qui traduit automatiquement vers Albert : aucune configuration de traduction supplémentaire n'est nécessaire.
+
+Il suffit de pointer Claude Code vers le proxy avec quelques variables d'environnement :
+
+```bash
+# URL du proxy local (pas d'Anthropic distant)
+export ANTHROPIC_BASE_URL="http://127.0.0.1:8080"
+
+# Jeton ignoré par le proxy (c'est lui qui porte la clé Albert), mais
+# Claude Code exige qu'une valeur soit présente.
+export ANTHROPIC_AUTH_TOKEN="peu-importe"
+
+# Modèles Albert à utiliser
+export ANTHROPIC_MODEL="openweight-large"
+export ANTHROPIC_SMALL_FAST_MODEL="openweight-small"
+
+# Lancer Claude Code
+claude
+```
+
+## Lanceurs prêts à l'emploi
+
+Des lanceurs sans aucun paramètre ouvrent Claude Code branché sur le proxy. Ils **supposent que llm-proxy tourne déjà** sur `127.0.0.1:8080` (service systemd, ou binaire lancé à part) et ne le démarrent pas.
+
+- **Linux / macOS** : `./claude-albert.sh`
+- **Windows** : double-clic sur `claude-albert.cmd` (ou `claude-albert.ps1`)
+
+Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des modèles, choisit comme modèle de départ le premier proposé par le proxy, puis ouvre Claude Code. **Le choix du modèle se fait ensuite dans Claude Code avec la commande `/model`.**
+
+### Les modèles Albert dans `/model`
+
+Le sélecteur `/model` liste les modèles de conversation d'Albert sous leurs alias courts (`openweight-large`, `openweight-medium`, `openweight-small`, `openweight-code`), étiquetés "From gateway".
+
+Cela repose sur la route `GET /v1/models` du proxy, qui interroge Albert et lit l'alias `openweight-*` de chaque modèle, puis l'expose sous la forme `anthropic-albert/<alias>` (Claude Code ignore les modèles dont l'identifiant ne commence pas par `claude` ou `anthropic`) ; le proxy retire ce préfixe avant d'appeler Albert. La liste est donc dynamique : elle suit les modèles réellement disponibles sur le compte. Le lanceur exporte `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, requis côté client (Claude Code >= 2.1.129).
+
+## Configuration manuelle
+
+Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.claude/settings.json` pour ne pas avoir à les exporter à chaque session :
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8080",
+    "ANTHROPIC_AUTH_TOKEN": "peu-importe",
+    "ANTHROPIC_MODEL": "openweight-large",
+    "ANTHROPIC_SMALL_FAST_MODEL": "openweight-small"
+  }
+}
+```
+
+Remarque : Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls (c'est justement ce que ce proxy fiabilise), mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
+
+Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
+
+## Passthrough Anthropic (routeur par modèle)
+
+Par défaut, `/v1/messages` traduit tout vers Albert. En activant le passthrough, le proxy devient un **routeur par nom de modèle** :
+
+- un modèle qui commence par `claude` est **relayé tel quel** vers l'API Anthropic réelle (aucune traduction, réponse streamée de bout en bout) ;
+- les autres modèles (`openweight-*`) continuent de passer par Albert.
+
+Intérêt : Claude Code vise un seul endpoint et bascule entre modèles Albert et modèles Claude avec la commande `/model`. Cela rend aussi possible de mettre `ANTHROPIC_BASE_URL` en configuration globale sans perdre l'accès aux vrais modèles Claude.
+
+Activation dans le `.env` du proxy :
+
+```dotenv
+PASSTHROUGH_ENABLED=true
+ANTHROPIC_API_KEY=votre_cle_anthropic
+# Optionnel (valeurs par défaut) :
+ANTHROPIC_API_URL=https://api.anthropic.com
+PASSTHROUGH_MODEL_PREFIX=claude
+ANTHROPIC_VERSION=2023-06-01
+```
+
+Le proxy porte alors deux clés (Albert et Anthropic) : les garder dans un `.env` local à accès restreint (`chmod 600`). Sans `ANTHROPIC_API_KEY`, le passthrough reste désactivé et tout passe par Albert.
+
+Note : sous passthrough, `/v1/messages/count_tokens` renvoie toujours l'estimation locale (approximative pour un modèle Claude), sans interroger l'API Anthropic.

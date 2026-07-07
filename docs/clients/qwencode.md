@@ -1,0 +1,60 @@
+# QwenCode CLI
+
+Déclarez les quatre [modèles Albert disponibles](../../README.md#modèles-disponibles) sous leurs alias courts pour pouvoir basculer avec `/model`.
+
+Dans le fichier .qwen/settings.json, ajouter le `"modelProvider"` dans l'objet principal :
+```json
+"modelProviders": {
+   "openai": [
+     {
+       "id": "openweight-large",
+       "name": "openweight-large",
+       "envKey": "ALBERT_API_KEY",
+       "baseUrl": "http://127.0.0.1:8080/v1",
+       "generationConfig": {
+         "timeout": 60000,
+         "maxRetries": 3,
+         "enableCacheControl": true,
+         "contextWindowSize": 131072
+       }
+     },
+     {
+       "id": "openweight-medium",
+       "name": "openweight-medium",
+       "envKey": "ALBERT_API_KEY",
+       "baseUrl": "http://127.0.0.1:8080/v1",
+       "generationConfig": {
+         "timeout": 60000,
+         "maxRetries": 3,
+         "enableCacheControl": true,
+         "contextWindowSize": 128000
+       }
+     },
+     {
+       "id": "openweight-small",
+       "name": "openweight-small",
+       "envKey": "ALBERT_API_KEY",
+       "baseUrl": "http://127.0.0.1:8080/v1",
+       "generationConfig": {
+         "timeout": 60000,
+         "maxRetries": 3,
+         "enableCacheControl": true,
+         "contextWindowSize": 262144
+       }
+     },
+     {
+       "id": "openweight-code",
+       "name": "openweight-code",
+       "envKey": "ALBERT_API_KEY",
+       "baseUrl": "http://127.0.0.1:8080/v1",
+       "generationConfig": {
+         "timeout": 60000,
+         "maxRetries": 3,
+         "enableCacheControl": true,
+         "contextWindowSize": 262144
+       }
+     }
+   ]
+ }
+```
+Puis choisir le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans QwenCode.

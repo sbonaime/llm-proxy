@@ -96,6 +96,8 @@ Architecture modulaire en 3 couches :
 
 Le proxy détecte le XML, le parse, génère des IDs uniques et reconstruit une structure JSON conforme. En général les clients demandent une réponse streamée (SSE), mais le proxy force `stream: false` pour obtenir une réponse complète du LLM, afin de modifier la réponse, avant de la convertir à nouveau en SSE : l'échange est streamé comme attendu entre le client et le proxy, mais en un seul chunk entre le proxy et LLM.
 
+Dans l'autre sens, le proxy adapte aussi les requêtes aux validations plus strictes d'Albert : IDs de tool calls raccourcis, suppression des `tool_calls` vides, et insertion d'un tour assistant quand un message `user` suit directement un résultat d'outil (sinon Albert rejette la requête avec un 400). Détails dans les [notes techniques](docs/notes-techniques.md).
+
 ## Démarrage rapide
 
 ### Télécharger un binaire
@@ -164,7 +166,7 @@ L'exemple OpenCode déclare les quatre ; adaptez de la même façon pour Vibe et
 - [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).
 - [Tests](docs/tests.md) : tests curl, tests unitaires et d'intégration end-to-end.
 - [Architecture](docs/architecture.md) : schéma des couches, composants clés et modularité du pipeline.
-- [Notes techniques](docs/notes-techniques.md) : streaming SSE, formats de tool calls XML supportés, limitations connues.
+- [Notes techniques](docs/notes-techniques.md) : streaming SSE, correction de l'ordre des rôles, formats de tool calls XML supportés, limitations connues.
 
 ## Contribution
 

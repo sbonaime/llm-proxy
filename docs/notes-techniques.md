@@ -20,6 +20,25 @@ Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) p
 4. La réponse corrigée est convertie en flux SSE
 5. Le flux est envoyé au client avec les en-têtes appropriés
 
+## Correction de l'ordre des rôles (tool puis user)
+
+Albert valide l'ordre des rôles plus strictement que la spec OpenAI : un message
+`tool` ne peut être suivi que d'un autre `tool` ou d'un message `assistant`,
+jamais directement d'un `user` (ou `system`). Les clients en mode agent
+(OpenCode, Claude Code via `/v1/messages`) produisent pourtant une séquence
+`tool` puis `user` dès que l'utilisateur envoie une nouvelle instruction juste
+après un tour d'outil. Albert rejette alors la requête :
+
+```
+400 Bad Request: Unexpected role 'user' after role 'tool'
+```
+
+Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
+`src/backend/albert_client.rs`) insère un message `assistant` minimal à chaque
+frontière de ce type. Son contenu est une simple espace `" "` : Albert refuse
+aussi un `content` vide, et l'espace reste invisible pour le modèle. Cette
+passe s'applique aux deux endpoints, car ils convergent vers le même envoi.
+
 ## Formats de tool calls XML supportés
 
 Le proxy détecte et corrige automatiquement deux formats de tool calls XML :

@@ -1,7 +1,7 @@
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
 use crate::models::openai::{
-    ChatCompletionRequest, ChatCompletionResponse, Message, ModelEntry, ModelList,
+    ChatCompletionRequest, ChatCompletionResponse, Message, MessageContent, ModelEntry, ModelList,
 };
 use anyhow::{Context, Result};
 use reqwest::Client;
@@ -48,6 +48,11 @@ impl AlbertBackend {
 
         // Nettoyer les champs incompatibles avec l'API Albert
         request.messages = request.messages.into_iter().map(sanitize_message).collect();
+
+        // Insérer un tour assistant entre un message `tool` et un message
+        // suivant qui n'est ni `tool` ni `assistant` (Albert refuse un `user`
+        // ou `system` juste après un `tool`).
+        request.messages = bridge_tool_to_user(request.messages);
 
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
@@ -200,6 +205,44 @@ fn sanitize_message(mut msg: Message) -> Message {
     msg
 }
 
+/// Insère un tour assistant minimal entre un message `tool` et un message
+/// suivant qui n'est ni `tool` ni `assistant`.
+///
+/// L'API Albert valide l'ordre des rôles plus strictement que la spec OpenAI :
+/// un message `tool` ne peut être suivi que d'un autre `tool` ou d'un
+/// `assistant`, jamais directement d'un `user` (ou `system`). Les clients en
+/// mode agent (OpenCode, Claude Code via `/v1/messages`...) produisent pourtant
+/// une séquence `tool` -> `user` dès que l'utilisateur enchaîne une nouvelle
+/// instruction juste après un tour d'outil, ce qu'Albert rejette avec
+/// `400 Unexpected role 'user' after role 'tool'`.
+///
+/// Le message pont a un contenu non vide (Albert refuse aussi un `content: ""`) :
+/// une simple espace est la plus petite valeur acceptée et reste invisible pour
+/// le modèle, donc elle ne change pas la réponse.
+fn bridge_tool_to_user(messages: Vec<Message>) -> Vec<Message> {
+    let mut result: Vec<Message> = Vec::with_capacity(messages.len());
+    for msg in messages {
+        if let Some(prev) = result.last() {
+            if prev.role == "tool" && msg.role != "tool" && msg.role != "assistant" {
+                result.push(bridge_message());
+            }
+        }
+        result.push(msg);
+    }
+    result
+}
+
+/// Construit le tour assistant pont inséré par `bridge_tool_to_user`.
+fn bridge_message() -> Message {
+    Message {
+        role: "assistant".to_string(),
+        content: Some(MessageContent::Text(" ".to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,6 +375,65 @@ mod tests {
         assert!(preview.starts_with(&"x".repeat(199)));
         assert!(preview.contains('é'));
         assert!(preview.ends_with("..."));
+    }
+
+    /// Construit un message de test avec un rôle et un contenu texte donnés.
+    fn msg(role: &str) -> Message {
+        Message {
+            role: role.to_string(),
+            content: Some(MessageContent::Text("x".to_string())),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }
+    }
+
+    fn roles(messages: &[Message]) -> Vec<&str> {
+        messages.iter().map(|m| m.role.as_str()).collect()
+    }
+
+    #[test]
+    fn bridge_inserts_assistant_between_tool_and_user() {
+        let messages = vec![msg("user"), msg("assistant"), msg("tool"), msg("user")];
+        let result = bridge_tool_to_user(messages);
+        assert_eq!(
+            roles(&result),
+            ["user", "assistant", "tool", "assistant", "user"]
+        );
+        // Le contenu du pont doit être non vide (Albert refuse content: "").
+        assert_eq!(
+            result[3].content,
+            Some(MessageContent::Text(" ".to_string()))
+        );
+    }
+
+    #[test]
+    fn bridge_inserts_before_system_too() {
+        let messages = vec![msg("tool"), msg("system")];
+        let result = bridge_tool_to_user(messages);
+        assert_eq!(roles(&result), ["tool", "assistant", "system"]);
+    }
+
+    #[test]
+    fn bridge_leaves_tool_then_assistant_untouched() {
+        let messages = vec![msg("tool"), msg("assistant")];
+        let result = bridge_tool_to_user(messages);
+        assert_eq!(roles(&result), ["tool", "assistant"]);
+    }
+
+    #[test]
+    fn bridge_leaves_consecutive_tools_untouched() {
+        let messages = vec![msg("tool"), msg("tool"), msg("assistant")];
+        let result = bridge_tool_to_user(messages);
+        assert_eq!(roles(&result), ["tool", "tool", "assistant"]);
+    }
+
+    #[test]
+    fn bridge_leaves_trailing_tool_untouched() {
+        // Un `tool` en fin de séquence n'a pas de suivant : pas de pont.
+        let messages = vec![msg("assistant"), msg("tool")];
+        let result = bridge_tool_to_user(messages);
+        assert_eq!(roles(&result), ["assistant", "tool"]);
     }
 
     #[test]

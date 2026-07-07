@@ -20,6 +20,7 @@ Client CLI OpenAI                          Claude Code (Anthropic)
 │   - reqwest client / Bearer auth     │
 │   - 120s timeout                     │
 │   - sanitize_message (IDs raccourcis)│
+│   - bridge_tool_to_user (ordre rôles)│
 └──────────────────────────────────────┘
     ↓ envoi via retry/ (si RETRY_ENABLED=true)
 ┌──────────────────────────────────────┐
@@ -57,7 +58,7 @@ Client CLI OpenAI                                     ↓ JSON ou flux SSE Anthr
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
 - **`src/anthropic_streaming.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
 - **`src/utils/xml_tool_call.rs`** : Parser XML custom (pas de dépendance externe)
-- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, `sanitize_message`, IDs raccourcis)
+- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, `sanitize_message`, IDs raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
 - **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
   - `classify.rs` : classification des 429 (RPM, RPD, TPD) et calcul du backoff

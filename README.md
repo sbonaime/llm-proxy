@@ -1,7 +1,7 @@
 # LLM Proxy
 _Correcteur de Tool Calls_
 
-Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab).
+Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab) et adapter les requêtes à ses validations strictes.
 
 Il expose deux endpoints :
 - `/v1/chat/completions` : format **OpenAI**, pour les clients CLI compatibles OpenAI (Vibe, OpenCode, QwenCode...).
@@ -87,6 +87,16 @@ L'API Albert d'Étalab (modèle `openweight-code`) se veut compatible OpenAI mai
 
 Ce proxy corrige automatiquement ce problème, rendant les outils Albert compatibles avec la plupart des CLI OpenAI (compatibilité API /chat/completions).
 
+## Le second problème : des requêtes refusées
+
+Albert valide aussi les requêtes plus strictement que la spec OpenAI. Exemple : un message `user` qui suit directement un résultat d'outil (`role: "tool"`) est refusé, alors que les clients en mode agent produisent naturellement cette séquence dès que l'utilisateur envoie une nouvelle instruction après un tour d'outil :
+
+```
+400 Bad Request: Unexpected role 'user' after role 'tool'
+```
+
+Même chose pour les IDs de tool calls trop longs ou un champ `tool_calls` vide. Le proxy adapte donc chaque requête avant de la transmettre à Albert.
+
 ## Solution
 
 Architecture modulaire en 3 couches :
@@ -95,6 +105,8 @@ Architecture modulaire en 3 couches :
 3. **Backends** (client HTTP `reqwest`) : Communiquent avec l'API Albert (par défaut) et, en passthrough, avec l'API Anthropic
 
 Le proxy détecte le XML, le parse, génère des IDs uniques et reconstruit une structure JSON conforme. En général les clients demandent une réponse streamée (SSE), mais le proxy force `stream: false` pour obtenir une réponse complète du LLM, afin de modifier la réponse, avant de la convertir à nouveau en SSE : l'échange est streamé comme attendu entre le client et le proxy, mais en un seul chunk entre le proxy et LLM.
+
+Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : IDs de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
 
 ## Démarrage rapide
 
@@ -164,7 +176,7 @@ L'exemple OpenCode déclare les quatre ; adaptez de la même façon pour Vibe et
 - [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).
 - [Tests](docs/tests.md) : tests curl, tests unitaires et d'intégration end-to-end.
 - [Architecture](docs/architecture.md) : schéma des couches, composants clés et modularité du pipeline.
-- [Notes techniques](docs/notes-techniques.md) : streaming SSE, formats de tool calls XML supportés, limitations connues.
+- [Notes techniques](docs/notes-techniques.md) : streaming SSE, correction de l'ordre des rôles, formats de tool calls XML supportés, limitations connues.
 
 ## Contribution
 

@@ -159,7 +159,7 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 continue;
             }
 
-            tracing::info!("Correction de {} tool call(s)", parsed_tool_calls.len());
+            tracing::info!("🔧 Correction de {} tool call(s)", parsed_tool_calls.len());
 
             // Convertir les tool calls parsés en format OpenAI
             let mut tool_calls = Vec::new();
@@ -194,7 +194,7 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 choice.message.content = None;
                 choice.finish_reason = Some("tool_calls".to_string());
 
-                tracing::info!("Réponse corrigée avec succès");
+                tracing::info!("✅ Réponse corrigée avec succès");
             }
         }
 

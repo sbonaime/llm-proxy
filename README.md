@@ -192,7 +192,7 @@ curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
 
 ## Contribution
 
-Le projet suit une approche incrémentale testée à chaque étape. Voir `PLAN.md` pour l'architecture détaillée et les décisions techniques.
+Les contributions sont les bienvenues. Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour le workflow, la compilation, les tests et les conventions. Le projet suit une approche incrémentale testée à chaque étape ; `PLAN.md` détaille l'architecture et les décisions techniques.
 
 ## Licence
 
@@ -202,5 +202,5 @@ Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est
 
 ## Remerciements
 
-- Albert API (Étalab) pour l'accès aux modèles open-weight français
+- Albert API (Étalab) et son équipe réactive pour l'accès aux modèles open-weight français
 - Communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)

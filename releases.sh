@@ -34,6 +34,20 @@ case "$REPO" in
     *) echo "REFUS : REPO=$REPO n'est pas le fork obook/*. Publication interdite." >&2; exit 1 ;;
 esac
 
+# Extrait la section "## [X.Y.Z]" du CHANGELOG.md (contenu jusqu'a la section
+# suivante), depuis le dossier passe en 2e argument. Vide si fichier ou section
+# absents. Sert a alimenter les notes de release.
+changelog_section() {
+    local version="$1" dir="${2:-.}" file
+    file="$dir/CHANGELOG.md"
+    [ -f "$file" ] || return 0
+    awk -v ver="$version" '
+        $0 ~ ("^## \\[" ver "\\]") {found=1; next}
+        found && /^## \[/ {exit}
+        found {print}
+    ' "$file" | sed -e '1{/^$/d}' -e '${/^$/d}'
+}
+
 # --- Version / tag ---
 VERSION=$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
 TAG="${1:-v$VERSION}"
@@ -72,8 +86,17 @@ read -rsp "Jeton Codeberg (write:repository) : " TOKEN; echo
 [ -n "$TOKEN" ] || { echo "ERREUR : jeton vide." >&2; exit 1; }
 AUTH="Authorization: token $TOKEN"
 
+# --- Notes de release : section du CHANGELOG.md + pied de page sur les binaires ---
+FOOTER="Binaires compilés localement (Rust stable) : llm-proxy-linux-x86_64 (Linux glibc x86_64), llm-proxy-windows-x86_64.exe (Windows x86_64, cross-compilé mingw-w64) et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
+SECTION="$(changelog_section "$VERSION" .)"
+if [ -n "$SECTION" ]; then
+    BODY="$(printf '%s\n\n---\n\n%s' "$SECTION" "$FOOTER")"
+else
+    echo "AVERTISSEMENT : aucune section [$VERSION] dans CHANGELOG.md, notes minimales." >&2
+    BODY="$FOOTER"
+fi
+
 # --- Creation de la release ---
-BODY="Proxy HTTP local pour l'API Albert d'Étalab, fork de jbousquie/llm-proxy. Binaires compilés localement (Rust stable). Trois fichiers attachés : llm-proxy-linux-x86_64 (binaire Linux glibc x86_64), llm-proxy-windows-x86_64.exe (binaire Windows x86_64, cross-compilé via mingw-w64) et SHA256SUMS (sommes de contrôle SHA-256, vérifiables avec sha256sum -c SHA256SUMS)."
 
 printf '{"tag_name":"%s","name":"llm-proxy %s","body":%s,"draft":false,"prerelease":false}\n' \
     "$TAG" "$TAG" "$(printf '%s' "$BODY" | python3 -c 'import json,sys;print(json.dumps(sys.stdin.read()))')" \

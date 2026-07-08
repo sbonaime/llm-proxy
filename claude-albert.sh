@@ -43,4 +43,4 @@ env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
   ANTHROPIC_AUTH_TOKEN="albert-proxy" \
   "${VARS_MODELE[@]}" \
-  claude
+  claude "$@"

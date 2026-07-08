@@ -51,7 +51,7 @@ Client CLI OpenAI                                     ↓ JSON ou flux SSE Anthr
 
 ## Composants clés
 
-- **`src/main.rs`** : Serveur Axum, routes des deux endpoints et coeur commun `run_core()`
+- **`src/main.rs`** : Serveur Axum, routes des quatre endpoints et coeur commun `run_core()`
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)

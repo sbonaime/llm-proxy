@@ -2,7 +2,7 @@
 
 Déclarez les quatre [modèles Albert disponibles](../../README.md#modèles-disponibles) sous leurs alias courts pour pouvoir basculer avec `/model`.
 
-fichier .vibe/config.toml : 
+Dans le fichier `.vibe/config.toml` :
 ```toml
 [[providers]]
 name = "ProxyLLM"

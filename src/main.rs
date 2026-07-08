@@ -113,7 +113,7 @@ async fn main() -> anyhow::Result<()> {
     info!("   Routes disponibles:");
     info!("     POST /v1/chat/completions   (format OpenAI)");
     info!("     POST /v1/messages           (format Anthropic / Claude Code)");
-    info!("     POST /v1/messages/count_tokens");
+    info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
     info!("     GET  /v1/models             (découverte des modèles Albert)");
 
     axum::serve(listener, app).await?;

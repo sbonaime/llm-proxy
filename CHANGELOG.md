@@ -7,10 +7,24 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.3.2] - 2026-07-08
+
+### Ajouté
+- Journalisation du pourcentage de contexte utilisé à chaque requête, pour repérer les échanges qui approchent la fenêtre de contexte d'Albert. (#23)
+
+### Modifié
+- Icônes 🔧 et ✅ ajoutées aux logs de correction de tool call, pour repérer d'un coup d'oeil les requêtes assainies. (#19)
+
+### Documentation
+- Explication, dans le README, du fait que `contextWindow` doit suivre la valeur d'Albert. (#22)
+- Guide OpenCode : comment les `instructions` et les `permissions` limitent les questions posées à l'utilisateur. (#20)
+- Ajout d'un `CHANGELOG.md`, désormais utilisé comme source des notes de release. (#21)
+- Correction du décompte des endpoints exposés (quatre au lieu de deux) dans le README et `docs/architecture.md` : ajout de `/v1/messages/count_tokens` et `/v1/models`.
+
 ## [0.3.1] - 2026-07-08
 
 ### Corrigé
-- Erreur 400 « Unexpected role 'user' after role 'tool' » d'Albert quand un message `user` suit directement un résultat d'outil : le proxy insère un tour assistant minimal à cette frontière. Débloque les clients en mode agent (OpenCode, Claude Code via `/v1/messages`) après un tour d'outil. (#17)
+- Erreur 400 "Unexpected role 'user' after role 'tool'" d'Albert quand un message `user` suit directement un résultat d'outil : le proxy insère un tour assistant minimal à cette frontière. Débloque les clients en mode agent (OpenCode, Claude Code via `/v1/messages`) après un tour d'outil. (#17)
 
 ### Documentation
 - README réorganisé en page d'accueil + dossier `docs/` (guides par client, architecture, notes techniques). (#16)
@@ -36,6 +50,7 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.1...master
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.2...master
+[0.3.2]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.2
 [0.3.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.1
 [0.3.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.0

@@ -33,6 +33,20 @@ WIN_TARGET="x86_64-pc-windows-gnu"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Extrait la section "## [X.Y.Z]" du CHANGELOG.md (contenu jusqu'a la section
+# suivante), depuis le dossier passe en 2e argument. Vide si fichier ou section
+# absents. Sert a alimenter les notes de release.
+changelog_section() {
+    local version="$1" dir="${2:-.}" file
+    file="$dir/CHANGELOG.md"
+    [ -f "$file" ] || return 0
+    awk -v ver="$version" '
+        $0 ~ ("^## \\[" ver "\\]") {found=1; next}
+        found && /^## \[/ {exit}
+        found {print}
+    ' "$file" | sed -e '1{/^$/d}' -e '${/^$/d}'
+}
+
 # --- Outils requis ---
 command -v cargo >/dev/null || { echo "ERREUR : cargo introuvable." >&2; exit 1; }
 command -v tea   >/dev/null || { echo "ERREUR : tea introuvable." >&2; exit 1; }
@@ -76,8 +90,17 @@ if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
 fi
 git push "$UPSTREAM_SSH" "$TAG"
 
+# --- Notes de release : section du CHANGELOG.md (au commit cible) + pied de page ---
+FOOTER="Binaires compilés localement (Rust stable) : llm-proxy-linux-x86_64 (Linux glibc x86_64), llm-proxy-windows-x86_64.exe (Windows x86_64, cross-compilé mingw-w64) et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
+SECTION="$(changelog_section "$VERSION" "$WT")"
+if [ -n "$SECTION" ]; then
+    NOTE="$(printf '%s\n\n---\n\n%s' "$SECTION" "$FOOTER")"
+else
+    echo "AVERTISSEMENT : aucune section [$VERSION] dans CHANGELOG.md, notes minimales." >&2
+    NOTE="$FOOTER"
+fi
+
 # --- Creation de la release + upload des assets, via tea ---
-NOTE="Proxy HTTP local pour l'API Albert d'Étalab. Binaires compilés localement (Rust stable). Trois fichiers attachés : llm-proxy-linux-x86_64 (binaire Linux glibc x86_64), llm-proxy-windows-x86_64.exe (binaire Windows x86_64, cross-compilé via mingw-w64) et SHA256SUMS (sommes de contrôle SHA-256, vérifiables avec sha256sum -c SHA256SUMS)."
 
 tea releases create \
     --login "$TEA_LOGIN" \

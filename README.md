@@ -171,6 +171,13 @@ Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêm
 
 L'exemple OpenCode déclare les quatre ; adaptez de la même façon pour Vibe et QwenCode. Claude Code, lui, découvre ces modèles automatiquement (voir sa page).
 
+**Important** : le `contextWindow` déclaré côté client doit correspondre à la fenêtre de contexte réelle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 (« the model's context length is only N tokens »). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; pour les revérifier (les modèles peuvent évoluer), interrogez `/v1/models` (remplacez les variables par vos valeurs) :
+
+```bash
+curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
+  | python3 -c "import json,sys; [print(f'{(e.get(\"aliases\") or [e[\"id\"]])[0]:22} {e.get(\"max_context_length\")}') for e in json.load(sys.stdin)['data']]"
+```
+
 ## Documentation
 
 - [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).

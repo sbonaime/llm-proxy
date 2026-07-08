@@ -24,7 +24,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [0.3.1] - 2026-07-08
 
 ### Corrigé
-- Erreur 400 « Unexpected role 'user' after role 'tool' » d'Albert quand un message `user` suit directement un résultat d'outil : le proxy insère un tour assistant minimal à cette frontière. Débloque les clients en mode agent (OpenCode, Claude Code via `/v1/messages`) après un tour d'outil. (#17)
+- Erreur 400 "Unexpected role 'user' after role 'tool'" d'Albert quand un message `user` suit directement un résultat d'outil : le proxy insère un tour assistant minimal à cette frontière. Débloque les clients en mode agent (OpenCode, Claude Code via `/v1/messages`) après un tour d'outil. (#17)
 
 ### Documentation
 - README réorganisé en page d'accueil + dossier `docs/` (guides par client, architecture, notes techniques). (#16)

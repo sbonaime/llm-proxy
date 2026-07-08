@@ -1,13 +1,16 @@
 # LLM Proxy
 _Correcteur de Tool Calls_
 
-Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab) et adapter les requêtes à ses validations strictes.
+Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic.
 
-Il expose quatre endpoints :
-- `/v1/chat/completions` : format **OpenAI**, pour les clients CLI compatibles OpenAI (Vibe, OpenCode, QwenCode...).
-- `/v1/messages` : format **Anthropic**, pour Claude Code (traduit automatiquement vers/depuis le format OpenAI).
-- `/v1/messages/count_tokens` : estimation du nombre de tokens d'une requête Anthropic.
-- `/v1/models` : découverte des modèles disponibles chez Albert.
+Il expose quatre endpoints.
+
+| endpoint  | fonction  |
+|---------|---------|
+| `/v1/chat/completions` | **OpenAI**, pour les clients CLI compatibles OpenAI (Vibe, OpenCode, QwenCode...) |
+| `/v1/messages` | **Anthropic**, pour Claude Code (traduit automatiquement vers/depuis le format OpenAI) |
+| `/v1/messages/count_tokens` | **Anthropic**, estimation du nombre de tokens d'une requête |
+| `/v1/models` | **Découverte** des modèles Albert API disponibles |
 
 Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
@@ -20,10 +23,10 @@ Le coeur du proxy et sa correction des tool calls est identique pour le protocol
   "primaryColor": "#ffffff",
   "primaryTextColor": "#1a1a2e",
   "primaryBorderColor": "#0400f5",
-  "lineColor": "#d06767",
+  "lineColor": "#894088",
   "textColor": "#1a1a2e",
   "clusterBkg": "#e1e1e1",
-  "clusterBorder": "#0c4beb",
+  "clusterBorder": "#5b5b5b",
   "edgeLabelBackground": "#ffffff",
   "fontSize": "14px"
 }}}%%
@@ -40,7 +43,7 @@ flowchart TD
         trad --> coeur
     end
 
-    coeur -- "&nbsp;POST /v1/chat/completions&nbsp;" --> albert["API Albert (Étalab)<br/>modèles openweight"]
+    coeur -- "&nbsp;POST /v1/chat/completions&nbsp;" --> albert["Albert API (Étalab)<br/>modèles openweight"]
 
     albert -. "&nbsp;réponse&nbsp;" .-> coeur
     coeur -. "&nbsp;réponse OpenAI&nbsp;" .-> cli
@@ -173,7 +176,7 @@ Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêm
 
 L'exemple OpenCode déclare les quatre ; adaptez de la même façon pour Vibe et QwenCode. Claude Code, lui, découvre ces modèles automatiquement (voir sa page).
 
-**Important** : le `contextWindow` déclaré côté client doit correspondre à la fenêtre de contexte réelle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 (« the model's context length is only N tokens »). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; pour les revérifier (les modèles peuvent évoluer), interrogez `/v1/models` (remplacez les variables par vos valeurs) :
+**Important** : le `contextWindow` déclaré côté client doit correspondre à la fenêtre de contexte réelle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 ("the model's context length is only N tokens"). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; pour les revérifier (les modèles peuvent évoluer), interrogez directement l'endpoint `/models` de l'API Albert (le `/v1/models` du proxy n'expose pas ce champ ; remplacez les variables par vos valeurs) :
 
 ```bash
 curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
@@ -185,7 +188,7 @@ curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
 - [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).
 - [Tests](docs/tests.md) : tests curl, tests unitaires et d'intégration end-to-end.
 - [Architecture](docs/architecture.md) : schéma des couches, composants clés et modularité du pipeline.
-- [Notes techniques](docs/notes-techniques.md) : streaming SSE, correction de l'ordre des rôles, formats de tool calls XML supportés, limitations connues.
+- [Notes techniques](docs/notes-techniques.md) : streaming SSE, correction de l'ordre des rôles, formats de tool calls XML supportés, exemples d'appel des endpoints, limitations connues.
 
 ## Contribution
 
@@ -199,5 +202,5 @@ Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est
 
 ## Remerciements
 
-- API Albert (Étalab) pour l'accès aux modèles open-weight français
+- Albert API (Étalab) pour l'accès aux modèles open-weight français
 - Communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)

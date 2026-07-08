@@ -9,6 +9,63 @@
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
   - Le streaming ré-émet la réponse complète en un seul bloc de contenu par `delta`, ce que Claude Code accepte.
 
+## Appeler les endpoints utilitaires
+
+En usage normal, les clients (OpenCode, Claude Code...) appellent ces routes
+automatiquement. Voici comment les interroger à la main, par exemple pour
+déboguer. On suppose le proxy sur `http://127.0.0.1:8080`.
+
+### `POST /v1/messages/count_tokens`
+
+Estime le nombre de tokens d'une requête au format Anthropic. Le corps attend
+`model` (obligatoire), `system` (optionnel) et `messages` (obligatoire) ;
+`max_tokens` n'est pas requis.
+
+```bash
+curl -sS -X POST http://127.0.0.1:8080/v1/messages/count_tokens \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "anthropic-albert/openweight-code",
+    "system": "Tu es un assistant concis.",
+    "messages": [
+      { "role": "user", "content": "Bonjour, peux-tu résumer ce texte ?" }
+    ]
+  }'
+```
+
+Réponse (estimation locale, environ 4 caractères par token) :
+
+```json
+{ "input_tokens": 13 }
+```
+
+### `GET /v1/models`
+
+Liste les modèles Albert exposés sous la forme `anthropic-albert/<alias>`.
+
+```bash
+curl -sS http://127.0.0.1:8080/v1/models
+```
+
+Réponse :
+
+```json
+{
+  "data": [
+    {
+      "type": "model",
+      "id": "anthropic-albert/openweight-code",
+      "display_name": "openweight-code"
+    }
+  ],
+  "has_more": false
+}
+```
+
+Cette route n'expose pas la fenêtre de contexte (`max_context_length`) : pour
+la lire, interrogez directement l'endpoint `/models` de l'API Albert (voir le
+README).
+
 ## Log d'usage du contexte
 
 Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé, par
@@ -22,8 +79,8 @@ Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
 (`usage.prompt_tokens`), et non une estimation. La fenêtre de contexte du modèle
 (`max_context_length`) est préchargée une fois au démarrage depuis `/v1/models`.
 Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversation
-(`/compact`, `/new` côté client), pour anticiper le rejet 400 « input tokens >
-context length ». Si la fenêtre du modèle n'a pas pu être préchargée, seul le
+(`/compact`, `/new` côté client), pour anticiper le rejet 400 "input tokens >
+context length". Si la fenêtre du modèle n'a pas pu être préchargée, seul le
 nombre de tokens est affiché, sans pourcentage.
 
 ## Support du streaming SSE

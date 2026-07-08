@@ -24,8 +24,7 @@ use backend::anthropic_client::AnthropicBackend;
 use config::Config;
 use http::AppState;
 use interceptors::{
-    tool_call_fixer::ToolCallFixerInterceptor,
-    tool_call_sanitizer::ToolCallSanitizerInterceptor,
+    tool_call_fixer::ToolCallFixerInterceptor, tool_call_sanitizer::ToolCallSanitizerInterceptor,
     traits::InterceptorPipeline,
 };
 use std::sync::Arc;
@@ -70,6 +69,11 @@ async fn main() -> anyhow::Result<()> {
     info!("   Backend: {}", config.albert_api_url);
 
     let backend = AlbertBackend::new(config.clone())?;
+
+    // Précharge les fenêtres de contexte des modèles (pour afficher le
+    // pourcentage de contexte utilisé dans les logs). Non bloquant : en cas
+    // d'échec, les logs omettent simplement le pourcentage.
+    backend.warm_context_lengths().await;
 
     // Ordre du pipeline :
     //   1. ToolCallFixer convertit les tool_calls XML (parser proxy) en JSON.

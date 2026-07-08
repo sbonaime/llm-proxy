@@ -71,10 +71,10 @@ pub struct FunctionDefinition {
 #[serde(untagged)]
 pub enum ToolChoice {
     String(String),
-    Object { 
+    Object {
         #[serde(rename = "type")]
-        tool_type: String, 
-        function: ToolChoiceFunction 
+        tool_type: String,
+        function: ToolChoiceFunction,
     },
 }
 
@@ -220,4 +220,8 @@ pub struct ModelEntry {
     pub model_type: String,
     #[serde(default)]
     pub aliases: Vec<String>,
+    /// Fenêtre de contexte du modèle (nombre max de tokens). Exposée par Albert
+    /// pour les modèles de conversation ; absente pour certains (audio...).
+    #[serde(default)]
+    pub max_context_length: Option<u32>,
 }

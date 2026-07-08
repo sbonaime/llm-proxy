@@ -3,11 +3,13 @@ _Correcteur de Tool Calls_
 
 Proxy local HTTP modulaire en Rust pour corriger les réponses mal formées de tool calling de l'API Albert (Étalab) et adapter les requêtes à ses validations strictes.
 
-Il expose deux endpoints :
+Il expose quatre endpoints :
 - `/v1/chat/completions` : format **OpenAI**, pour les clients CLI compatibles OpenAI (Vibe, OpenCode, QwenCode...).
 - `/v1/messages` : format **Anthropic**, pour Claude Code (traduit automatiquement vers/depuis le format OpenAI).
+- `/v1/messages/count_tokens` : estimation du nombre de tokens d'une requête Anthropic.
+- `/v1/models` : découverte des modèles disponibles chez Albert.
 
-Dans les deux cas, la correction des tool calls mal formés d'Albert s'applique de la même façon.
+Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
 ## Fonctionnement
 

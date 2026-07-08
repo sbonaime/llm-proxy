@@ -19,6 +19,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Explication, dans le README, du fait que `contextWindow` doit suivre la valeur d'Albert. (#22)
 - Guide OpenCode : comment les `instructions` et les `permissions` limitent les questions posées à l'utilisateur. (#20)
 - Ajout d'un `CHANGELOG.md`, désormais utilisé comme source des notes de release. (#21)
+- Correction du décompte des endpoints exposés (quatre au lieu de deux) dans le README et `docs/architecture.md` : ajout de `/v1/messages/count_tokens` et `/v1/models`.
 
 ## [0.3.1] - 2026-07-08
 

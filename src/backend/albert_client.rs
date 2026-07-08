@@ -6,13 +6,22 @@ use crate::models::openai::{
 use anyhow::{Context, Result};
 use reqwest::Client;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::sync::{Arc, Mutex};
+
+/// Seuil (en %) d'occupation du contexte au-delà duquel le log passe en `WARN`.
+const CONTEXT_WARN_PERCENT: u32 = 85;
 
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
     config: Config,
     throttle: ThrottleState,
+    /// Table `alias|id de modèle -> fenêtre de contexte (max_context_length)`,
+    /// préchargée depuis `/v1/models` d'Albert. Sert à afficher le pourcentage
+    /// de contexte utilisé dans les logs. Partagée entre les clones du backend.
+    context_lengths: Arc<Mutex<HashMap<String, u32>>>,
 }
 
 impl AlbertBackend {
@@ -25,16 +34,52 @@ impl AlbertBackend {
         if config.retry_enabled {
             tracing::info!("🛡  Résilience 429 activée (RETRY_ENABLED=true)");
         } else {
-            tracing::info!(
-                "🚫 Résilience 429 désactivée (RETRY_ENABLED=false ou non défini)"
-            );
+            tracing::info!("🚫 Résilience 429 désactivée (RETRY_ENABLED=false ou non défini)");
         }
 
         Ok(Self {
             client,
             config,
             throttle: ThrottleState::new(),
+            context_lengths: Arc::new(Mutex::new(HashMap::new())),
         })
+    }
+
+    /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
+    ///
+    /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la
+    /// table reste vide et les logs d'usage omettent simplement le pourcentage :
+    /// la fonction ne fait jamais échouer le démarrage.
+    pub async fn warm_context_lengths(&self) {
+        match self.list_models().await {
+            Ok(models) => {
+                let Ok(mut map) = self.context_lengths.lock() else {
+                    return;
+                };
+                for m in models {
+                    if let Some(max) = m.max_context_length {
+                        for alias in &m.aliases {
+                            map.insert(alias.clone(), max);
+                        }
+                        map.insert(m.id.clone(), max);
+                    }
+                }
+                tracing::info!("📊 Fenêtres de contexte chargées ({} entrée(s))", map.len());
+            }
+            Err(e) => {
+                tracing::warn!(
+                    "Impossible de précharger les fenêtres de contexte : {:#}",
+                    e
+                );
+            }
+        }
+    }
+
+    /// Renvoie la fenêtre de contexte connue pour un modèle (alias ou id), si
+    /// elle a été préchargée.
+    fn context_length_for(&self, model: &str) -> Option<u32> {
+        let map = self.context_lengths.lock().ok()?;
+        map.get(model).copied()
     }
 
     pub async fn send_request(
@@ -71,13 +116,7 @@ impl AlbertBackend {
             )
             .await?
         } else {
-            retry::execute_simple(
-                &self.client,
-                &url,
-                &self.config.albert_api_key,
-                body,
-            )
-            .await?
+            retry::execute_simple(&self.client, &url, &self.config.albert_api_key, body).await?
         };
 
         tracing::trace!("Réponse brute: {}", response_body);
@@ -96,6 +135,26 @@ impl AlbertBackend {
             completion_response.model,
             completion_response.choices.len()
         );
+
+        // Log d'usage du contexte : Albert renvoie le compte exact de tokens
+        // d'entrée (usage.prompt_tokens). Rapporté à la fenêtre du modèle, il
+        // donne le pourcentage de contexte utilisé, et passe en WARN au-delà
+        // du seuil pour signaler qu'une compaction (/compact, /new) approche.
+        if let Some(usage) = completion_response.usage.as_ref() {
+            let max = self
+                .context_length_for(&request.model)
+                .or_else(|| self.context_length_for(&completion_response.model));
+            let (message, depasse_seuil) =
+                context_usage_message(&request.model, usage.prompt_tokens, max);
+            if depasse_seuil {
+                tracing::warn!(
+                    "{} — proche de la limite, pensez à /compact ou /new",
+                    message
+                );
+            } else {
+                tracing::info!("{}", message);
+            }
+        }
 
         Ok(completion_response)
     }
@@ -243,6 +302,35 @@ fn bridge_message() -> Message {
     }
 }
 
+/// Construit le message de log d'usage du contexte et indique si le seuil
+/// d'alerte (`CONTEXT_WARN_PERCENT`) est atteint.
+///
+/// - `max = Some(n)` (n > 0) : affiche `prompt / n tokens (P%)` et signale un
+///   dépassement du seuil.
+/// - `max = None` ou `0` : fenêtre inconnue, affiche seulement le nombre de
+///   tokens, sans pourcentage et sans alerte.
+fn context_usage_message(model: &str, prompt_tokens: u32, max: Option<u32>) -> (String, bool) {
+    match max {
+        Some(max) if max > 0 => {
+            let pct = (prompt_tokens as u64 * 100 / max as u64) as u32;
+            (
+                format!(
+                    "📊 Contexte {} : {} / {} tokens ({}%)",
+                    model, prompt_tokens, max, pct
+                ),
+                pct >= CONTEXT_WARN_PERCENT,
+            )
+        }
+        _ => (
+            format!(
+                "📊 Contexte {} : {} tokens (fenêtre inconnue)",
+                model, prompt_tokens
+            ),
+            false,
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,7 +340,7 @@ mod tests {
     #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
     async fn test_real_request_to_albert() {
         dotenvy::dotenv().ok();
-        
+
         // Ce test peut panic car il nécessite ALBERT_API_KEY
         let config = Config::from_env().expect("Config invalide");
         let backend = AlbertBackend::new(config).expect("Impossible de créer le backend");
@@ -390,6 +478,46 @@ mod tests {
 
     fn roles(messages: &[Message]) -> Vec<&str> {
         messages.iter().map(|m| m.role.as_str()).collect()
+    }
+
+    #[test]
+    fn context_usage_message_sous_le_seuil() {
+        let (msg, over) = context_usage_message("openweight-code", 131072, Some(262144));
+        assert!(msg.contains("openweight-code"));
+        assert!(msg.contains("131072 / 262144"));
+        assert!(msg.contains("(50%)"));
+        assert!(!over);
+    }
+
+    #[test]
+    fn context_usage_message_au_dessus_du_seuil() {
+        // 230145 / 262144 = 87 % >= 85 %
+        let (msg, over) = context_usage_message("openweight-code", 230145, Some(262144));
+        assert!(msg.contains("(87%)"));
+        assert!(over);
+    }
+
+    #[test]
+    fn context_usage_message_pile_au_seuil() {
+        // 85 % exactement doit déclencher l'alerte.
+        let (_msg, over) = context_usage_message("m", 85, Some(100));
+        assert!(over);
+    }
+
+    #[test]
+    fn context_usage_message_fenetre_inconnue() {
+        let (msg, over) = context_usage_message("openweight-audio", 1000, None);
+        assert!(msg.contains("fenêtre inconnue"));
+        assert!(!msg.contains('%'));
+        assert!(!over);
+    }
+
+    #[test]
+    fn context_usage_message_max_zero_traite_comme_inconnu() {
+        // Un max à 0 ne doit pas provoquer de division par zéro.
+        let (msg, over) = context_usage_message("m", 10, Some(0));
+        assert!(msg.contains("fenêtre inconnue"));
+        assert!(!over);
     }
 
     #[test]

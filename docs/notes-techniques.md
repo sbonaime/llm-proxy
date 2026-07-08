@@ -9,6 +9,23 @@
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
   - Le streaming ré-émet la réponse complète en un seul bloc de contenu par `delta`, ce que Claude Code accepte.
 
+## Log d'usage du contexte
+
+Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé, par
+exemple :
+
+```
+📊 Contexte openweight-code : 230145 / 262144 tokens (88%)
+```
+
+Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
+(`usage.prompt_tokens`), et non une estimation. La fenêtre de contexte du modèle
+(`max_context_length`) est préchargée une fois au démarrage depuis `/v1/models`.
+Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversation
+(`/compact`, `/new` côté client), pour anticiper le rejet 400 « input tokens >
+context length ». Si la fenêtre du modèle n'a pas pu être préchargée, seul le
+nombre de tokens est affiché, sans pourcentage.
+
 ## Support du streaming SSE
 
 Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) pour les clients qui demandent `stream: true`. La conversion est effectuée après l'application du pipeline d'intercepteurs, garantissant que les tool calls corrigés sont correctement streamés au format OpenAI.

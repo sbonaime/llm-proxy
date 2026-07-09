@@ -22,12 +22,13 @@ claude
 
 ## Lanceurs prêts à l'emploi
 
-Des lanceurs sans aucun paramètre ouvrent Claude Code branché sur le proxy. Ils **supposent que llm-proxy tourne déjà** sur `127.0.0.1:8080` (service systemd, ou binaire lancé à part) et ne le démarrent pas.
-
-- **Linux / macOS** : `./claude-albert.sh`
-- **Windows** : double-clic sur `claude-albert.cmd` (ou `claude-albert.ps1`)
-
-Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des modèles, choisit comme modèle de départ le premier proposé par le proxy, puis ouvre Claude Code. **Le choix du modèle se fait ensuite dans Claude Code avec la commande `/model`.**
+> [!TIP]
+> Les lanceurs proposés dans le dépôt ouvrent `Claude Code CLI` directement branché sur le proxy et les modèles Albert API. Ils supposent que llm-proxy tourne déjà sur `127.0.0.1:8080`.
+> - **Linux / macOS** : `./claude-albert.sh`
+> - **Windows** : double-clic sur `claude-albert.cmd` ou `claude-albert.ps1`
+> 
+> Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des modèles, choisit comme modèle de départ le premier proposé par le proxy, puis ouvre Claude Code.
+> Le choix du modèle se fait ensuite dans Claude Code avec la commande `/model`.
 
 ### Les modèles Albert dans `/model`
 
@@ -50,7 +51,8 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
 }
 ```
 
-Remarque : Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls (c'est justement ce que ce proxy fiabilise), mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
+> [!WARNING]
+> Remarque : Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls, c'est justement ce que ce proxy fiabilise, mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
 
 Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
 
@@ -67,7 +69,7 @@ Activation dans le `.env` du proxy :
 
 ```dotenv
 PASSTHROUGH_ENABLED=true
-ANTHROPIC_API_KEY=votre_cle_anthropic
+ANTHROPIC_API_KEY=votre_cle_anthropic_obligatoire
 # Optionnel (valeurs par défaut) :
 ANTHROPIC_API_URL=https://api.anthropic.com
 PASSTHROUGH_MODEL_PREFIX=claude
@@ -76,4 +78,4 @@ ANTHROPIC_VERSION=2023-06-01
 
 Le proxy porte alors deux clés (Albert et Anthropic) : les garder dans un `.env` local à accès restreint (`chmod 600`). Sans `ANTHROPIC_API_KEY`, le passthrough reste désactivé et tout passe par Albert.
 
-Note : sous passthrough, `/v1/messages/count_tokens` renvoie toujours l'estimation locale (approximative pour un modèle Claude), sans interroger l'API Anthropic.
+Note : sous passthrough, `/v1/messages/count_tokens` renvoie toujours l'estimation locale sans interroger l'API Anthropic (approximative pour un modèle Claude).

@@ -94,6 +94,10 @@ impl AlbertBackend {
         // Nettoyer les champs incompatibles avec l'API Albert
         request.messages = request.messages.into_iter().map(sanitize_message).collect();
 
+        // Replier les messages `system` insérés en cours de conversation dans
+        // le message voisin (Albert n'accepte le rôle `system` qu'en tête).
+        request.messages = fold_inline_system(request.messages);
+
         // Insérer un tour assistant entre un message `tool` et un message
         // suivant qui n'est ni `tool` ni `assistant` (Albert refuse un `user`
         // ou `system` juste après un `tool`).
@@ -299,6 +303,123 @@ fn bridge_message() -> Message {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+    }
+}
+
+/// Replie tout message `system` situé en cours de conversation (hors en-tête)
+/// dans un message voisin, car l'API Albert n'accepte le rôle `system` qu'en
+/// tête de la conversation.
+///
+/// Cette version de Claude Code insère certains rappels système
+/// (`<system-reminder>`) comme messages `system` distincts au milieu des tours.
+/// Albert, plus strict que la spec OpenAI, rejette alors la requête avec
+/// `400 Unexpected role 'system' after role 'assistant'`. Plutôt que de
+/// rétrograder ces messages en `user` -- ce qui créerait deux tours `user`
+/// consécutifs, autre motif de rejet d'Albert -- on fusionne leur texte dans
+/// le message suivant (typiquement le tour utilisateur auquel le rappel se
+/// rattache), ou, faute de suivant, dans le message précédent. La séquence ne
+/// fait que rétrécir : aucune nouvelle adjacence de rôles n'est introduite.
+fn fold_inline_system(messages: Vec<Message>) -> Vec<Message> {
+    let mut result: Vec<Message> = Vec::with_capacity(messages.len());
+    let mut seen_non_system = false;
+    // Textes des messages `system` en attente de rattachement au message suivant.
+    let mut pending: Vec<String> = Vec::new();
+    let mut folded = 0usize;
+
+    for msg in messages {
+        // Un `system` en tête (avant tout autre rôle) est légitime : on le garde.
+        if msg.role == "system" && seen_non_system {
+            if let Some(texte) = message_text(&msg) {
+                if !texte.is_empty() {
+                    pending.push(texte);
+                }
+            }
+            folded += 1;
+            continue;
+        }
+
+        if msg.role != "system" {
+            seen_non_system = true;
+        }
+
+        let mut msg = msg;
+        if !pending.is_empty() {
+            prepend_text(&mut msg, &pending.join("\n"));
+            pending.clear();
+        }
+        result.push(msg);
+    }
+
+    // Rappels résiduels (aucun message suivant) : rattachés au dernier message.
+    if !pending.is_empty() {
+        if let Some(dernier) = result.last_mut() {
+            append_text(dernier, &pending.join("\n"));
+        }
+    }
+
+    if folded > 0 {
+        tracing::info!(
+            "🩹 {} message(s) système en cours de conversation fusionné(s) dans le message voisin (compat. Albert)",
+            folded
+        );
+    }
+
+    result
+}
+
+/// Extrait le texte d'un message OpenAI (contenu chaîne, ou parties `text`
+/// concaténées). `None` si le message n'a pas de contenu textuel.
+fn message_text(msg: &Message) -> Option<String> {
+    match &msg.content {
+        Some(MessageContent::Text(texte)) => Some(texte.clone()),
+        Some(MessageContent::Parts(parties)) => {
+            let textes: Vec<String> = parties.iter().filter_map(|p| p.text.clone()).collect();
+            Some(textes.join("\n"))
+        }
+        None => None,
+    }
+}
+
+/// Préfixe le contenu textuel d'un message par `texte` (suivi d'un saut de
+/// ligne). Préserve un contenu multimodal en insérant une partie `text` en tête.
+fn prepend_text(msg: &mut Message, texte: &str) {
+    match msg.content.take() {
+        Some(MessageContent::Text(existant)) => {
+            msg.content = Some(MessageContent::Text(format!("{}\n{}", texte, existant)));
+        }
+        Some(MessageContent::Parts(mut parties)) => {
+            parties.insert(0, partie_texte(texte));
+            msg.content = Some(MessageContent::Parts(parties));
+        }
+        None => {
+            msg.content = Some(MessageContent::Text(texte.to_string()));
+        }
+    }
+}
+
+/// Ajoute `texte` (précédé d'un saut de ligne) à la fin du contenu textuel d'un
+/// message. Préserve un contenu multimodal en ajoutant une partie `text`.
+fn append_text(msg: &mut Message, texte: &str) {
+    match msg.content.take() {
+        Some(MessageContent::Text(existant)) => {
+            msg.content = Some(MessageContent::Text(format!("{}\n{}", existant, texte)));
+        }
+        Some(MessageContent::Parts(mut parties)) => {
+            parties.push(partie_texte(texte));
+            msg.content = Some(MessageContent::Parts(parties));
+        }
+        None => {
+            msg.content = Some(MessageContent::Text(texte.to_string()));
+        }
+    }
+}
+
+/// Construit une partie de contenu OpenAI de type `text`.
+fn partie_texte(texte: &str) -> crate::models::openai::ContentPart {
+    crate::models::openai::ContentPart {
+        part_type: "text".to_string(),
+        text: Some(texte.to_string()),
+        image_url: None,
     }
 }
 
@@ -570,5 +691,97 @@ mod tests {
         let preview = format_body_preview(&body, 200);
         assert_eq!(preview.len(), 200);
         assert!(!preview.ends_with("..."));
+    }
+
+    /// Construit un message OpenAI de rôle et contenu textuel donnés.
+    fn msg_txt(role: &str, texte: &str) -> Message {
+        Message {
+            role: role.to_string(),
+            content: Some(MessageContent::Text(texte.to_string())),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }
+    }
+
+    /// Lit le contenu textuel d'un message (panique si absent ou multimodal).
+    fn texte(msg: &Message) -> &str {
+        match &msg.content {
+            Some(MessageContent::Text(t)) => t.as_str(),
+            _ => panic!("contenu texte attendu"),
+        }
+    }
+
+    #[test]
+    fn fold_keeps_leading_system() {
+        // Un `system` en tête est légitime : rien à replier.
+        let messages = vec![msg("system"), msg("user"), msg("assistant")];
+        let result = fold_inline_system(messages);
+        assert_eq!(roles(&result), ["system", "user", "assistant"]);
+    }
+
+    #[test]
+    fn fold_keeps_multiple_leading_systems() {
+        // Plusieurs `system` consécutifs en tête restent tels quels.
+        let messages = vec![msg("system"), msg("system"), msg("user")];
+        let result = fold_inline_system(messages);
+        assert_eq!(roles(&result), ["system", "system", "user"]);
+    }
+
+    #[test]
+    fn fold_merges_inline_system_into_next() {
+        // Cas du bug : `system` après `assistant` -> fusionné dans le `user` suivant.
+        let messages = vec![
+            msg_txt("user", "salut"),
+            msg_txt("assistant", "bonjour"),
+            msg_txt("system", "rappel"),
+            msg_txt("user", "continue"),
+        ];
+        let result = fold_inline_system(messages);
+        assert_eq!(roles(&result), ["user", "assistant", "user"]);
+        assert_eq!(texte(&result[2]), "rappel\ncontinue");
+    }
+
+    #[test]
+    fn fold_merges_consecutive_inline_systems() {
+        // Deux `system` en cours de conversation, fusionnés ensemble dans le suivant.
+        let messages = vec![
+            msg_txt("assistant", "ok"),
+            msg_txt("system", "r1"),
+            msg_txt("system", "r2"),
+            msg_txt("user", "suite"),
+        ];
+        let result = fold_inline_system(messages);
+        assert_eq!(roles(&result), ["assistant", "user"]);
+        assert_eq!(texte(&result[1]), "r1\nr2\nsuite");
+    }
+
+    #[test]
+    fn fold_merges_trailing_system_into_previous() {
+        // Un `system` en dernière position (aucun suivant) rejoint le précédent.
+        let messages = vec![
+            msg_txt("user", "salut"),
+            msg_txt("assistant", "reponse"),
+            msg_txt("system", "rappel final"),
+        ];
+        let result = fold_inline_system(messages);
+        assert_eq!(roles(&result), ["user", "assistant"]);
+        assert_eq!(texte(&result[1]), "reponse\nrappel final");
+    }
+
+    #[test]
+    fn fold_then_bridge_handles_tool_then_system() {
+        // Séquence agent réaliste : tool -> system -> user.
+        // Le repli retire le `system` (tool -> user), puis le bridge insère
+        // l'assistant pont exigé par Albert entre `tool` et `user`.
+        let messages = vec![
+            msg("assistant"),
+            msg("tool"),
+            msg_txt("system", "rappel"),
+            msg_txt("user", "suite"),
+        ];
+        let result = bridge_tool_to_user(fold_inline_system(messages));
+        assert_eq!(roles(&result), ["assistant", "tool", "assistant", "user"]);
+        assert_eq!(texte(&result[3]), "rappel\nsuite");
     }
 }

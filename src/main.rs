@@ -16,6 +16,7 @@ mod http;
 mod interceptors;
 mod models;
 mod streaming;
+mod telemetry;
 mod translate;
 mod utils;
 
@@ -29,31 +30,22 @@ use interceptors::{
 };
 use std::sync::Arc;
 use tracing::info;
-use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Charge `.env` AVANT d'initialiser tracing_subscriber. EnvFilter lit
-    // RUST_LOG depuis l'environnement à sa création ; si dotenvy est appelé
-    // plus tard (par exemple depuis Config::from_env), `RUST_LOG=trace`
-    // ou `debug` écrit dans `.env` arrive trop tard et le filtre reste
-    // figé sur `info`. L'appel est volontairement redondant avec celui de
+    // Charge `.env` AVANT d'initialiser le subscriber tracing. Le module
+    // telemetry lit RUST_LOG, OTLP_ENABLED et OTLP_ENDPOINT depuis
+    // l'environnement à sa création ; si dotenvy est appelé plus tard (par
+    // exemple depuis Config::from_env), ces variables écrites dans `.env`
+    // arrivent trop tard. L'appel est volontairement redondant avec celui de
     // Config::from_env : dotenvy ne réécrit pas une variable déjà présente
     // et le coût d'une seconde lecture est négligeable.
     dotenvy::dotenv().ok();
 
-    // Lit la variable RUST_LOG (trace, debug, info, warn, error) ; tombe sur
-    // `info` par défaut si la variable est absente ou invalide. Sans cet
-    // EnvFilter, le filtre par défaut de `tracing_subscriber::fmt()` est
-    // figé à `info` et ignore RUST_LOG, ce qui empêche d'activer `debug`
-    // ou `trace` à chaud via le `.env`.
-    let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt()
-        .with_env_filter(env_filter)
-        .with_target(false)
-        .with_thread_ids(false)
-        .with_level(true)
-        .init();
+    // Initialise les logs console et, si `OTLP_ENABLED=true`, l'export des
+    // traces vers le collecteur. Le provider retourné doit vivre jusqu'à
+    // l'extinction pour que les derniers spans soient exportés.
+    let provider_otlp = telemetry::initialiser();
 
     info!(
         "🚀 llm-proxy v{} ({}, build {})",
@@ -116,7 +108,41 @@ async fn main() -> anyhow::Result<()> {
     info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
     info!("     GET  /v1/models             (découverte des modèles Albert)");
 
-    axum::serve(listener, app).await?;
+    // L'extinction propre sur SIGINT/SIGTERM est indispensable à l'export
+    // OTLP : sans elle, axum::serve ne retourne jamais et le tampon de spans
+    // (jusqu'à 5 s de requêtes, les dernières avant l'arrêt) serait perdu à
+    // chaque `systemctl stop` ou Ctrl-C.
+    axum::serve(listener, app)
+        .with_graceful_shutdown(signal_extinction())
+        .await?;
+
+    info!("🛑 Serveur arrêté, export des derniers spans OTLP...");
+    telemetry::arreter(provider_otlp);
 
     Ok(())
+}
+
+/// Résout quand un signal d'arrêt est reçu : SIGINT (Ctrl-C) partout,
+/// SIGTERM en plus sous Unix (c'est le signal d'arrêt de systemd).
+async fn signal_extinction() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        let mut sigterm = match signal(SignalKind::terminate()) {
+            Ok(sigterm) => sigterm,
+            Err(_) => {
+                // Impossible d'écouter SIGTERM : on retombe sur Ctrl-C seul.
+                tokio::signal::ctrl_c().await.ok();
+                return;
+            }
+        };
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = sigterm.recv() => {}
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        tokio::signal::ctrl_c().await.ok();
+    }
 }

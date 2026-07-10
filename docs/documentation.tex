@@ -167,7 +167,13 @@ Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CL
 \section{Installation et démarrage}
 \label{sec:install}
 
-\subsection{Pré-requis}
+\subsection{Depuis un binaire}
+
+Des binaires Linux et Windows sont publiés sur la page des versions du dépôt. C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
+
+\subsection{Depuis les sources}
+
+\subsubsection{Pré-requis}
 
 \begin{itemize}
 \item Rust 1.70 ou supérieur (l'outil \verb|rustup| est recommandé) pour compiler depuis les sources.
@@ -175,11 +181,7 @@ Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CL
 \item Un accès réseau au point d'entrée HTTPS d'Albert (\url{https://albert.api.etalab.gouv.fr/v1} par défaut).
 \end{itemize}
 
-\subsection{Depuis un binaire}
-
-Des binaires Linux et Windows sont publiés sur la page des versions du dépôt. C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
-
-\subsection{Depuis les sources}
+\subsubsection{Compilation}
 
 \begin{bash_code}
 git clone https://codeberg.org/jbousquie/llm-proxy.git

@@ -82,6 +82,16 @@ impl AlbertBackend {
         map.get(model).copied()
     }
 
+    // Le span isole la partie "appel Albert" (retries compris) dans la trace
+    // de la requête HTTP. L'attribut suit la convention sémantique GenAI
+    // d'OpenTelemetry (`gen_ai.request.model`) ; l'alias et le repli étant
+    // résolus par les handlers avant cet appel, il reflète le modèle
+    // réellement demandé à Albert.
+    #[tracing::instrument(
+        name = "albert_send",
+        skip_all,
+        fields(gen_ai.request.model = %request.model)
+    )]
     pub async fn send_request(
         &self,
         mut request: ChatCompletionRequest,

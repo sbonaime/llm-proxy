@@ -25,6 +25,7 @@ use axum::{
     Router,
 };
 use std::sync::Arc;
+use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 
 /// Préfixe d'alias des modèles Albert exposés par `GET /v1/models`.
@@ -54,6 +55,19 @@ pub(crate) struct AppState {
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.
+///
+/// La couche `TraceLayer` ouvre un span par requête HTTP. Tous les événements
+/// émis pendant le traitement (pourcentage de contexte, corrections de tool
+/// calls, retries 429) s'y rattachent : avec l'export OTLP activé, une requête
+/// se lit comme une seule trace. Le span est aussi présent sans OTLP : son
+/// préfixe dans les logs console distingue les requêtes concurrentes.
+///
+/// Les noms d'attributs suivent les conventions sémantiques OpenTelemetry
+/// (`http.request.method`, `url.path`, `http.response.status_code`), pour que
+/// les dashboards HTTP standards (Grafana, Jaeger) reconnaissent ces spans
+/// sans configuration. `otel.name` donne au span exporté son nom d'opération
+/// (`POST /v1/messages`), à la place du nom statique `http` que les macros
+/// tracing imposent ; en console, il apparaît comme un champ du préfixe.
 pub(crate) fn build_router(state: AppState) -> Router {
     Router::new()
         .route(
@@ -66,6 +80,35 @@ pub(crate) fn build_router(state: AppState) -> Router {
             post(count_tokens::count_tokens_handler),
         )
         .route("/v1/models", get(models::models_handler))
+        .layer(
+            // Span compact plutôt que le span par défaut de TraceLayer, trop
+            // verbeux pour les logs console (version HTTP, en-têtes...).
+            TraceLayer::new_for_http()
+                .make_span_with(|requete: &axum::http::Request<_>| {
+                    tracing::info_span!(
+                        "http",
+                        "otel.name" =
+                            %format!("{} {}", requete.method(), requete.uri().path()),
+                        "http.request.method" = %requete.method(),
+                        "url.path" = %requete.uri().path(),
+                        // Renseigné par on_response, une fois le statut connu.
+                        "http.response.status_code" = tracing::field::Empty,
+                    )
+                })
+                .on_response(
+                    |reponse: &axum::http::Response<_>,
+                     _duree: std::time::Duration,
+                     span: &tracing::Span| {
+                        span.record("http.response.status_code", reponse.status().as_u16());
+                    },
+                )
+                // En DEBUG : le handler d'erreur du proxy journalise déjà
+                // chaque échec en ERROR, la ligne "response failed" de
+                // TraceLayer ferait doublon au niveau par défaut.
+                .on_failure(
+                    tower_http::trace::DefaultOnFailure::new().level(tracing::Level::DEBUG),
+                ),
+        )
         .with_state(state)
 }
 

@@ -35,6 +35,12 @@ pub struct Config {
     pub fallback_model: String,
 }
 
+// Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
+// comme RUST_LOG, elles sont lues directement par le module `telemetry`,
+// car le subscriber doit être initialisé avant le chargement de la
+// configuration (pour que la bannière de version et les erreurs de config
+// soient déjà journalisées).
+
 impl Config {
     pub fn from_env() -> Result<Self> {
         dotenvy::dotenv().ok();
@@ -73,7 +79,7 @@ impl Config {
 /// Sans ce garde-fou, une variable définie mais vide (par ex.
 /// `PASSTHROUGH_MODEL_PREFIX=`) écraserait la valeur par défaut par une chaîne
 /// vide, ce qui casserait le routage (`starts_with("")` est toujours vrai).
-fn env_ou_defaut(name: &str, defaut: &str) -> String {
+pub(crate) fn env_ou_defaut(name: &str, defaut: &str) -> String {
     match env::var(name) {
         Ok(valeur) if !valeur.trim().is_empty() => valeur,
         _ => defaut.to_string(),
@@ -84,7 +90,7 @@ fn env_ou_defaut(name: &str, defaut: &str) -> String {
 ///
 /// Accepte (insensible à la casse) `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off`.
 /// Toute autre valeur ou variable absente → `default`.
-fn parse_bool_env(name: &str, default: bool) -> bool {
+pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
     match env::var(name) {
         Ok(s) => match s.trim().to_lowercase().as_str() {
             "true" | "1" | "yes" | "on" => true,

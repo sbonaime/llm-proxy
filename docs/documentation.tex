@@ -75,6 +75,40 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Le proxy remplit trois fonctions complémentaires : il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format XML non standard, il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et il traduit le format Anthropic vers le format OpenAI (et inversement) pour prendre en charge Claude Code.
 
+Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI atteignent directement le coeur du proxy, tandis que Claude Code passe d'abord par la couche de traduction ; dans les deux cas, la requête corrigée est transmise à Albert, dont la réponse revient par le même chemin.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=2.2mm]},
+  client/.style={draw, rounded corners=2pt, align=center, fill=mGrayLight, inner sep=5pt},
+  comp/.style={draw, rounded corners=2pt, align=center, fill=white, inner sep=5pt},
+  ext/.style={draw, rounded corners=2pt, align=center, fill=mGrayLight, inner sep=5pt},
+  flow/.style={->, thick, mBlue},
+  back/.style={->, dashed, mGray},
+  tag/.style={fill=white, inner sep=1.5pt, font=\scriptsize},
+]
+  \node[client] (cli) at (0,4.7) {Client OpenAI\\Vibe, OpenCode, QwenCode};
+  \node[client] (claude) at (7.7,4.7) {Client Claude Code\\format Anthropic};
+  \node[comp] (trad) at (7.7,2.6) {Traducteur\\Anthropic $\leftrightarrow$ OpenAI};
+  \node[comp] (coeur) at (3.3,1.0) {Coeur OpenAI\\Correction des tool calls};
+  \node[ext] (albert) at (3.3,-1.5) {API Albert (Etalab)\\modèles openweight};
+
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners=3pt, fit=(trad)(coeur), inner sep=11pt,
+          label={[font=\footnotesize\bfseries]above:LLM PROXY}] {};
+  \end{scope}
+
+  \draw[flow] (cli.south) -- node[tag, pos=0.55, right]{POST /v1/chat/completions} (coeur.north west);
+  \draw[flow] (claude.south) -- node[tag, right]{POST /v1/messages} (trad.north);
+  \draw[flow] (trad.west) -- (coeur.east);
+  \draw[flow] (coeur.south) -- node[tag, right]{POST /v1/chat/completions} (albert.north);
+  \draw[back] (albert.west) to[bend right=35] node[tag, left]{réponse} (coeur.south west);
+\end{tikzpicture}
+\caption{Flux des requêtes : le proxy corrige les tool calls et, pour Claude Code, traduit le format Anthropic vers et depuis OpenAI.}
+\end{figure}
+
 \subsection{Les quatre points d'entrée}
 
 Le proxy expose quatre points d'entrée HTTP :

@@ -11,7 +11,9 @@
 \documentclass[a4paper, 11pt]{article}
 
 \newcommand{\titre}{LLM Proxy}
-\newcommand{\sousTitre}{Correcteur de tool calls pour l'API Albert}
+\newcommand{\sousTitre}{Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles}
+% Version d'affichage sur deux lignes pour la page de titre (metadonnees : \sousTitre plat)
+\newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert\\ \textit{Correction des tool calls et traduction de protocoles}}
 \newcommand{\version}{v0.3.2}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
@@ -33,7 +35,7 @@
 \vspace{1.5cm}
 {\Huge\bfseries \titre\par}
 \vspace{0.6cm}
-{\Large \sousTitre\par}
+{\Large \sousTitreAffiche\par}
 
 \vspace{2cm}
 \rule{0.6\textwidth}{0.4pt}
@@ -389,9 +391,9 @@ cargo test              # tests unitaires et d'integration
 
 Les tests couvrent la sérialisation des structures OpenAI, le parsing XML des tool calls, le pipeline d'intercepteurs et la traduction Anthropic. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt : \verb|test_proxy.sh| (correction d'une réponse XML) et \verb|test_proxy_wellformed.sh| (passthrough d'une réponse déjà correcte).
 
-\subsection{Intégration continue}
+\subsection{Compilation et publication des versions}
 
-La forge (Codeberg, Forgejo) exécute le flux défini dans \code{.forgejo/workflows/build.yml} : compilation, tests et production des binaires de version. Le projet suit une approche incrémentale, chaque étape étant testée avant la suivante.
+Le projet ne dispose d'aucun exécuteur Actions sur la forge : il n'y a pas d'intégration continue. La compilation, les tests et la production des binaires se font donc en local. Le script \code{releases.sh} à la racine du dépôt compile les binaires Linux x86\_64 (natif) et Windows x86\_64 (cross \code{mingw-w64}), calcule les sommes de contrôle SHA256, pousse le tag et publie la version. Les binaires ainsi produits sont attachés à la version publiée sur le dépôt \code{jbousquie/llm-proxy} (fonction nommée "Publications" sur Codeberg) à l'aide du client en ligne de commande \code{tea}.
 
 \subsection{Cycle de version}
 

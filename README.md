@@ -185,6 +185,7 @@ curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
 
 ## Documentation
 
+- [Documentation générale](docs/documentation.pdf) (PDF) : vue d'ensemble complète du proxy (endpoints, fonctionnement, architecture, clients). Source LaTeX : `docs/documentation.tex`.
 - [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).
 - [Tests](docs/tests.md) : tests curl, tests unitaires et d'intégration end-to-end.
 - [Architecture](docs/architecture.md) : schéma des couches, composants clés et modularité du pipeline.

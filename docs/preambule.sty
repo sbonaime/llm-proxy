@@ -1,0 +1,208 @@
+% !TeX TS-program = lualatex
+% docs/preambule.sty
+%
+% Préambule LaTeX pour la documentation LLM Proxy.
+% Compilation lualatex (deux passes pour la table des matières).
+%
+% Documentation logicielle :
+%   - variables projet/version/auteur (au lieu de matiere/classe)
+%   - environnements listings TypeScript / JavaScript / JSON / Bash
+%   - marges plus généreuses, table des matières activée
+%
+% Variables attendues, à définir avant \usepackage{preambule} :
+%   \titre, \sousTitre, \version, \auteur, \projet
+%
+% Auteurs : J. Bousquié ; O. Booklage
+% Licence : CC BY-SA 4.0
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{preambule}[2026/07/10 Préambule documentation LLM Proxy, V1.0]
+
+%
+% Géométrie de la page
+%
+\usepackage[a4paper, left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+%
+% Langue et fonte
+%
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage{fourier}
+\else
+  \usepackage{fourier-otf}
+\fi
+\usepackage{eurosym}
+
+% Babel français remplace par défaut les puces de listes par un
+% tiret cadratin (—). Le projet impose le tiret simple ; on
+% redéfinit donc tous les niveaux d'itemize au début du document,
+% après que babel a fini d'installer ses propres labels, pour
+% qu'aucun cadratin ni demi-cadratin n'apparaisse.
+\AtBeginDocument{%
+  \renewcommand{\labelitemi}{\normalfont -}%
+  \renewcommand{\labelitemii}{\normalfont -}%
+  \renewcommand{\labelitemiii}{\normalfont -}%
+  \renewcommand{\labelitemiv}{\normalfont -}%
+}
+
+%
+% Bibliothèques complémentaires
+%
+\usepackage{amsmath}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{lastpage}
+
+%
+% Mise en forme des sections
+%
+\usepackage{sectsty}
+\sectionfont{\fontsize{16}{19}\selectfont\bfseries}
+\subsectionfont{\fontsize{13}{16}\selectfont\bfseries}
+\subsubsectionfont{\fontsize{11}{13}\selectfont\bfseries}
+
+%
+% En-tête et pied de page
+%
+\usepackage{fancyhdr}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\normalfont\rmfamily \projet}
+\fancyhead[R]{\normalfont\rmfamily \version}
+\fancyfoot[L]{\normalfont\rmfamily \auteur}
+\fancyfoot[C]{\normalfont\rmfamily Page~\thepage{}~sur~\pageref*{LastPage}}
+\fancyfoot[R]{\normalfont\rmfamily \today}
+
+%
+% Hyperref et métadonnées PDF
+%
+\usepackage{hyperref}
+\pdfstringdefDisableCommands{%
+  \def\textsuperscript#1{#1}%
+}
+\hypersetup{
+  pdftitle  = {\titre},
+  pdfsubject = {\sousTitre},
+  pdfauthor  = {\auteur},
+  pdfproducer = {LaTeX for Linux},
+  pdfcreator  = {LuaLaTeX with TeX Live},
+  colorlinks = true,
+  linkcolor  = black,
+  urlcolor   = blue!60!black,
+  citecolor  = black,
+}
+
+%
+% Code en ligne cassable en fin de ligne
+%
+% Contrairement a \verb, cette commande autorise une coupure des longs
+% identifiants (points, slashs) pour eviter les debordements (Overfull hbox).
+% Basee sur le paquet url (charge par hyperref).
+\DeclareUrlCommand\code{\urlstyle{tt}}
+
+% URLs cassables n'importe ou : evite les liens longs qui depassent la marge.
+\usepackage{xurl}
+
+% Etirement de derniere chance pour resorber les lignes legerement trop larges.
+\emergencystretch=3em
+
+%
+% Couleurs et listings (code source)
+%
+\colorlet{mGreen}{green!65!blue}
+\colorlet{mOrange}{red!50!green}
+\colorlet{mGray}{black!80}
+\colorlet{mGrayLight}{black!5}
+\colorlet{mPurple}{red!70!blue}
+\colorlet{mBlue}{blue!70!black}
+
+\usepackage{listings}
+
+% Définition manuelle de TypeScript (non livré par listings).
+\lstdefinelanguage{TypeScript}{
+  keywords = {%
+    abstract, any, as, async, await, boolean, break, case, catch, class,
+    const, constructor, continue, declare, default, delete, do, else, enum,
+    export, extends, false, finally, for, from, function, get, if,
+    implements, import, in, instanceof, interface, let, module, namespace,
+    new, null, number, of, package, private, protected, public, readonly,
+    return, set, static, string, super, switch, this, throw, true, try,
+    type, typeof, undefined, var, void, while, with, yield%
+  },
+  keywordstyle = \color{mBlue}\bfseries,
+  ndkeywords = {%
+    Promise, Map, Set, Array, Record, Partial, Required, Pick, Omit,
+    ReadonlyArray, Buffer, console%
+  },
+  ndkeywordstyle = \color{mPurple},
+  identifierstyle = \color{black},
+  sensitive = true,
+  comment = [l]{//},
+  morecomment = [s]{/*}{*/},
+  commentstyle = \color{mGray}\itshape,
+  stringstyle = \color{mPurple},
+  morestring = [b]', morestring = [b]", morestring = [b]`,
+}
+
+% Style de base partagé (TS, JS, JSON, Bash).
+\lstdefinestyle{albertbase}{
+  basicstyle       = \ttfamily\footnotesize,
+  showstringspaces = false,
+  breaklines       = true,
+  showlines        = true,
+  frame            = single,
+  backgroundcolor  = \color{mGrayLight},
+  numbers          = left,
+  numberstyle      = \tiny\color{mGray},
+  keepspaces       = true,
+  columns          = fullflexible,
+  rulecolor        = \color{black!30},
+  framerule        = 0.4pt,
+  xleftmargin      = 1em,
+  xrightmargin     = 0.5em,
+  abovecaptionskip = 6pt,
+  belowcaptionskip = 6pt,
+}
+
+\lstnewenvironment{ts_code}[1][]{%
+  \lstset{style=albertbase, language=TypeScript, #1}%
+}{}
+
+\lstnewenvironment{js_code}[1][]{%
+  \lstset{style=albertbase, language=JavaScript, #1}%
+}{}
+
+\lstnewenvironment{json_code}[1][]{%
+  \lstset{%
+    style=albertbase,
+    string=[s]{"}{"},
+    stringstyle=\color{mPurple},
+    morestring=[b]",
+    showstringspaces=false,
+    #1%
+  }%
+}{}
+
+\lstnewenvironment{bash_code}[1][]{%
+  \lstset{style=albertbase, language=bash, #1}%
+}{}
+
+% Variante sans numéros de ligne, utile pour les courts extraits.
+\lstnewenvironment{plain_code}[1][]{%
+  \lstset{style=albertbase, numbers=none, language=, #1}%
+}{}
+
+%
+% Aspect des liens dans les sections (TOC propre)
+%
+\usepackage{tocloft}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\setlength{\cftbeforesecskip}{4pt}

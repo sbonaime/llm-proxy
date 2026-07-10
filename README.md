@@ -1,7 +1,9 @@
 # LLM Proxy
-_Correcteur de Tool Calls_
+_Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
 Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic.
+
+Documentation complète (PDF) : [docs/documentation.pdf](docs/documentation.pdf)
 
 Il expose quatre endpoints.
 

@@ -16,21 +16,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Documentation générale du proxy au format LaTeX/PDF (`docs/documentation.pdf`) : points d'entrée, fonctionnement, architecture, clients CLI.
 - Guide de contribution (`CONTRIBUTING.md`).
 - Guide de configuration pour le client Hermes Agent (`docs/clients/hermes-agent.md`).
+- Journalisation du pourcentage de contexte utilisé à chaque requête, pour repérer les échanges qui approchent la fenêtre de contexte d'Albert. (#23)
 
 ### Modifié
 - Les lignes de log émises pendant une requête portent désormais un préfixe de span (`http{...}:`) qui distingue les requêtes concurrentes, que l'export OTLP soit actif ou non.
+- Icônes 🔧 et ✅ ajoutées aux logs de correction de tool call, pour repérer d'un coup d'oeil les requêtes assainies. (#19)
 
 ### Corrigé
 - Les messages système insérés par Claude Code au milieu d'une conversation (`<system-reminder>`) sont désormais fusionnés dans le message voisin avant l'envoi à Albert, qui rejetait la requête (400) quand le rôle `system` apparaissait ailleurs qu'en tête.
 - Le endpoint `/v1/chat/completions` retire désormais le préfixe d'alias `anthropic-albert/` avant d'appeler Albert, comme le fait déjà `/v1/messages`. Un client OpenAI qui réutilise l'id renvoyé par `/v1/models` (Hermes Agent, par exemple) échouait auparavant avec une erreur 404 "Model not found".
-
-## [0.3.2] - 2026-07-08
-
-### Ajouté
-- Journalisation du pourcentage de contexte utilisé à chaque requête, pour repérer les échanges qui approchent la fenêtre de contexte d'Albert. (#23)
-
-### Modifié
-- Icônes 🔧 et ✅ ajoutées aux logs de correction de tool call, pour repérer d'un coup d'oeil les requêtes assainies. (#19)
 
 ### Documentation
 - Explication, dans le README, du fait que `contextWindow` doit suivre la valeur d'Albert. (#22)
@@ -69,6 +63,5 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 
 [Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.3...master
 [0.3.3]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.3
-[0.3.2]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.2
 [0.3.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.1
 [0.3.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.0

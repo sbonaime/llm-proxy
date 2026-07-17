@@ -1,6 +1,6 @@
 //! Endpoint `/v1/chat/completions` (format OpenAI natif).
 
-use super::{reponse_sse, run_core, AppError, AppState};
+use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::openai::ChatCompletionRequest;
 use crate::streaming;
 use axum::{
@@ -30,6 +30,13 @@ pub(super) async fn chat_completions_handler(
         request.messages.len(),
         is_streaming
     );
+
+    // Un client qui réutilise tel quel l'`id` renvoyé par `GET /v1/models`
+    // (alias `anthropic-albert/<id>` destiné au sélecteur Claude Code) envoie
+    // ce préfixe ici aussi : le retirer pour retrouver le nom attendu par Albert.
+    if let Some(reel) = request.model.strip_prefix(ALIAS_MODELE_ALBERT) {
+        request.model = reel.to_string();
+    }
 
     // Forcer stream=false vers le backend pour obtenir une réponse complète
     request.stream = Some(false);

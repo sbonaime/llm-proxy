@@ -41,6 +41,6 @@ fi
 echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
-  ANTHROPIC_AUTH_TOKEN="albert-proxy" \
+  ANTHROPIC_AUTH_TOKEN="llm-proxy" \
   "${VARS_MODELE[@]}" \
   claude "$@"

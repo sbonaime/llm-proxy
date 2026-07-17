@@ -7,12 +7,22 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.3.3] - 2026-07-17
+
 ### Ajouté
 - Export des traces vers un collecteur OpenTelemetry (OTLP), opt-in via `OTLP_ENABLED` : chaque requête HTTP devient une trace (span d'opération + span fils `albert_send`, attributs aux conventions sémantiques OpenTelemetry) où se rattachent le pourcentage de contexte, les corrections de tool calls et les retries 429. L'export reste au niveau `info` indépendamment de `RUST_LOG`, une URL de collecteur malformée n'empêche pas le démarrage.
 - Extinction propre sur SIGINT/SIGTERM : le serveur termine les requêtes en cours puis vide le tampon d'export OTLP avant de quitter.
+- `claude-albert.sh` transmet désormais les arguments passés sur la ligne de commande à `claude`.
+- Documentation générale du proxy au format LaTeX/PDF (`docs/documentation.pdf`) : points d'entrée, fonctionnement, architecture, clients CLI.
+- Guide de contribution (`CONTRIBUTING.md`).
+- Guide de configuration pour le client Hermes Agent (`docs/clients/hermes-agent.md`).
 
 ### Modifié
 - Les lignes de log émises pendant une requête portent désormais un préfixe de span (`http{...}:`) qui distingue les requêtes concurrentes, que l'export OTLP soit actif ou non.
+
+### Corrigé
+- Les messages système insérés par Claude Code au milieu d'une conversation (`<system-reminder>`) sont désormais fusionnés dans le message voisin avant l'envoi à Albert, qui rejetait la requête (400) quand le rôle `system` apparaissait ailleurs qu'en tête.
+- Le endpoint `/v1/chat/completions` retire désormais le préfixe d'alias `anthropic-albert/` avant d'appeler Albert, comme le fait déjà `/v1/messages`. Un client OpenAI qui réutilise l'id renvoyé par `/v1/models` (Hermes Agent, par exemple) échouait auparavant avec une erreur 404 "Model not found".
 
 ## [0.3.2] - 2026-07-08
 
@@ -57,7 +67,8 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.2...master
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.3...master
+[0.3.3]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.3
 [0.3.2]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.2
 [0.3.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.1
 [0.3.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.0

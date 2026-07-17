@@ -1,6 +1,7 @@
 # ROADMAP
 
-## Prefix
+## Prefixe des modeles
 
-- [ ] Changer pour http://127.0.0.1:8080/v1/models le prefix 'anthropic-albert/openweight-xxx' en 'llmproxy-albert/openweight-xxx'
-
+- [x] Le prefixe 'anthropic-albert/' expose par /v1/models est conserve : Claude Code ignore, dans son selecteur /model, tout identifiant qui ne commence pas par claude ou anthropic. Le renommer aurait casse la decouverte automatique des modeles Albert cote Claude Code.
+- [x] /v1/chat/completions retire desormais ce prefixe au meme titre que /v1/messages. Un client OpenAI qui reutilise tel quel l'id renvoye par /v1/models fonctionne donc sans avoir a le retirer lui-meme.
+- [x] Documentation de la configuration Hermes Agent ajoutee, voir docs/clients/hermes-agent.md.

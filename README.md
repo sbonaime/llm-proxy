@@ -33,7 +33,7 @@ Le coeur du proxy et sa correction des tool calls est identique pour le protocol
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client CLI OpenAI<br/>(Vibe / OpenCode / QwenCode)"]
+    cli["Client CLI OpenAI<br/>(Vibe / OpenCode / QwenCode / Hermes)"]
     claude["Client CLI Claude Code<br/>(format Anthropic)"]
 
     cli -- "&nbsp;POST /v1/chat/completions&nbsp;" --> coeur
@@ -161,6 +161,7 @@ Configuration des CLI :
 
 - [Claude Code](docs/clients/claude-code.md)
 - [Codex CLI](docs/clients/codex.md)
+- [Hermes Agent](docs/clients/hermes-agent.md)
 - [Mistral Vibe CLI](docs/clients/mistral-vibe.md)
 - [OpenCode CLI](docs/clients/opencode.md)
 - [QwenCode CLI](docs/clients/qwencode.md)

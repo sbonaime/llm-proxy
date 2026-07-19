@@ -1,7 +1,7 @@
 # LLM Proxy
 _Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
-Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic.
+Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
 
 Documentation complète (PDF) : [docs/documentation.pdf](docs/documentation.pdf)
 
@@ -21,11 +21,11 @@ Pour les deux premiers, la correction des tool calls mal formés d'Albert s'appl
 Le coeur du proxy et sa correction des tool calls est identique pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {
+%%{init: {"theme": "forest", "themeVariables": {
   "primaryColor": "#ffffff",
   "primaryTextColor": "#1a1a2e",
   "primaryBorderColor": "#0400f5",
-  "lineColor": "#894088",
+  "lineColor": "#e07bdf",
   "textColor": "#1a1a2e",
   "clusterBkg": "#e1e1e1",
   "clusterBorder": "#5b5b5b",
@@ -33,7 +33,7 @@ Le coeur du proxy et sa correction des tool calls est identique pour le protocol
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client CLI OpenAI<br/>(Vibe / OpenCode / QwenCode / Hermes)"]
+    cli["Client CLI OpenAI<br/>(Vibe/OpenCode/QwenCode/Hermes)"]
     claude["Client CLI Claude Code<br/>(format Anthropic)"]
 
     cli -- "&nbsp;POST /v1/chat/completions&nbsp;" --> coeur

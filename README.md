@@ -1,7 +1,7 @@
 # LLM Proxy
 _Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
-Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic.
+Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
 
 Documentation complète (PDF) : [docs/documentation.pdf](docs/documentation.pdf)
 
@@ -33,7 +33,7 @@ Le coeur du proxy et sa correction des tool calls est identique pour le protocol
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client CLI OpenAI<br/>(Vibe / OpenCode / QwenCode / Hermes)"]
+    cli["Client CLI OpenAI<br/>(Vibe/OpenCode/QwenCode/Hermes)"]
     claude["Client CLI Claude Code<br/>(format Anthropic)"]
 
     cli -- "&nbsp;POST /v1/chat/completions&nbsp;" --> coeur

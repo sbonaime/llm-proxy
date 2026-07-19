@@ -1,13 +1,11 @@
-//! # Intercepteur de correction des tool calls XML
+//! # Intercepteur de correction des tool calls mal formés
 //!
 //! Ce module contient l'intercepteur principal qui détecte et corrige les tool calls
-//! au format XML mal formé en les convertissant au format JSON standard d'OpenAI.
+//! mal formés en les convertissant au format JSON standard d'OpenAI.
 //!
 //! ## Formats supportés
 //!
-//! L'intercepteur supporte deux formats XML :
-//!
-//! ### Format 1 : Avec wrapper `<tool_call>`
+//! ### Format XML, avec wrapper `<tool_call>`
 //! ```xml
 //! <tool_call>
 //! <function=write_file>
@@ -17,7 +15,7 @@
 //! </tool_call>
 //! ```
 //!
-//! ### Format 2 : Sans wrapper (format OpenCode)
+//! ### Format XML, sans wrapper (format OpenCode)
 //! ```xml
 //! <function=write_file>
 //! <parameter=filename>toto.txt</parameter>
@@ -25,10 +23,16 @@
 //! </function>
 //! ```
 //!
-//! Ces deux formats sont automatiquement détectés et convertis en format JSON OpenAI standard.
+//! ### Format `[TOOL_CALLS]` (observé avec `openweight-medium` / Mistral-Small)
+//! ```text
+//! [TOOL_CALLS]terminal{"command": "date"}
+//! ```
+//!
+//! Ces formats sont automatiquement détectés et convertis en format JSON OpenAI standard.
 
 use crate::interceptors::traits::ResponseInterceptor;
 use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
+use crate::utils::bracket_tool_call::{contains_bracket_tool_calls, parse_bracket_tool_calls};
 use crate::utils::xml_tool_call::{contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls};
 use anyhow::Result;
 use uuid::Uuid;
@@ -63,11 +67,15 @@ impl Default for ToolCallFixerInterceptor {
     }
 }
 
-/// Returns true if `<tool_call>` or `<function=` appears outside backtick-quoted segments.
+/// Retire les segments entre backticks (` `...` ` et ` ```...``` `) du contenu.
 ///
-/// Backtick segments (` `...` ` or ` ```...``` `) are stripped before checking,
-/// so XML cited as markdown examples does not trigger the interceptor.
-fn contains_xml_outside_backticks(content: &str) -> bool {
+/// Un vrai tool call peut être précédé d'un préambule textuel (ex: "Je vais
+/// naviguer...\n<tool_call>..."), mais les citations markdown d'exemples de
+/// tool calls (XML ou `[TOOL_CALLS]`) sont toujours encadrées par des
+/// backticks. On les retire avant de tester la présence d'un tool call réel,
+/// pour qu'un contenu qui ne fait que *citer* le format ne déclenche pas
+/// l'intercepteur.
+fn strip_backtick_segments(content: &str) -> String {
     // Strip triple-backtick blocks first, then single-backtick spans.
     let mut stripped = String::with_capacity(content.len());
     let mut chars = content.chars().peekable();
@@ -108,7 +116,7 @@ fn contains_xml_outside_backticks(content: &str) -> bool {
         }
         stripped.push(c);
     }
-    contains_xml_tool_calls(&stripped)
+    stripped
 }
 
 impl ResponseInterceptor for ToolCallFixerInterceptor {
@@ -128,30 +136,41 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 _ => continue,
             };
 
-            // Garde anti-faux-positif : ignorer les contenus où les balises
-            // XML de tool call n'apparaissent QUE dans des segments entre
-            // backticks (citations markdown). Un vrai tool call peut être
-            // précédé d'un préambule textuel (ex: "Je vais naviguer...\n
-            // <tool_call>..."), mais les citations sont toujours encadrées
-            // par des backticks. On retire tous les segments `...` du contenu
-            // puis on vérifie si les balises XML sont encore présentes.
-            if !contains_xml_outside_backticks(content) {
+            // Garde anti-faux-positif : ignorer les contenus où un format de
+            // tool call n'apparaît QUE dans des segments entre backticks
+            // (citations markdown, ex: la docstring de ce module lui-même
+            // citée en exemple). On retire tous les segments `...` du contenu
+            // puis on détecte le format sur le texte nettoyé.
+            let stripped = strip_backtick_segments(content);
+            let is_xml = contains_xml_tool_calls(&stripped);
+            let is_bracket = !is_xml && contains_bracket_tool_calls(&stripped);
+
+            if !is_xml && !is_bracket {
                 continue;
             }
 
-            // Détecter la présence de tool calls XML
-            if !contains_xml_tool_calls(content) {
-                continue;
-            }
-
-            tracing::debug!("Tool calls XML détectés dans la réponse, correction en cours...");
-
-            // Parser les tool calls XML
-            let parsed_tool_calls = match parse_xml_tool_calls(content) {
-                Ok(calls) => calls,
-                Err(e) => {
-                    tracing::warn!("Erreur lors du parsing des tool calls XML: {}", e);
-                    continue;
+            // Parser selon le format détecté. Le parsing s'effectue sur
+            // `content` (non tronqué) : le garde ci-dessus ne sert qu'à
+            // décider *si* on corrige, pas à fournir le texte à parser.
+            let parsed_tool_calls = if is_xml {
+                tracing::debug!("Tool calls XML détectés dans la réponse, correction en cours...");
+                match parse_xml_tool_calls(content) {
+                    Ok(calls) => calls,
+                    Err(e) => {
+                        tracing::warn!("Erreur lors du parsing des tool calls XML: {}", e);
+                        continue;
+                    }
+                }
+            } else {
+                tracing::debug!(
+                    "Tool calls [TOOL_CALLS] détectés dans la réponse, correction en cours..."
+                );
+                match parse_bracket_tool_calls(content) {
+                    Ok(calls) => calls,
+                    Err(e) => {
+                        tracing::warn!("Erreur lors du parsing des tool calls [TOOL_CALLS]: {}", e);
+                        continue;
+                    }
                 }
             };
 
@@ -455,5 +474,61 @@ toto
             Some("stop"),
             "finish_reason ne doit pas avoir été modifié vers tool_calls"
         );
+    }
+
+    /// Reproduit le bug observé le 2026-07-19 sur WhatsApp (self-chat, modèle
+    /// `openweight-medium` / Mistral-Small-3.2-24B) : Albert répond avec le
+    /// jeton `[TOOL_CALLS]` suivi directement du nom de fonction et d'un objet
+    /// JSON, sans le wrapper XML `<tool_call>`. Le message brut non corrigé
+    /// était livré tel quel à l'utilisateur au lieu d'exécuter l'outil.
+    #[test]
+    fn test_fix_bracket_tool_call_format() {
+        let content = r#"[TOOL_CALLS]terminal{"command": "date"}"#;
+
+        let response = create_malformed_response(content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        let choice = &result.choices[0];
+        assert!(choice.message.content.is_none());
+        assert_eq!(choice.finish_reason.as_deref(), Some("tool_calls"));
+
+        let tool_calls = choice.message.tool_calls.as_ref().unwrap();
+        assert_eq!(tool_calls.len(), 1);
+        assert_eq!(tool_calls[0].function.name, "terminal");
+        assert_eq!(tool_calls[0].id.len(), 9);
+
+        let args: serde_json::Value =
+            serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
+        assert_eq!(args["command"], "date");
+    }
+
+    #[test]
+    fn test_fix_bracket_tool_call_with_text_preamble() {
+        let content = "Je vérifie l'heure du système.\n[TOOL_CALLS]terminal{\"command\": \"date\"}";
+
+        let response = create_malformed_response(content);
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        let choice = &result.choices[0];
+        assert!(choice.message.content.is_none());
+        assert_eq!(choice.finish_reason.as_deref(), Some("tool_calls"));
+        assert_eq!(choice.message.tool_calls.as_ref().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn test_skip_when_bracket_format_only_in_backticks() {
+        let prose = "Le format ressemble à `[TOOL_CALLS]terminal{\"command\": \"date\"}`, \
+                      c'est un exemple cité, pas un vrai appel.";
+
+        let response = create_malformed_response(prose);
+        let interceptor = ToolCallFixerInterceptor::new();
+        let result = interceptor.intercept(response).unwrap();
+
+        let choice = &result.choices[0];
+        assert!(choice.message.content.is_some());
+        assert!(choice.message.tool_calls.is_none());
+        assert_eq!(choice.finish_reason.as_deref(), Some("stop"));
     }
 }

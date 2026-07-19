@@ -7,8 +7,13 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.3.4] - 2026-07-19
+
 ### Corrigé
 - Détection et correction d'un nouveau format de tool call mal formé, observé avec `openweight-medium` (Mistral-Small-3.2-24B) : le jeton littéral `[TOOL_CALLS]` suivi directement du nom de fonction puis d'un objet JSON d'arguments (`[TOOL_CALLS]terminal{"command": "date"}`), distinct du format XML `<tool_call><function=...>` déjà corrigé. Sans cette correction, le message brut non exécuté était livré tel quel au client (observé via Hermes Agent en self-chat WhatsApp).
+
+### Ajouté
+- Binaire Linux ARM64 optionnel dans `releases.sh`, à compiler nativement (le cross-compile via `cross`/Docker produit une glibc trop récente pour Raspberry Pi OS/Debian stable) puis à déposer dans `dist-arm64/llm-proxy` avant de lancer le script.
 
 ## [0.3.3] - 2026-07-17
 

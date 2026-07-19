@@ -21,11 +21,11 @@ Pour les deux premiers, la correction des tool calls mal formés d'Albert s'appl
 Le coeur du proxy et sa correction des tool calls est identique pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
 
 ```mermaid
-%%{init: {"theme": "base", "themeVariables": {
+%%{init: {"theme": "forest", "themeVariables": {
   "primaryColor": "#ffffff",
   "primaryTextColor": "#1a1a2e",
   "primaryBorderColor": "#0400f5",
-  "lineColor": "#894088",
+  "lineColor": "#e07bdf",
   "textColor": "#1a1a2e",
   "clusterBkg": "#e1e1e1",
   "clusterBorder": "#5b5b5b",

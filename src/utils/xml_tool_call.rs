@@ -193,12 +193,7 @@ fn extract_blocks(content: &str, tag: &str) -> Result<Vec<String>> {
     
     let mut remaining = content;
     
-    loop {
-        let start = match remaining.find(&start_tag) {
-            Some(pos) => pos,
-            None => break,
-        };
-        
+    while let Some(start) = remaining.find(&start_tag) {
         let after_start = &remaining[start + start_tag.len()..];
         let end = after_start.find(&end_tag)
             .ok_or_else(|| anyhow!("Balise {} de fermeture introuvable", end_tag))?;
@@ -224,13 +219,7 @@ fn extract_function_blocks(content: &str) -> Result<Vec<String>> {
     let mut blocks = Vec::new();
     let mut remaining = content;
     
-    loop {
-        // Chercher <function=
-        let start = match remaining.find("<function=") {
-            Some(pos) => pos,
-            None => break,
-        };
-        
+    while let Some(start) = remaining.find("<function=") {
         // Chercher le </function> correspondant
         let after_start = &remaining[start..];
         let end = after_start.find("</function>")

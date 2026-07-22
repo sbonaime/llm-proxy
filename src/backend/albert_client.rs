@@ -246,7 +246,7 @@ fn shorten_id(id: &str) -> String {
     }
     let mut hasher = DefaultHasher::new();
     id.hash(&mut hasher);
-    format!("{:09x}", hasher.finish() % 0x1_0000_0000_0u64)
+    format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64)
 }
 
 /// Nettoie un message avant envoi à l'API Albert.

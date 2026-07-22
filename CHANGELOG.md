@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Divers
+- Désynchronisation connue entre la représentation en base de Codeberg et l'état git réel du dépôt `jbousquie/llm-proxy` (bannière "The database representation of this repository is out of synchronization" persistante malgré plusieurs poussées). L'administrateur Gusted a proposé une resynchronisation côté Codeberg, à confirmer par un nouveau push pour vérifier si le problème sous-jacent (peut-être lié à des coupures SSH intermittentes observées lors de poussées) se reproduit. Suivi côté Codeberg : [Codeberg/Community#2892](https://codeberg.org/Codeberg/Community/issues/2892#issuecomment-19842928).
+
 ## [0.3.4] - 2026-07-19
 
 ### Corrigé

@@ -1,10 +1,10 @@
 # ROADMAP
 
-## Prefixe des modeles
+## Préfixe des modèles
 
-- [x] Le prefixe 'anthropic-albert/' expose par /v1/models est conserve : Claude Code ignore, dans son selecteur /model, tout identifiant qui ne commence pas par claude ou anthropic. Le renommer aurait casse la decouverte automatique des modeles Albert cote Claude Code.
-- [x] /v1/chat/completions retire desormais ce prefixe au meme titre que /v1/messages. Un client OpenAI qui reutilise tel quel l'id renvoye par /v1/models fonctionne donc sans avoir a le retirer lui-meme.
-- [x] Documentation de la configuration Hermes Agent ajoutee, voir docs/clients/hermes-agent.md.
+- [x] Le préfixe 'anthropic-albert/' exposé par /v1/models est conservé : Claude Code ignore, dans son sélecteur /model, tout identifiant qui ne commence pas par claude ou anthropic. Le renommer aurait cassé la découverte automatique des modèles Albert côté Claude Code.
+- [x] /v1/chat/completions retire désormais ce préfixe au même titre que /v1/messages. Un client OpenAI qui réutilise tel quel l'id renvoyé par /v1/models fonctionne donc sans avoir à le retirer lui-même.
+- [x] Documentation de la configuration Hermes Agent ajoutée, voir docs/clients/hermes-agent.md.
 
 ## Dette technique
 

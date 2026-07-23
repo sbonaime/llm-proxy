@@ -1,7 +1,9 @@
 //! Tests de la traduction Anthropic <-> OpenAI.
 
 use super::*;
+use crate::models::anthropic as ant;
 use crate::models::openai as oai;
+use serde_json::json;
 
 /// Désérialise une requête Anthropic depuis un littéral JSON de test.
 fn requete_anthropic(json_str: &str) -> ant::MessagesRequest {

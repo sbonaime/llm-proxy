@@ -7,7 +7,7 @@ llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousqui�
 > [!NOTE]
 > Documentation complète est disponible au téléchargement : [docs/documentation.pdf](docs/documentation.pdf)
 
-Le proxy expose quatre endpoints.
+Le proxy expose quatre endpoints (points d’entrée), par défaut sur http://127.0.0.1:8080 :
 
 | endpoint  | fonction  |
 |---------|---------|

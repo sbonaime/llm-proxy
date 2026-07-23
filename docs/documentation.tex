@@ -117,7 +117,7 @@ Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI, y compris 
 
 \subsection{Les endpoints}
 
-Le proxy expose quatre endpoints (points d'entrée) HTTP :
+Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.0.0.1:8080 :
 
 \begin{center}
 \small
@@ -310,7 +310,7 @@ Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le m
 \subsection{Traduction Anthropic vers OpenAI}
 \label{sec:features:translate}
 
-Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
+Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le coeur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
 
 \subsection{Streaming SSE}
 \label{sec:features:streaming}
@@ -346,7 +346,7 @@ Quelques points de comportement : chaque ligne de journal émise pendant une req
 Le proxy s'organise en trois couches :
 
 \begin{enumerate}
-\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un cœur commun ;
+\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un coeur commun ;
 \item un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic pour les modèles Claude.
 \end{enumerate}
@@ -354,7 +354,7 @@ Le proxy s'organise en trois couches :
 \subsection{Carte des modules}
 
 \begin{itemize}
-\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et cœur commun \verb|run_core|.
+\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et coeur commun \verb|run_core|.
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
 \item \code{src/http/} : les gestionnaires par point d'entrée (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/models/} : les structures de données OpenAI et Anthropic.

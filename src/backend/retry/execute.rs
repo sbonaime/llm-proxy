@@ -72,11 +72,18 @@ pub async fn execute_with_retry(
             "🛑 Backend en cooldown pour encore {}, requête refusée localement",
             pretty
         );
-        anyhow::bail!(
-            "Backend Albert en cooldown ({} restantes) — quota long-terme ou \
+        // Cooldown local dû au quota : on renvoie un 429 au client, avec le
+        // temps restant en Retry-After, pour qu'il attende plutôt que de voir
+        // un 500 opaque.
+        return Err(anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+            429,
+            Some(remaining.as_secs().to_string()),
+        ))
+        .context(format!(
+            "Backend Albert en cooldown ({} restantes), quota long-terme ou \
              saturation persistante détectée",
             pretty
-        );
+        )));
     }
 
     let backoff_offset = if throttle.was_recently_throttled() {
@@ -117,7 +124,16 @@ pub async fn execute_with_retry(
                 classify_429(retry_after_header.as_deref(), &body, attempt + backoff_offset);
             let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
 
-            handle_429_decision(decision, kind, attempt, &detail, &body, throttle).await?;
+            handle_429_decision(
+                decision,
+                kind,
+                attempt,
+                &detail,
+                &body,
+                retry_after_header.as_deref(),
+                throttle,
+            )
+            .await?;
             // handle_429_decision either continues (retry) ou bail (abandon).
             // Si on revient ici, c'est qu'il a sleep — on relance la boucle.
             continue;
@@ -128,7 +144,13 @@ pub async fn execute_with_retry(
                 tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
                 "Corps d'erreur illisible".to_string()
             });
-            anyhow::bail!("Erreur HTTP {} depuis Albert API: {}", status, error_text);
+            // On propage le statut amont pour que le client le voie tel quel
+            // (5xx d'Albert, etc.) au lieu d'un 500 générique.
+            return Err(anyhow::Error::new(crate::backend::StatusHint::new(status.as_u16()))
+                .context(format!(
+                    "Erreur HTTP {} depuis Albert API: {}",
+                    status, error_text
+                )));
         }
 
         return response
@@ -148,6 +170,7 @@ async fn handle_429_decision(
     attempt: u32,
     detail: &str,
     body: &str,
+    retry_after: Option<&str>,
     throttle: &ThrottleState,
 ) -> Result<()> {
     match decision {
@@ -172,7 +195,7 @@ async fn handle_429_decision(
                 attempt,
                 detail
             );
-            anyhow::bail!("Erreur HTTP 429 depuis Albert API: {}", body);
+            Err(erreur_429(body, retry_after))
         }
         RetryDecision::RetryAfter(_) => {
             // Retries épuisés : on a fait `MAX_RETRIES` retries après l'appel
@@ -184,9 +207,19 @@ async fn handle_429_decision(
                 MAX_RETRIES,
                 detail
             );
-            anyhow::bail!("Erreur HTTP 429 depuis Albert API: {}", body);
+            Err(erreur_429(body, retry_after))
         }
     }
+}
+
+/// Construit l'erreur d'abandon 429, en y attachant le statut à propager au
+/// client et l'éventuel `Retry-After` reçu d'Albert.
+fn erreur_429(body: &str, retry_after: Option<&str>) -> anyhow::Error {
+    anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+        429,
+        retry_after.map(str::to_string),
+    ))
+    .context(format!("Erreur HTTP 429 depuis Albert API: {}", body))
 }
 
 #[cfg(test)]

@@ -6,8 +6,12 @@
 use std::process::Command;
 
 fn main() {
+    // Recompile quand le commit courant change : HEAD couvre le changement de
+    // branche, logs/HEAD est mis à jour à chaque commit, merge et rebase. Un
+    // répertoire comme .git/refs n'est pas surveillé récursivement, d'où un
+    // GIT_SHA parfois obsolète après un commit sur une branche existante.
     println!("cargo:rerun-if-changed=.git/HEAD");
-    println!("cargo:rerun-if-changed=.git/refs");
+    println!("cargo:rerun-if-changed=.git/logs/HEAD");
 
     let git_sha = run_git(&["rev-parse", "--short=9", "HEAD"]);
     let build_date = run_git(&["log", "-1", "--format=%cs", "HEAD"]);

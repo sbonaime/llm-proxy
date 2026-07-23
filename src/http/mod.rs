@@ -38,6 +38,15 @@ use tracing::{error, info};
 /// passthrough, dont le préfixe par défaut est `claude`.
 const ALIAS_MODELE_ALBERT: &str = "anthropic-albert/";
 
+/// Délai maximal de lecture du corps d'une requête entrante (en secondes).
+///
+/// Borne le temps qu'un client peut mettre à transmettre sa requête, sans
+/// toucher à la durée des réponses en streaming (qui peuvent, elles, être
+/// longues). Protège contre un client qui immobiliserait une connexion en
+/// envoyant son corps au compte-gouttes (slow loris). Généreux pour ne jamais
+/// couper une requête légitime, même volumineuse sur un lien lent.
+const LECTURE_CORPS_TIMEOUT_SECS: u64 = 60;
+
 /// État partagé de l'application : backend Albert, pipeline d'intercepteurs et,
 /// optionnellement, backend de passthrough vers l'API Anthropic.
 #[derive(Clone)]
@@ -109,6 +118,12 @@ pub(crate) fn build_router(state: AppState) -> Router {
                     tower_http::trace::DefaultOnFailure::new().level(tracing::Level::DEBUG),
                 ),
         )
+        // Timeout de lecture du corps de la requête (protection slow loris).
+        // Ne borne que la réception de la requête, pas la réponse : le
+        // streaming SSE reste libre de durer.
+        .layer(tower_http::timeout::RequestBodyTimeoutLayer::new(
+            std::time::Duration::from_secs(LECTURE_CORPS_TIMEOUT_SECS),
+        ))
         .with_state(state)
 }
 
@@ -153,11 +168,27 @@ impl IntoResponse for AppError {
         // refusée, timeout...). On l'applique au log ET à la réponse renvoyée
         // au client pour aider au diagnostic des deux côtés.
         error!("❌ Erreur: {:#}", self.0);
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Erreur interne: {:#}", self.0),
-        )
-            .into_response()
+
+        // Par défaut 500, sauf si une couche inférieure (backend Albert) a
+        // attaché un StatusHint : on propage alors le vrai statut (429 quota,
+        // 5xx amont...) pour que le client puisse appliquer son backoff au lieu
+        // de recevoir un 500 opaque.
+        let hint = self.0.downcast_ref::<crate::backend::StatusHint>();
+        let statut = hint
+            .and_then(|h| StatusCode::from_u16(h.code).ok())
+            .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+
+        let mut reponse = (statut, format!("Erreur interne: {:#}", self.0)).into_response();
+
+        // Relaie le Retry-After connu (429), pour indiquer au client combien de
+        // temps attendre avant de réessayer.
+        if let Some(retry_after) = hint.and_then(|h| h.retry_after.as_deref()) {
+            if let Ok(valeur) = axum::http::HeaderValue::from_str(retry_after) {
+                reponse.headers_mut().insert(header::RETRY_AFTER, valeur);
+            }
+        }
+
+        reponse
     }
 }
 

@@ -42,9 +42,13 @@ pub struct Config {
 // soient déjà journalisées).
 
 impl Config {
+    /// Charge la configuration depuis les variables d'environnement.
+    ///
+    /// Le chargement du fichier `.env` est de la responsabilité de l'exécutable
+    /// (`main`), fait avant l'initialisation de la télémétrie. Ce module n'y
+    /// touche pas : il reste ainsi utilisable tel quel dans un contexte sans
+    /// `main` (tests d'intégration, outil en ligne de commande).
     pub fn from_env() -> Result<Self> {
-        dotenvy::dotenv().ok();
-
         Ok(Config {
             proxy_host: env::var("PROXY_HOST")
                 .unwrap_or_else(|_| "127.0.0.1".to_string()),

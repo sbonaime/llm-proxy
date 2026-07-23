@@ -14,7 +14,7 @@ tokio = { version = "1", features = ["test-util"] }
 axum = "0.8.8"
 tokio = { version = "1", features = ["full"] }
 tower = "0.5.3"
-tower-http = { version = "0.6.8", features = ["trace", "cors"] }
+tower-http = { version = "0.6.8", features = ["trace", "cors", "timeout"] }
 
 # Client HTTP
 # feature "stream" : relais du corps de réponse en flux pour le passthrough

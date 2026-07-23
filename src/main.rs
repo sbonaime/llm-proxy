@@ -31,15 +31,20 @@ use interceptors::{
 use std::sync::Arc;
 use tracing::info;
 
+/// Délai de grâce (en secondes) accordé aux requêtes en cours après un signal
+/// d'arrêt. Au-delà, le processus sort en forçant, pour ne pas rester bloqué
+/// par une connexion en streaming qui ne se ferme jamais (auquel cas systemd
+/// finirait par envoyer un SIGKILL après `TimeoutStopSec`).
+const GRACE_SHUTDOWN_SECS: u64 = 10;
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     // Charge `.env` AVANT d'initialiser le subscriber tracing. Le module
     // telemetry lit RUST_LOG, OTLP_ENABLED et OTLP_ENDPOINT depuis
-    // l'environnement à sa création ; si dotenvy est appelé plus tard (par
-    // exemple depuis Config::from_env), ces variables écrites dans `.env`
-    // arrivent trop tard. L'appel est volontairement redondant avec celui de
-    // Config::from_env : dotenvy ne réécrit pas une variable déjà présente
-    // et le coût d'une seconde lecture est négligeable.
+    // l'environnement à sa création ; charger `.env` plus tard (par exemple
+    // depuis Config::from_env) écrirait ces variables trop tard. Le chargement
+    // de `.env` est donc la responsabilité de l'exécutable, fait ici une seule
+    // fois avant tout le reste.
     dotenvy::dotenv().ok();
 
     // Initialise les logs console et, si `OTLP_ENABLED=true`, l'export des
@@ -113,7 +118,21 @@ async fn main() -> anyhow::Result<()> {
     // (jusqu'à 5 s de requêtes, les dernières avant l'arrêt) serait perdu à
     // chaque `systemctl stop` ou Ctrl-C.
     axum::serve(listener, app)
-        .with_graceful_shutdown(signal_extinction())
+        .with_graceful_shutdown(async {
+            signal_extinction().await;
+            // Signal reçu : on arme un délai de grâce. Si les connexions en
+            // cours (par exemple un streaming qui ne se ferme pas) dépassent ce
+            // délai, on force la sortie plutôt que de laisser systemd envoyer un
+            // SIGKILL après TimeoutStopSec.
+            tokio::spawn(async {
+                tokio::time::sleep(std::time::Duration::from_secs(GRACE_SHUTDOWN_SECS)).await;
+                tracing::warn!(
+                    "Arrêt gracieux dépassé ({}s), sortie forcée.",
+                    GRACE_SHUTDOWN_SECS
+                );
+                std::process::exit(0);
+            });
+        })
         .await?;
 
     info!("🛑 Serveur arrêté, export des derniers spans OTLP...");

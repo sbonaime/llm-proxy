@@ -13,6 +13,13 @@ use std::sync::{Arc, Mutex};
 /// Seuil (en %) d'occupation du contexte au-delà duquel le log passe en `WARN`.
 const CONTEXT_WARN_PERCENT: u32 = 85;
 
+/// Délai maximal (en secondes) d'une requête vers Albert.
+///
+/// Généreux, car un modèle lent ou un contexte très long peut légitimement
+/// mettre plus d'une minute à répondre. Au-delà, la requête est abandonnée avec
+/// une erreur de timeout plutôt que de rester pendante indéfiniment.
+const ALBERT_TIMEOUT_SECS: u64 = 120;
+
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
@@ -27,7 +34,7 @@ pub struct AlbertBackend {
 impl AlbertBackend {
     pub fn new(config: Config) -> Result<Self> {
         let client = Client::builder()
-            .timeout(std::time::Duration::from_secs(120))
+            .timeout(std::time::Duration::from_secs(ALBERT_TIMEOUT_SECS))
             .build()
             .context("Impossible de créer le client HTTP")?;
 

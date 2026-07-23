@@ -71,8 +71,18 @@ pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow
         sse_output.push_str(&serde_json::to_string(&role_chunk)?);
         sse_output.push_str("\n\n");
 
-        // Chunk avec contenu ou tool_calls
-        if choice.message.content.is_some() || choice.message.tool_calls.is_some() {
+        // Le texte du message. Albert renvoie toujours du Text en réponse ; le
+        // format Parts (multimodal) n'apparaît qu'en entrée et n'a pas de
+        // représentation SSE, on le convertit donc en None.
+        let content_str = choice.message.content.as_ref().and_then(|c| match c {
+            MessageContent::Text(text) => Some(text.clone()),
+            MessageContent::Parts(_) => None,
+        });
+
+        // On n'émet le chunk de contenu que s'il y a réellement du texte ou des
+        // tool_calls. Se fier à `content.is_some()` émettrait un chunk vide, donc
+        // un message perdu, quand le contenu est en Parts sans tool_calls.
+        if content_str.is_some() || choice.message.tool_calls.is_some() {
             let tool_call_deltas = choice.message.tool_calls.as_ref().map(|calls| {
                 calls
                     .iter()
@@ -87,12 +97,6 @@ pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow
                         }),
                     })
                     .collect()
-            });
-
-            // Convertir MessageContent en String si nécessaire
-            let content_str = choice.message.content.as_ref().and_then(|c| match c {
-                MessageContent::Text(text) => Some(text.clone()),
-                MessageContent::Parts(_) => None, // On ignore les parts pour le streaming
             });
 
             let content_chunk = ChatCompletionChunk {

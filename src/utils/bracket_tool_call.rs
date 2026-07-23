@@ -73,8 +73,8 @@ pub fn parse_bracket_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
 }
 
 /// Depuis le texte juste après `[TOOL_CALLS]`, extrait le nom de fonction (les
-/// caractères alphanumériques/underscore jusqu'à la première `{`) et le bloc
-/// JSON équilibré qui suit.
+/// caractères autorisés par la spec OpenAI : alphanumériques, `_` et `-`,
+/// jusqu'à la première `{`) et le bloc JSON équilibré qui suit.
 ///
 /// # Retour
 /// `(nom_fonction, json_brut, position_de_fin_du_json)`, la position étant
@@ -82,7 +82,13 @@ pub fn parse_bracket_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
 fn find_function_and_json(text: &str) -> Option<(&str, &str, usize)> {
     let brace_pos = text.find('{')?;
     let name = text[..brace_pos].trim();
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+    // Le tiret est autorisé par la spec OpenAI (`^[a-zA-Z0-9_-]{1,64}$`) : sans
+    // lui, un outil au nom en kebab-case serait rejeté ici et l'appel perdu
+    // silencieusement.
+    let nom_valide = name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if name.is_empty() || !nom_valide {
         return None;
     }
 

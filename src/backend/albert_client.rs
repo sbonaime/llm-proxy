@@ -179,7 +179,7 @@ impl AlbertBackend {
     /// est appliqué car cette requête doit répondre vite (le client abandonne
     /// la découverte au bout de quelques secondes).
     pub async fn list_models(&self) -> Result<Vec<ModelEntry>> {
-        let url = format!("{}/models", self.config.albert_api_url);
+        let url = crate::utils::joindre_url(&self.config.albert_api_url, "models");
 
         let response = self
             .client

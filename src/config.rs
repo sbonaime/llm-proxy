@@ -69,7 +69,7 @@ impl Config {
     }
 
     pub fn albert_completions_url(&self) -> String {
-        format!("{}/chat/completions", self.albert_api_url)
+        crate::utils::joindre_url(&self.albert_api_url, "chat/completions")
     }
 }
 

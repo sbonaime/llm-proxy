@@ -18,6 +18,7 @@ use crate::models::anthropic as ant;
 use crate::models::openai as oai;
 use anyhow::Result;
 use serde_json::json;
+use tracing::warn;
 
 // ============================================================================
 // Sens Anthropic -> OpenAI (requête entrante)
@@ -88,9 +89,13 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                     ant::ContentBlock::ToolResult {
                         tool_use_id,
                         content,
-                        ..
+                        is_error,
                     } => {
-                        resultats_outils.push(message_resultat_outil(tool_use_id, &content));
+                        resultats_outils.push(message_resultat_outil(
+                            tool_use_id,
+                            &content,
+                            is_error,
+                        ));
                     }
                     // Bloc de type non modélisé : ignoré.
                     ant::ContentBlock::Unknown => {}
@@ -162,10 +167,23 @@ fn construire_contenu(
 ///
 /// Le contenu d'un `tool_result` peut être une chaîne ou une liste de blocs ;
 /// on n'en extrait que le texte (les images de résultat, rares, sont ignorées).
-fn message_resultat_outil(tool_use_id: String, contenu: &serde_json::Value) -> oai::Message {
+///
+/// Le format OpenAI n'a pas de champ équivalent à `is_error`. Quand l'outil a
+/// échoué, on préfixe donc le texte par un marqueur explicite : sans lui, le
+/// backend ne saurait pas que l'appel a échoué et pourrait poursuivre comme
+/// s'il avait réussi.
+fn message_resultat_outil(
+    tool_use_id: String,
+    contenu: &serde_json::Value,
+    is_error: Option<bool>,
+) -> oai::Message {
+    let mut texte = extraire_texte_valeur(contenu);
+    if is_error == Some(true) {
+        texte = format!("[ERREUR OUTIL] {texte}");
+    }
     oai::Message {
         role: "tool".to_string(),
-        content: Some(oai::MessageContent::Text(extraire_texte_valeur(contenu))),
+        content: Some(oai::MessageContent::Text(texte)),
         tool_calls: None,
         tool_call_id: Some(tool_use_id),
         name: None,
@@ -265,16 +283,23 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
 
     let stop_reason = raison_arret(appel_outil_present, finish_reason.as_deref());
 
-    let usage = reponse
-        .usage
-        .map(|u| ant::Usage {
+    let usage = match reponse.usage {
+        Some(u) => ant::Usage {
             input_tokens: u.prompt_tokens,
             output_tokens: u.completion_tokens,
-        })
-        .unwrap_or(ant::Usage {
-            input_tokens: 0,
-            output_tokens: 0,
-        });
+        },
+        None => {
+            // Sans bloc `usage`, la consommation réelle est inconnue. On renvoie
+            // 0 par défaut, mais on trace un avertissement : sinon le client
+            // croirait la requête gratuite et le suivi du contexte serait faussé
+            // silencieusement.
+            warn!("Réponse OpenAI sans bloc `usage` : tokens comptabilisés à 0.");
+            ant::Usage {
+                input_tokens: 0,
+                output_tokens: 0,
+            }
+        }
+    };
 
     Ok(ant::MessagesResponse {
         id: reponse.id,

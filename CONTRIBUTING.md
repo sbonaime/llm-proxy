@@ -82,7 +82,7 @@ Modifié, Corrigé, Documentation...).
 Codeberg n'exécute pas d'Actions : rien n'est compilé ni publié
 automatiquement. Les binaires Linux et Windows sont donc produits en local
 (cross-compilation via la cible `x86_64-pc-windows-gnu`) puis attachés à la
-release avec `tea`. Voir le script `releases-upstream.sh`.
+release avec `tea`. Voir le script `releases.sh`.
 
 ## Licence
 

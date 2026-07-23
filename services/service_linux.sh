@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# test_service.sh -- recompile le proxy et applique le binaire au service
+# service_linux.sh -- recompile le proxy et applique le binaire au service
 # systemd user llm-proxy.service : arrêt / mise à jour du binaire /
 # redémarrage s'il existe déjà, proposition d'installation sinon.
 #
-# Usage : ./test_service.sh
+# Usage : ./services/service_linux.sh
 #
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # Charge l'environnement Rust si présent. En exécution non interactive (SSH,
 # cron), le profil du shell n'est pas lu, donc `cargo` n'est pas dans le PATH :

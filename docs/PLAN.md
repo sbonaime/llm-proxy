@@ -447,7 +447,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 #### Étape 12 : Tests end-to-end streaming ✅
 **Objectif** : Valider le comportement avec QwenCLI
 
-- [ ] Créer `test_proxy_streaming.sh` :
+- [ ] Créer `scripts-test/test_proxy_streaming.sh` :
   - Envoyer requête avec `"stream": true`
   - Parser la réponse SSE (lignes `data:`)
   - Vérifier présence de `data: [DONE]`
@@ -463,7 +463,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
   cargo run
   
   # Terminal 2
-  ./test_proxy_streaming.sh  # Test curl
+  ./scripts-test/test_proxy_streaming.sh  # Test curl
   
   # Terminal 3
   # Tester avec QwenCLI configuré pour utiliser le proxy

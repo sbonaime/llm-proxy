@@ -421,7 +421,7 @@ cargo build --release   # compilation optimisee
 cargo test              # tests unitaires et d'integration
 \end{bash_code}
 
-Les tests couvrent la sérialisation des structures OpenAI, le parsing XML des tool calls, le pipeline d'intercepteurs et la traduction Anthropic. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt : \verb|test_proxy.sh| (correction d'une réponse XML) et \verb|test_proxy_wellformed.sh| (passthrough d'une réponse déjà correcte).
+Les tests couvrent la sérialisation des structures OpenAI, le parsing XML des tool calls, le pipeline d'intercepteurs et la traduction Anthropic. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt, dans \verb|scripts-test/| : \verb|test_proxy.sh| (correction d'une réponse XML) et \verb|test_proxy_wellformed.sh| (passthrough d'une réponse déjà correcte).
 
 \subsection{Compilation et publication des versions}
 
@@ -468,7 +468,7 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 \begin{itemize}
 \item \verb|README.md| : présentation, démarrage rapide et clients CLI.
 \item \verb|CHANGELOG.md| : journal des modifications par version, source des notes de release.
-\item \verb|ROADMAP.md| : évolutions envisagées pour le projet.
+\item \verb|docs/ROADMAP.md| : évolutions envisagées pour le projet.
 \item \verb|CONTRIBUTING.md| : guide de contribution.
 \item \verb|docs/architecture.md| : schéma des couches et carte des modules.
 \item \verb|docs/configuration.md| : variables d'environnement et télémétrie OTLP.

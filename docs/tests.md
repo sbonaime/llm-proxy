@@ -4,14 +4,14 @@
 
 ### Test 1 : Correction d'une réponse mal formée (openweight-code)
 ```bash
-./test_proxy.sh
+./scripts-test/test_proxy.sh
 ```
 
 Ce script teste la transformation XML vers JSON avec le modèle `openweight-code`.
 
 ### Test 2 : Passthrough d'une réponse bien formée (openweight-large)
 ```bash
-./test_proxy_wellformed.sh
+./scripts-test/test_proxy_wellformed.sh
 ```
 
 Ce script vérifie que le proxy ne modifie pas les réponses déjà correctes du modèle `openweight-large`.
@@ -65,6 +65,6 @@ Couvre :
 cargo run
 
 # Terminal 2 : Lancer les tests
-./test_proxy.sh              # Test correction XML vers JSON
-./test_proxy_wellformed.sh   # Test passthrough réponse correcte
+./scripts-test/test_proxy.sh              # Test correction XML vers JSON
+./scripts-test/test_proxy_wellformed.sh   # Test passthrough réponse correcte
 ```

@@ -47,7 +47,7 @@ Sans réglage, OpenCode demande confirmation avant beaucoup d'actions et ne conn
 
 OpenCode lit automatiquement un fichier `AGENTS.md` placé à la racine du dossier de travail (et dans ses dossiers parents). Vous y décrivez les conventions, chemins, commandes de build, etc., pour que le modèle démarre avec le contexte et arrête de le redemander.
 
-Attention aux noms de fichiers : `CLAUDE.md` est une convention de Claude Code et `PLAN.md` n'est lu par aucun outil. OpenCode ne charge que `AGENTS.md` et les fichiers listés dans la clé `instructions`. Pour charger d'autres fichiers, ajoutez-les à cette clé :
+Attention aux noms de fichiers : `CLAUDE.md` est une convention de Claude Code et `docs/PLAN.md` n'est lu par aucun outil. OpenCode ne charge que `AGENTS.md` et les fichiers listés dans la clé `instructions`. Pour charger d'autres fichiers, ajoutez-les à cette clé :
 
 ```json
 "instructions": [

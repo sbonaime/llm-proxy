@@ -38,7 +38,8 @@ cargo test       # tests unitaires et d'intégration
 Codeberg n'exécute aucune intégration continue (pas d'Actions) : lancez donc
 impérativement `cargo build` et `cargo test` en local avant d'ouvrir une pull
 request, rien ne les vérifiera automatiquement. Des scripts de test manuels sont
-aussi fournis : `./test_proxy.sh` et `./test_proxy_wellformed.sh` (voir
+aussi fournis : `./scripts-test/test_proxy.sh` et
+`./scripts-test/test_proxy_wellformed.sh` (voir
 [docs/tests.md](docs/tests.md)).
 
 ## Style de code
@@ -49,7 +50,7 @@ aussi fournis : `./test_proxy.sh` et `./test_proxy_wellformed.sh` (voir
   au-dessus de chaque fonction explique son rôle.
 - Ne codez pas de valeur en dur : passez par la configuration.
 - Pour l'architecture et les choix techniques, voir
-  [docs/architecture.md](docs/architecture.md) et `PLAN.md`.
+  [docs/architecture.md](docs/architecture.md) et `docs/PLAN.md`.
 
 ## Langue et typographie
 

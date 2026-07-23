@@ -200,7 +200,7 @@ curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
 
 ## Contribution
 
-Les contributions sont les bienvenues. Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour le workflow, la compilation, les tests et les conventions. Le projet suit une approche incrémentale testée à chaque étape ; `PLAN.md` détaille l'architecture et les décisions techniques.
+Les contributions sont les bienvenues. Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour le workflow, la compilation, les tests et les conventions. Le projet suit une approche incrémentale testée à chaque étape ; `docs/PLAN.md` détaille l'architecture et les décisions techniques.
 
 ## Auteurs
 

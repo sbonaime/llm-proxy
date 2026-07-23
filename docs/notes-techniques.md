@@ -94,6 +94,21 @@ Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) p
 4. La réponse corrigée est convertie en flux SSE
 5. Le flux est envoyé au client avec les en-têtes appropriés
 
+## Statuts HTTP et `Retry-After` relayés au client
+
+Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie
+son vrai statut HTTP au client au lieu de l'aplatir en 500. Un 429 (quota) ou un
+5xx d'Albert arrive donc tel quel, et le client peut appliquer son propre backoff
+plutôt que de recevoir une erreur opaque.
+
+En interne, l'erreur du backend porte un `StatusHint` (le statut à renvoyer et,
+quand il est connu, la valeur de `Retry-After`), que la couche HTTP relit pour
+construire la réponse. Le cooldown local du proxy (quota long terme) est lui aussi
+renvoyé en 429, avec le temps restant en `Retry-After`.
+
+Sur le passthrough Anthropic, les en-têtes utiles de l'amont sont recopiés tels
+quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.
+
 ## Correction de l'ordre des rôles (tool puis user)
 
 Albert valide l'ordre des rôles plus strictement que la spec OpenAI : un message

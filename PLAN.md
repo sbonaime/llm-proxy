@@ -378,7 +378,15 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 
 ### Plan de travail Phase 2
 
-#### Étape 9 : Structures SSE ⏳
+> **État : réalisé.** Le streaming SSE est en production. L'implémentation finale
+> diffère du plan détaillé ci-dessous, écrit avant l'ajout du module `src/http/` :
+> la conversion vit dans un fichier unique `src/streaming.rs` (fonction
+> `convert_to_sse`, sans `streaming/mod.rs` ni `chunk_builder.rs`), et le handler
+> streaming se trouve dans `src/http/` plutôt que dans `src/main.rs`. Les étapes 9
+> à 12 sont donc réalisées ; l'étape 13 (documentation) est traitée avec la mise à
+> jour de la documentation.
+
+#### Étape 9 : Structures SSE ✅
 **Objectif** : Définir les types Rust pour le format SSE
 
 - [ ] Ajouter dans `src/models/openai.rs` :
@@ -389,7 +397,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 - [ ] Ajouter tests de sérialisation
 - [ ] **Test** : Vérifier qu'un `ChatCompletionChunk` se sérialise correctement
 
-#### Étape 10 : Module de conversion SSE ⏳
+#### Étape 10 : Module de conversion SSE ✅
 **Objectif** : Transformer une réponse JSON complète en format SSE
 
 - [ ] Créer `src/streaming/mod.rs` :
@@ -411,7 +419,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
   assert!(sse.ends_with("data: [DONE]\n\n"));
   ```
 
-#### Étape 11 : Handler streaming ⏳
+#### Étape 11 : Handler streaming ✅
 **Objectif** : Gérer les requêtes avec `stream: true`
 
 - [ ] Modifier `src/main.rs` :
@@ -436,7 +444,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
   ```
 - [ ] **Test** : Le serveur compile et démarre
 
-#### Étape 12 : Tests end-to-end streaming ⏳
+#### Étape 12 : Tests end-to-end streaming ✅
 **Objectif** : Valider le comportement avec QwenCLI
 
 - [ ] Créer `test_proxy_streaming.sh` :
@@ -461,7 +469,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
   # Tester avec QwenCLI configuré pour utiliser le proxy
   ```
 
-#### Étape 13 : Documentation Phase 2 ⏳
+#### Étape 13 : Documentation Phase 2 ✅
 **Objectif** : Documenter le support du streaming
 
 - [ ] Mettre à jour `README.md` :
@@ -506,3 +514,24 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 ✅ La correction XML → JSON fonctionne toujours  
 ✅ Aucun changement de configuration nécessaire côté CLI  
 ✅ Le proxy reste simple et maintenable
+
+## Phase 3 : Fiabilisation et durcissement
+
+Chantier mené après la Phase 2 (détail dans le CHANGELOG).
+
+### Réalisé ✅
+
+- **Propagation des statuts HTTP** : un 429 ou un 5xx d'Albert (ou du passthrough
+  Anthropic) est relayé au client avec son vrai statut et l'en-tête `Retry-After`,
+  au lieu d'un 500 opaque. Nouveau type `StatusHint` (`src/backend/mod.rs`) relu
+  par `AppError` (`src/http/mod.rs`).
+- **Timeouts** : délai de grâce à l'arrêt (10 s, `GRACE_SHUTDOWN_SECS`), timeout de
+  lecture du corps des requêtes (60 s, protection slow loris), timeout Albert en
+  constante nommée (`ALBERT_TIMEOUT_SECS`, 120 s).
+- **Pertes silencieuses corrigées** : flag `is_error` des tool_result propagé,
+  avertissement quand `usage` est absent, tiret autorisé dans les noms d'outils
+  `[TOOL_CALLS]`, plus de chunk SSE vide en contenu `Parts`, normalisation des URL
+  Albert (`joindre_url`).
+- **Outillage** : `build.rs` surveille `.git/logs/HEAD` (SHA de bannière à jour),
+  `test_service.sh` source `~/.cargo/env` pour l'exécution non interactive.
+- **Conformité** : typographie ASCII et accentuation française du code.

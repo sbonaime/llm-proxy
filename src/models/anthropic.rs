@@ -42,7 +42,8 @@ pub struct MessagesRequest {
     pub temperature: Option<f32>,
     /// Séquences d'arrêt. Parsées pour rester fidèle au format Anthropic mais
     /// non transmises : la requête OpenAI du proxy ne porte pas de champ `stop`
-    /// et Claude Code n'en dépend pas. `#[allow(dead_code)]` assume ce choix.
+    /// et Claude Code n'en dépend pas. `#[allow(dead_code)]` assume ce choix
+    /// délibéré (champ désérialisé mais volontairement inutilisé).
     #[serde(default)]
     #[allow(dead_code)]
     pub stop_sequences: Option<Vec<String>>,

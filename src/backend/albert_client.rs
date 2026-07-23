@@ -169,7 +169,7 @@ impl AlbertBackend {
                 context_usage_message(&request.model, usage.prompt_tokens, max);
             if depasse_seuil {
                 tracing::warn!(
-                    "{} — proche de la limite, pensez à /compact ou /new",
+                    "{} -- proche de la limite, pensez à /compact ou /new",
                     message
                 );
             } else {

@@ -135,14 +135,14 @@ pub struct Usage {
 }
 
 // ============================================================================
-// SSE Streaming Structures (for server-sent events responses)
+// Structures pour le streaming SSE (Server-Sent Events)
 // ============================================================================
 
-/// Response structure for streaming mode (chat.completion.chunk)
+/// Structure de réponse en mode streaming (chat.completion.chunk).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatCompletionChunk {
     pub id: String,
-    pub object: String, // Always "chat.completion.chunk"
+    pub object: String, // Toujours "chat.completion.chunk"
     pub created: u64,
     pub model: String,
     pub choices: Vec<ChunkChoice>,
@@ -152,7 +152,7 @@ pub struct ChatCompletionChunk {
     pub system_fingerprint: Option<String>,
 }
 
-/// Choice structure for streaming chunks
+/// Structure d'un choix dans un chunk de streaming.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChunkChoice {
     pub index: u32,
@@ -163,7 +163,7 @@ pub struct ChunkChoice {
     pub logprobs: Option<serde_json::Value>,
 }
 
-/// Delta structure containing incremental updates in streaming mode
+/// Delta : mise à jour incrémentale du contenu en mode streaming.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Delta {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -174,7 +174,7 @@ pub struct Delta {
     pub tool_calls: Option<Vec<ToolCallDelta>>,
 }
 
-/// Tool call structure in streaming delta format
+/// Appel d'outil au format delta de streaming.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolCallDelta {
     pub index: u32,
@@ -187,7 +187,7 @@ pub struct ToolCallDelta {
     pub function: Option<FunctionCallDelta>,
 }
 
-/// Function call in streaming delta format
+/// Appel de fonction au format delta de streaming.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionCallDelta {
     #[serde(skip_serializing_if = "Option::is_none")]

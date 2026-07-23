@@ -1,4 +1,4 @@
-//! Build script — capture les infos git (SHA court + date du dernier commit)
+//! Build script -- capture les infos git (SHA court + date du dernier commit)
 //! et les expose en env vars consommables par `env!()` côté code.
 //!
 //! Fallback `"unknown"` si compilation hors repo git (tarball release).

@@ -13,7 +13,7 @@ use super::classify::LimitKind;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Fenêtre pendant laquelle un 429 récent est considéré comme « pertinent »
+/// Fenêtre pendant laquelle un 429 récent est considéré comme "pertinent"
 /// pour adapter le backoff de la prochaine requête.
 pub(super) const RECENT_429_WINDOW: Duration = Duration::from_secs(30);
 
@@ -93,8 +93,8 @@ pub(super) fn format_duration_human(d: Duration) -> String {
 /// ## Gestion du poison silencieuse
 ///
 /// Si un thread panique en tenant l'un de ces verrous, les `lock()`
-/// suivants renverront un `Err(PoisonError)` — qu'on traite comme « pas
-/// d'info disponible » : `was_recently_throttled` renvoie `false`,
+/// suivants renverront un `Err(PoisonError)` -- qu'on traite comme "pas
+/// d'info disponible" : `was_recently_throttled` renvoie `false`,
 /// `cooldown_remaining` renvoie `None`, `record_*` ne fait rien.
 ///
 /// Conséquence : après une panique interne, le throttling se désactive

@@ -104,7 +104,7 @@ pub async fn execute_with_retry(
             .post(url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", auth_token))
-            .body(body.clone()) // Bytes::clone() est un Arc::clone() — pas de copie
+            .body(body.clone()) // Bytes::clone() est un Arc::clone() -- pas de copie
             .send()
             .await
             .context("Erreur lors de l'envoi de la requête vers Albert")?;
@@ -135,7 +135,7 @@ pub async fn execute_with_retry(
             )
             .await?;
             // handle_429_decision either continues (retry) ou bail (abandon).
-            // Si on revient ici, c'est qu'il a sleep — on relance la boucle.
+            // Si on revient ici, c'est qu'il a sleep -- on relance la boucle.
             continue;
         }
 
@@ -177,7 +177,7 @@ async fn handle_429_decision(
         RetryDecision::RetryAfter(delay) if attempt <= MAX_RETRIES => {
             throttle.record_429();
             tracing::warn!(
-                "⚠️ Albert 429 [{}] tentative {}/{} — « {} » → attente {}s",
+                "⚠️ Albert 429 [{}] tentative {}/{} -- \"{}\" → attente {}s",
                 kind,
                 attempt,
                 MAX_RETRIES,
@@ -190,7 +190,7 @@ async fn handle_429_decision(
         RetryDecision::Abandon => {
             throttle.record_abandon(&kind);
             tracing::warn!(
-                "⚠️ Albert 429 [{}] tentative {} — « {} » → abandon (limite longue)",
+                "⚠️ Albert 429 [{}] tentative {} -- \"{}\" → abandon (limite longue)",
                 kind,
                 attempt,
                 detail
@@ -202,7 +202,7 @@ async fn handle_429_decision(
             // initial et la réponse reste un 429.
             throttle.record_abandon(&kind);
             tracing::warn!(
-                "⚠️ Albert 429 [{}] {} retries effectués sans succès — « {} » → abandon",
+                "⚠️ Albert 429 [{}] {} retries effectués sans succès -- \"{}\" → abandon",
                 kind,
                 MAX_RETRIES,
                 detail

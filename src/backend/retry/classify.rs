@@ -11,8 +11,8 @@
 //!    - Valeur ≤ `MAX_RETRY_AFTER_SECONDS` → on attend et on réessaie
 //!    - Valeur > `MAX_RETRY_AFTER_SECONDS` → on abandonne (probable quota long)
 //! 2. Sinon, on inspecte le corps de la réponse :
-//!    - « per day » / « per hour » → on abandonne
-//!    - rien de reconnaissable ou « per minute » / « per second » → backoff
+//!    - "per day" / "per hour" → on abandonne
+//!    - rien de reconnaissable ou "per minute" / "per second" → backoff
 //! 3. Par défaut, backoff exponentiel : 6 s, 12 s, 24 s (3 tentatives).
 
 use std::time::Duration;
@@ -97,8 +97,8 @@ impl std::fmt::Display for LimitKind {
 
 /// Détecte la ressource (`Requests` / `Tokens`) dans le body 429.
 ///
-/// On teste `tokens` en premier car les variantes « input tokens » / « output
-/// tokens » contiennent toujours le mot.
+/// On teste `tokens` en premier car les variantes "input tokens" / "output
+/// tokens" contiennent toujours le mot.
 fn detect_resource(body_lower: &str) -> Resource {
     if body_lower.contains("tokens") {
         Resource::Tokens
@@ -113,7 +113,7 @@ fn detect_resource(body_lower: &str) -> Resource {
 ///
 /// Albert renvoie typiquement `{"detail":"10 requests per minute exceeded..."}`.
 /// Cette aide retourne `None` si le corps n'est pas du JSON ou ne contient pas
-/// le champ attendu — l'appelant peut alors logger le corps brut.
+/// le champ attendu -- l'appelant peut alors logger le corps brut.
 pub fn extract_detail(body: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(body)
         .ok()?

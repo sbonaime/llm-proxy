@@ -1,8 +1,8 @@
 % !TeX TS-program = lualatex
 % docs/documentation.tex
 %
-% Documentation generale du projet LLM Proxy.
-% Compilation : lualatex deux passes (table des matieres).
+% Documentation générale du projet LLM Proxy.
+% Compilation : lualatex deux passes (table des matières).
 %   lualatex documentation.tex && lualatex documentation.tex
 %
 % Auteurs : J. Bousquié ; O. Booklage
@@ -12,7 +12,7 @@
 
 \newcommand{\titre}{LLM Proxy}
 \newcommand{\sousTitre}{Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles}
-% Version d'affichage sur deux lignes pour la page de titre (metadonnees : \sousTitre plat)
+% Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert\\ \textit{Correction des tool calls et traduction de protocoles}}
 \newcommand{\version}{v0.3.4}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
@@ -57,7 +57,7 @@ Licence Ouverte 2.0 (Etalab)\\
 \end{titlepage}
 
 %
-% Table des matieres
+% Table des matières
 %
 
 \thispagestyle{plain}
@@ -77,7 +77,7 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Le proxy remplit trois fonctions complémentaires : il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et il traduit le format Anthropic vers le format OpenAI (et inversement) pour prendre en charge Claude Code.
 
-Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI atteignent directement le coeur du proxy, tandis que Claude Code passe d'abord par la couche de traduction ; dans les deux cas, la requête corrigée est transmise à Albert, dont la réponse revient par le même chemin.
+Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI, y compris les clients web autorisés par la couche CORS, atteignent directement le cœur du proxy, tandis que Claude Code passe d'abord par la couche de traduction ; dans les deux cas, la requête corrigée est transmise à Albert, dont la réponse revient par le même chemin.
 
 \begin{figure}[ht]
 \centering
@@ -87,39 +87,43 @@ Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI atteignent 
   client/.style={draw, rounded corners=2pt, align=center, fill=mGrayLight, inner sep=5pt},
   comp/.style={draw, rounded corners=2pt, align=center, fill=white, inner sep=5pt},
   ext/.style={draw, rounded corners=2pt, align=center, fill=mGrayLight, inner sep=5pt},
-  flow/.style={->, thick, mBlue},
+  flow/.style={<->, thick, mBlue},
   back/.style={->, dashed, mGray},
   tag/.style={fill=white, inner sep=1.5pt, font=\scriptsize},
 ]
   \node[client] (cli) at (0,4.7) {Client OpenAI\\Vibe, OpenCode, QwenCode, Hermes...};
+  \node[client] (web) at (4.5,4.7) {Client Web OpenAI\\(CORS)};
   \node[client] (claude) at (7.7,4.7) {Client Claude Code\\format Anthropic};
   \node[comp] (trad) at (7.7,2.6) {Traducteur\\Anthropic $\leftrightarrow$ OpenAI};
-  \node[comp] (coeur) at (3.3,1.0) {Coeur OpenAI\\Correction des tool calls};
-  \node[ext] (albert) at (3.3,-1.5) {API Albert (Etalab)\\modèles openweight};
+  \node[comp] (coeur) at (3.5,1.0) {Correcteur\\OpenAI API $\leftrightarrow$ Albert API};
+  \node[ext] (albert) at (3.5,-1.5) {Albert API (Etalab)\\modèles open-weight};
 
   \begin{scope}[on background layer]
-    \node[draw, dashed, rounded corners=3pt, fit=(trad)(coeur), inner sep=11pt,
-          label={[font=\footnotesize\bfseries]above:LLM PROXY}] {};
+    \node[draw, dashed, rounded corners=3pt, inner sep=11pt,
+          fit={(cli.west |- trad.north) (claude.east |- coeur.south)}] (proxybox) {};
   \end{scope}
+  \node[anchor=south west, font=\footnotesize\bfseries] at ([xshift=4pt,yshift=3pt]proxybox.south west) {LLM PROXY};
 
-  \draw[flow] (cli.south) -- node[tag, pos=0.55, right]{POST /v1/chat/completions} (coeur.north west);
-  \draw[flow] (claude.south) -- node[tag, right]{POST /v1/messages} (trad.north);
-  \draw[flow] (trad.west) -- (coeur.east);
-  \draw[flow] (coeur.south) -- node[tag, right]{POST /v1/chat/completions} (albert.north);
-  \draw[back] (albert.west) to[bend left=35] node[tag, left]{réponse} (coeur.south west);
+  \draw[flow] (cli.south) -- (coeur.north west);
+  \draw[flow] (web.south) -- (coeur.north);
+  \draw[flow] (claude.south) -- (trad.north);
+  \draw[flow] (trad.west) -- (coeur.north east);
+  \draw[flow] (coeur.south) -- (albert.north);
 \end{tikzpicture}
+
+\captionsetup{labelformat=sansnumero}
 \caption{Flux des requêtes : le proxy corrige les tool calls et, pour Claude Code, traduit le format Anthropic vers et depuis OpenAI.}
 \end{figure}
 
-\subsection{Les quatre points d'entrée}
+\subsection{Les endpoints}
 
-Le proxy expose quatre points d'entrée HTTP :
+Le proxy expose quatre endpoints (points d'entrée) HTTP :
 
 \begin{center}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
 \hline
-\textbf{Point d'entrée} & \textbf{Fonction} \\
+\textbf{endpoints} & \textbf{Fonction} \\
 \hline
 \verb|/v1/chat/completions| & Protocole OpenAI, pour les clients compatibles (Vibe, OpenCode, QwenCode). \\
 \verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
@@ -129,7 +133,7 @@ Le proxy expose quatre points d'entrée HTTP :
 \end{tabularx}
 \end{center}
 
-Pour les deux premiers, la correction des tool calls mal formés s'applique de la même façon : le coeur du proxy est commun, seule la couche de traduction Anthropic est propre à \verb|/v1/messages|.
+Pour les deux premiers, la correction des tool calls mal formés s'applique de la même façon : le cœur du proxy est commun, seule la couche de traduction Anthropic est propre à \verb|/v1/messages|.
 
 \subsection{Le problème initial : des tool calls mal formés}
 
@@ -260,7 +264,7 @@ La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut
 \subsection{Correction des tool calls mal formés}
 \label{sec:features:xml}
 
-Le coeur du proxy détecte et corrige trois variantes de tool calls mal formés. Les deux premières sont au format XML : la première encapsule la fonction dans une balise \verb|<tool_call>| ; la seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call.rs}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI :
+Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés. Les deux premières sont au format XML : la première encapsule la fonction dans une balise \verb|<tool_call>| ; la seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call.rs}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI :
 
 \begin{json_code}
 {
@@ -306,7 +310,7 @@ Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le m
 \subsection{Traduction Anthropic vers OpenAI}
 \label{sec:features:translate}
 
-Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le coeur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
+Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
 
 \subsection{Streaming SSE}
 \label{sec:features:streaming}
@@ -342,7 +346,7 @@ Quelques points de comportement : chaque ligne de journal émise pendant une req
 Le proxy s'organise en trois couches :
 
 \begin{enumerate}
-\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un coeur commun ;
+\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un cœur commun ;
 \item un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic pour les modèles Claude.
 \end{enumerate}
@@ -350,7 +354,7 @@ Le proxy s'organise en trois couches :
 \subsection{Carte des modules}
 
 \begin{itemize}
-\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et coeur commun \verb|run_core|.
+\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et cœur commun \verb|run_core|.
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
 \item \code{src/http/} : les gestionnaires par point d'entrée (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/models/} : les structures de données OpenAI et Anthropic.

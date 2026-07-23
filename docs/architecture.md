@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-Client CLI OpenAI                          Claude Code (Anthropic)
+Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
     ↓ POST /v1/chat/completions                 ↓ POST /v1/messages
     │ (stream: true ou false)                   │
     │                              ┌────────────────────────────┐
@@ -45,7 +45,7 @@ Client CLI OpenAI                          Claude Code (Anthropic)
 │   - Conversion JSON → flux SSE       │         │ anthropic_streaming.rs       │
 └──────────────────────────────────────┘         │   - SSE au format Anthropic  │
     ↓ JSON ou flux SSE OpenAI                     └────────────────────────────┘
-Client CLI OpenAI                                     ↓ JSON ou flux SSE Anthropic
+Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthropic
                                                   Claude Code
 ```
 

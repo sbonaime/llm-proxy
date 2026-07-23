@@ -20,7 +20,7 @@ Pour les deux premiers, la correction des tool calls mal formés d'Albert s'appl
 
 ## Fonctionnement
 
-Le coeur du proxy et sa correction des tool calls est identique pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
+Le cœur du proxy et sa correction des tool calls est identique pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
 
 ```mermaid
 %%{init: {"theme": "forest", "themeVariables": {
@@ -35,24 +35,23 @@ Le coeur du proxy et sa correction des tool calls est identique pour le protocol
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client CLI OpenAI<br/>(Vibe/OpenCode/QwenCode/Hermes)"]
-    claude["Client CLI Claude Code<br/>(format Anthropic)"]
-
-    cli -- "&nbsp;POST /v1/chat/completions&nbsp;" --> coeur
-    claude -- "&nbsp;POST /v1/messages&nbsp;" --> trad
+    cli["Client CLI OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes..."]
+    web["Client Web OpenAI<br/>(CORS)"]
+    claude["Client Claude Code<br/>format Anthropic"]
+    trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
+    coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
 
     subgraph proxy["LLM PROXY"]
-        trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
-        coeur["Coeur OpenAI<br/>Correction des tool calls"]
-        trad --> coeur
+        trad <--> coeur
     end
 
-    coeur -- "&nbsp;POST /v1/chat/completions&nbsp;" --> albert["Albert API (Étalab)<br/>modèles openweight"]
+    subgraph clients["Clients"]
+    cli <--> coeur
+    web <--> coeur
+    claude <--> trad
+    end
 
-    albert -. "&nbsp;réponse&nbsp;" .-> coeur
-    coeur -. "&nbsp;réponse OpenAI&nbsp;" .-> cli
-    coeur -. "&nbsp;réponse traduite&nbsp;" .-> trad
-    trad -. "&nbsp;réponse Anthropic&nbsp;" .-> claude
+    coeur <--> albert["Albert API (Étalab)<br/>modèles open-weight"]
 ```
 
 ## Le problème initial

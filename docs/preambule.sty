@@ -62,9 +62,15 @@
 \usepackage{xcolor}
 \usepackage{lastpage}
 
-% Diagrammes (schema de fonctionnement)
+% Diagrammes (schéma de fonctionnement)
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta, fit, backgrounds}
+
+% Légendes de figure : le document n'en compte qu'une seule, affichée sans
+% numéro ("Figure :" plutôt que "Figure 1 :") via un labelformat dédié,
+% appliqué localement à cette figure (voir documentation.tex).
+\usepackage{caption}
+\DeclareCaptionLabelFormat{sansnumero}{#1}
 
 %
 % Mise en forme des sections

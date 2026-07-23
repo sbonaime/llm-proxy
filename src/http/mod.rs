@@ -25,6 +25,7 @@ use axum::{
     Router,
 };
 use std::sync::Arc;
+use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 
@@ -124,6 +125,17 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .layer(tower_http::timeout::RequestBodyTimeoutLayer::new(
             std::time::Duration::from_secs(LECTURE_CORPS_TIMEOUT_SECS),
         ))
+        // CORS permissif : autorise les widgets web (origine file:// ou autre)
+        // à appeler le proxy en fallback quand l'API Albert, elle, n'émet aucun
+        // en-tête CORS. Couche la plus externe : elle répond aux preflight
+        // OPTIONS avant les autres traitements. Pas de credentials (cookies) :
+        // l'authentification passe par la clé du .env, côté proxy.
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                .allow_headers(Any),
+        )
         .with_state(state)
 }
 

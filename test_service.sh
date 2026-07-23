@@ -10,6 +10,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+# Charge l'environnement Rust si présent. En exécution non interactive (SSH,
+# cron), le profil du shell n'est pas lu, donc `cargo` n'est pas dans le PATH :
+# sans ce garde-fou, la compilation échoue avec "cargo : commande introuvable".
+if [ -f "$HOME/.cargo/env" ]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.cargo/env"
+fi
+
 SERVICE_NAME="llm-proxy.service"
 SERVICE_DIR="$HOME/.config/systemd/user"
 SERVICE_FILE="$SERVICE_DIR/$SERVICE_NAME"

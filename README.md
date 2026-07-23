@@ -213,6 +213,6 @@ Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est
 
 ## Remerciements
 
-- L'équipe du Socle interministériel d'Intelligence Artificielle (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino)
+- L'équipe du Socle interministériel d'Intelligence Artificielle Générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino)
 - La communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)
 - Pierre Gambarotto [Cnrs] pour sa participation au développement

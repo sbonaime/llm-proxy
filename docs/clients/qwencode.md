@@ -58,3 +58,5 @@ Dans le fichier .qwen/settings.json, ajouter le `"modelProvider"` dans l'objet p
  }
 ```
 Puis choisir le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans QwenCode.
+
+> Note : le proxy relaie désormais les vrais statuts 429/5xx d'Albert et l'en-tête `Retry-After`, donc le `maxRetries` de QwenCode déclenche un backoff effectif sur les rate-limits (auparavant, l'erreur générique 500 le rendait peu utile).

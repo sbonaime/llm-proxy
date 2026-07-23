@@ -58,3 +58,14 @@ Points de comportement à connaître :
 - **Extinction propre** : sur SIGINT (Ctrl-C) ou SIGTERM (`systemctl stop`),
   le serveur termine les requêtes en cours puis vide le tampon d'export,
   pour ne pas perdre les derniers spans.
+
+## Délais (timeouts)
+
+Trois délais sont fixés en dur dans le code (constantes), non configurables par
+variable d'environnement :
+
+- **Requête vers Albert** : 120 s (`ALBERT_TIMEOUT_SECS`).
+- **Lecture du corps d'une requête entrante** : 60 s, protection contre les
+  clients "slow loris", sans limiter la durée des réponses en streaming.
+- **Délai de grâce à l'arrêt** : 10 s après un signal d'arrêt, puis sortie
+  forcée pour ne pas rester bloqué par une connexion en streaming.

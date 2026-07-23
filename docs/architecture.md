@@ -11,7 +11,7 @@ Client CLI OpenAI                          Claude Code (Anthropic)
     └─────────────────┬─────────────────────────┘
                       ↓ ChatCompletionRequest
 ┌──────────────────────────────────────┐
-│   Axum HTTP Server (main.rs)         │
+│   http/ : routeur Axum + endpoints   │
 │   run_core() : coeur commun          │
 └──────────────────────────────────────┘
     ↓ ChatCompletionRequest
@@ -51,21 +51,33 @@ Client CLI OpenAI                                     ↓ JSON ou flux SSE Anthr
 
 ## Composants clés
 
-- **`src/main.rs`** : Serveur Axum, routes des quatre endpoints et coeur commun `run_core()`
+- **`src/main.rs`** : Amorçage du serveur uniquement (chargement de la configuration, du backend et du pipeline, puis `axum::serve` avec arrêt gracieux). Toute la logique HTTP vit dans `src/http/`.
+- **`src/http/`** : Couche HTTP
+  - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), coeur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
+  - `openai.rs` : endpoint `/v1/chat/completions`
+  - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
+  - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
+  - `models.rs` : endpoint `/v1/models`
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
 - **`src/anthropic_streaming.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
-- **`src/utils/xml_tool_call.rs`** : Parser XML custom (pas de dépendance externe)
-- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, `sanitize_message`, IDs raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
+- **`src/utils/`** : Utilitaires sans dépendance externe
+  - `xml_tool_call.rs` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)
+  - `bracket_tool_call.rs` : parseur des tool calls au format `[TOOL_CALLS]nom{...}`
+  - `mod.rs` : helper `joindre_url` (normalisation des slashs pour les URL Albert)
+- **`src/backend/mod.rs`** : type `StatusHint` (statut HTTP et `Retry-After` à propager au client, attaché aux erreurs du backend)
+- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, timeout `ALBERT_TIMEOUT_SECS`, `sanitize_message`, IDs raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
+- **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
   - `classify.rs` : classification des 429 (RPM, RPD, TPD) et calcul du backoff
   - `throttle.rs` : cooldown partagé pour les quotas longs (RPD/TPD)
   - `execute.rs` : boucle de retry avec backoff adaptatif
 - **`src/interceptors/traits.rs`** : Trait `ResponseInterceptor` et pipeline
-- **`src/interceptors/tool_call_fixer.rs`** : Intercepteur de correction XML → JSON
+- **`src/interceptors/tool_call_fixer.rs`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON
+- **`src/interceptors/tool_call_sanitizer.rs`** : Intercepteur qui filtre les tool calls natifs d'Albert au `function.name` corrompu (2e maillon du pipeline)
 - **`src/streaming.rs`** : Conversion d'une réponse complète en flux SSE
 
 ## Modularité

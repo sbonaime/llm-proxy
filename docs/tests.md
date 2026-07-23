@@ -54,9 +54,10 @@ cargo test
 
 Couvre :
 - Sérialisation/désérialisation des structures OpenAI
-- Parsing XML des tool calls
+- Parsing des tool calls (XML et `[TOOL_CALLS]`)
 - Pipeline d'intercepteurs
 - Logique de transformation
+- Normalisation des URL (`joindre_url`)
 
 ## Tests d'intégration end-to-end
 ```bash

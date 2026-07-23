@@ -1,11 +1,13 @@
 # LLM Proxy
+
 _Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
-Proxy local HTTP modulaire en Rust pour l'API Albert (Étalab) : il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
+llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousquié [ut-capitole] et Olivier Booklage [ac-bordeaux] pour l'API Albert (Étalab). Il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
 
-Documentation complète (PDF) : [docs/documentation.pdf](docs/documentation.pdf)
+> [!NOTE]
+> Documentation complète est disponible au téléchargement : [docs/documentation.pdf](docs/documentation.pdf)
 
-Il expose quatre endpoints.
+Le proxy expose quatre endpoints.
 
 | endpoint  | fonction  |
 |---------|---------|
@@ -119,9 +121,9 @@ Dans l'autre sens, le proxy corrige le second problème en adaptant les requête
 
 ### Télécharger un binaire
 
-Binaires Linux et Windows sur la page des [releases](https://codeberg.org/jbousquie/llm-proxy/releases)
+Binaires Linux, Windows et ARM64 sur la page des [releases](https://codeberg.org/jbousquie/llm-proxy/releases)
 
-### Ou compiler depuis les sources
+### Compiler depuis les sources
 
 Prérequis : Rust 1.70+ (`rustup` recommandé) et une clé API Albert (Étalab).
 
@@ -198,6 +200,11 @@ curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
 
 Les contributions sont les bienvenues. Voir [CONTRIBUTING.md](CONTRIBUTING.md) pour le workflow, la compilation, les tests et les conventions. Le projet suit une approche incrémentale testée à chaque étape ; `PLAN.md` détaille l'architecture et les décisions techniques.
 
+## Auteurs
+
+- Jérome Bousquié (ut-capitole)
+- Olivier Booklage (ac-bordeaux)
+ 
 ## Licence
 
 Ce projet est publié sous la **Licence Ouverte 2.0** (Etalab).
@@ -206,5 +213,6 @@ Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est
 
 ## Remerciements
 
-- Albert API (Étalab) et son équipe réactive pour l'accès aux modèles open-weight français
-- Communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)
+- L'équipe du Socle interministériel d'Intelligence Artificielle (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino)
+- La communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)
+- Pierre Gambarotto [Cnrs] pour sa participation au développement

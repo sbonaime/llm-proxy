@@ -55,6 +55,9 @@
 %
 \usepackage{amsmath}
 \usepackage{tabularx}
+% xltabular : colonnes larges (X) de tabularx + saut de page automatique de
+% longtable, pour les tableaux trop longs pour tenir sur une seule page.
+\usepackage{xltabular}
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{lastpage}
@@ -163,8 +166,6 @@
   showlines        = true,
   frame            = single,
   backgroundcolor  = \color{mGrayLight},
-  numbers          = left,
-  numberstyle      = \tiny\color{mGray},
   keepspaces       = true,
   columns          = fullflexible,
   rulecolor        = \color{black!30},
@@ -198,9 +199,10 @@
   \lstset{style=albertbase, language=bash, #1}%
 }{}
 
-% Variante sans numéros de ligne, utile pour les courts extraits.
+% Variante sans coloration syntaxique, utile pour les extraits qui ne sont
+% pas dans un langage reconnu par listings (XML, sortie brute).
 \lstnewenvironment{plain_code}[1][]{%
-  \lstset{style=albertbase, numbers=none, language=, #1}%
+  \lstset{style=albertbase, language=, #1}%
 }{}
 
 %

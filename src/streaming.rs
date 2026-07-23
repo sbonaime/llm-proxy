@@ -33,7 +33,7 @@ use crate::models::openai::{
 /// Chaque événement est formaté selon le protocole SSE avec le préfixe `data: `.
 ///
 /// # Arguments
-/// * `response` - La réponse complète à convertir en flux SSE
+/// * `reponse` - La réponse complète à convertir en flux SSE
 ///
 /// # Retour
 /// Une chaîne de caractères contenant tous les événements SSE formatés
@@ -43,20 +43,20 @@ use crate::models::openai::{
 /// - Un ou plusieurs chunks avec le contenu/tool_calls
 /// - Un chunk final avec `finish_reason` et statistiques d'usage
 /// - Un marqueur `[DONE]` de fin de flux
-pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow::Error> {
-    let mut sse_output = String::new();
+pub fn convert_to_sse(reponse: ChatCompletionResponse) -> Result<String, anyhow::Error> {
+    let mut sortie_sse = String::new();
 
-    for choice in &response.choices {
-        // Premier chunk: rôle uniquement
-        let role_chunk = ChatCompletionChunk {
-            id: response.id.clone(),
+    for choix in &reponse.choices {
+        // Premier chunk : rôle uniquement.
+        let chunk_role = ChatCompletionChunk {
+            id: reponse.id.clone(),
             object: "chat.completion.chunk".to_string(),
-            created: response.created,
-            model: response.model.clone(),
+            created: reponse.created,
+            model: reponse.model.clone(),
             choices: vec![ChunkChoice {
-                index: choice.index,
+                index: choix.index,
                 delta: Delta {
-                    role: Some(choice.message.role.clone()),
+                    role: Some(choix.message.role.clone()),
                     content: None,
                     tool_calls: None,
                 },
@@ -67,49 +67,53 @@ pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow
             system_fingerprint: None,
         };
 
-        sse_output.push_str("data: ");
-        sse_output.push_str(&serde_json::to_string(&role_chunk)?);
-        sse_output.push_str("\n\n");
+        sortie_sse.push_str("data: ");
+        sortie_sse.push_str(&serde_json::to_string(&chunk_role)?);
+        sortie_sse.push_str("\n\n");
 
         // Le texte du message. Albert renvoie toujours du Text en réponse ; le
         // format Parts (multimodal) n'apparaît qu'en entrée et n'a pas de
         // représentation SSE, on le convertit donc en None.
-        let content_str = choice.message.content.as_ref().and_then(|c| match c {
-            MessageContent::Text(text) => Some(text.clone()),
-            MessageContent::Parts(_) => None,
-        });
+        let texte_contenu = choix
+            .message
+            .content
+            .as_ref()
+            .and_then(|contenu| match contenu {
+                MessageContent::Text(texte) => Some(texte.clone()),
+                MessageContent::Parts(_) => None,
+            });
 
         // On n'émet le chunk de contenu que s'il y a réellement du texte ou des
         // tool_calls. Se fier à `content.is_some()` émettrait un chunk vide, donc
         // un message perdu, quand le contenu est en Parts sans tool_calls.
-        if content_str.is_some() || choice.message.tool_calls.is_some() {
-            let tool_call_deltas = choice.message.tool_calls.as_ref().map(|calls| {
-                calls
+        if texte_contenu.is_some() || choix.message.tool_calls.is_some() {
+            let deltas_outils = choix.message.tool_calls.as_ref().map(|appels| {
+                appels
                     .iter()
                     .enumerate()
-                    .map(|(i, tc)| ToolCallDelta {
+                    .map(|(i, appel)| ToolCallDelta {
                         index: i as u32,
-                        id: Some(tc.id.clone()),
-                        tool_type: Some(tc.tool_type.clone()),
+                        id: Some(appel.id.clone()),
+                        tool_type: Some(appel.tool_type.clone()),
                         function: Some(crate::models::openai::FunctionCallDelta {
-                            name: Some(tc.function.name.clone()),
-                            arguments: Some(tc.function.arguments.clone()),
+                            name: Some(appel.function.name.clone()),
+                            arguments: Some(appel.function.arguments.clone()),
                         }),
                     })
                     .collect()
             });
 
-            let content_chunk = ChatCompletionChunk {
-                id: response.id.clone(),
+            let chunk_contenu = ChatCompletionChunk {
+                id: reponse.id.clone(),
                 object: "chat.completion.chunk".to_string(),
-                created: response.created,
-                model: response.model.clone(),
+                created: reponse.created,
+                model: reponse.model.clone(),
                 choices: vec![ChunkChoice {
-                    index: choice.index,
+                    index: choix.index,
                     delta: Delta {
                         role: None,
-                        content: content_str,
-                        tool_calls: tool_call_deltas,
+                        content: texte_contenu,
+                        tool_calls: deltas_outils,
                     },
                     finish_reason: None,
                     logprobs: None,
@@ -118,40 +122,40 @@ pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String, anyhow
                 system_fingerprint: None,
             };
 
-            sse_output.push_str("data: ");
-            sse_output.push_str(&serde_json::to_string(&content_chunk)?);
-            sse_output.push_str("\n\n");
+            sortie_sse.push_str("data: ");
+            sortie_sse.push_str(&serde_json::to_string(&chunk_contenu)?);
+            sortie_sse.push_str("\n\n");
         }
 
-        // Chunk final avec finish_reason
-        let final_chunk = ChatCompletionChunk {
-            id: response.id.clone(),
+        // Chunk final avec finish_reason.
+        let chunk_final = ChatCompletionChunk {
+            id: reponse.id.clone(),
             object: "chat.completion.chunk".to_string(),
-            created: response.created,
-            model: response.model.clone(),
+            created: reponse.created,
+            model: reponse.model.clone(),
             choices: vec![ChunkChoice {
-                index: choice.index,
+                index: choix.index,
                 delta: Delta {
                     role: None,
                     content: None,
                     tool_calls: None,
                 },
-                finish_reason: choice.finish_reason.clone(),
+                finish_reason: choix.finish_reason.clone(),
                 logprobs: None,
             }],
-            usage: response.usage.clone(),
-            system_fingerprint: response.system_fingerprint.clone(),
+            usage: reponse.usage.clone(),
+            system_fingerprint: reponse.system_fingerprint.clone(),
         };
 
-        sse_output.push_str("data: ");
-        sse_output.push_str(&serde_json::to_string(&final_chunk)?);
-        sse_output.push_str("\n\n");
+        sortie_sse.push_str("data: ");
+        sortie_sse.push_str(&serde_json::to_string(&chunk_final)?);
+        sortie_sse.push_str("\n\n");
     }
 
-    // Message de terminaison SSE
-    sse_output.push_str("data: [DONE]\n\n");
+    // Message de terminaison SSE.
+    sortie_sse.push_str("data: [DONE]\n\n");
 
-    Ok(sse_output)
+    Ok(sortie_sse)
 }
 
 #[cfg(test)]

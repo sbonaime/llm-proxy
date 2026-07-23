@@ -78,7 +78,7 @@ pub fn parse_bracket_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
 ///
 /// # Retour
 /// `(nom_fonction, json_brut, position_de_fin_du_json)`, la position étant
-/// relative au début de `text` — pratique pour reprendre le scan juste après.
+/// relative au début de `text` -- pratique pour reprendre le scan juste après.
 fn find_function_and_json(text: &str) -> Option<(&str, &str, usize)> {
     let brace_pos = text.find('{')?;
     let name = text[..brace_pos].trim();
@@ -199,8 +199,8 @@ mod tests {
 
     #[test]
     fn test_parse_with_text_preamble() {
-        // Reproduit le message WhatsApp observe le 2026-07-19 : "date" precede
-        // d'une phrase d'introduction du modele.
+        // Reproduit un message WhatsApp (via hermes) observé le 2026-07-19 :
+        // "date" précédé d'une phrase d'introduction du modèle.
         let content = "Je vérifie la date.\n[TOOL_CALLS]terminal{\"command\": \"date\"}";
         let result = parse_bracket_tool_calls(content).unwrap();
 

@@ -1,4 +1,4 @@
-//! # Module retry — résilience face aux 429 d'Albert
+//! # Module retry -- résilience face aux 429 d'Albert
 //!
 //! Ce module centralise toute la logique de gestion des erreurs `429 Too
 //! Many Requests` retournées par l'API Albert : classification, mémoire

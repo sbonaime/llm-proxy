@@ -76,17 +76,17 @@ impl Default for ToolCallFixerInterceptor {
 /// pour qu'un contenu qui ne fait que *citer* le format ne déclenche pas
 /// l'intercepteur.
 fn strip_backtick_segments(content: &str) -> String {
-    // Strip triple-backtick blocks first, then single-backtick spans.
+    // Retire d'abord les blocs à triple backtick, puis les spans à backtick simple.
     let mut stripped = String::with_capacity(content.len());
     let mut chars = content.chars().peekable();
     while let Some(c) = chars.next() {
         if c == '`' {
-            // Check for triple backtick
+            // Détecte un triple backtick.
             if chars.peek() == Some(&'`') {
                 chars.next();
                 if chars.peek() == Some(&'`') {
                     chars.next();
-                    // Skip until closing ```
+                    // Saute jusqu'au ``` de fermeture.
                     loop {
                         match chars.next() {
                             Some('`') if chars.peek() == Some(&'`') => {
@@ -102,10 +102,10 @@ fn strip_backtick_segments(content: &str) -> String {
                     }
                     continue;
                 }
-                // Two backticks, not triple: treat as empty inline code
+                // Deux backticks (pas trois) : traité comme du code inline vide.
                 continue;
             }
-            // Single backtick: skip until closing backtick
+            // Backtick simple : saute jusqu'au backtick de fermeture.
             loop {
                 match chars.next() {
                     Some('`') | None => break,
@@ -434,7 +434,7 @@ toto
     /// une prose qui *cite* du XML (typiquement dans des backticks markdown ou
     /// des blocs de code). Le parser glouton attrapait ces mentions textuelles
     /// et fabriquait des tool_calls invalides, faisant remonter à OpenCode
-    /// l'erreur « Model tried to call unavailable tool '...' ».
+    /// l'erreur "Model tried to call unavailable tool '...'".
     ///
     /// L'intercepteur doit ignorer les contents qui ne *commencent pas* par
     /// `<tool_call>` ou `<function=` (après trim_start).
@@ -448,7 +448,7 @@ toto
         //   - `<tool_call><function=...></function></tool_call>`
         // Le parser glouton attrapait ces blocs et fabriquait des tool_calls
         // invalides (avec `name=...`), faisant remonter à OpenCode l'erreur
-        // « Model tried to call unavailable tool '...' ».
+        // "Model tried to call unavailable tool '...'".
         //
         // L'intercepteur doit ignorer les contents qui ne commencent pas par
         // `<tool_call>` ou `<function=` (après trim_start).

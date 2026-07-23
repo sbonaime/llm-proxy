@@ -5,9 +5,10 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.4.0] - 2026-07-23
 
 ### Ajouté
+- Couche CORS permissive (`CorsLayer` de tower-http) sur le routeur : les applications web servies depuis une autre origine (par exemple le widget OpenBoard Albert-Board en `file://`) peuvent appeler le proxy en secours. L'API Albert n'émet aucun en-tête CORS, le proxy local devient donc une passerelle utilisable directement depuis un navigateur. L'authentification reste portée par la clé du `.env`, sans credentials côté navigateur.
 - Délai de grâce à l'arrêt (10 s) avec sortie forcée, en complément de l'extinction propre SIGINT/SIGTERM : une connexion en streaming qui ne se ferme pas ne bloque plus l'arrêt jusqu'au `SIGKILL` de systemd.
 - Timeout de lecture du corps des requêtes entrantes (60 s, protection contre les clients "slow loris"), sans limiter la durée des réponses en streaming.
 
@@ -26,6 +27,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Suppression du second chargement de `.env` dans `Config::from_env` : le fichier `.env` est désormais chargé une seule fois, par l'exécutable `main`.
 - `test_service.sh` source `~/.cargo/env` s'il existe : le script fonctionne désormais en exécution non interactive (SSH, cron), où `cargo` n'est pas dans le `PATH`.
 - Conformité typographique (ponctuation ASCII) et accentuation française des commentaires et des messages de log ; francisation des identifiants restants dans `streaming.rs`. Aucun changement de comportement.
+- Découpage des gros fichiers en sous-modules (parseur XML `xml_tool_call`, intercepteur `tool_call_fixer`, backend `albert_client`, module `translate` réparti par sens de traduction) pour améliorer la lisibilité et la maintenabilité. Aucun changement de comportement.
+- Consolidation des scripts de release en un seul `releases.sh`.
 - Désynchronisation connue entre la représentation en base de Codeberg et l'état git réel du dépôt `jbousquie/llm-proxy` (bannière "The database representation of this repository is out of synchronization" persistante malgré plusieurs poussées). L'administrateur Gusted a proposé une resynchronisation côté Codeberg, à confirmer par un nouveau push pour vérifier si le problème sous-jacent (peut-être lié à des coupures SSH intermittentes observées lors de poussées) se reproduit. Suivi côté Codeberg : [Codeberg/Community#2892](https://codeberg.org/Codeberg/Community/issues/2892#issuecomment-19842928).
 
 ## [0.3.4] - 2026-07-19

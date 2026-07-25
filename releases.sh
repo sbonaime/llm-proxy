@@ -3,27 +3,27 @@
 # releases.sh -- compile les binaires Linux x86_64 et Windows x86_64 puis
 # publie une release sur jbousquie/llm-proxy, via tea.
 #
-# La compilation se fait dans un WORKTREE git place sur le commit cible
-# (origin/master par defaut), et non sur le HEAD courant : le binaire embarque
-# donc le bon SHA, sans que d'eventuels fichiers non commites polluent le build.
+# La compilation se fait dans un WORKTREE git placé sur le commit cible
+# (origin/master par défaut), et non sur le HEAD courant : le binaire embarque
+# donc le bon SHA, sans que d'éventuels fichiers non commités polluent le build.
 #
-# Prerequis (une seule fois) :
+# Prérequis (une seule fois) :
 #   rustup target add x86_64-pc-windows-gnu
 #   sudo apt install -y gcc-mingw-w64-x86-64
-#   tea connecte a Codeberg  (tea login list -> login "codeberg")
+#   tea connecté à Codeberg  (tea login list -> login "codeberg")
 #
-# Binaire Linux ARM64 (optionnel) : le cross-compile via `cross`/Docker lie a
-# une glibc trop recente pour tourner sur un Raspberry Pi OS/Debian stable
-# (`GLIBC_2.38 not found`). Le binaire doit donc etre compile nativement sur une
-# machine ARM64 (ex: le Raspberry Pi, `cargo build --release` sur le MEME commit
-# que la cible), puis rapatrie ici avant de lancer ce script :
+# Binaire Linux ARM64 (optionnel) : le cross-compilé via `cross`/Docker lié à
+# une glibc trop récente pour tourner sur un Raspberry Pi OS/Debian stable
+# (`GLIBC_2.38 not found`). Le binaire doit donc être compilé nativement sur une
+# machine ARM64 (ex: le Raspberry Pi, `cargo build --release` sur le MÊME commit
+# que la cible), puis rapatrié ici avant de lancer ce script :
 #   scp pi4:.../target/release/llm-proxy dist-arm64/llm-proxy
 # S'il est absent, la release se fait sans lui (x86_64 + Windows uniquement).
 #
 # Usage :
 #   ./releases.sh [TAG] [REF_CIBLE]
-#   TAG        : nom du tag (defaut = v<version de Cargo.toml a la ref cible>)
-#   REF_CIBLE  : commit/branche a publier (defaut = origin/master)
+#   TAG        : nom du tag (défaut = v<version de Cargo.toml à la ref cible>)
+#   REF_CIBLE  : commit/branche à publier (défaut = origin/master)
 #
 set -euo pipefail
 
@@ -31,14 +31,14 @@ REPO="jbousquie/llm-proxy"
 TEA_LOGIN="codeberg"
 REMOTE="origin"                        # doit pointer sur jbousquie/llm-proxy
 WIN_TARGET="x86_64-pc-windows-gnu"
-ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 pre-compile, voir en-tete
+ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 pré-compilé, voir en-tête
 
-# Se placer a la racine du depot (le script y est versionne).
+# Se placer à la racine du dépôt (le script y est versionné).
 cd "$(dirname "$0")"
 
-# Extrait la section "## [X.Y.Z]" du CHANGELOG.md (contenu jusqu'a la section
-# suivante), depuis le dossier passe en 2e argument. Vide si fichier ou section
-# absents. Sert a alimenter les notes de release.
+# Extrait la section "## [X.Y.Z]" du CHANGELOG.md (contenu jusqu'à la section
+# suivante), depuis le dossier passé en 2e argument. Vide si fichier ou section
+# absents. Sert à alimenter les notes de release.
 changelog_section() {
     local version="$1" dir="${2:-.}" file
     file="$dir/CHANGELOG.md"
@@ -67,26 +67,40 @@ TAG="${1:-v$VERSION}"
 echo "=== Release $TAG -> $REPO ==="
 echo "    commit cible : $(git rev-parse --short "$COMMIT")"
 
-# --- Compilation dans un worktree propre place sur le commit cible ---
+# --- Compilation dans un worktree propre placé sur le commit cible ---
 WT="$(mktemp -d)"
 cleanup() { git worktree remove --force "$WT" 2>/dev/null || true; rm -rf "$WT"; }
 trap cleanup EXIT
 git worktree add --detach --quiet "$WT" "$COMMIT"
+
+# --- Contrôles qualité sur le commit cible ---
+# Placés avant les compilations, et exécutés dans le worktree plutôt que dans
+# l'arbre de travail courant : ils portent ainsi sur le commit réellement
+# publié, pas sur des modifications locales non validées.
+# Le dépôt n'ayant pas d'Actions sur Codeberg, ce script est le seul garde-fou
+# automatique du projet. Le set -euo pipefail du début interrompt la release
+# dès qu'un de ces contrôles échoue.
+echo "-- Contrôle du formatage --"
+( cd "$WT" && cargo fmt --check )
+echo "-- Analyse clippy --"
+( cd "$WT" && cargo clippy --all-targets --locked -- -D warnings )
+echo "-- Tests --"
+( cd "$WT" && cargo test --locked )
 
 echo "-- Build Linux x86_64 (natif) --"
 ( cd "$WT" && cargo build --release --locked )
 echo "-- Build Windows x86_64 (cross mingw) --"
 ( cd "$WT" && cargo build --release --target "$WIN_TARGET" --locked )
 
-# --- Preparation des artefacts + sommes de controle ---
+# --- Préparation des artefacts + sommes de contrôle ---
 rm -rf dist && mkdir -p dist
 cp "$WT/target/release/llm-proxy"                 dist/llm-proxy-linux-x86_64
 cp "$WT/target/$WIN_TARGET/release/llm-proxy.exe" dist/llm-proxy-windows-x86_64.exe
 ASSETS=(llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe)
 
-# Binaire ARM64 optionnel : inclus seulement s'il est present et valide (voir
-# en-tete du script pour comment le produire). Un fichier absent n'est pas une
-# erreur ; un fichier present mais de la mauvaise architecture en est une, pour
+# Binaire ARM64 optionnel : inclus seulement s'il est présent et valide (voir
+# en-tête du script pour comment le produire). Un fichier absent n'est pas une
+# erreur ; un fichier présent mais de la mauvaise architecture en est une, pour
 # ne jamais publier silencieusement un mauvais binaire.
 if [ -f "$ARM64_STAGING" ]; then
     FILETYPE=$(file -b "$ARM64_STAGING")
@@ -97,20 +111,20 @@ if [ -f "$ARM64_STAGING" ]; then
     cp "$ARM64_STAGING" dist/llm-proxy-linux-aarch64
     chmod +x dist/llm-proxy-linux-aarch64
     ASSETS+=(llm-proxy-linux-aarch64)
-    echo "-- Binaire ARM64 detecte et inclus ($ARM64_STAGING) --"
+    echo "-- Binaire ARM64 détecté et inclus ($ARM64_STAGING) --"
 else
-    echo "-- Pas de binaire ARM64 en $ARM64_STAGING, release limitee a x86_64 + Windows --"
+    echo "-- Pas de binaire ARM64 en $ARM64_STAGING, release limitée à x86_64 + Windows --"
 fi
 
 ( cd dist && sha256sum "${ASSETS[@]}" > SHA256SUMS )
 ASSETS+=(SHA256SUMS)
 echo "-- Artefacts --"; ls -lh dist/
-echo "-- Version embarquee --"; strings dist/llm-proxy-linux-x86_64 | grep -m1 'llm-proxy v' || true
+echo "-- Version embarquée --"; strings dist/llm-proxy-linux-x86_64 | grep -m1 'llm-proxy v' || true
 
-# --- Tag annote sur le commit cible, pousse sur le remote ---
+# --- Tag annoté sur le commit cible, poussé sur le remote ---
 if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     git tag -a "$TAG" -m "llm-proxy $TAG" "$COMMIT"
-    echo "Tag $TAG cree sur $(git rev-parse --short "$COMMIT")."
+    echo "Tag $TAG créé sur $(git rev-parse --short "$COMMIT")."
 fi
 git push "$REMOTE" "$TAG"
 
@@ -128,7 +142,7 @@ else
     NOTE="$FOOTER"
 fi
 
-# --- Creation de la release + upload des assets, via tea ---
+# --- Création de la release + upload des assets, via tea ---
 ASSET_ARGS=()
 for f in "${ASSETS[@]}"; do
     ASSET_ARGS+=(--asset "dist/$f")
@@ -143,4 +157,4 @@ tea releases create \
     "${ASSET_ARGS[@]}"
 
 echo
-echo "Termine. Release publiee : https://codeberg.org/$REPO/releases/tag/$TAG"
+echo "Terminé. Release publiée : https://codeberg.org/$REPO/releases/tag/$TAG"

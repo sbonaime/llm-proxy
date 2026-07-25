@@ -7,13 +7,24 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+Version portée à 0.4.1 dans `Cargo.toml` : les binaires construits depuis
+`master` ne s'annoncent plus sous le numéro de la release v0.4.0 publiée, dont
+ils diffèrent. La section sera datée lors de la publication.
+
+### Ajouté
+- Démarrage automatique sous Windows : `services/autostart_windows.cmd` et `services/autostart_windows.ps1`.
+
 ### Corrigé
 - Reprise du chargement des fenêtres de contexte. Préchargées une seule fois au démarrage, elles restaient définitivement absentes si Albert était injoignable à cet instant : les logs d'usage perdaient leur pourcentage jusqu'au redémarrage du proxy, sans que rien ne le signale. Un rechargement est désormais retenté en tâche de fond dès qu'une réponse arrive avec une fenêtre inconnue, sans retarder le client puisque cette information ne sert qu'aux logs. Les reprises sont espacées d'au moins 60 s tant qu'Albert ne répond pas, et une table déjà chargée n'est jamais rechargée : un modèle qui n'y figure pas (audio, sans `max_context_length`) en est réellement absent.
 
 ### Divers
+- Rangement de la racine du dépôt en sous-dossiers thématiques (`docs/`, `scripts-test/`, `services/`). `test_service.sh` devient `services/service_linux.sh` : la commande de mise à jour d'un service installé change en conséquence.
+- Clarification des descriptions et révision du schéma d'architecture (README, `docs/architecture.md`, documentation LaTeX et PDF).
+- Précision de l'URL par défaut du proxy dans le README et la documentation PDF.
 - Reformatage `cargo fmt` de l'ensemble du code. Le dépôt avait dérivé sur quatorze fichiers : retours à la ligne, indentation des appels imbriqués, regroupement des imports. Aucun changement de comportement, `cargo fmt` ne touchant qu'à la présentation.
 - Contrôles qualité ajoutés à `releases.sh`, avant les compilations : `cargo fmt --check`, `cargo clippy -D warnings` et `cargo test`. Ils s'exécutent dans le worktree placé sur le commit ciblé, donc sur ce qui est réellement publié et non sur d'éventuelles modifications locales. Codeberg n'exposant pas d'Actions pour ce dépôt, le script de release est le seul endroit où ces vérifications peuvent être imposées, et un échec interrompt désormais la publication.
 - Accentuation française rétablie dans les commentaires et les messages de `releases.sh`, seul fichier du dépôt encore désaccentué. Les noms de variables restent en ASCII, comme il se doit. Aucun changement de comportement.
+- Contrôle de provenance du binaire ARM64 dans `releases.sh`. C'est le seul artefact que le script ne compile pas lui-même : il vient d'une autre machine et se dépose à la main. Le contrôle d'architecture existant ne distinguait donc pas un binaire à jour d'un binaire oublié d'une release précédente, qui aurait été publié sous un numéro de version qui n'est pas le sien. Le SHA gravé dans sa bannière est désormais comparé à celui du commit ciblé, et la publication s'interrompt en cas d'écart.
 
 ## [0.4.0] - 2026-07-23
 
@@ -103,7 +114,8 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.3.4...master
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.4.0...master
+[0.4.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.4.0
 [0.3.4]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.4
 [0.3.3]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.3
 [0.3.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.1

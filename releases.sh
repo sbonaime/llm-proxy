@@ -100,14 +100,34 @@ ASSETS=(llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe)
 
 # Binaire ARM64 optionnel : inclus seulement s'il est présent et valide (voir
 # en-tête du script pour comment le produire). Un fichier absent n'est pas une
-# erreur ; un fichier présent mais de la mauvaise architecture en est une, pour
-# ne jamais publier silencieusement un mauvais binaire.
+# erreur ; un fichier présent mais invalide en est une, pour ne jamais publier
+# silencieusement un mauvais binaire.
 if [ -f "$ARM64_STAGING" ]; then
     FILETYPE=$(file -b "$ARM64_STAGING")
     case "$FILETYPE" in
         *"ELF 64-bit"*"ARM aarch64"*) : ;;
         *) echo "ERREUR : $ARM64_STAGING n'est pas un binaire ELF aarch64 ($FILETYPE)." >&2; exit 1 ;;
     esac
+
+    # Contrôle de provenance. Ce binaire est le seul à ne pas être compilé par
+    # ce script : il vient d'une autre machine et se dépose à la main, donc
+    # rien ne garantit qu'il corresponde au commit publié. Un binaire oublié
+    # d'une release précédente a exactement la bonne architecture et passerait
+    # le contrôle ci-dessus, pour finir publié sous un numéro de version qui
+    # n'est pas le sien. On compare donc le SHA gravé dans sa bannière (voir
+    # build.rs) à celui du commit ciblé.
+    SHA_ATTENDU="$(git rev-parse --short=9 "$COMMIT")"
+    SHA_BINAIRE="$(strings "$ARM64_STAGING" \
+        | grep -m1 -oE 'llm-proxy v[0-9.]+ \([0-9a-f]+' \
+        | sed -E 's/.*\(//')"
+    if [ "$SHA_BINAIRE" != "$SHA_ATTENDU" ]; then
+        echo "ERREUR : le binaire ARM64 vient du commit ${SHA_BINAIRE:-introuvable}," \
+            "or la release cible $SHA_ATTENDU." >&2
+        echo "        Recompiler sur la machine ARM64 placée sur $SHA_ATTENDU," \
+            "puis rapatrier le binaire dans $ARM64_STAGING." >&2
+        exit 1
+    fi
+
     cp "$ARM64_STAGING" dist/llm-proxy-linux-aarch64
     chmod +x dist/llm-proxy-linux-aarch64
     ASSETS+=(llm-proxy-linux-aarch64)

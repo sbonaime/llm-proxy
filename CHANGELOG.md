@@ -18,6 +18,7 @@ ils diffèrent. La section sera datée lors de la publication.
 - Reprise du chargement des fenêtres de contexte. Préchargées une seule fois au démarrage, elles restaient définitivement absentes si Albert était injoignable à cet instant : les logs d'usage perdaient leur pourcentage jusqu'au redémarrage du proxy, sans que rien ne le signale. Un rechargement est désormais retenté en tâche de fond dès qu'une réponse arrive avec une fenêtre inconnue, sans retarder le client puisque cette information ne sert qu'aux logs. Les reprises sont espacées d'au moins 60 s tant qu'Albert ne répond pas, et une table déjà chargée n'est jamais rechargée : un modèle qui n'y figure pas (audio, sans `max_context_length`) en est réellement absent.
 
 ### Divers
+- Revue de conformité de toute la documentation. Trois corrections de fond : la documentation LaTeX annonçait la version 0.3.4 et une licence CC BY-SA 4.0 au lieu de la Licence Ouverte 2.0, et `docs/configuration.md` ne décrivait que sept des quatorze variables d'environnement reconnues (les cinq variables de passthrough Anthropic, `ALBERT_FALLBACK_MODEL` et `RUST_LOG` manquaient). Le reste porte sur des références périmées (`test_service.sh`, cases de suivi non cochées dans `docs/PLAN.md` et `docs/ROADMAP.md`), une clé JSON mal nommée dans le guide QwenCode, l'accentuation (dont "Jérôme" et les commentaires du source LaTeX visibles dans le PDF), une apostrophe typographique dans le README et l'uniformisation du vocabulaire technique sur celui de la documentation LaTeX. Le PDF a été recompilé.
 - Rangement de la racine du dépôt en sous-dossiers thématiques (`docs/`, `scripts-test/`, `services/`). `test_service.sh` devient `services/service_linux.sh` : la commande de mise à jour d'un service installé change en conséquence.
 - Clarification des descriptions et révision du schéma d'architecture (README, `docs/architecture.md`, documentation LaTeX et PDF).
 - Précision de l'URL par défaut du proxy dans le README et la documentation PDF.
@@ -37,7 +38,7 @@ ils diffèrent. La section sera datée lors de la publication.
 - Propagation du vrai statut HTTP au client : un 429 ou un 5xx d'Albert (ou du passthrough Anthropic) n'est plus aplati en 500 générique, le client peut donc appliquer son backoff.
 - Relais de l'en-tête `Retry-After` sur ces erreurs (chemin Albert et passthrough), ainsi que des en-têtes `anthropic-ratelimit-*` et `x-request-id` en passthrough.
 - Propagation du flag `is_error` des `tool_result` Anthropic : un résultat d'outil en échec est préfixé `[ERREUR OUTIL]` avant l'envoi à Albert, qui ignorait auparavant l'échec.
-- Les outils dont le nom contient un tiret (kebab-case) au format `[TOOL_CALLS]nom{...}` ne sont plus silencieusement ignorés : le tiret est autorisé, conformément à la spec OpenAI.
+- Les outils dont le nom contient un tiret (kebab-case) au format `[TOOL_CALLS]nom{...}` ne sont plus silencieusement ignorés : le tiret est autorisé, conformément à la spécification OpenAI.
 - Plus de chunk SSE vide (message perdu) quand le contenu d'une réponse est au format `Parts` sans tool_calls.
 - Avertissement journalisé quand la réponse d'Albert ne contient pas de bloc `usage` (tokens comptés à 0), au lieu d'un décompte silencieusement faux.
 - Normalisation des URL Albert (`joindre_url`) : une `ALBERT_API_URL` terminée par un slash ne produit plus une URL à double slash rejetée en 404.
@@ -73,11 +74,11 @@ ils diffèrent. La section sera datée lors de la publication.
 
 ### Modifié
 - Les lignes de log émises pendant une requête portent désormais un préfixe de span (`http{...}:`) qui distingue les requêtes concurrentes, que l'export OTLP soit actif ou non.
-- Icônes 🔧 et ✅ ajoutées aux logs de correction de tool call, pour repérer d'un coup d'oeil les requêtes assainies. (#19)
+- Icônes 🔧 et ✅ ajoutées aux logs de correction de tool call, pour repérer d'un coup d'œil les requêtes assainies. (#19)
 
 ### Corrigé
 - Les messages système insérés par Claude Code au milieu d'une conversation (`<system-reminder>`) sont désormais fusionnés dans le message voisin avant l'envoi à Albert, qui rejetait la requête (400) quand le rôle `system` apparaissait ailleurs qu'en tête.
-- Le endpoint `/v1/chat/completions` retire désormais le préfixe d'alias `anthropic-albert/` avant d'appeler Albert, comme le fait déjà `/v1/messages`. Un client OpenAI qui réutilise l'id renvoyé par `/v1/models` (Hermes Agent, par exemple) échouait auparavant avec une erreur 404 "Model not found".
+- L'endpoint `/v1/chat/completions` retire désormais le préfixe d'alias `anthropic-albert/` avant d'appeler Albert, comme le fait déjà `/v1/messages`. Un client OpenAI qui réutilise l'id renvoyé par `/v1/models` (Hermes Agent, par exemple) échouait auparavant avec une erreur 404 "Model not found".
 
 ### Documentation
 - Explication, dans le README, du fait que `contextWindow` doit suivre la valeur d'Albert. (#22)

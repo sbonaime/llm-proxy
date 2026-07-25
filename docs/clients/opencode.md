@@ -2,7 +2,7 @@
 
 Déclarez les quatre [modèles Albert disponibles](../../README.md#modèles-disponibles) sous leurs alias courts pour pouvoir basculer avec `/model`.
 
-Dans le fichier .config/opencode/opencode.json, dans l'objet "provider", ajouter les lignes suivantes :
+Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajoutez les lignes suivantes :
 ```json
 "ProxyLLM": {
   "npm": "@ai-sdk/openai-compatible",

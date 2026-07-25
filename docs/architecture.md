@@ -12,14 +12,14 @@ Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
                       ↓ ChatCompletionRequest
 ┌──────────────────────────────────────┐
 │   http/ : routeur Axum + endpoints   │
-│   run_core() : coeur commun          │
+│   run_core() : cœur commun           │
 └──────────────────────────────────────┘
     ↓ ChatCompletionRequest
 ┌──────────────────────────────────────┐
 │ AlbertBackend (albert_client.rs)     │
 │   - reqwest client / Bearer auth     │
 │   - 120s timeout                     │
-│   - sanitize_message (IDs raccourcis)│
+│   - sanitize_message (ID raccourcis) │
 │   - bridge_tool_to_user (ordre rôles)│
 └──────────────────────────────────────┘
     ↓ envoi via retry/ (si RETRY_ENABLED=true)
@@ -53,7 +53,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 
 - **`src/main.rs`** : Amorçage du serveur uniquement (chargement de la configuration, du backend et du pipeline, puis `axum::serve` avec arrêt gracieux). Toute la logique HTTP vit dans `src/http/`.
 - **`src/http/`** : Couche HTTP
-  - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), coeur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
+  - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), cœur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
   - `openai.rs` : endpoint `/v1/chat/completions`
   - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
@@ -68,7 +68,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `bracket_tool_call.rs` : parseur des tool calls au format `[TOOL_CALLS]nom{...}`
   - `mod.rs` : helper `joindre_url` (normalisation des slashs pour les URL Albert)
 - **`src/backend/mod.rs`** : type `StatusHint` (statut HTTP et `Retry-After` à propager au client, attaché aux erreurs du backend)
-- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, timeout `ALBERT_TIMEOUT_SECS`, `sanitize_message`, IDs raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
+- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, timeout `ALBERT_TIMEOUT_SECS`, `sanitize_message`, identifiants raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
@@ -82,7 +82,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 
 ## Modularité
 
-Le pattern d'intercepteurs permet d'ajouter facilement de nouvelles transformations :
+Le patron d'intercepteurs permet d'ajouter facilement de nouvelles transformations :
 
 ```rust
 // Exemple : Ajouter un intercepteur de logging
@@ -90,7 +90,7 @@ struct LoggingInterceptor;
 
 impl ResponseInterceptor for LoggingInterceptor {
     fn intercept(&self, response: &mut ChatCompletionResponse) -> Result<()> {
-        println!("Réponse: {:?}", response);
+        println!("Réponse : {:?}", response);
         Ok(())
     }
 }

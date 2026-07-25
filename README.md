@@ -2,12 +2,12 @@
 
 _Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
-llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousquié [ut-capitole] et Olivier Booklage [ac-bordeaux] pour l'API Albert (Étalab). Il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
+llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousquié [ut-capitole] et Olivier Booklage [ac-bordeaux] pour l'API Albert (Etalab). Il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
 
 > [!NOTE]
-> Documentation complète est disponible au téléchargement : [docs/documentation.pdf](docs/documentation.pdf)
+> La documentation complète est disponible au téléchargement : [docs/documentation.pdf](docs/documentation.pdf)
 
-Le proxy expose quatre endpoints (points d’entrée), par défaut sur http://127.0.0.1:8080 :
+Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.0.0.1:8080 :
 
 | endpoint  | fonction  |
 |---------|---------|
@@ -20,7 +20,7 @@ Pour les deux premiers, la correction des tool calls mal formés d'Albert s'appl
 
 ## Fonctionnement
 
-Le cœur du proxy et sa correction des tool calls est identique pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
+Le cœur du proxy et sa correction des tool calls sont identiques pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.
 
 ```mermaid
 %%{init: {"theme": "forest", "themeVariables": {
@@ -51,12 +51,12 @@ flowchart TD
     claude <--> trad
     end
 
-    coeur <--> albert["Albert API (Étalab)<br/>modèles open-weight"]
+    coeur <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
 ```
 
 ## Le problème initial
 
-L'API Albert d'Étalab (modèle `openweight-code`) se veut compatible OpenAI mais peut parfois renvoyer des tool calls dans un format XML non standard au lieu du JSON attendu :
+L'API Albert d'Etalab (modèle `openweight-code`) se veut compatible OpenAI mais peut parfois renvoyer des tool calls dans un format XML non standard au lieu du JSON attendu :
 
 **Réponse Albert (incorrecte) :**
 ```json
@@ -97,24 +97,24 @@ Ce proxy corrige automatiquement ce problème, rendant les outils Albert compati
 
 ## Le second problème : des requêtes refusées
 
-Albert valide aussi les requêtes plus strictement que la spec OpenAI. Exemple : un message `user` qui suit directement un résultat d'outil (`role: "tool"`) est refusé, alors que les clients en mode agent produisent naturellement cette séquence dès que l'utilisateur envoie une nouvelle instruction après un tour d'outil :
+Albert valide aussi les requêtes plus strictement que la spécification OpenAI. Exemple : un message `user` qui suit directement un résultat d'outil (`role: "tool"`) est refusé, alors que les clients en mode agent produisent naturellement cette séquence dès que l'utilisateur envoie une nouvelle instruction après un tour d'outil :
 
 ```
 400 Bad Request: Unexpected role 'user' after role 'tool'
 ```
 
-Même chose pour les IDs de tool calls trop longs ou un champ `tool_calls` vide. Le proxy adapte donc chaque requête avant de la transmettre à Albert.
+Même chose pour les identifiants de tool calls trop longs ou un champ `tool_calls` vide. Le proxy adapte donc chaque requête avant de la transmettre à Albert.
 
 ## Solution
 
-Architecture modulaire en 3 couches :
+Architecture modulaire en trois couches :
 1. **Serveur HTTP Axum** : Reçoit les requêtes des clients CLI
-2. **Pipeline d'intercepteurs** : Transforme les réponses (pattern trait-based)
+2. **Pipeline d'intercepteurs** : Transforme les réponses (patron à base de traits)
 3. **Backends** (client HTTP `reqwest`) : Communiquent avec l'API Albert (par défaut) et, en passthrough, avec l'API Anthropic
 
-Le proxy détecte le XML, le parse, génère des IDs uniques et reconstruit une structure JSON conforme. En général les clients demandent une réponse streamée (SSE), mais le proxy force `stream: false` pour obtenir une réponse complète du LLM, afin de modifier la réponse, avant de la convertir à nouveau en SSE : l'échange est streamé comme attendu entre le client et le proxy, mais en un seul chunk entre le proxy et LLM.
+Le proxy détecte le XML, le parse, génère des identifiants uniques et reconstruit une structure JSON conforme. En général les clients demandent une réponse streamée (SSE), mais le proxy force `stream: false` pour obtenir une réponse complète du LLM, afin de modifier la réponse, avant de la convertir à nouveau en SSE : l'échange est streamé comme attendu entre le client et le proxy, mais en un seul chunk entre le proxy et le LLM.
 
-Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : IDs de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
+Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : identifiants de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
 
 Enfin, les erreurs d'Albert (429 de rate-limit, 5xx) sont relayées au client avec leur vrai statut HTTP et l'en-tête `Retry-After`, plutôt qu'aplaties en 500 : le client peut ainsi appliquer son propre backoff.
 
@@ -126,7 +126,7 @@ Binaires Linux, Windows et ARM64 sur la page des [releases](https://codeberg.org
 
 ### Compiler depuis les sources
 
-Prérequis : Rust 1.70+ (`rustup` recommandé) et une clé API Albert (Étalab).
+Prérequis : Rust 1.70+ (`rustup` recommandé) et une clé API Albert (Etalab).
 
 ```bash
 git clone <votre-repo>
@@ -203,9 +203,9 @@ Les contributions sont les bienvenues. Voir [CONTRIBUTING.md](CONTRIBUTING.md) p
 
 ## Auteurs
 
-- Jérome Bousquié (ut-capitole)
+- Jérôme Bousquié (ut-capitole)
 - Olivier Booklage (ac-bordeaux)
- 
+
 ## Licence
 
 Ce projet est publié sous la **Licence Ouverte 2.0** (Etalab).
@@ -214,6 +214,6 @@ Le texte complet figure dans le fichier [LICENSE.md](LICENSE.md). La licence est
 
 ## Remerciements
 
-- L'équipe du Socle interministériel d'Intelligence Artificielle Générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino)
+- L'équipe du Socle interministériel d'intelligence artificielle générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino)
 - La communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest)
-- Pierre Gambarotto [Cnrs] pour sa participation au développement
+- Pierre Gambarotto [CNRS] pour sa participation au développement

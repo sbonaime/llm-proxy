@@ -38,4 +38,4 @@ temperature = 0.2
 input_price = 0.0
 output_price = 0.0
 ```
-Puis choisir le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans Vibe.
+Puis choisissez le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans Vibe.

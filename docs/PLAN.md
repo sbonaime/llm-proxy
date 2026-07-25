@@ -1,24 +1,24 @@
 # Plan général
 
-Ce fichier contient l'objectif du projet et le plan de travail réalisé ou à venir.  
+Ce fichier contient l'objectif du projet et le plan de travail réalisé ou à venir.
 Il est modifié à chaque étape du projet.
 
 ## Objectif
 
-Ce projet vise à implémenter un proxy entre un client CLI et un serveur LLM.  
-Initialement, l'objectif est que le proxy corrige à la volée les erreurs de syntaxe dans les réponses retournées par le serveur LLM sur le tool calling.    
+Ce projet vise à implémenter un proxy entre un client CLI et un serveur LLM.
+Initialement, l'objectif est que le proxy corrige à la volée les erreurs de syntaxe dans les réponses retournées par le serveur LLM sur le tool calling.
 
-En effet, certaines versions OSS de LLMs ou certaines APIs exposant ces LLMs peuvent renvoyer des réponses malformées au sens de la compatibilité OpenAI.  
-Par exemple, les appels de fonctions peuvent se trouver dans le corps du message de réponse encadrés dans du XML au lieu d'être dans un objet JSON hors du message.  
+En effet, certaines versions OSS de LLM ou certaines API exposant ces LLM peuvent renvoyer des réponses malformées au sens de la compatibilité OpenAI.
+Par exemple, les appels de fonctions peuvent se trouver dans le corps du message de réponse encadrés dans du XML au lieu d'être dans un objet JSON hors du message.
 
-Réflexion initiale sur la façon d'aborder l'architecture avec abstraction de Provider à base de Traits : 
+Réflexion initiale sur la façon d'aborder l'architecture avec abstraction de Provider à base de Traits :
 https://gemini.google.com/share/eb2bb4076bc5
 
 
 ## Description technique de la problématique initiale
 
 ### Contexte
-L'API Albert d'Étalab (https://albert.api.etalab.gouv.fr) se veut compatible avec l'API OpenAI pour le endpoint `/v1/chat/completions`. Cependant, certains modèles comme `openweight-code` retournent des réponses malformées lors de l'utilisation du tool calling (appels de fonctions).
+L'API Albert d'Etalab (https://albert.api.etalab.gouv.fr) se veut compatible avec l'API OpenAI pour l'endpoint `/v1/chat/completions`. Cependant, certains modèles comme `openweight-code` retournent des réponses malformées lors de l'utilisation du tool calling (appels de fonctions).
 
 ### Le problème
 Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle génère bien un appel de fonction, mais dans un format incorrect :
@@ -69,16 +69,16 @@ Intercepter les réponses de l'API Albert, détecter les tool calls encodés en 
 
 ## Approche d'implémentation
 
-### Architecture modulaire en 3 couches
+### Architecture modulaire en trois couches
 
-#### 1. Layer HTTP (Axum)
+#### 1. Couche HTTP (Axum)
 Serveur HTTP simple écoutant sur `localhost:8080` qui :
 - Reçoit les requêtes POST du CLI sur `/v1/chat/completions`
 - Passe la requête au pipeline d'intercepteurs
 - Retourne la réponse transformée au CLI
 
-#### 2. Layer Transformation (Pipeline d'intercepteurs)
-Pipeline modulaire utilisant le pattern **Trait Interceptor** :
+#### 2. Couche de transformation (pipeline d'intercepteurs)
+Pipeline modulaire utilisant le patron **intercepteur à base de traits** :
 - Chaque intercepteur implémente un trait `ResponseInterceptor`
 - Les intercepteurs s'appliquent séquentiellement sur la réponse
 - Facilement extensible pour ajouter d'autres transformations
@@ -90,7 +90,7 @@ Pipeline modulaire utilisant le pattern **Trait Interceptor** :
 - Place le résultat dans `message.tool_calls`
 - Vide `content` et change `finish_reason` en "tool_calls"
 
-#### 3. Layer Backend
+#### 3. Couche backend
 Client HTTP qui :
 - Transmet la requête originale vers l'API Albert
 - Récupère la réponse brute
@@ -120,7 +120,7 @@ tests/
     └── albert_responses.json # Réponses exemples
 ```
 
-### Pattern Interceptor
+### Patron intercepteur
 
 ```rust
 #[async_trait]
@@ -163,7 +163,7 @@ pub struct InterceptorPipeline {
 
 - [x] Créer `src/backend/albert_client.rs` :
   - Structure `AlbertBackend` avec client `reqwest`
-  - Méthode `send_request()` qui forward la requête
+  - Méthode `send_request()` qui transmet la requête
   - Gestion des headers (Authorization Bearer)
   - Gestion des erreurs HTTP
   - Timeout de 120 secondes
@@ -177,8 +177,8 @@ pub struct InterceptorPipeline {
   - Définir trait `ResponseInterceptor` avec méthode `intercept()`
   - Structure `InterceptorPipeline` pour chaîner les intercepteurs
   - Méthode `apply()` qui applique tous les intercepteurs séquentiellement
-  - Pattern builder pour ajouter des intercepteurs
-- [x] **Test** : Intercepteurs dummy (PrefixInterceptor, FinishReasonInterceptor) pour valider le pipeline
+  - Patron builder pour ajouter des intercepteurs
+- [x] **Test** : Intercepteurs factices (PrefixInterceptor, FinishReasonInterceptor) pour valider le pipeline
 
 ### Étape 5 : Intercepteur de correction des tool calls ✅
 **Objectif** : Transformer les réponses XML en format JSON OpenAI
@@ -191,7 +191,7 @@ pub struct InterceptorPipeline {
     2. Tenter de parser le XML avec `parse_xml_tool_calls()`
     3. Si tool calls trouvés :
        - Créer les structures `ToolCall` conformes OpenAI
-       - Générer des IDs uniques (ex: `call_xxx`)
+       - Générer des identifiants uniques (par exemple `call_xxx`)
        - Injecter dans `message.tool_calls`
        - Vider `message.content`
        - Changer `choice.finish_reason` en "tool_calls"
@@ -206,7 +206,7 @@ pub struct InterceptorPipeline {
 **Objectif** : Créer le proxy HTTP qui reçoit et transmet les requêtes
 
 - [x] Créer `src/main.rs` :
-  - Setup serveur Axum sur `localhost:8080`
+  - Mise en place du serveur Axum sur `localhost:8080`
   - Route POST `/v1/chat/completions`
   - Handler qui :
     1. Reçoit la requête du CLI
@@ -216,11 +216,11 @@ pub struct InterceptorPipeline {
   - Gestion des erreurs et logging
 - [x] Créer `test_proxy.sh` : script de test avec vérifications automatiques
 - [x] Créer `test_proxy_wellformed.sh` : test pour réponses déjà bien formées
-- [x] **Test** : 
+- [x] **Test** :
   ```bash
   # Terminal 1
   cargo run
-  
+
   # Terminal 2
   ./test_proxy.sh
   ```
@@ -246,7 +246,7 @@ pub struct InterceptorPipeline {
   - Architecture et diagramme
   - Tests unitaires et end-to-end
 - [x] Logging avec `tracing` (déjà implémenté dans tout le code)
-- [x] Exemples de configuration pour CLIs
+- [x] Exemples de configuration pour les CLI
 - [x] **Test** : Documentation complète et validée ✅
 
 ---
@@ -363,7 +363,7 @@ data: [DONE]
    - `ChunkChoice` : Choice avec `delta` au lieu de `message`
    - `Delta` : Contient `role`, `content`, `tool_calls`
 
-3. **`src/main.rs`** : Split du handler
+3. **`src/main.rs`** : Découpage du handler
    - `handle_non_streaming_request()` : Comportement actuel
    - `handle_streaming_request()` : Nouvelle logique SSE
    - Détection automatique du mode via `request.stream`
@@ -389,29 +389,29 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 #### Étape 9 : Structures SSE ✅
 **Objectif** : Définir les types Rust pour le format SSE
 
-- [ ] Ajouter dans `src/models/openai.rs` :
+- [x] Ajouter dans `src/models/openai.rs` :
   - `ChatCompletionChunk` avec `object: "chat.completion.chunk"`
   - `ChunkChoice` avec `delta: Delta` et `finish_reason`
   - `Delta` avec `role`, `content`, `tool_calls` optionnels
   - `ToolCallDelta` pour représenter un tool call dans un delta
-- [ ] Ajouter tests de sérialisation
-- [ ] **Test** : Vérifier qu'un `ChatCompletionChunk` se sérialise correctement
+- [x] Ajouter tests de sérialisation
+- [x] **Test** : Vérifier qu'un `ChatCompletionChunk` se sérialise correctement
 
 #### Étape 10 : Module de conversion SSE ✅
 **Objectif** : Transformer une réponse JSON complète en format SSE
 
-- [ ] Créer `src/streaming/mod.rs` :
+- [x] Créer `src/streaming/mod.rs` :
   - `pub fn convert_to_sse(response: ChatCompletionResponse) -> Result<String>`
   - Logique :
     1. Changer `object` de "chat.completion" en "chat.completion.chunk"
     2. Pour chaque choice, transformer `message` en `delta`
     3. Générer ligne `data: {...}\n\n`
     4. Ajouter ligne `data: [DONE]\n\n` à la fin
-- [ ] Créer `src/streaming/chunk_builder.rs` :
+- [x] Créer `src/streaming/chunk_builder.rs` :
   - Fonction `response_to_chunk()` : Conversion des structures
   - Préserver tous les champs : id, created, model, usage
-- [ ] Tests unitaires avec fixtures
-- [ ] **Test** : 
+- [x] Tests unitaires avec fixtures
+- [x] **Test** :
   ```rust
   let json_response = ChatCompletionResponse { ... };
   let sse = convert_to_sse(json_response)?;
@@ -422,7 +422,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 #### Étape 11 : Handler streaming ✅
 **Objectif** : Gérer les requêtes avec `stream: true`
 
-- [ ] Modifier `src/main.rs` :
+- [x] Modifier `src/main.rs` :
   - Détecter `request.stream` dans le handler
   - Créer `handle_streaming_request()` :
     1. Forcer `stream: false` vers Albert (déjà fait)
@@ -431,40 +431,40 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
     4. Convertir en SSE avec `convert_to_sse()`
     5. Retourner avec headers SSE appropriés
   - Extraire le code actuel dans `handle_non_streaming_request()`
-- [ ] Configurer headers SSE :
+- [x] Configurer headers SSE :
   ```rust
   use axum::response::{Response, IntoResponse};
   use http::header;
-  
+
   Response::builder()
       .header(header::CONTENT_TYPE, "text/event-stream")
       .header(header::CACHE_CONTROL, "no-cache")
       .header(header::CONNECTION, "keep-alive")
       .body(sse_body)?
   ```
-- [ ] **Test** : Le serveur compile et démarre
+- [x] **Test** : Le serveur compile et démarre
 
 #### Étape 12 : Tests end-to-end streaming ✅
 **Objectif** : Valider le comportement avec QwenCLI
 
-- [ ] Créer `scripts-test/test_proxy_streaming.sh` :
+- [x] Créer `scripts-test/test_proxy_streaming.sh` :
   - Envoyer requête avec `"stream": true`
   - Parser la réponse SSE (lignes `data:`)
   - Vérifier présence de `data: [DONE]`
   - Vérifier structure du chunk avec tool_calls
-- [ ] Tester avec QwenCLI réel pointant vers le proxy
-- [ ] Vérifier logs du proxy :
+- [x] Tester avec QwenCLI réel pointant vers le proxy
+- [x] Vérifier logs du proxy :
   - "Mode streaming détecté"
   - "Réponse convertie en SSE"
   - Pas d'erreurs de désérialisation
-- [ ] **Test** : 
+- [x] **Test** :
   ```bash
   # Terminal 1
   cargo run
-  
+
   # Terminal 2
   ./scripts-test/test_proxy_streaming.sh  # Test curl
-  
+
   # Terminal 3
   # Tester avec QwenCLI configuré pour utiliser le proxy
   ```
@@ -472,19 +472,19 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 #### Étape 13 : Documentation Phase 2 ✅
 **Objectif** : Documenter le support du streaming
 
-- [ ] Mettre à jour `README.md` :
+- [x] Mettre à jour `README.md` :
   - Section "Architecture hybride"
   - Expliquer pourquoi non-streaming vers Albert
   - Documenter le format SSE généré
   - Ajouter exemple de réponse SSE
-- [ ] Mettre à jour `PLAN.md` :
+- [x] Mettre à jour `PLAN.md` :
   - Marquer Phase 2 comme terminée
   - Documenter les choix d'architecture
-- [ ] Logging explicite :
+- [x] Logging explicite :
   - "📡 Mode streaming activé"
   - "🔄 Conversion JSON → SSE"
   - "✅ Réponse SSE envoyée"
-- [ ] **Test** : Documentation claire et complète
+- [x] **Test** : Documentation claire et complète
 
 ### Considérations techniques
 
@@ -493,16 +493,16 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 1. **Gestion des erreurs en SSE** : Si la transformation échoue, envoyer un chunk d'erreur :
    ```
    data: {"error": {"message": "...", "type": "...", "code": "..."}}
-   
+
    data: [DONE]
-   
+
    ```
 
 2. **Performances** : La conversion JSON → SSE est quasi instantanée (quelques microsecondes)
 
 3. **Compatibilité** : Le format SSE généré doit être strictement compatible OpenAI
 
-4. **Tests** : Valider avec plusieurs CLIs si possible (QwenCLI, Aider, Continue, etc.)
+4. **Tests** : Valider avec plusieurs CLI si possible (QwenCLI, Aider, Continue, etc.)
 
 5. **Limitations connues** :
    - Pas de vrai streaming token par token (pas nécessaire pour tool calling)
@@ -510,9 +510,9 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 
 **Résultat attendu** :
 
-✅ Un CLI envoyant `stream: true` reçoit une réponse SSE valide  
-✅ La correction XML → JSON fonctionne toujours  
-✅ Aucun changement de configuration nécessaire côté CLI  
+✅ Un CLI envoyant `stream: true` reçoit une réponse SSE valide
+✅ La correction XML → JSON fonctionne toujours
+✅ Aucun changement de configuration nécessaire côté CLI
 ✅ Le proxy reste simple et maintenable
 
 ## Phase 3 : Fiabilisation et durcissement
@@ -533,5 +533,5 @@ Chantier mené après la Phase 2 (détail dans le CHANGELOG).
   `[TOOL_CALLS]`, plus de chunk SSE vide en contenu `Parts`, normalisation des URL
   Albert (`joindre_url`).
 - **Outillage** : `build.rs` surveille `.git/logs/HEAD` (SHA de bannière à jour),
-  `test_service.sh` source `~/.cargo/env` pour l'exécution non interactive.
+  `services/service_linux.sh` source `~/.cargo/env` pour l'exécution non interactive.
 - **Conformité** : typographie ASCII et accentuation française du code.

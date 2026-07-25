@@ -26,8 +26,9 @@ claude
 > Les lanceurs proposés dans le dépôt ouvrent `Claude Code CLI` directement branché sur le proxy et les modèles Albert API. Ils supposent que llm-proxy tourne déjà sur `127.0.0.1:8080`.
 > - **Linux / macOS** : `./claude-code/claude-albert.sh`
 > - **Windows** : double-clic sur `claude-code\claude-albert.cmd` ou `claude-code\claude-albert.ps1`
-> 
+>
 > Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des modèles, choisit comme modèle de départ le premier proposé par le proxy, puis ouvre Claude Code.
+>
 > Le choix du modèle se fait ensuite dans Claude Code avec la commande `/model`.
 
 ### Les modèles Albert dans `/model`
@@ -51,8 +52,8 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
 }
 ```
 
-> [!WARNING]
-> Remarque : Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls, c'est justement ce que ce proxy fiabilise, mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
+> [!NOTE]
+> Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls, c'est justement ce que ce proxy fiabilise, mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
 
 Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
 

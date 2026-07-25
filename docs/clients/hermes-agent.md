@@ -24,7 +24,7 @@ providers:
 
 Le champ `models` est nécessaire : sans lui, Hermes affiche le provider avec `(0)` modèle dans le sélecteur.
 
-Puis choisir le modèle voulu avec `hermes model`, ou changer directement `model.main` / `model.default` dans le fichier.
+Puis choisissez le modèle voulu avec `hermes model`, ou changez directement `model.main` ou `model.default` dans le fichier.
 
 > [!NOTE]
 > Le sélecteur `/v1/models` du proxy expose les modèles sous la forme aliasée `anthropic-albert/<alias>` (pensée pour la découverte Claude Code). Hermes n'utilise pas cette découverte automatique pour un provider `custom` : c'est pourquoi les alias courts (`openweight-*`, sans préfixe) sont déclarés directement dans `models` ci-dessus. Le proxy accepte les deux formes (avec ou sans préfixe) sur `/v1/chat/completions`.

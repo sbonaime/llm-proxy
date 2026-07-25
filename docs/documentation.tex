@@ -6,7 +6,7 @@
 %   lualatex documentation.tex && lualatex documentation.tex
 %
 % Auteurs : J. Bousquié ; O. Booklage
-% Licence : CC BY-SA 4.0
+% Licence : Licence Ouverte 2.0 (Etalab)
 
 \documentclass[a4paper, 11pt]{article}
 
@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert\\ \textit{Correction des tool calls et traduction de protocoles}}
-\newcommand{\version}{v0.3.4}
+\newcommand{\version}{v0.4.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -177,7 +177,7 @@ Des binaires Linux x86\_64 et Windows x86\_64 sont publiés sur la page des vers
 
 \subsection{Depuis les sources}
 
-\subsubsection{Pré-requis}
+\subsubsection{Prérequis}
 
 \begin{itemize}
 \item Rust 1.70 ou supérieur (l'outil \verb|rustup| est recommandé) pour compiler depuis les sources.
@@ -255,7 +255,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier auprès d'Albert. Les autres variables ont des valeurs raisonnables pour un usage local. La résilience aux quotas (\autoref{sec:features:retry}), le passthrough Anthropic (\autoref{sec:architecture}) et la télémétrie (\autoref{sec:features:otlp}) sont désactivés par défaut, pour préserver le comportement historique.
 
 %
-% Fonctionnalites
+% Fonctionnalités
 %
 
 \section{Fonctionnement}
@@ -310,7 +310,7 @@ Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le m
 \subsection{Traduction Anthropic vers OpenAI}
 \label{sec:features:translate}
 
-Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le coeur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
+Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
 
 \subsection{Streaming SSE}
 \label{sec:features:streaming}
@@ -346,7 +346,7 @@ Quelques points de comportement : chaque ligne de journal émise pendant une req
 Le proxy s'organise en trois couches :
 
 \begin{enumerate}
-\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un coeur commun ;
+\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un cœur commun ;
 \item un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic pour les modèles Claude.
 \end{enumerate}
@@ -354,7 +354,7 @@ Le proxy s'organise en trois couches :
 \subsection{Carte des modules}
 
 \begin{itemize}
-\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et coeur commun \verb|run_core|.
+\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et cœur commun \verb|run_core|.
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
 \item \code{src/http/} : les gestionnaires par point d'entrée (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/models/} : les structures de données OpenAI et Anthropic.
@@ -407,10 +407,10 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \end{tabularx}
 \end{center}
 
-La valeur de contexte déclarée côté client doit correspondre à la fenêtre réelle du modèle chez Albert (champ \verb|max_context_length|). Déclarée trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400. Claude Code, lui, découvre ces modèles automatiquement.
+La valeur de contexte déclarée côté client doit correspondre à la fenêtre réelle du modèle chez Albert (champ \verb|max_context_length|). Si elle est déclarée trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400. Claude Code, lui, découvre ces modèles automatiquement.
 
 %
-% Developpement
+% Développement
 %
 
 \newpage
@@ -421,8 +421,8 @@ La valeur de contexte déclarée côté client doit correspondre à la fenêtre 
 \subsection{Compiler et tester}
 
 \begin{bash_code}
-cargo build --release   # compilation optimisee
-cargo test              # tests unitaires et d'integration
+cargo build --release   # compilation optimisée
+cargo test              # tests unitaires et d'intégration
 \end{bash_code}
 
 Les tests couvrent la sérialisation des structures OpenAI, le parsing XML des tool calls, le pipeline d'intercepteurs et la traduction Anthropic. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt, dans \verb|scripts-test/| : \verb|test_proxy.sh| (correction d'une réponse XML) et \verb|test_proxy_wellformed.sh| (passthrough d'une réponse déjà correcte).
@@ -472,6 +472,7 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 \begin{itemize}
 \item \verb|README.md| : présentation, démarrage rapide et clients CLI.
 \item \verb|CHANGELOG.md| : journal des modifications par version, source des notes de release.
+\item \verb|docs/PLAN.md| : plan de travail historique, architecture et décisions techniques.
 \item \verb|docs/ROADMAP.md| : évolutions envisagées pour le projet.
 \item \verb|CONTRIBUTING.md| : guide de contribution.
 \item \verb|docs/architecture.md| : schéma des couches et carte des modules.
@@ -484,9 +485,9 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 \subsection{Remerciements}
 
 \begin{itemize}
-\item L'équipe du Socle interministériel d'Intelligence Artificielle Générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino).
+\item L'équipe du Socle interministériel d'intelligence artificielle générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino).
 \item La communauté Rust pour les excellentes librairies (Axum, Tokio, Reqwest).
-\item Pierre Gambarotto [Cnrs] pour sa participation au développement.
+\item Pierre Gambarotto [CNRS] pour sa participation au développement.
 \end{itemize}
 
 \end{document}

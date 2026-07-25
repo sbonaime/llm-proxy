@@ -3,7 +3,7 @@
 ## Limitations connues
 
 - **HTTP uniquement** : Pas de HTTPS entre le CLI et le proxy (usage local)
-- **Backends : Albert et Anthropic** : traduction vers l'API Albert (Étalab) par défaut, et passthrough optionnel vers l'API Anthropic pour les modèles Claude. Aucun autre fournisseur n'est prévu.
+- **Backends : Albert et Anthropic** : traduction vers l'API Albert (Etalab) par défaut, et passthrough optionnel vers l'API Anthropic pour les modèles Claude. Aucun autre fournisseur n'est prévu.
 - **Endpoint Anthropic (`/v1/messages`)** :
   - Les `stop_sequences` envoyées par le client sont ignorées (la requête OpenAI du proxy ne porte pas de champ `stop`).
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
@@ -111,7 +111,7 @@ quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.
 
 ## Correction de l'ordre des rôles (tool puis user)
 
-Albert valide l'ordre des rôles plus strictement que la spec OpenAI : un message
+Albert valide l'ordre des rôles plus strictement que la spécification OpenAI : un message
 `tool` ne peut être suivi que d'un autre `tool` ou d'un message `assistant`,
 jamais directement d'un `user` (ou `system`). Les clients en mode agent
 (OpenCode, Claude Code via `/v1/messages`) produisent pourtant une séquence
@@ -130,9 +130,9 @@ passe s'applique aux deux endpoints, car ils convergent vers le même envoi.
 
 ## Formats de tool calls XML supportés
 
-Le proxy détecte et corrige automatiquement deux formats de tool calls XML :
+Le proxy détecte et corrige deux formats de tool calls XML :
 
-### Format 1 : Avec wrapper `<tool_call>`
+### Format 1 : avec balise englobante `<tool_call>`
 
 Certains modèles encapsulent la fonction dans une balise `<tool_call>` :
 
@@ -145,9 +145,9 @@ Certains modèles encapsulent la fonction dans une balise `<tool_call>` :
 </tool_call>
 ```
 
-### Format 2 : Sans wrapper (OpenCode)
+### Format 2 : sans balise englobante
 
-D'autres modèles (notamment OpenCode) omettent la balise wrapper et commencent directement par `<function=...>` :
+D'autres réponses, observées notamment avec OpenCode, omettent cette balise et commencent directement par `<function=...>` :
 
 ```xml
 <function=write>
@@ -156,7 +156,7 @@ D'autres modèles (notamment OpenCode) omettent la balise wrapper et commencent 
 </function>
 ```
 
-**Détection automatique :** Le parseur détecte automatiquement le format utilisé et applique l'extraction appropriée :
+**Détection automatique :** le parseur reconnaît le format utilisé et applique l'extraction appropriée :
 - Si `<tool_call>` est présent : extraction par blocs `<tool_call>...</tool_call>`
 - Sinon, si `<function=` est présent : extraction directe des blocs `<function=...></function>`
 
@@ -174,4 +174,4 @@ Les deux formats sont convertis en structure JSON OpenAI standard :
 }
 ```
 
-Le proxy génère automatiquement des ID uniques au format `call_` suivi de 24 caractères hexadécimaux, conforme au format OpenAI.
+Le proxy génère des identifiants uniques au format `call_` suivi de 24 caractères hexadécimaux, conforme au format OpenAI.

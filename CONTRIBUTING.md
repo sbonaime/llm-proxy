@@ -67,7 +67,7 @@ concis. Types courants : `feat`, `fix`, `docs`, `chore`, `refactor`, `test` ;
 le scope entre parenthèses est optionnel.
 
 ```
-fix(albert): raccourcir les IDs de tool calls trop longs
+fix(albert): raccourcir les identifiants de tool calls trop longs
 docs(readme): corriger le nombre d'endpoints exposés
 ```
 

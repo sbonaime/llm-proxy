@@ -1,7 +1,9 @@
 //! Tests du backend Albert.
 
 use super::context_log::{context_usage_message, format_body_preview};
-use super::message_sanitize::{bridge_tool_to_user, fold_inline_system, sanitize_message, shorten_id};
+use super::message_sanitize::{
+    bridge_tool_to_user, fold_inline_system, sanitize_message, shorten_id,
+};
 
 use super::*;
 use crate::models::openai::{Message, MessageContent};
@@ -133,6 +135,53 @@ fn format_body_preview_handles_utf8_boundary() {
     assert!(preview.starts_with(&"x".repeat(199)));
     assert!(preview.contains('é'));
     assert!(preview.ends_with("..."));
+}
+
+// ===========================================================================
+//  Reprise du chargement des fenêtres de contexte
+// ===========================================================================
+
+/// Délai arbitraire, assez long pour qu'aucune tentative consécutive ne passe
+/// pendant l'exécution du test.
+const COOLDOWN_TEST: Duration = Duration::from_secs(60);
+
+/// Construit un état dont la dernière tentative remonte à `anciennete`.
+fn etat_avec_tentative(anciennete: Duration) -> ContextLengths {
+    ContextLengths {
+        last_attempt: Instant::now().checked_sub(anciennete),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn claim_reload_autorise_la_premiere_tentative() {
+    let mut etat = ContextLengths::default();
+    assert!(etat.claim_reload(COOLDOWN_TEST));
+    // La tentative accordée doit être notée, sinon le délai ne s'appliquerait
+    // jamais et Albert serait interrogé à chaque requête.
+    assert!(etat.last_attempt.is_some());
+}
+
+#[test]
+fn claim_reload_refuse_une_reprise_trop_rapprochee() {
+    let mut etat = ContextLengths::default();
+    assert!(etat.claim_reload(COOLDOWN_TEST));
+    assert!(!etat.claim_reload(COOLDOWN_TEST));
+}
+
+#[test]
+fn claim_reload_autorise_une_reprise_apres_le_delai() {
+    let mut etat = etat_avec_tentative(COOLDOWN_TEST + Duration::from_secs(1));
+    assert!(etat.claim_reload(COOLDOWN_TEST));
+}
+
+#[test]
+fn claim_reload_refuse_toute_reprise_une_fois_la_table_chargee() {
+    // Cas des modèles sans fenêtre déclarée (audio) : leur absence de la table
+    // est définitive, la recharger n'y changerait rien.
+    let mut etat = etat_avec_tentative(COOLDOWN_TEST + Duration::from_secs(1));
+    etat.loaded = true;
+    assert!(!etat.claim_reload(COOLDOWN_TEST));
 }
 
 /// Construit un message de test avec un rôle et un contenu texte donnés.

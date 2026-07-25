@@ -13,15 +13,14 @@ mod message_sanitize;
 
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
-use crate::models::openai::{
-    ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList,
-};
+use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList};
 use anyhow::{Context, Result};
 use context_log::{context_usage_message, format_body_preview};
 use message_sanitize::{bridge_tool_to_user, fold_inline_system, sanitize_message};
 use reqwest::Client;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Délai maximal (en secondes) d'une requête vers Albert.
 ///
@@ -30,15 +29,68 @@ use std::sync::{Arc, Mutex};
 /// une erreur de timeout plutôt que de rester pendante indéfiniment.
 const ALBERT_TIMEOUT_SECS: u64 = 120;
 
+/// Délai minimal entre deux tentatives de chargement de la table des fenêtres
+/// de contexte.
+///
+/// Sans ce délai, un Albert durablement injoignable ferait interroger
+/// `/v1/models` à chaque requête de conversation, sans aucune chance de
+/// succès supplémentaire.
+const CONTEXT_RELOAD_COOLDOWN_SECS: u64 = 60;
+
+/// État de la table des fenêtres de contexte, partagé entre les clones du
+/// backend.
+#[derive(Default)]
+struct ContextLengths {
+    /// Table `alias|id de modèle -> fenêtre de contexte (max_context_length)`,
+    /// remplie depuis `/v1/models` d'Albert.
+    table: HashMap<String, u32>,
+    /// Passe à `true` dès qu'un chargement a abouti.
+    ///
+    /// Sert à distinguer deux situations que la seule table ne permet pas de
+    /// départager : un modèle absent parce qu'Albert ne lui déclare pas de
+    /// fenêtre (cas des modèles audio), et un modèle absent parce que la
+    /// table n'a jamais pu être remplie. Seul le second cas justifie une
+    /// nouvelle tentative.
+    loaded: bool,
+    /// Instant de la dernière tentative, pour espacer les reprises.
+    last_attempt: Option<Instant>,
+}
+
+impl ContextLengths {
+    /// Décide si une tentative de chargement est autorisée, et note l'instant
+    /// de celle qui est accordée.
+    ///
+    /// Refuse dans deux cas : la table est déjà chargée, donc un modèle absent
+    /// l'est réellement ; ou la tentative précédente est plus récente que
+    /// `cooldown`, ce qui évite de marteler Albert quand il ne répond pas.
+    ///
+    /// # Arguments
+    ///
+    /// * `cooldown` - Délai minimal à respecter entre deux tentatives.
+    fn claim_reload(&mut self, cooldown: Duration) -> bool {
+        if self.loaded {
+            return false;
+        }
+        let tentative_autorisee = match self.last_attempt {
+            None => true,
+            Some(instant) => instant.elapsed() >= cooldown,
+        };
+        if tentative_autorisee {
+            self.last_attempt = Some(Instant::now());
+        }
+        tentative_autorisee
+    }
+}
+
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
     config: Config,
     throttle: ThrottleState,
-    /// Table `alias|id de modèle -> fenêtre de contexte (max_context_length)`,
-    /// préchargée depuis `/v1/models` d'Albert. Sert à afficher le pourcentage
-    /// de contexte utilisé dans les logs. Partagée entre les clones du backend.
-    context_lengths: Arc<Mutex<HashMap<String, u32>>>,
+    /// Fenêtres de contexte des modèles, préchargées au démarrage et
+    /// rechargées en tâche de fond si le préchargement a échoué. Sert à
+    /// afficher le pourcentage de contexte utilisé dans les logs.
+    context_lengths: Arc<Mutex<ContextLengths>>,
 }
 
 impl AlbertBackend {
@@ -58,7 +110,7 @@ impl AlbertBackend {
             client,
             config,
             throttle: ThrottleState::new(),
-            context_lengths: Arc::new(Mutex::new(HashMap::new())),
+            context_lengths: Arc::new(Mutex::new(ContextLengths::default())),
         })
     }
 
@@ -66,37 +118,89 @@ impl AlbertBackend {
     ///
     /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la
     /// table reste vide et les logs d'usage omettent simplement le pourcentage :
-    /// la fonction ne fait jamais échouer le démarrage.
+    /// la fonction ne fait jamais échouer le démarrage. Une reprise sera tentée
+    /// plus tard, à la première requête de conversation, sans bloquer celle-ci
+    /// (voir [`AlbertBackend::spawn_context_lengths_reload`]).
     pub async fn warm_context_lengths(&self) {
-        match self.list_models().await {
-            Ok(models) => {
-                let Ok(mut map) = self.context_lengths.lock() else {
-                    return;
-                };
-                for m in models {
-                    if let Some(max) = m.max_context_length {
-                        for alias in &m.aliases {
-                            map.insert(alias.clone(), max);
-                        }
-                        map.insert(m.id.clone(), max);
-                    }
-                }
-                tracing::info!("📊 Fenêtres de contexte chargées ({} entrée(s))", map.len());
-            }
-            Err(e) => {
-                tracing::warn!(
-                    "Impossible de précharger les fenêtres de contexte : {:#}",
-                    e
-                );
-            }
+        if self.claim_context_reload() {
+            self.reload_context_lengths().await;
         }
     }
 
+    /// Autorise ou refuse une tentative de chargement, et note l'instant de la
+    /// tentative accordée.
+    ///
+    /// Refuse dans deux cas : la table est déjà chargée, donc un modèle absent
+    /// l'est réellement ; ou la tentative précédente est trop récente, ce qui
+    /// évite de marteler Albert quand il ne répond pas.
+    ///
+    /// Le verrou est relâché en sortie, donc avant tout appel réseau : le garde
+    /// d'un `Mutex` de la bibliothèque standard ne doit jamais traverser un
+    /// `await`, sous peine de rendre la future non `Send`.
+    ///
+    /// La décision elle-même vit dans [`ContextLengths::claim_reload`].
+    fn claim_context_reload(&self) -> bool {
+        let Ok(mut etat) = self.context_lengths.lock() else {
+            return false;
+        };
+        etat.claim_reload(Duration::from_secs(CONTEXT_RELOAD_COOLDOWN_SECS))
+    }
+
+    /// Interroge `/v1/models` et remplace la table des fenêtres de contexte.
+    ///
+    /// N'échoue jamais : un appel infructueux laisse la table en l'état et se
+    /// contente d'un avertissement, la table vide étant déjà gérée à
+    /// l'affichage.
+    async fn reload_context_lengths(&self) {
+        let models = match self.list_models().await {
+            Ok(models) => models,
+            Err(e) => {
+                tracing::warn!("Impossible de charger les fenêtres de contexte : {:#}", e);
+                return;
+            }
+        };
+
+        let Ok(mut etat) = self.context_lengths.lock() else {
+            return;
+        };
+        etat.table.clear();
+        for m in models {
+            if let Some(max) = m.max_context_length {
+                for alias in &m.aliases {
+                    etat.table.insert(alias.clone(), max);
+                }
+                etat.table.insert(m.id.clone(), max);
+            }
+        }
+        etat.loaded = true;
+        tracing::info!(
+            "📊 Fenêtres de contexte chargées ({} entrée(s))",
+            etat.table.len()
+        );
+    }
+
+    /// Lance un rechargement de la table en tâche de fond, si les conditions
+    /// sont réunies.
+    ///
+    /// Volontairement détaché : la réponse d'Albert est déjà construite quand
+    /// cet appel a lieu, et attendre `/v1/models` ici retarderait le client
+    /// pour une information qui ne sert qu'aux logs. Le pourcentage réapparaît
+    /// donc à la requête suivante, pas à celle-ci.
+    fn spawn_context_lengths_reload(&self) {
+        if !self.claim_context_reload() {
+            return;
+        }
+        let backend = self.clone();
+        tokio::spawn(async move {
+            backend.reload_context_lengths().await;
+        });
+    }
+
     /// Renvoie la fenêtre de contexte connue pour un modèle (alias ou id), si
-    /// elle a été préchargée.
+    /// elle a été chargée.
     fn context_length_for(&self, model: &str) -> Option<u32> {
-        let map = self.context_lengths.lock().ok()?;
-        map.get(model).copied()
+        let etat = self.context_lengths.lock().ok()?;
+        etat.table.get(model).copied()
     }
 
     // Le span isole la partie "appel Albert" (retries compris) dans la trace
@@ -175,6 +279,12 @@ impl AlbertBackend {
             let max = self
                 .context_length_for(&request.model)
                 .or_else(|| self.context_length_for(&completion_response.model));
+            // Fenêtre inconnue alors qu'Albert vient manifestement de répondre :
+            // le préchargement du démarrage a probablement échoué. On retente
+            // en tâche de fond pour que le pourcentage revienne de lui-même.
+            if max.is_none() {
+                self.spawn_context_lengths_reload();
+            }
             let (message, depasse_seuil) =
                 context_usage_message(&request.model, usage.prompt_tokens, max);
             if depasse_seuil {

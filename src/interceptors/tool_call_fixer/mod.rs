@@ -38,7 +38,9 @@ mod backtick;
 use crate::interceptors::traits::ResponseInterceptor;
 use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
 use crate::utils::bracket_tool_call::{contains_bracket_tool_calls, parse_bracket_tool_calls};
-use crate::utils::xml_tool_call::{contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls};
+use crate::utils::xml_tool_call::{
+    contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls,
+};
 use anyhow::Result;
 use backtick::strip_backtick_segments;
 use uuid::Uuid;

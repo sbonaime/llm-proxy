@@ -75,15 +75,17 @@ pub async fn execute_with_retry(
         // Cooldown local dû au quota : on renvoie un 429 au client, avec le
         // temps restant en Retry-After, pour qu'il attende plutôt que de voir
         // un 500 opaque.
-        return Err(anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
-            429,
-            Some(remaining.as_secs().to_string()),
-        ))
-        .context(format!(
-            "Backend Albert en cooldown ({} restantes), quota long-terme ou \
+        return Err(
+            anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+                429,
+                Some(remaining.as_secs().to_string()),
+            ))
+            .context(format!(
+                "Backend Albert en cooldown ({} restantes), quota long-terme ou \
              saturation persistante détectée",
-            pretty
-        )));
+                pretty
+            )),
+        );
     }
 
     let backoff_offset = if throttle.was_recently_throttled() {
@@ -120,8 +122,11 @@ pub async fn execute_with_retry(
             let body = response.text().await.unwrap_or_default();
             attempt += 1;
 
-            let (decision, kind) =
-                classify_429(retry_after_header.as_deref(), &body, attempt + backoff_offset);
+            let (decision, kind) = classify_429(
+                retry_after_header.as_deref(),
+                &body,
+                attempt + backoff_offset,
+            );
             let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
 
             handle_429_decision(
@@ -146,11 +151,11 @@ pub async fn execute_with_retry(
             });
             // On propage le statut amont pour que le client le voie tel quel
             // (5xx d'Albert, etc.) au lieu d'un 500 générique.
-            return Err(anyhow::Error::new(crate::backend::StatusHint::new(status.as_u16()))
-                .context(format!(
-                    "Erreur HTTP {} depuis Albert API: {}",
-                    status, error_text
-                )));
+            return Err(
+                anyhow::Error::new(crate::backend::StatusHint::new(status.as_u16())).context(
+                    format!("Erreur HTTP {} depuis Albert API: {}", status, error_text),
+                ),
+            );
         }
 
         return response
@@ -261,9 +266,11 @@ mod tests {
         // 1ère réponse : 429, 2e : 200
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(429).set_body_json(
-                json!({"detail":"10 requests per minute exceeded (remaining: 0)."}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(429).set_body_json(
+                    json!({"detail":"10 requests per minute exceeded (remaining: 0)."}),
+                ),
+            )
             .up_to_n_times(1)
             .mount(&server)
             .await;
@@ -287,9 +294,11 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(429).set_body_json(
-                json!({"detail":"10 requests per minute exceeded (remaining: 0)."}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(429).set_body_json(
+                    json!({"detail":"10 requests per minute exceeded (remaining: 0)."}),
+                ),
+            )
             .mount(&server)
             .await;
 
@@ -311,9 +320,11 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .respond_with(ResponseTemplate::new(429).set_body_json(
-                json!({"detail":"500 requests per day exceeded (remaining: 0)."}),
-            ))
+            .respond_with(
+                ResponseTemplate::new(429).set_body_json(
+                    json!({"detail":"500 requests per day exceeded (remaining: 0)."}),
+                ),
+            )
             .mount(&server)
             .await;
 

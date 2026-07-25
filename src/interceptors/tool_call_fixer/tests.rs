@@ -42,7 +42,7 @@ toto
 
     let response = create_malformed_response(xml_content);
     let interceptor = ToolCallFixerInterceptor::new();
-    
+
     let result = interceptor.intercept(response).unwrap();
 
     assert_eq!(result.choices.len(), 1);
@@ -90,12 +90,12 @@ fn test_fix_multiple_tool_calls() {
 
     let response = create_malformed_response(xml_content);
     let interceptor = ToolCallFixerInterceptor::new();
-    
+
     let result = interceptor.intercept(response).unwrap();
 
     let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
     assert_eq!(tool_calls.len(), 2);
-    
+
     assert_eq!(tool_calls[0].function.name, "read_file");
     assert_eq!(tool_calls[1].function.name, "write_file");
 
@@ -108,7 +108,7 @@ fn test_no_modification_for_normal_response() {
     let normal_content = "Ceci est une réponse textuelle normale sans tool calls.";
     let response = create_malformed_response(normal_content);
     let interceptor = ToolCallFixerInterceptor::new();
-    
+
     let result = interceptor.intercept(response.clone()).unwrap();
 
     // Rien ne doit changer
@@ -124,7 +124,7 @@ fn test_no_modification_for_normal_response() {
 fn test_no_modification_for_empty_content() {
     let mut response = create_malformed_response("");
     response.choices[0].message.content = None;
-    
+
     let interceptor = ToolCallFixerInterceptor::new();
     let result = interceptor.intercept(response).unwrap();
 
@@ -160,13 +160,16 @@ toto
 
     let mut response = create_malformed_response(xml_content);
     response.id = "chatcmpl-9886eb55d592c8cb".to_string();
-    
+
     let interceptor = ToolCallFixerInterceptor::new();
     let result = interceptor.intercept(response).unwrap();
 
     assert!(result.choices[0].message.content.is_none());
-    assert_eq!(result.choices[0].finish_reason.as_deref(), Some("tool_calls"));
-    
+    assert_eq!(
+        result.choices[0].finish_reason.as_deref(),
+        Some("tool_calls")
+    );
+
     let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
     assert_eq!(tool_calls.len(), 1);
     assert_eq!(tool_calls[0].function.name, "write_file");
@@ -197,8 +200,7 @@ fn test_fix_tool_call_with_text_preamble() {
     let tool_calls = choice.message.tool_calls.as_ref().unwrap();
     assert_eq!(tool_calls.len(), 1);
     assert_eq!(tool_calls[0].function.name, "bash");
-    let args: serde_json::Value =
-        serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
+    let args: serde_json::Value = serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
     assert_eq!(args["command"], "ls -la");
 }
 
@@ -271,8 +273,7 @@ fn test_fix_bracket_tool_call_format() {
     assert_eq!(tool_calls[0].function.name, "terminal");
     assert_eq!(tool_calls[0].id.len(), 9);
 
-    let args: serde_json::Value =
-        serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
+    let args: serde_json::Value = serde_json::from_str(&tool_calls[0].function.arguments).unwrap();
     assert_eq!(args["command"], "date");
 }
 

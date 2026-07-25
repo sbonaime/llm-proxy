@@ -8,11 +8,11 @@
 //! Le format SSE est un flux de texte où chaque événement est préfixé par `data: ` :
 //! ```
 //! data: {"id":"...", "object":"chat.completion.chunk", ...}
-//! 
+//!
 //! data: {"id":"...", ...}
-//! 
+//!
 //! data: [DONE]
-//! 
+//!
 //! ```
 //!
 //! ## Structure des chunks
@@ -23,8 +23,7 @@
 //! 4. **Marqueur de fin** : Message `[DONE]` signalant la fin du flux
 
 use crate::models::openai::{
-    ChatCompletionChunk, ChatCompletionResponse, ChunkChoice, Delta, MessageContent,
-    ToolCallDelta,
+    ChatCompletionChunk, ChatCompletionResponse, ChunkChoice, Delta, MessageContent, ToolCallDelta,
 };
 
 /// Convertit une ChatCompletionResponse en format SSE (Server-Sent Events)

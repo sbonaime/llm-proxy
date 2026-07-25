@@ -32,7 +32,10 @@ impl InterceptorPipeline {
 
     /// Applique tous les intercepteurs séquentiellement sur la réponse
     pub fn apply(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
-        tracing::debug!("Application du pipeline ({} intercepteurs)", self.interceptors.len());
+        tracing::debug!(
+            "Application du pipeline ({} intercepteurs)",
+            self.interceptors.len()
+        );
 
         for interceptor in &self.interceptors {
             tracing::trace!("Application de l'intercepteur: {}", interceptor.name());
@@ -61,10 +64,14 @@ mod tests {
     }
 
     impl ResponseInterceptor for PrefixInterceptor {
-        fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+        fn intercept(
+            &self,
+            mut response: ChatCompletionResponse,
+        ) -> Result<ChatCompletionResponse> {
             for choice in &mut response.choices {
                 if let Some(MessageContent::Text(text)) = &choice.message.content {
-                    choice.message.content = Some(MessageContent::Text(format!("{}{}", self.prefix, text)));
+                    choice.message.content =
+                        Some(MessageContent::Text(format!("{}{}", self.prefix, text)));
                 }
             }
             Ok(response)
@@ -81,7 +88,10 @@ mod tests {
     }
 
     impl ResponseInterceptor for FinishReasonInterceptor {
-        fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+        fn intercept(
+            &self,
+            mut response: ChatCompletionResponse,
+        ) -> Result<ChatCompletionResponse> {
             for choice in &mut response.choices {
                 choice.finish_reason = Some(self.new_reason.clone());
             }
@@ -127,15 +137,17 @@ mod tests {
         let result = pipeline.apply(response.clone()).unwrap();
 
         assert_eq!(result.id, response.id);
-        assert_eq!(result.choices[0].message.content, response.choices[0].message.content);
+        assert_eq!(
+            result.choices[0].message.content,
+            response.choices[0].message.content
+        );
     }
 
     #[test]
     fn test_single_interceptor() {
-        let pipeline = InterceptorPipeline::new()
-            .add(PrefixInterceptor {
-                prefix: "[PREFIX] ".to_string(),
-            });
+        let pipeline = InterceptorPipeline::new().add(PrefixInterceptor {
+            prefix: "[PREFIX] ".to_string(),
+        });
 
         assert_eq!(pipeline.interceptors.len(), 1);
 
@@ -187,18 +199,14 @@ mod tests {
             result.choices[0].message.content,
             Some(MessageContent::Text(">> Test".to_string()))
         );
-        assert_eq!(
-            result.choices[0].finish_reason.as_deref(),
-            Some("modified")
-        );
+        assert_eq!(result.choices[0].finish_reason.as_deref(), Some("modified"));
     }
 
     #[test]
     fn test_pipeline_with_no_content() {
-        let pipeline = InterceptorPipeline::new()
-            .add(PrefixInterceptor {
-                prefix: "TEST ".to_string(),
-            });
+        let pipeline = InterceptorPipeline::new().add(PrefixInterceptor {
+            prefix: "TEST ".to_string(),
+        });
 
         let mut response = create_test_response("Hello");
         response.choices[0].message.content = None;

@@ -188,8 +188,8 @@ async fn passthrough_messages(
 /// Le statut et le type de contenu de l'amont sont recopiés, de sorte qu'une
 /// erreur Anthropic (par exemple 401) et un flux SSE sont transmis fidèlement.
 fn relayer_reponse(reponse_amont: reqwest::Response) -> Result<Response, AppError> {
-    let statut = StatusCode::from_u16(reponse_amont.status().as_u16())
-        .unwrap_or(StatusCode::BAD_GATEWAY);
+    let statut =
+        StatusCode::from_u16(reponse_amont.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
 
     let type_contenu = reponse_amont
         .headers()

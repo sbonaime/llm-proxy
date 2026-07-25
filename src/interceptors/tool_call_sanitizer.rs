@@ -125,7 +125,10 @@ mod tests {
         }
     }
 
-    fn make_response(tool_calls: Option<Vec<ToolCall>>, content: Option<&str>) -> ChatCompletionResponse {
+    fn make_response(
+        tool_calls: Option<Vec<ToolCall>>,
+        content: Option<&str>,
+    ) -> ChatCompletionResponse {
         ChatCompletionResponse {
             id: "chatcmpl-test".to_string(),
             object: "chat.completion".to_string(),
@@ -151,11 +154,10 @@ mod tests {
 
     #[test]
     fn valid_tool_call_passes_through() {
-        let response = make_response(
-            Some(vec![make_tool_call("call_abc", "write")]),
-            None,
-        );
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let response = make_response(Some(vec![make_tool_call("call_abc", "write")]), None);
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         let tcs = result.choices[0].message.tool_calls.as_ref().unwrap();
         assert_eq!(tcs.len(), 1);
         assert_eq!(tcs[0].function.name, "write");
@@ -164,7 +166,9 @@ mod tests {
     #[test]
     fn empty_name_is_filtered() {
         let response = make_response(Some(vec![make_tool_call("c1", "")]), Some("texte"));
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         // Tous filtrés ; content était présent, donc on ne le remplace pas.
         assert!(result.choices[0].message.tool_calls.is_none());
         assert!(result.choices[0].message.content.is_some());
@@ -174,7 +178,9 @@ mod tests {
     fn name_with_xml_fragment_is_filtered() {
         let bad_name = "`\n\nThe module extracts function names and parameters from XML structures like:\n<function=write_file";
         let response = make_response(Some(vec![make_tool_call("c1", bad_name)]), None);
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         assert!(result.choices[0].message.tool_calls.is_none());
         // Tous filtrés et content était null : message informatif + stop.
         match &result.choices[0].message.content {
@@ -190,7 +196,9 @@ mod tests {
             Some(vec![make_tool_call("c1", "valid_part\ngarbage")]),
             None,
         );
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         assert!(result.choices[0].message.tool_calls.is_none());
     }
 
@@ -198,7 +206,9 @@ mod tests {
     fn name_too_long_is_filtered() {
         let long_name = "a".repeat(65);
         let response = make_response(Some(vec![make_tool_call("c1", &long_name)]), None);
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         assert!(result.choices[0].message.tool_calls.is_none());
     }
 
@@ -212,7 +222,9 @@ mod tests {
             ]),
             None,
         );
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         let tcs = result.choices[0].message.tool_calls.as_ref().unwrap();
         assert_eq!(tcs.len(), 2);
         assert_eq!(tcs[0].function.name, "write");
@@ -222,7 +234,9 @@ mod tests {
     #[test]
     fn response_without_tool_calls_is_unchanged() {
         let response = make_response(None, Some("Bonjour"));
-        let result = ToolCallSanitizerInterceptor::new().intercept(response).unwrap();
+        let result = ToolCallSanitizerInterceptor::new()
+            .intercept(response)
+            .unwrap();
         assert!(result.choices[0].message.tool_calls.is_none());
         assert_eq!(
             result.choices[0].finish_reason.as_deref(),

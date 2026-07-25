@@ -312,10 +312,7 @@ mod tests {
 
     #[test]
     fn limit_kind_display_lisible() {
-        assert_eq!(
-            LimitKind::PerMinute(Resource::Requests).to_string(),
-            "RPM"
-        );
+        assert_eq!(LimitKind::PerMinute(Resource::Requests).to_string(), "RPM");
         assert_eq!(LimitKind::PerMinute(Resource::Tokens).to_string(), "TPM");
         assert_eq!(
             LimitKind::PerMinute(Resource::Unspecified).to_string(),

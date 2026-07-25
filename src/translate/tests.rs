@@ -99,10 +99,7 @@ fn tool_result_devient_message_role_tool() {
     assert_eq!(openai.messages.len(), 2);
 
     assert_eq!(openai.messages[0].role, "tool");
-    assert_eq!(
-        openai.messages[0].tool_call_id.as_deref(),
-        Some("toolu_01")
-    );
+    assert_eq!(openai.messages[0].tool_call_id.as_deref(), Some("toolu_01"));
     match &openai.messages[0].content {
         Some(oai::MessageContent::Text(texte)) => assert_eq!(texte, "Il fait beau"),
         _ => panic!("Contenu texte attendu pour le résultat d'outil"),
@@ -284,7 +281,9 @@ fn arguments_non_json_donnent_objet_vide() {
 fn reponse_tronquee_devient_max_tokens() {
     let message = oai::Message {
         role: "assistant".to_string(),
-        content: Some(oai::MessageContent::Text("texte coupé au milieu".to_string())),
+        content: Some(oai::MessageContent::Text(
+            "texte coupé au milieu".to_string(),
+        )),
         tool_calls: None,
         tool_call_id: None,
         name: None,

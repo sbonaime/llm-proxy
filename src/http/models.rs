@@ -59,8 +59,10 @@ pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
         }
     };
 
-    let data: Vec<serde_json::Value> =
-        alias_modeles.iter().map(|alias| entree_modele(alias)).collect();
+    let data: Vec<serde_json::Value> = alias_modeles
+        .iter()
+        .map(|alias| entree_modele(alias))
+        .collect();
 
     info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
     Json(json!({ "data": data, "has_more": false })).into_response()

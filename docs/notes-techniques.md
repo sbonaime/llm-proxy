@@ -96,17 +96,33 @@ Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) p
 
 **Conséquence à connaître avant de passer à un vrai streaming.** Le proxy reste
 muet jusqu'au retour du handler : axum n'émet les en-têtes qu'à ce moment, donc
-aucun octet ne part pendant l'attente du backend, retries 429 compris. Seul le
-timeout global de requête du client s'applique alors, soit 600 secondes pour
-Claude Code (`API_TIMEOUT_MS`), largement au-dessus des 132 secondes que peut
-cumuler le backoff dans le pire cas.
+aucun octet ne part pendant l'attente du backend, retries 429 compris. Reste à
+savoir combien de temps le client accepte ce silence.
 
-Ce confort disparaît le jour où le proxy émettra son SSE progressivement, que
-ce soit par un octet précoce ou par un relais de bout en bout. Claude Code arme
-en effet un chien de garde d'inactivité sur le corps de la réponse, à 180
-secondes par défaut, mais seulement une fois le flux commencé et le
-`content-type: text/event-stream` reçu. À partir du premier octet, tout silence
-de plus de 180 secondes coupe donc le flux. C'est aussi la raison de ne pas
+La mesure, faite contre un endpoint qui accepte la requête et ne répond jamais,
+donne pour Claude Code une coupure de chaque tentative aux alentours de **300
+secondes**, suivie d'une réémission de la requête, observée deux fois à
+intervalle régulier. Ce seuil ne correspond à aucune des deux constantes
+lisibles dans le client, ni le chien de garde d'inactivité de flux ni le
+timeout global de requête, et il reste inexpliqué. La marge n'en demeure pas
+moins confortable face aux 132 secondes que peut cumuler le backoff dans le
+pire cas.
+
+Deux précautions en découlent. La première tient à la mesure elle-même : toute
+fenêtre d'observation inférieure à cinq minutes conclut à tort qu'aucune
+réémission n'a lieu, ce qui a d'abord été notre cas. La seconde porte sur le
+backoff : l'allonger au point d'approcher les 300 secondes ferait réémettre le
+client pendant que le proxy attend encore, et cette requête supplémentaire
+reconsommerait précisément le quota que le backoff cherche à laisser se
+reconstituer.
+
+Une contrainte supplémentaire apparaîtra le jour où le proxy émettra son SSE
+progressivement, que ce soit par un octet précoce ou par un relais de bout en
+bout. Claude Code arme en effet un chien de garde d'inactivité sur le corps de
+la réponse, à 180 secondes par défaut, mais seulement une fois le flux commencé
+et le `content-type: text/event-stream` reçu. À partir du premier octet, tout
+silence de plus de 180 secondes coupe donc le flux, soit un délai plus court
+que celui qui s'applique aujourd'hui. C'est aussi la raison de ne pas
 céder à la tentation d'écrire un octet tôt pour "rassurer" le client : outre
 que cela engagerait le statut HTTP à 200 et ferait perdre la capacité de
 répondre 429 ou 502, cela armerait un chien de garde qui, aujourd'hui, ne

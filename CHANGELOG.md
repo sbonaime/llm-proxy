@@ -5,6 +5,12 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Divers
+- Mise en concordance de la documentation LaTeX avec le code publié en 0.4.1. Deux passages étaient devenus faux : la section sur le pipeline annonçait deux intercepteurs alors qu'il en compte trois depuis l'ajout de `ToolCallArgsRepair`, extrait de code inclus, et la carte des modules citait `src/backend/albert_client.rs` alors que ce module est un répertoire depuis plusieurs versions. La normalisation du couple `tools` / `tool_choice`, correctif principal de la 0.4.1, n'y figurait pas davantage : elle prend sa place dans la liste des adaptations de requête et parmi les refus d'Albert présentés en introduction. Le PDF a été recompilé.
+- Documentation de deux pièges de consommation propres à Claude Code, dans `docs/clients/claude-code.md`. Le mode de permission "auto" soumet chaque commande à un classifieur de sûreté qui interroge `claude-sonnet-5`, requête que le repli du proxy envoie à `ALBERT_FALLBACK_MODEL` avec le contexte complet : de l'ordre de 25 000 jetons d'entrée par commande, de quoi saturer un quota de 246 000 jetons par minute en cinq à douze commandes, le symptôme visible étant un message d'indisponibilité qui ne mentionne ni Albert ni le proxy. Le second piège est le catalogue d'outils, transmis entier à chaque tour et représentant environ 87 % du corps de la requête. La liste des modèles exposés dans `/model` y est par ailleurs complétée par `openweight-code-2`.
+
 ## [0.4.1] - 2026-07-29
 
 ### Ajouté

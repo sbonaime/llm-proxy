@@ -158,7 +158,14 @@ Albert valide aussi les requêtes plus strictement que la spécification OpenAI.
 400 Bad Request: Unexpected role 'user' after role 'tool'
 \end{plain_code}
 
-Les identifiants de tool calls trop longs et les champs \verb|tool_calls| vides sont de même refusés. Le proxy adapte donc chaque requête avant de la transmettre à Albert (voir \autoref{sec:features:requetes}).
+Les identifiants de tool calls trop longs et les champs \verb|tool_calls| vides sont de même refusés. Le couple \verb|tools| / \verb|tool_choice| donne lieu à deux refus symétriques : un tableau d'outils vide, que Claude Code envoie sur ses requêtes auxiliaires, et une stratégie d'appel transmise sans outils.
+
+\begin{plain_code}
+400 Bad Request: `tools` must not be an empty array
+400 Bad Request: When using `tool_choice`, `tools` must be set
+\end{plain_code}
+
+Une troisième anomalie du même couple ne provoque aucune erreur, ce qui la rend plus insidieuse : privé de \verb|tool_choice|, un modèle répond souvent par du texte là où il aurait dû appeler un outil. Le proxy adapte donc chaque requête avant de la transmettre à Albert (voir \autoref{sec:features:requetes}).
 
 \subsection{Public visé et statut}
 
@@ -277,7 +284,7 @@ Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés.
 }
 \end{json_code}
 
-Les identifiants d'appel sont générés au format \verb|call_| suivi de 24 caractères hexadécimaux, conforme au format OpenAI. Un intercepteur complémentaire (\autoref{sec:archi:pipeline}) filtre par ailleurs les tool calls natifs d'Albert dont le \verb|function.name| est corrompu.
+Les identifiants d'appel sont générés au format \verb|call_| suivi de 24 caractères hexadécimaux, conforme au format OpenAI. Deux intercepteurs complémentaires (\autoref{sec:archi:pipeline}) traitent le cas des tool calls qu'Albert renvoie nativement : le premier filtre ceux dont le \verb|function.name| est corrompu, le second répare leur champ \verb|arguments| quand il n'est pas du JSON valide. Ce dernier cas se produit sur une sortie tronquée ou portant une virgule surnuméraire : le client, qui ne peut alors pas parser les arguments, abandonne l'appel. La réparation ferme ce qui est resté ouvert et retire ce qui est en trop, en suivant l'état des chaînes littérales pour ne jamais confondre une virgule de structure avec une virgule de valeur. Elle ne devine en revanche aucune valeur manquante, et des arguments restés irréparables sont transmis intacts plutôt que remplacés par un objet vide, qui donnerait un appel exécutable mais dépourvu de ses paramètres.
 
 La troisième variante, observée avec \verb|openweight-medium| (Mistral-Small-3.2-24B), n'est pas du XML mais un jeton littéral \verb|[TOOL_CALLS]| suivi directement du nom de la fonction puis d'un objet JSON d'arguments, sans balise ni séparateur :
 
@@ -296,13 +303,14 @@ Ici il n'y a ni tableau ni clés \verb|name|/\verb|arguments|, seulement le nom 
 \subsection{Adaptation des requêtes}
 \label{sec:features:requetes}
 
-Avant l'envoi à Albert, le client backend (\code{src/backend/albert_client.rs}) applique plusieurs corrections :
+Avant l'envoi à Albert, le client backend (\code{src/backend/albert_client/}) applique plusieurs corrections :
 
 \begin{itemize}
 \item \textbf{Ordre des rôles} : la fonction \verb|bridge_tool_to_user| insère un message \verb|assistant| minimal à chaque frontière où un message \verb|user| suivrait directement un résultat d'outil. Son contenu est une simple espace, invisible pour le modèle mais suffisante pour qu'Albert accepte la séquence (un contenu vide est lui aussi refusé).
 \item \textbf{Identifiants raccourcis} : \verb|sanitize_message| ramène les identifiants de tool calls trop longs à une taille acceptée par Albert.
 \item \textbf{Champs vides} : les tableaux \verb|tool_calls| vides, refusés par Albert, sont supprimés.
 \item \textbf{Messages système repliés} : la fonction \verb|fold_inline_system| replie tout message \verb|system| situé en cours de conversation (par exemple un \verb|<system-reminder>| inséré par Claude Code) dans un message voisin, car Albert n'accepte le rôle \verb|system| qu'en tête et rejette sinon la requête.
+\item \textbf{Champs d'outils} : la fonction \verb|ajuster_outils| met en conformité le couple \verb|tools| / \verb|tool_choice|, en traitant trois cas. Un tableau d'outils vide est retiré, avec la stratégie d'appel qui n'a plus d'objet ; une stratégie transmise sans outils est retirée de même, les deux configurations étant refusées en 400 par Albert. Enfin, quand des outils sont transmis sans stratégie, le proxy explicite la valeur \verb|"auto"| : quatre des cinq modèles de conversation d'Albert n'appellent sinon aucun outil, même sur une consigne impérative triviale, et répondent du texte à la place. Cette valeur étant celle que la spécification OpenAI donne déjà pour défaut en présence d'outils, l'expliciter ne change pas le sens de la requête et laisse le modèle libre de ne pas appeler d'outil.
 \end{itemize}
 
 Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le même envoi. Les deux points d'entrée retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutilise cet identifiant tel quel (Hermes Agent, par exemple) verrait sinon sa requête rejetée par Albert.
@@ -361,9 +369,10 @@ Le proxy s'organise en trois couches :
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI.
 \item \code{src/streaming.rs} et \code{src/anthropic_streaming.rs} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call.rs} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés, au format XML et au format \verb|[TOOL_CALLS]|.
-\item \code{src/backend/albert_client.rs} et \code{src/backend/anthropic_client.rs} : les clients HTTP, avec authentification Bearer, délai de 120 secondes, et les corrections de requête.
+\item \code{src/utils/json_repair.rs} : la réparation des arguments JSON tronqués ou mal formés d'un tool call.
+\item \code{src/backend/albert_client/} et \code{src/backend/anthropic_client.rs} : les clients HTTP, avec authentification Bearer, délai de 120 secondes, et les corrections de requête (\code{message_sanitize.rs}, \code{context_log.rs}).
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify.rs}, \code{throttle.rs}, \code{execute.rs}).
-\item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline, et les intercepteurs de correction et d'assainissement.
+\item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline, et les intercepteurs de correction, d'assainissement et de réparation des arguments.
 \item \code{src/telemetry.rs} : la télémétrie OpenTelemetry.
 \end{itemize}
 
@@ -375,10 +384,11 @@ Les transformations de réponse sont des implémentations du trait \verb|Respons
 \begin{plain_code}
 let pipeline = InterceptorPipeline::new()
     .add(ToolCallFixerInterceptor::new())
-    .add(ToolCallSanitizerInterceptor::new());
+    .add(ToolCallSanitizerInterceptor::new())
+    .add(ToolCallArgsRepairInterceptor::new());
 \end{plain_code}
 
-Deux intercepteurs sont livrés : \verb|ToolCallFixerInterceptor| (conversion XML vers JSON) et \verb|ToolCallSanitizerInterceptor| (filtrage des tool calls natifs corrompus).
+Trois intercepteurs sont livrés, et leur ordre compte : \verb|ToolCallFixerInterceptor| convertit d'abord les tool calls textuels (XML ou \verb|[TOOL_CALLS]|) en JSON, \verb|ToolCallSanitizerInterceptor| filtre ensuite les tool calls natifs dont le \verb|function.name| est corrompu, et \verb|ToolCallArgsRepairInterceptor| rétablit enfin un JSON valide dans les arguments de ceux qui subsistent. Ce dernier vient en queue de chaîne : il serait inutile de réparer les arguments d'un tool call que l'assainisseur va écarter.
 
 %
 % Clients CLI

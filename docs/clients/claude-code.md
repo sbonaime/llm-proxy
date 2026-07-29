@@ -33,7 +33,7 @@ claude
 
 ### Les modèles Albert dans `/model`
 
-Le sélecteur `/model` liste les modèles de conversation d'Albert sous leurs alias courts (`openweight-large`, `openweight-medium`, `openweight-small`, `openweight-code`), étiquetés "From gateway".
+Le sélecteur `/model` liste les modèles de conversation d'Albert sous leurs alias courts (`openweight-large`, `openweight-medium`, `openweight-small`, `openweight-code`, `openweight-code-2`), étiquetés "From gateway".
 
 Cela repose sur la route `GET /v1/models` du proxy, qui interroge Albert et lit l'alias `openweight-*` de chaque modèle, puis l'expose sous la forme `anthropic-albert/<alias>` (Claude Code ignore les modèles dont l'identifiant ne commence pas par `claude` ou `anthropic`) ; le proxy retire ce préfixe avant d'appeler Albert. La liste est donc dynamique : elle suit les modèles réellement disponibles sur le compte. Le lanceur exporte `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, requis côté client (Claude Code >= 2.1.129).
 
@@ -56,6 +56,31 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
 > Claude Code est optimisé pour les modèles Claude. Les modèles open-weight d'Albert gèrent les tool calls, c'est justement ce que ce proxy fiabilise, mais l'enchaînement d'outils peut rester moins robuste qu'avec un modèle Claude.
 
 Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
+
+## Consommation de jetons : deux pièges à connaître
+
+Les quotas d'Albert comptent les jetons d'entrée par minute, et une session Claude Code en consomme beaucoup plus que la difficulté des questions ne le laisse croire. Sur un compte plafonné à 246 000 jetons par minute, deux mécanismes suffisent à saturer.
+
+### Le mode de permission "auto"
+
+En mode "auto", Claude Code soumet chaque commande à un classifieur de sûreté avant de l'exécuter, en interrogeant le modèle `claude-sonnet-5`. Sans passthrough, cette requête tombe sur le repli du proxy et part vers `ALBERT_FALLBACK_MODEL`. Elle emporte le contexte complet de la session, catalogue d'outils compris, soit de l'ordre de 25 000 jetons d'entrée à chaque commande. Cinq à douze commandes par minute suffisent alors à épuiser le quota, et le classifieur reçoit un 429. Claude Code affiche un message qui ne mentionne ni Albert ni le proxy :
+
+```
+claude-sonnet-5 is temporarily unavailable, so auto mode cannot determine
+the safety of Bash right now.
+```
+
+Le remède est de quitter le mode "auto" : le classifieur disparaît, et avec lui la totalité de ce trafic. Déplacer `ALBERT_FALLBACK_MODEL` vers un autre modèle ne sert à rien, les quotas d'Albert étant appliqués par routeur : la saturation serait simplement transportée vers le modèle qui sert la conversation, jusque-là épargné.
+
+### Le poids du catalogue d'outils
+
+Claude Code transmet la définition de tous ses outils à chaque tour. Sur une session ordinaire, ces définitions représentent environ 87 % du corps de la requête, et les serveurs MCP connectés en constituent une part appréciable. Débrancher ceux dont la session en cours n'a pas besoin allège donc chaque échange, y compris chaque question du classifieur de sûreté si le mode "auto" reste actif.
+
+Le proxy journalise le coût d'entrée réel de chaque requête, ce qui permet de mesurer plutôt que de supposer :
+
+```
+📊 Contexte openweight-large : 25260 / 131072 tokens (19%)
+```
 
 ## Passthrough Anthropic (routeur par modèle)
 

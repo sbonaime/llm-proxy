@@ -116,10 +116,15 @@ if [ -f "$ARM64_STAGING" ]; then
     # le contrôle ci-dessus, pour finir publié sous un numéro de version qui
     # n'est pas le sien. On compare donc le SHA gravé dans sa bannière (voir
     # build.rs) à celui du commit ciblé.
+    # Le `|| true` final est indispensable : `grep -m1` ferme le tube dès le
+    # premier résultat, `strings` reçoit alors SIGPIPE et sort en 141. Sous
+    # `set -o pipefail` le pipeline hérite de ce code et `set -e` interrompt la
+    # release sans le moindre message, y compris quand le binaire est valide.
+    # Un résultat vide reste correctement traité par le test ci-dessous.
     SHA_ATTENDU="$(git rev-parse --short=9 "$COMMIT")"
     SHA_BINAIRE="$(strings "$ARM64_STAGING" \
         | grep -m1 -oE 'llm-proxy v[0-9.]+ \([0-9a-f]+' \
-        | sed -E 's/.*\(//')"
+        | sed -E 's/.*\(//' || true)"
     if [ "$SHA_BINAIRE" != "$SHA_ATTENDU" ]; then
         echo "ERREUR : le binaire ARM64 vient du commit ${SHA_BINAIRE:-introuvable}," \
             "or la release cible $SHA_ATTENDU." >&2

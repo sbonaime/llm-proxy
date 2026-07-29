@@ -127,6 +127,49 @@ renvoyé en 429, avec le temps restant en `Retry-After`.
 Sur le passthrough Anthropic, les en-têtes utiles de l'amont sont recopiés tels
 quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.
 
+## Normalisation du couple `tools` / `tool_choice`
+
+Albert impose sur ces deux champs des contraintes que la spécification OpenAI
+ne connaît pas, et que les clients en mode agent violent sans le savoir. La
+fonction `ajuster_outils` (`src/backend/albert_client/mod.rs`) les met en
+conformité juste avant la sérialisation de la requête, donc pour les deux
+endpoints du proxy et non pour le seul `/v1/messages`.
+
+**Tableau `tools` vide.** Claude Code envoie `"tools": []` sur ses requêtes
+auxiliaires, par exemple la génération du titre de session. Albert refuse alors
+la requête entière :
+
+```
+400 Bad Request: `tools` must not be an empty array. Either provide at least
+one tool or omit the field entirely.
+```
+
+Le champ est retiré, et `tool_choice` avec lui puisqu'il n'a plus d'objet.
+
+**`tool_choice` sans `tools`.** Le cas symétrique produit le refus inverse :
+
+```
+400 Bad Request: When using `tool_choice`, `tools` must be set.
+```
+
+Le champ resté seul est retiré.
+
+**Liste d'outils non vide sans `tool_choice`.** Aucune erreur cette fois, mais
+un comportement bien pire parce que silencieux : quatre des cinq modèles de
+conversation d'Albert répondent par du texte là où ils auraient dû appeler un
+outil, même sur une consigne impérative triviale à outil unique.
+`openweight-code-2` s'arrête après une phrase d'annonce, les autres rédigent
+une longue réponse à la place de l'appel. Vu de Claude Code, l'agent commente
+au lieu d'agir, et rien dans les journaux ne signale d'anomalie. Le proxy
+explicite donc la valeur `"auto"` dès qu'il transmet des outils.
+
+Cette dernière normalisation est la seule à ajouter un champ que le client
+n'avait pas envoyé. Elle reste sans effet sur le sens de la requête :
+`"auto"` est la valeur que la spécification OpenAI donne déjà pour défaut en
+présence d'outils, et elle rend l'appel possible sans le forcer, un modèle
+restant libre de répondre du texte quand c'est pertinent. Le proxy ne remplace
+jamais un `tool_choice` fourni par le client.
+
 ## Correction de l'ordre des rôles (tool puis user)
 
 Albert valide l'ordre des rôles plus strictement que la spécification OpenAI : un message

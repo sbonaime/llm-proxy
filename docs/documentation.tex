@@ -320,7 +320,7 @@ Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|)
 \subsection{Résilience face aux quotas (429)}
 \label{sec:features:retry}
 
-Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature (limite par minute, par jour ou en jetons par jour), applique un cooldown partagé pour les quotas longs, et réessaie avec un backoff exponentiel de 6, 12 puis 24 secondes. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
+Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature (limite par minute, par jour ou en jetons par jour), applique un cooldown partagé pour les quotas longs, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
 
 \subsection{Journalisation de l'usage du contexte}
 \label{sec:features:contexte}
@@ -452,7 +452,7 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 \item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande). Le proxy corrige les tool calls qu'Albert renvoie mal formés.
 \item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse fragment par fragment au client.
 \item[Passthrough] Relais direct d'une requête vers un backend sans traduction, utilisé pour joindre l'API Anthropic sur les modèles Claude.
-\item[Backoff] Attente croissante entre deux tentatives après une erreur de quota, ici de 6, 12 puis 24 secondes.
+\item[Backoff] Attente croissante entre deux tentatives après une erreur de quota, ici de 6, 12, 24 puis 48 secondes.
 \item[RPM / RPD / TPD] Requêtes par minute, requêtes par jour, jetons par jour : les trois natures de quota qu'Albert peut signaler par un code 429.
 \item[OTLP] \emph{OpenTelemetry Protocol}. Protocole d'export des traces vers un collecteur d'observabilité.
 \end{description}

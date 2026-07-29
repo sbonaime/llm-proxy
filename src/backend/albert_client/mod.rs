@@ -5,17 +5,19 @@
 //! des messages aux contraintes d'Albert vit dans les sous-modules :
 //! - [`message_sanitize`] : nettoyage des IDs, pontage des rôles, repli des
 //!   messages `system` en cours de conversation ;
-//! - [`context_log`] : construction du log d'usage du contexte et aperçu tronqué
-//!   des corps de réponse pour les messages d'erreur.
+//! - [`context_log`] : construction du log d'usage du contexte.
 
 mod context_log;
 mod message_sanitize;
 
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList};
+use crate::models::openai::{
+    ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList, ToolChoice,
+};
+use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
-use context_log::{context_usage_message, format_body_preview};
+use context_log::context_usage_message;
 use message_sanitize::{bridge_tool_to_user, fold_inline_system, sanitize_message};
 use reqwest::Client;
 use std::collections::HashMap;
@@ -234,6 +236,8 @@ impl AlbertBackend {
         // ou `system` juste après un `tool`).
         request.messages = bridge_tool_to_user(request.messages);
 
+        ajuster_outils(&mut request);
+
         tracing::debug!("Envoi requête vers Albert: {}", url);
         tracing::trace!("Requête: {:?}", request);
 
@@ -342,6 +346,56 @@ impl AlbertBackend {
         })?;
 
         Ok(liste.data)
+    }
+}
+
+/// Met le couple `tools` / `tool_choice` en conformité avec ce qu'attend Albert.
+///
+/// Trois ajustements, exclusifs les uns des autres :
+///
+/// - **liste vide** : `tools: []` fait rejeter la requête entière en 400
+///   ("`tools` must not be an empty array"). Claude Code envoie ce tableau vide
+///   sur ses requêtes auxiliaires (génération du titre de session, par
+///   exemple), qui échouaient donc toutes. Le champ est retiré, et
+///   `tool_choice` part avec, n'ayant plus d'objet ;
+/// - **liste non vide sans `tool_choice`** : le modèle répond alors par du
+///   texte là où il aurait dû appeler un outil, et Claude Code reçoit un tour
+///   sans action. Quatre des cinq modèles de conversation d'Albert n'appellent
+///   aucun outil sans ce champ, y compris sur une consigne impérative triviale
+///   à outil unique. Le cinquième, `openweight-large`, y résiste mais échoue à
+///   son tour sur une demande ouverte du genre "crée un programme qui...",
+///   c'est-à-dire exactement ce qu'un utilisateur de Claude Code écrit. Le
+///   symptôme varie : `openweight-code-2` s'arrête après une phrase d'annonce,
+///   les autres rédigent une longue réponse texte à la place de l'appel. Le
+///   mécanisme exact n'est pas déterminé et les mesures ne sont pas stables
+///   dans le temps, d'où l'absence de chiffres ici ; le constat, lui, se
+///   revérifie en une minute. La valeur `"auto"` rend l'appel possible sans le
+///   forcer : c'est la sémantique voulue, et c'est aussi le défaut que la
+///   spécification OpenAI prévoit déjà en présence d'outils. L'expliciter ne
+///   change donc pas la requête du client, elle la fait seulement respecter
+///   par Albert ;
+/// - **`tool_choice` sans `tools`** : Albert rejette là aussi la requête en 400
+///   ("When using `tool_choice`, `tools` must be set"), symétriquement du cas
+///   de la liste vide. Le champ resté seul est donc retiré.
+fn ajuster_outils(request: &mut ChatCompletionRequest) {
+    let Some(outils) = &request.tools else {
+        if request.tool_choice.is_some() {
+            tracing::debug!("🧹 `tool_choice` orphelin retiré (aucun outil transmis)");
+            request.tool_choice = None;
+        }
+        return;
+    };
+
+    if outils.is_empty() {
+        tracing::debug!("🧹 `tools: []` retiré de la requête (incompatible Albert)");
+        request.tools = None;
+        request.tool_choice = None;
+    } else if request.tool_choice.is_none() {
+        tracing::debug!(
+            "🔧 `tool_choice: \"auto\"` ajouté ({} outil(s) sans stratégie explicite)",
+            outils.len()
+        );
+        request.tool_choice = Some(ToolChoice::String("auto".to_string()));
     }
 }
 

@@ -94,6 +94,24 @@ Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) p
 4. La réponse corrigée est convertie en flux SSE
 5. Le flux est envoyé au client avec les en-têtes appropriés
 
+**Conséquence à connaître avant de passer à un vrai streaming.** Le proxy reste
+muet jusqu'au retour du handler : axum n'émet les en-têtes qu'à ce moment, donc
+aucun octet ne part pendant l'attente du backend, retries 429 compris. Seul le
+timeout global de requête du client s'applique alors, soit 600 secondes pour
+Claude Code (`API_TIMEOUT_MS`), largement au-dessus des 132 secondes que peut
+cumuler le backoff dans le pire cas.
+
+Ce confort disparaît le jour où le proxy émettra son SSE progressivement, que
+ce soit par un octet précoce ou par un relais de bout en bout. Claude Code arme
+en effet un chien de garde d'inactivité sur le corps de la réponse, à 180
+secondes par défaut, mais seulement une fois le flux commencé et le
+`content-type: text/event-stream` reçu. À partir du premier octet, tout silence
+de plus de 180 secondes coupe donc le flux. C'est aussi la raison de ne pas
+céder à la tentation d'écrire un octet tôt pour "rassurer" le client : outre
+que cela engagerait le statut HTTP à 200 et ferait perdre la capacité de
+répondre 429 ou 502, cela armerait un chien de garde qui, aujourd'hui, ne
+tourne jamais.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

@@ -25,6 +25,7 @@ use backend::anthropic_client::AnthropicBackend;
 use config::Config;
 use http::AppState;
 use interceptors::{
+    tool_call_args_repair::ToolCallArgsRepairInterceptor,
     tool_call_fixer::ToolCallFixerInterceptor, tool_call_sanitizer::ToolCallSanitizerInterceptor,
     traits::InterceptorPipeline,
 };
@@ -77,10 +78,15 @@ async fn main() -> anyhow::Result<()> {
     //   2. ToolCallSanitizer filtre les tool_calls natifs Albert dont le name
     //      est corrompu (parser greedy côté vLLM sur du markdown). Placé après
     //      le fixer pour aussi sanitiser ce que le fixer a pu générer.
+    //   3. ToolCallArgsRepair rétablit un JSON valide dans les arguments des
+    //      tool_calls natifs (troncature, virgule surnuméraire). En dernier :
+    //      inutile de réparer les arguments d'un tool call que le sanitizer
+    //      va écarter.
     let pipeline = Arc::new(
         InterceptorPipeline::new()
             .add(ToolCallFixerInterceptor::new())
-            .add(ToolCallSanitizerInterceptor::new()),
+            .add(ToolCallSanitizerInterceptor::new())
+            .add(ToolCallArgsRepairInterceptor::new()),
     );
 
     // Passthrough Anthropic optionnel : présent seulement si activé et si une

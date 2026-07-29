@@ -9,9 +9,20 @@ use super::classify::{classify_429, extract_detail, LimitKind, RetryDecision, MA
 use super::throttle::{
     format_duration_human, ThrottleState, RECENT_429_BACKOFF_OFFSET, RECENT_429_WINDOW,
 };
+use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use reqwest::{Client, StatusCode};
+
+/// Longueur maximale (en caractères) du corps d'erreur amont repris dans le
+/// message d'erreur du proxy.
+///
+/// Albert renvoie ses erreurs de validation en y réinjectant la requête
+/// entière : sans troncature, une seule ligne de log pèse des dizaines de
+/// kilo-octets (tout le prompt système, tous les messages) et noie le motif
+/// réel du refus. Cette borne garde le motif, qui vient en tête du corps, et
+/// coupe le reste. Le corps complet reste accessible en `RUST_LOG=trace`.
+const APERCU_ERREUR_MAX_CHARS: usize = 400;
 
 /// Envoie une requête HTTP unique sans retry ni cooldown.
 ///
@@ -39,7 +50,12 @@ pub async fn execute_simple(
             tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
             "Corps d'erreur illisible".to_string()
         });
-        anyhow::bail!("Erreur HTTP {} depuis Albert API: {}", status, error_text);
+        tracing::trace!("Corps d'erreur complet: {}", error_text);
+        anyhow::bail!(
+            "Erreur HTTP {} depuis Albert API: {}",
+            status,
+            format_body_preview(&error_text, APERCU_ERREUR_MAX_CHARS)
+        );
     }
 
     response
@@ -149,11 +165,16 @@ pub async fn execute_with_retry(
                 tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
                 "Corps d'erreur illisible".to_string()
             });
+            tracing::trace!("Corps d'erreur complet: {}", error_text);
             // On propage le statut amont pour que le client le voie tel quel
             // (5xx d'Albert, etc.) au lieu d'un 500 générique.
             return Err(
                 anyhow::Error::new(crate::backend::StatusHint::new(status.as_u16())).context(
-                    format!("Erreur HTTP {} depuis Albert API: {}", status, error_text),
+                    format!(
+                        "Erreur HTTP {} depuis Albert API: {}",
+                        status,
+                        format_body_preview(&error_text, APERCU_ERREUR_MAX_CHARS)
+                    ),
                 ),
             );
         }
@@ -224,7 +245,10 @@ fn erreur_429(body: &str, retry_after: Option<&str>) -> anyhow::Error {
         429,
         retry_after.map(str::to_string),
     ))
-    .context(format!("Erreur HTTP 429 depuis Albert API: {}", body))
+    .context(format!(
+        "Erreur HTTP 429 depuis Albert API: {}",
+        format_body_preview(body, APERCU_ERREUR_MAX_CHARS)
+    ))
 }
 
 #[cfg(test)]

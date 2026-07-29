@@ -5,16 +5,17 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
-
-Version portée à 0.4.1 dans `Cargo.toml` : les binaires construits depuis
-`master` ne s'annoncent plus sous le numéro de la release v0.4.0 publiée, dont
-ils diffèrent. La section sera datée lors de la publication.
+## [0.4.1] - 2026-07-29
 
 ### Ajouté
 - Démarrage automatique sous Windows : `services/autostart_windows.cmd` et `services/autostart_windows.ps1`.
+- Réparation des arguments JSON des tool calls, par le nouvel intercepteur `ToolCallArgsRepair`. Les `tool_calls` reconstruits par le proxy portaient des arguments qu'il avait lui-même sérialisés, donc toujours valides, mais ceux qu'Albert renvoie nativement traversaient le pipeline sans que leur champ `arguments` soit jamais examiné : un JSON tronqué ou portant une virgule surnuméraire arrivait tel quel chez le client, qui ne pouvait qu'abandonner l'appel d'outil. Le balayage suit l'état des chaînes littérales, de sorte qu'une accolade ou une virgule écrite dans une valeur ne soit jamais prise pour un caractère de structure, et la pile des ouvrants garantit que les fermetures se font dans le bon ordre. Des arguments irréparables sont transmis intacts plutôt que remplacés par un objet vide : ce dernier donnerait un appel d'outil syntaxiquement correct mais dépourvu de ses paramètres, que le client exécuterait pour de bon.
 
 ### Corrigé
+- Requêtes rejetées en 400 par Albert sur le couple `tools` / `tool_choice`. Un tableau `tools` vide, que Claude Code envoie sur ses requêtes auxiliaires comme la génération du titre de session, faisait refuser la requête entière ("`tools` must not be an empty array") ; symétriquement, un `tool_choice` transmis sans `tools` provoquait "When using `tool_choice`, `tools` must be set". Les deux champs sont désormais mis en conformité avant l'envoi.
+- Appels d'outils jamais émis lorsque le client omet `tool_choice`. Une liste d'outils non vide transmise sans ce champ laisse quatre des cinq modèles de conversation d'Albert répondre par du texte à la place de l'appel, même sur une consigne impérative triviale à outil unique : `openweight-code-2` s'arrête après une phrase d'annonce, les autres rédigent une longue réponse. Vu de Claude Code, l'agent commente au lieu d'agir. Le proxy explicite donc la valeur `"auto"`, que la spécification OpenAI donne déjà pour défaut en présence d'outils : l'appel redevient possible sans être forcé, et la requête du client n'est pas altérée sur le fond.
+- Corps d'erreur amont illisibles dans les journaux. Albert réinjecte la requête entière dans ses erreurs de validation, si bien qu'une seule ligne pesait plusieurs kilo-octets et noyait le motif du refus. L'aperçu est tronqué à 400 caractères, le corps complet restant disponible en `RUST_LOG=trace`.
+- Fenêtre de jetons par minute d'Albert mal couverte par le backoff des 429. Elle se réinitialise sur 60 secondes alors que les trois marches cumulaient 42 secondes sur le chemin sans décalage : une session saturée épuisait ses réessais avant la réouverture du quota et abandonnait à quelques secondes du but. Une quatrième marche porte le cumul à 90 secondes, et `MAX_RETRIES` suit le tableau, faute de quoi elle resterait inatteignable.
 - Reprise du chargement des fenêtres de contexte. Préchargées une seule fois au démarrage, elles restaient définitivement absentes si Albert était injoignable à cet instant : les logs d'usage perdaient leur pourcentage jusqu'au redémarrage du proxy, sans que rien ne le signale. Un rechargement est désormais retenté en tâche de fond dès qu'une réponse arrive avec une fenêtre inconnue, sans retarder le client puisque cette information ne sert qu'aux logs. Les reprises sont espacées d'au moins 60 s tant qu'Albert ne répond pas, et une table déjà chargée n'est jamais rechargée : un modèle qui n'y figure pas (audio, sans `max_context_length`) en est réellement absent.
 
 ### Divers

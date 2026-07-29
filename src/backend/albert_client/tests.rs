@@ -1,12 +1,12 @@
 //! Tests du backend Albert.
 
-use super::context_log::{context_usage_message, format_body_preview};
+use super::context_log::context_usage_message;
 use super::message_sanitize::{
     bridge_tool_to_user, fold_inline_system, sanitize_message, shorten_id,
 };
 
 use super::*;
-use crate::models::openai::{Message, MessageContent};
+use crate::models::openai::{FunctionDefinition, Message, MessageContent, Tool, ToolChoice};
 
 #[tokio::test]
 #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
@@ -104,37 +104,6 @@ fn test_sanitize_message_long_tool_call_id() {
     };
     let sanitized = sanitize_message(msg);
     assert_eq!(sanitized.tool_call_id.unwrap().len(), 9);
-}
-
-#[test]
-fn format_body_preview_short_body_unchanged() {
-    let preview = format_body_preview("hello", 200);
-    assert_eq!(preview, "hello");
-}
-
-#[test]
-fn format_body_preview_long_ascii_truncated() {
-    let body: String = "a".repeat(300);
-    let preview = format_body_preview(&body, 200);
-    assert_eq!(preview.len(), 203); // 200 chars + "..."
-    assert!(preview.ends_with("..."));
-    assert!(preview.starts_with(&"a".repeat(200)));
-}
-
-/// Régression du panic UTF-8 : `&body[..200]` paniquait quand l'octet
-/// 200 tombait au milieu d'un caractère UTF-8 multi-octets. Avec
-/// `chars().take(200)`, le découpage se fait sur frontière de caractère
-/// et l'opération est sûre.
-#[test]
-fn format_body_preview_handles_utf8_boundary() {
-    // 199 octets ASCII, puis un 'é' (2 octets en UTF-8). Avec un
-    // slicing `&body[..200]`, l'octet 200 tomberait au milieu du 'é'
-    // → panic. Cette fonction doit retourner sans paniquer.
-    let body = format!("{}{}", "x".repeat(199), "é et plus de texte invalide");
-    let preview = format_body_preview(&body, 200);
-    assert!(preview.starts_with(&"x".repeat(199)));
-    assert!(preview.contains('é'));
-    assert!(preview.ends_with("..."));
 }
 
 // ===========================================================================
@@ -283,14 +252,6 @@ fn bridge_leaves_trailing_tool_untouched() {
     assert_eq!(roles(&result), ["assistant", "tool"]);
 }
 
-#[test]
-fn format_body_preview_exactly_at_limit() {
-    let body: String = "b".repeat(200);
-    let preview = format_body_preview(&body, 200);
-    assert_eq!(preview.len(), 200);
-    assert!(!preview.ends_with("..."));
-}
-
 /// Construit un message OpenAI de rôle et contenu textuel donnés.
 fn msg_txt(role: &str, texte: &str) -> Message {
     Message {
@@ -381,4 +342,189 @@ fn fold_then_bridge_handles_tool_then_system() {
     let result = bridge_tool_to_user(fold_inline_system(messages));
     assert_eq!(roles(&result), ["assistant", "tool", "assistant", "user"]);
     assert_eq!(texte(&result[3]), "rappel\nsuite");
+}
+
+// ===========================================================================
+//  Ajustement du couple `tools` / `tool_choice`
+// ===========================================================================
+
+/// Construit une config de test pointant vers un serveur de mock.
+fn config_vers(url_albert: &str) -> Config {
+    Config {
+        proxy_host: "127.0.0.1".to_string(),
+        proxy_port: 8080,
+        albert_api_url: url_albert.to_string(),
+        albert_api_key: "test_key".to_string(),
+        retry_enabled: false,
+        passthrough_enabled: false,
+        anthropic_api_url: "https://api.anthropic.com".to_string(),
+        anthropic_api_key: None,
+        passthrough_prefix: "claude".to_string(),
+        anthropic_version: "2023-06-01".to_string(),
+        fallback_model: "openweight-large".to_string(),
+    }
+}
+
+/// Requête minimale d'un tour utilisateur, avec les outils fournis.
+fn requete_avec_outils(
+    tools: Option<Vec<Tool>>,
+    tool_choice: Option<ToolChoice>,
+) -> ChatCompletionRequest {
+    ChatCompletionRequest {
+        model: "openweight-small".to_string(),
+        messages: vec![msg_txt("user", "salut")],
+        tools,
+        tool_choice,
+        temperature: None,
+        max_tokens: Some(50),
+        stream: Some(false),
+    }
+}
+
+/// Un outil quelconque, pour vérifier qu'une liste non vide passe intacte.
+fn outil_bidon() -> Tool {
+    Tool {
+        tool_type: "function".to_string(),
+        function: FunctionDefinition {
+            name: "lire_fichier".to_string(),
+            description: "Lit un fichier".to_string(),
+            parameters: serde_json::json!({"type": "object", "properties": {}}),
+        },
+    }
+}
+
+/// Monte un serveur de mock qui répond une complétion vide, envoie `requete`
+/// et renvoie le corps JSON effectivement transmis à Albert.
+async fn corps_transmis(requete: ChatCompletionRequest) -> serde_json::Value {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(wiremock::matchers::path("/v1/chat/completions"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": "cmpl-test",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "openweight-small",
+                "choices": [],
+            })),
+        )
+        .mount(&server)
+        .await;
+
+    let backend = AlbertBackend::new(config_vers(&crate::utils::joindre_url(&server.uri(), "v1")))
+        .expect("Impossible de créer le backend");
+    backend
+        .send_request(requete)
+        .await
+        .expect("La requête vers le mock doit aboutir");
+
+    let recues = server
+        .received_requests()
+        .await
+        .expect("Le mock doit avoir enregistré la requête");
+    assert_eq!(recues.len(), 1);
+    serde_json::from_slice(&recues[0].body).expect("Le corps transmis doit être du JSON valide")
+}
+
+/// Régression du 400 "`tools` must not be an empty array" : Claude Code envoie
+/// `tools: []` sur ses requêtes auxiliaires, Albert refuse la requête entière.
+/// Le champ doit être omis avant l'envoi.
+#[tokio::test]
+async fn send_request_omet_le_tableau_tools_vide() {
+    let corps = corps_transmis(requete_avec_outils(
+        Some(vec![]),
+        Some(ToolChoice::String("none".to_string())),
+    ))
+    .await;
+
+    assert!(
+        corps.get("tools").is_none(),
+        "`tools` vide doit être omis, corps transmis : {}",
+        corps
+    );
+    assert!(
+        corps.get("tool_choice").is_none(),
+        "`tool_choice` doit partir avec `tools`, corps transmis : {}",
+        corps
+    );
+}
+
+/// Le cas nominal ne doit pas être affecté : une liste d'outils non vide part
+/// telle quelle, `tool_choice` compris.
+#[tokio::test]
+async fn send_request_conserve_les_outils_non_vides() {
+    let corps = corps_transmis(requete_avec_outils(
+        Some(vec![outil_bidon()]),
+        Some(ToolChoice::String("auto".to_string())),
+    ))
+    .await;
+
+    assert_eq!(
+        corps["tools"].as_array().map(|outils| outils.len()),
+        Some(1),
+        "les outils doivent être transmis, corps : {}",
+        corps
+    );
+    assert_eq!(corps["tool_choice"], "auto");
+}
+
+/// Régression du "Claude Code ne fait rien" : sans `tool_choice`, les modèles
+/// répondent par du texte au lieu d'appeler l'outil, et Claude Code reçoit un
+/// tour sans action. Quatre des cinq modèles de conversation d'Albert sont
+/// touchés, même sur une consigne impérative triviale. Le proxy doit donc
+/// expliciter le défaut OpenAI `"auto"` dès qu'il transmet des outils.
+#[tokio::test]
+async fn send_request_force_tool_choice_auto_si_absent() {
+    let corps = corps_transmis(requete_avec_outils(Some(vec![outil_bidon()]), None)).await;
+
+    assert_eq!(
+        corps["tool_choice"], "auto",
+        "`tool_choice` doit valoir \"auto\", corps transmis : {}",
+        corps
+    );
+}
+
+/// La stratégie choisie par le client prime : le proxy ne la remplace jamais
+/// par `"auto"`.
+#[tokio::test]
+async fn send_request_respecte_le_tool_choice_du_client() {
+    let corps = corps_transmis(requete_avec_outils(
+        Some(vec![outil_bidon()]),
+        Some(ToolChoice::String("required".to_string())),
+    ))
+    .await;
+
+    assert_eq!(corps["tool_choice"], "required");
+}
+
+/// Sans outils du tout, rien n'est ajouté : une requête de conversation simple
+/// ne doit pas se voir greffer un `tool_choice` sans objet.
+#[tokio::test]
+async fn send_request_sans_outils_n_ajoute_pas_de_tool_choice() {
+    let corps = corps_transmis(requete_avec_outils(None, None)).await;
+
+    assert!(corps.get("tools").is_none());
+    assert!(
+        corps.get("tool_choice").is_none(),
+        "aucun `tool_choice` sans outils, corps transmis : {}",
+        corps
+    );
+}
+
+/// Symétrique du tableau vide : un `tool_choice` transmis sans `tools` fait
+/// répondre à Albert "When using `tool_choice`, `tools` must be set" et rejeter
+/// la requête en 400. Le champ resté seul doit donc disparaître.
+#[tokio::test]
+async fn send_request_retire_le_tool_choice_orphelin() {
+    let corps = corps_transmis(requete_avec_outils(
+        None,
+        Some(ToolChoice::String("auto".to_string())),
+    ))
+    .await;
+
+    assert!(
+        corps.get("tool_choice").is_none(),
+        "`tool_choice` orphelin doit être retiré, corps transmis : {}",
+        corps
+    );
 }

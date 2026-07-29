@@ -27,7 +27,7 @@ Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
 │ retry::execute_with_retry            │
 │   - classify : RPM / RPD / TPD       │
 │   - throttle : cooldown long         │
-│   - backoff exponentiel 6 / 12 / 24s │
+│   - backoff 6 / 12 / 24 / 48s        │
 └──────────────────────────────────────┘
     ↓ ChatCompletionResponse (brute)
 ┌──────────────────────────────────────┐

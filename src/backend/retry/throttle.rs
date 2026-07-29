@@ -18,7 +18,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 pub(super) const RECENT_429_WINDOW: Duration = Duration::from_secs(30);
 
 /// Décalage appliqué à l'index du backoff quand un 429 récent est mémorisé.
-/// Avec `BACKOFF_SECONDS = [6, 12, 24]`, un offset de 1 démarre la séquence
+/// Avec `BACKOFF_SECONDS = [6, 12, 24, 48]`, un offset de 1 démarre la séquence
 /// à 12 s au lieu de 6 s, couvrant mieux la fenêtre TPM glissante de 60 s.
 pub(super) const RECENT_429_BACKOFF_OFFSET: u32 = 1;
 

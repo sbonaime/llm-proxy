@@ -8,6 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Notes de version rédigées à la main, dans `docs/notes-de-version/<TAG>.md`, que `releases.sh` préfère désormais à la section du CHANGELOG. Les deux textes n'ont pas le même lecteur : le CHANGELOG documente le dépôt, avec le pourquoi et les mesures, alors qu'une note de version s'adresse à quelqu'un qui se demande s'il doit changer de binaire. Recopier l'un dans l'autre donnait des notes interminables, celle de la 0.5.0 faisait près de dix-sept mille caractères. Elle a été récrite en vingt-trois lignes et archivée comme modèle, avec un README qui pose les règles. Le script retombe sur le CHANGELOG quand le fichier n'existe pas.
 - Contrôle de concordance des numéros de version dans `releases.sh`, avant toute compilation. Trois fichiers portent le numéro, `Cargo.toml`, `Cargo.lock` et la version affichée par la documentation LaTeX, et seul le premier détermine le tag : un oubli sur les deux autres publiait une version dont le PDF annonçait la précédente, sans que rien ne le signale. Le script compare désormais les trois au commit ciblé et refuse de publier en cas d'écart, avec le geste de correction à faire. La publication de la 0.5.0 a montré le besoin : le numéro du PDF a été mis à jour à la main, et rien n'aurait averti de son oubli.
 
 ## [0.5.0] - 2026-07-30

@@ -85,6 +85,11 @@ automatiquement. Les binaires Linux et Windows sont donc produits en local
 (cross-compilation via la cible `x86_64-pc-windows-gnu`) puis attachés à la
 release avec `tea`. Voir le script `releases.sh`.
 
+Les notes de version se rédigent à la main dans `docs/notes-de-version/<TAG>.md`,
+une vingtaine de lignes à destination de qui se demande s'il doit changer de
+binaire ; le README de ce dossier en donne les règles. Sans ce fichier, le script
+recopie la section du CHANGELOG, ce qui produit des notes bien trop longues.
+
 ## Licence
 
 En contribuant, vous acceptez que votre contribution soit publiée sous la

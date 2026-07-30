@@ -25,6 +25,9 @@
 #   TAG        : nom du tag (défaut = v<version de Cargo.toml à la ref cible>)
 #   REF_CIBLE  : commit/branche à publier (défaut = origin/master)
 #
+# Notes de version : docs/notes-de-version/<TAG>.md si ce fichier existe au
+# commit ciblé, sinon la section correspondante du CHANGELOG.
+#
 set -euo pipefail
 
 REPO="jbousquie/llm-proxy"
@@ -32,6 +35,7 @@ TEA_LOGIN="codeberg"
 REMOTE="origin"                        # doit pointer sur jbousquie/llm-proxy
 WIN_TARGET="x86_64-pc-windows-gnu"
 ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 pré-compilé, voir en-tête
+NOTES_DIR="docs/notes-de-version"      # notes rédigées à la main, une par tag
 
 # Se placer à la racine du dépôt (le script y est versionné).
 cd "$(dirname "$0")"
@@ -182,11 +186,26 @@ if [ -f dist/llm-proxy-linux-aarch64 ]; then
     FOOTER="$FOOTER, llm-proxy-linux-aarch64 (Linux glibc ARM64, compilé nativement)"
 fi
 FOOTER="$FOOTER et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
-SECTION="$(changelog_section "$VERSION" "$WT")"
+# Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main
+# pour cette version, s'il existe : le CHANGELOG documente le dépôt, avec le
+# pourquoi et les mesures, alors qu'une note de version s'adresse à quelqu'un
+# qui se demande s'il doit changer de binaire. Recopier l'un dans l'autre donne
+# des notes interminables. À défaut, la section du CHANGELOG, comme avant.
+NOTES_MANUELLES="$WT/$NOTES_DIR/$TAG.md"
+if [ -f "$NOTES_MANUELLES" ]; then
+    SECTION="$(cat "$NOTES_MANUELLES")"
+    echo "-- Notes de version lues dans $NOTES_DIR/$TAG.md --"
+else
+    SECTION="$(changelog_section "$VERSION" "$WT")"
+    if [ -n "$SECTION" ]; then
+        echo "-- Notes de version reprises du CHANGELOG (pas de $NOTES_DIR/$TAG.md) --" >&2
+    fi
+fi
+
 if [ -n "$SECTION" ]; then
     NOTE="$(printf '%s\n\n---\n\n%s' "$SECTION" "$FOOTER")"
 else
-    echo "AVERTISSEMENT : aucune section [$VERSION] dans CHANGELOG.md, notes minimales." >&2
+    echo "AVERTISSEMENT : ni $NOTES_DIR/$TAG.md ni section [$VERSION] dans CHANGELOG.md, notes minimales." >&2
     NOTE="$FOOTER"
 fi
 

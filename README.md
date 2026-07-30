@@ -184,7 +184,7 @@ Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêm
 
 Cette liste bouge : Albert ajoute et retire des modèles, et `openweight-code-2` reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, deux clients la découvrent d'eux-mêmes par `GET /v1/models` : Claude Code nativement (voir sa page), et OpenCode avec le plugin `opencode/albert-modeles.js` fourni ici. Pour Vibe et QwenCode, la déclaration reste manuelle.
 
-**Important** : le `contextWindow` déclaré côté client doit correspondre à la fenêtre de contexte réelle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 ("the model's context length is only N tokens"). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; pour les revérifier (les modèles peuvent évoluer), interrogez directement l'endpoint `/models` de l'API Albert (le `/v1/models` du proxy n'expose pas ce champ ; remplacez les variables par vos valeurs) :
+**Important** : la fenêtre de contexte déclarée côté client, dont le nom de clé varie d'un client à l'autre, doit correspondre à celle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 ("the model's context length is only N tokens"). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; le `/v1/models` du proxy le relaie, donc `curl -sS http://127.0.0.1:8080/v1/models` suffit à les revérifier. Pour interroger Albert directement (remplacez les variables par vos valeurs) :
 
 ```bash
 curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \

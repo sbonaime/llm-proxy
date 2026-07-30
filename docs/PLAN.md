@@ -98,26 +98,70 @@ Client HTTP qui :
 
 ### Structure du projet
 
+L'arborescence ci-dessous est celle du code au 30 juillet 2026. Chaque module
+qui dépassait les deux cents lignes de code a été découpé en sous-modules, et
+les tests vivent auprès de ce qu'ils vérifient, dans un module `tests` ou un
+répertoire `tests/` omis ici pour la lisibilité.
+
 ```
 src/
-├── main.rs                    # Point d'entrée, serveur Axum
-├── config.rs                  # Configuration (URLs, API keys)
-├── models/
+├── backend/                      # appels sortants : Albert, passthrough Anthropic, résilience 429
+│   ├── albert_client/
+│   │   ├── context_log.rs
+│   │   ├── fenetres_contexte.rs
+│   │   ├── message_sanitize.rs
+│   │   ├── mod.rs
+│   │   └── preparation.rs
+│   ├── retry/
+│   │   ├── classify/
+│   │   │   └── mod.rs
+│   │   ├── execute/
+│   │   │   ├── mod.rs
+│   │   │   └── refus.rs
+│   │   ├── throttle/
+│   │   │   └── mod.rs
+│   │   └── mod.rs
+│   ├── anthropic_client.rs
+│   └── mod.rs
+├── http/                         # routeur Axum, état partagé, cœur commun et endpoints
+│   ├── anthropic.rs
+│   ├── count_tokens.rs
 │   ├── mod.rs
-│   └── openai.rs             # Structures Request/Response OpenAI
-├── interceptors/
+│   ├── models.rs
+│   └── openai.rs
+├── interceptors/                 # pipeline de correction des réponses
+│   ├── tool_call_fixer/
+│   │   ├── backtick.rs
+│   │   └── mod.rs
+│   ├── tool_call_sanitizer/
+│   │   └── mod.rs
 │   ├── mod.rs
-│   ├── response_interceptor.rs  # Trait + pipeline
-│   └── tool_call_fixer.rs       # Correcteur XML -> JSON
-├── parsers/
+│   ├── tool_call_args_repair.rs
+│   └── traits.rs
+├── models/                       # structures des deux protocoles
+│   ├── anthropic.rs
 │   ├── mod.rs
-│   └── xml_tool_call.rs      # Parser XML tool calls
-└── backend.rs                # Client HTTP vers Albert
-
-tests/
-├── integration_test.rs       # Tests end-to-end
-└── fixtures/
-    └── albert_responses.json # Réponses exemples
+│   └── openai.rs
+├── telemetry/                    # journaux console et export OTLP
+│   ├── champs_console.rs
+│   ├── format_console.rs
+│   └── mod.rs
+├── translate/                    # traduction Anthropic vers et depuis OpenAI
+│   ├── extraction.rs
+│   ├── mod.rs
+│   ├── vers_anthropic.rs
+│   └── vers_openai.rs
+├── utils/                        # parseurs de tool calls, réparation JSON, helpers
+│   ├── xml_tool_call/
+│   │   ├── interne.rs
+│   │   └── mod.rs
+│   ├── bracket_tool_call.rs
+│   ├── json_repair.rs
+│   └── mod.rs
+├── anthropic_streaming.rs        # réponse complète vers flux SSE Anthropic
+├── config.rs                     # variables d'environnement
+├── main.rs                       # amorçage : télémétrie, config, backends, serveur, arrêt gracieux
+└── streaming.rs                  # réponse complète vers flux SSE OpenAI
 ```
 
 ### Patron intercepteur

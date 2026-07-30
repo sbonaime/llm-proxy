@@ -231,7 +231,8 @@ après un tour d'outil. Albert rejette alors la requête :
 ```
 
 Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
-`src/backend/albert_client.rs`) insère un message `assistant` minimal à chaque
+`src/backend/albert_client/message_sanitize.rs`) insère un message `assistant`
+minimal à chaque
 frontière de ce type. Son contenu est une simple espace `" "` : Albert refuse
 aussi un `content` vide, et l'espace reste invisible pour le modèle. Cette
 passe s'applique aux deux endpoints, car ils convergent vers le même envoi.

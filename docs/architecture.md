@@ -93,18 +93,26 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 Le patron d'intercepteurs permet d'ajouter facilement de nouvelles transformations :
 
 ```rust
-// Exemple : Ajouter un intercepteur de logging
-struct LoggingInterceptor;
+// Exemple : ajouter un intercepteur de journalisation
+struct JournalInterceptor;
 
-impl ResponseInterceptor for LoggingInterceptor {
-    fn intercept(&self, response: &mut ChatCompletionResponse) -> Result<()> {
-        println!("Réponse : {:?}", response);
-        Ok(())
+impl ResponseInterceptor for JournalInterceptor {
+    fn intercept(&self, response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+        tracing::debug!("Réponse : {:?}", response);
+        Ok(response)
+    }
+
+    fn name(&self) -> &str {
+        "JournalInterceptor"
     }
 }
 
-// Dans main.rs
+// Dans main.rs, l'ordre du pipeline compte (voir src/interceptors/mod.rs)
 let pipeline = InterceptorPipeline::new()
     .add(ToolCallFixerInterceptor::new())
-    .add(LoggingInterceptor);
+    .add(JournalInterceptor);
 ```
+
+L'intercepteur prend la réponse et en rend une autre, plutôt que de la modifier
+sur place : une transformation qui échoue interrompt alors la chaîne sans laisser
+de réponse à demi corrigée. La méthode `name` ne sert qu'aux journaux.

@@ -52,12 +52,25 @@ curl -X POST http://127.0.0.1:8080/v1/chat/completions \
 cargo test
 ```
 
-Couvre :
-- Sérialisation/désérialisation des structures OpenAI
-- Parsing des tool calls (XML et `[TOOL_CALLS]`)
-- Pipeline d'intercepteurs
-- Logique de transformation
-- Normalisation des URL (`joindre_url`)
+Les tests vivent auprès du code qu'ils vérifient, dans un module `tests` du
+fichier concerné, ou dans un répertoire `tests/` quand le sujet se subdivise.
+La suite compte un peu plus de deux cents tests et couvre :
+
+- la sérialisation et la désérialisation des structures OpenAI et Anthropic,
+  y compris les écarts d'Albert à la spécification (`src/models/tests/`) ;
+- les parseurs de tool calls mal formés, XML et `[TOOL_CALLS]`, et la réparation
+  des arguments JSON tronqués (`src/utils/`) ;
+- le pipeline d'intercepteurs et chacun de ses trois maillons
+  (`src/interceptors/`) ;
+- la traduction Anthropic vers et depuis OpenAI, un fichier par sens
+  (`src/translate/tests/`) ;
+- la résilience aux 429 : classification, backoff, cooldown par modèle
+  (`src/backend/retry/`) ;
+- les adaptations de requête exigées par Albert et le journal d'usage du
+  contexte (`src/backend/albert_client/`) ;
+- la mise en forme des journaux console (`src/telemetry/`) ;
+- la lecture de la configuration (`src/config.rs`) et la normalisation des URL
+  (`joindre_url`).
 
 ## Tests d'intégration end-to-end
 ```bash

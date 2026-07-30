@@ -65,17 +65,18 @@ Licence Ouverte 2.0 (Etalab)\\
 \newpage
 
 %
-% Introduction
+% Partie I : utiliser le proxy
 %
+
+\part*{Utiliser le proxy}
+\addcontentsline{toc}{part}{Utiliser le proxy}
 
 \section{Introduction}
 \label{sec:intro}
 
-\subsection{Présentation}
-
 LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un client en ligne de commande et l'API Albert, le service d'IA générative de l'État français (DINUM, Etalab). Son rôle est de corriger à la volée les réponses et les requêtes pour rendre les modèles Albert compatibles avec les clients agentiques du marché, qu'ils parlent le protocole OpenAI ou le protocole Anthropic.
 
-Le proxy remplit trois fonctions complémentaires : il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et il traduit le format Anthropic vers le format OpenAI (et inversement) pour prendre en charge Claude Code.
+Le proxy remplit trois fonctions complémentaires. Il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, et qu'un client ignore alors purement et simplement : l'outil n'est jamais exécuté. Il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et qui reviennent sinon en 400. Et il traduit le format Anthropic vers le format OpenAI, et inversement, pour prendre en charge Claude Code. Le détail de ces corrections est donné plus loin, dans \emph{Comprendre le proxy}.
 
 Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI, y compris les clients web autorisés par la couche CORS, atteignent directement le cœur du proxy, tandis que Claude Code passe d'abord par la couche de traduction ; dans les deux cas, la requête corrigée est transmise à Albert, dont la réponse revient par le même chemin.
 
@@ -115,61 +116,7 @@ Le schéma ci-dessous résume ce fonctionnement : les clients OpenAI, y compris 
 \caption{Flux des requêtes : le proxy corrige les tool calls et, pour Claude Code, traduit le format Anthropic vers et depuis OpenAI.}
 \end{figure}
 
-\subsection{Les endpoints}
-
-Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.0.0.1:8080 :
-
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{@{}lX@{}}
-\hline
-\textbf{endpoints} & \textbf{Fonction} \\
-\hline
-\verb|/v1/chat/completions| & Protocole OpenAI, pour les clients compatibles (Vibe, OpenCode, QwenCode). \\
-\verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
-\verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
-\verb|/v1/models| & Découverte des modèles Albert disponibles. \\
-\hline
-\end{tabularx}
-\end{center}
-
-Pour les deux premiers, la correction des tool calls mal formés s'applique de la même façon : le cœur du proxy est commun, seule la couche de traduction Anthropic est propre à \verb|/v1/messages|.
-
-\subsection{Le problème initial : des tool calls mal formés}
-
-L'API Albert se veut compatible OpenAI, mais le modèle \verb|openweight-code| renvoie parfois un appel d'outil sous forme de texte XML dans le champ \verb|content|, au lieu du tableau \verb|tool_calls| structuré attendu :
-
-\begin{plain_code}
-<tool_call>
-<function=write_file>
-<parameter=filename>toto.txt</parameter>
-<parameter=content>toto</parameter>
-</function>
-</tool_call>
-\end{plain_code}
-
-La plupart des clients CLI ignorent ce contenu et l'outil n'est jamais exécuté. Le proxy détecte le XML, le parse et reconstruit une structure JSON conforme au format OpenAI, avec un identifiant d'appel généré et un \verb|finish_reason| corrigé en \verb|tool_calls|.
-
-\subsection{Le second problème : des requêtes refusées}
-
-Albert valide aussi les requêtes plus strictement que la spécification OpenAI. Un message \verb|user| qui suit directement un résultat d'outil (\verb|role: "tool"|) est rejeté, alors que les clients en mode agent produisent naturellement cette séquence dès que l'utilisateur envoie une nouvelle instruction après un tour d'outil :
-
-\begin{plain_code}
-400 Bad Request: Unexpected role 'user' after role 'tool'
-\end{plain_code}
-
-Les identifiants de tool calls trop longs et les champs \verb|tool_calls| vides sont de même refusés. Le couple \verb|tools| / \verb|tool_choice| donne lieu à deux refus symétriques : un tableau d'outils vide, que Claude Code envoie sur ses requêtes auxiliaires, et une stratégie d'appel transmise sans outils.
-
-\begin{plain_code}
-400 Bad Request: `tools` must not be an empty array
-400 Bad Request: When using `tool_choice`, `tools` must be set
-\end{plain_code}
-
-Une troisième anomalie du même couple ne provoque aucune erreur, ce qui la rend plus insidieuse : privé de \verb|tool_choice|, un modèle répond souvent par du texte là où il aurait dû appeler un outil. Le proxy adapte donc chaque requête avant de la transmettre à Albert (voir \autoref{sec:features:requetes}).
-
-\subsection{Public visé et statut}
-
-Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CLI sur Albert, aux administrateurs qui déploient le proxy, et aux contributeurs qui souhaitent comprendre son architecture. Le projet est publié sous \textbf{Licence Ouverte 2.0} (Etalab) et suit le versionnage sémantique.
+Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CLI sur Albert, aux administrateurs qui déploient le proxy, et aux contributeurs qui souhaitent comprendre son architecture. La partie \emph{Utiliser le proxy} suffit aux deux premiers publics. Le projet est publié sous \textbf{Licence Ouverte 2.0} (Etalab) et suit le versionnage sémantique.
 
 %
 % Installation
@@ -180,19 +127,11 @@ Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CL
 
 \subsection{Depuis un binaire}
 
-Des binaires Linux x86\_64 et Windows x86\_64 sont publiés sur la page des versions du dépôt, ainsi qu'un binaire Linux ARM64 selon les versions (voir \autoref{sec:dev}). C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
+Des binaires Linux x86\_64 et Windows x86\_64 sont publiés sur la page des versions du dépôt, ainsi qu'un binaire Linux ARM64 selon les versions (voir \autoref{sec:releases}). C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
 
 \subsection{Depuis les sources}
 
-\subsubsection{Prérequis}
-
-\begin{itemize}
-\item Rust 1.70 ou supérieur (l'outil \verb|rustup| est recommandé) pour compiler depuis les sources.
-\item Une clé d'API Albert (Etalab), fournie sous forme de jeton Bearer.
-\item Un accès réseau au point d'entrée HTTPS d'Albert (\url{https://albert.api.etalab.gouv.fr/v1} par défaut).
-\end{itemize}
-
-\subsubsection{Compilation}
+Il faut Rust 1.70 ou supérieur (l'outil \verb|rustup| est recommandé), une clé d'API Albert fournie sous forme de jeton Bearer, et un accès réseau à l'endpoint (point d'entrée) HTTPS d'Albert (\url{https://albert.api.etalab.gouv.fr/v1} par défaut).
 
 \begin{bash_code}
 git clone https://codeberg.org/jbousquie/llm-proxy.git
@@ -202,29 +141,22 @@ cargo build --release
 
 Le binaire est produit dans \verb|target/release/llm-proxy|.
 
-\subsection{Configuration minimale et lancement}
+\subsection{Premier lancement}
 
-Créer un fichier \verb|.env| dans le répertoire du binaire (un \verb|.env.example| est fourni) et y renseigner au minimum la clé d'API :
+Créer un fichier \verb|.env| dans le répertoire du binaire, en partant du \verb|.env.example| fourni. Une seule variable est obligatoire :
 
 \begin{bash_code}
 ALBERT_API_KEY=votre_cle_api_ici
 \end{bash_code}
 
-Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080|.
-
-Depuis un binaire téléchargé :
+Toutes les autres ont une valeur par défaut adaptée à un usage local ; l'\autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
 
 \begin{bash_code}
-llm-proxy
+llm-proxy                 # depuis un binaire téléchargé
+cargo run --release       # depuis les sources
 \end{bash_code}
 
-Depuis les sources :
-
-\begin{bash_code}
-cargo run --release
-\end{bash_code}
-
-Au démarrage, une bannière affiche la version, l'empreinte git et la date de compilation. Il reste à configurer le client CLI pour qu'il vise le proxy local (voir \autoref{sec:clients}).
+Au démarrage, une bannière affiche la version, l'empreinte git et la date de compilation, puis les réglages retenus. Il reste à configurer le client CLI pour qu'il vise le proxy local (\autoref{sec:clients}).
 
 %
 % Configuration
@@ -233,7 +165,7 @@ Au démarrage, une bannière affiche la version, l'empreinte git et la date de c
 \section{Configuration}
 \label{sec:config}
 
-Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|. Le tableau ci-dessous récapitule les variables reconnues.
+Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|.
 
 {\small
 \begin{xltabular}{\textwidth}{@{}lXl@{}}
@@ -260,19 +192,82 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \end{xltabular}
 }
 
-La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier auprès d'Albert. Les autres variables ont des valeurs raisonnables pour un usage local. La résilience aux quotas (\autoref{sec:features:retry}), le passthrough Anthropic (\autoref{sec:architecture}) et la télémétrie (\autoref{sec:features:otlp}) sont désactivés par défaut, pour préserver le comportement historique.
+La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier et refuse de démarrer, plutôt que d'échouer à la première requête. Les trois fonctions optionnelles sont désactivées par défaut, pour préserver le comportement historique : la résilience aux quotas (\autoref{sec:quotas}), le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}).
 
 %
-% Fonctionnalités
+% Clients
 %
 
-\section{Fonctionnement}
-\label{sec:features}
+\section{Brancher un client}
+\label{sec:clients}
 
-\subsection{Correction des tool calls mal formés}
-\label{sec:features:xml}
+Le proxy expose quatre endpoints, par défaut sur \verb|http://127.0.0.1:8080| :
 
-Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés. Les deux premières sont au format XML : la première encapsule la fonction dans une balise \verb|<tool_call>| ; la seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call/}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI :
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\hline
+\textbf{Endpoint} & \textbf{Fonction} \\
+\hline
+\verb|/v1/chat/completions| & Protocole OpenAI, pour les clients compatibles (Vibe, OpenCode, QwenCode). \\
+\verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
+\verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
+\verb|/v1/models| & Découverte des modèles Albert disponibles. \\
+\hline
+\end{tabularx}
+\end{center}
+
+Les deux premiers convergent vers le même cœur : la correction des tool calls s'y applique de façon identique, seule la couche de traduction est propre à \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert ; le dépôt fournit un guide par client dans \verb|docs/clients/| pour Claude Code, Codex, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
+
+\subsection{Modèles disponibles}
+
+Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour basculer entre les modèles Albert avec la commande \verb|/model|, il faut donc les déclarer sous leurs alias courts. Les fenêtres ci-dessous sont celles qu'Albert annonce, relevées le 30 juillet 2026 :
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lXll@{}}
+\hline
+\textbf{Alias} & \textbf{Modèle Albert} & \textbf{Usage} & \textbf{Contexte} \\
+\hline
+\verb|openweight-large| & gpt-oss-120b & raisonnement & 131072 \\
+\verb|openweight-medium| & Mistral-Small-3.2-24B & généraliste, multimodal & 128000 \\
+\verb|openweight-small| & Ministral-3-8B & léger et rapide & 262144 \\
+\verb|openweight-code| & Qwen3-Coder-30B & code & 262144 \\
+\verb|openweight-code-2| & DeepSeek-V4-Flash & code, raisonnement & 393216 \\
+\verb|openweight-ocr| & LightOnOCR-2-1B & OCR multimodal & 16384 \\
+\hline
+\end{tabularx}
+\end{center}
+
+La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert : trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400. Cette liste bouge, Albert ajoutant et retirant des modèles, et \verb|openweight-code-2| reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, deux clients la découvrent par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) : Claude Code nativement, et OpenCode au moyen du greffon \verb|opencode/albert-modeles.js| fourni dans le dépôt.
+
+%
+% Partie II : comprendre le proxy
+%
+
+\part*{Comprendre le proxy}
+\addcontentsline{toc}{part}{Comprendre le proxy}
+
+\section{Le correcteur}
+\label{sec:corrections}
+
+\subsection{Les tool calls mal formés}
+\label{sec:corrections:toolcalls}
+
+L'API Albert se veut compatible OpenAI, mais certains modèles renvoient leur appel d'outil dans le champ \verb|content|, sous forme de texte, au lieu du tableau \verb|tool_calls| attendu. Le client ignore alors ce contenu et l'outil n'est jamais exécuté. Le proxy détecte trois variantes.
+
+Les deux premières sont au format XML. La première encapsule la fonction dans une balise \verb|<tool_call>| :
+
+\begin{plain_code}
+<tool_call>
+<function=write_file>
+<parameter=filename>toto.txt</parameter>
+<parameter=content>toto</parameter>
+</function>
+</tool_call>
+\end{plain_code}
+
+La seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call/}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI, avec un identifiant généré au format \verb|call_| suivi de 24 caractères hexadécimaux et un \verb|finish_reason| corrigé en \verb|tool_calls| :
 
 \begin{json_code}
 {
@@ -285,111 +280,117 @@ Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés.
 }
 \end{json_code}
 
-Les identifiants d'appel sont générés au format \verb|call_| suivi de 24 caractères hexadécimaux, conforme au format OpenAI. Deux intercepteurs complémentaires (\autoref{sec:archi:pipeline}) traitent le cas des tool calls qu'Albert renvoie nativement : le premier filtre ceux dont le \verb|function.name| est corrompu, le second répare leur champ \verb|arguments| quand il n'est pas du JSON valide. Ce dernier cas se produit sur une sortie tronquée ou portant une virgule surnuméraire : le client, qui ne peut alors pas parser les arguments, abandonne l'appel. La réparation ferme ce qui est resté ouvert et retire ce qui est en trop, en suivant l'état des chaînes littérales pour ne jamais confondre une virgule de structure avec une virgule de valeur. Elle ne devine en revanche aucune valeur manquante, et des arguments restés irréparables sont transmis intacts plutôt que remplacés par un objet vide, qui donnerait un appel exécutable mais dépourvu de ses paramètres.
-
 La troisième variante, observée avec \verb|openweight-medium| (Mistral-Small-3.2-24B), n'est pas du XML mais un jeton littéral \verb|[TOOL_CALLS]| suivi directement du nom de la fonction puis d'un objet JSON d'arguments, sans balise ni séparateur :
 
 \begin{plain_code}
 [TOOL_CALLS]terminal{"command": "date"}
 \end{plain_code}
 
-Ce format diffère du format Mistral "officiel", un tableau JSON de \verb|{name, arguments}| :
+Ce format diffère du format Mistral "officiel", qui est un tableau JSON de \verb|{name, arguments}| :
 
 \begin{plain_code}
 [TOOL_CALLS][{"name": ..., "arguments": {...}}]
 \end{plain_code}
 
-Ici il n'y a ni tableau ni clés \verb|name|/\verb|arguments|, seulement le nom collé à l'objet JSON. Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le détecte et le convertit vers la même structure JSON OpenAI que les deux variantes XML.
+Ici il n'y a ni tableau ni clés \verb|name| et \verb|arguments|, seulement le nom collé à l'objet JSON. Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la même structure que les variantes XML.
 
-\subsection{Adaptation des requêtes}
-\label{sec:features:requetes}
+Deux corrections complémentaires portent sur les tool calls qu'Albert renvoie nativement, donc déjà structurés. La première filtre ceux dont le \verb|function.name| est corrompu, fragments de prose ou balises que le client rejetterait avec un message d'outil indisponible. La seconde répare leur champ \verb|arguments| quand il n'est pas du JSON valide, ce qui arrive sur une sortie tronquée ou portant une virgule surnuméraire : le client ne peut alors pas parser les arguments et abandonne l'appel. La réparation ferme ce qui est resté ouvert et retire ce qui est en trop, en suivant l'état des chaînes littérales pour ne jamais confondre une virgule de structure avec une virgule de valeur. Elle ne devine aucune valeur manquante : des arguments irréparables sont transmis intacts plutôt que remplacés par un objet vide, qui donnerait un appel exécutable mais privé de ses paramètres.
 
-Avant l'envoi à Albert, le client backend (\code{src/backend/albert_client/}) applique plusieurs corrections :
+\subsection{Les requêtes refusées}
+\label{sec:corrections:requetes}
+
+Albert valide les requêtes plus strictement que la spécification OpenAI, et les clients en mode agent produisent naturellement des séquences qu'il rejette. Avant l'envoi, le client backend (\code{src/backend/albert_client/}) les met en conformité.
 
 \begin{itemize}
-\item \textbf{Ordre des rôles} : la fonction \verb|bridge_tool_to_user| insère un message \verb|assistant| minimal à chaque frontière où un message \verb|user| suivrait directement un résultat d'outil. Son contenu est une simple espace, invisible pour le modèle mais suffisante pour qu'Albert accepte la séquence (un contenu vide est lui aussi refusé).
-\item \textbf{Identifiants raccourcis} : \verb|sanitize_message| ramène les identifiants de tool calls trop longs à une taille acceptée par Albert.
-\item \textbf{Champs vides} : les tableaux \verb|tool_calls| vides, refusés par Albert, sont supprimés.
-\item \textbf{Messages système repliés} : la fonction \verb|fold_inline_system| replie tout message \verb|system| situé en cours de conversation (par exemple un \verb|<system-reminder>| inséré par Claude Code) dans un message voisin, car Albert n'accepte le rôle \verb|system| qu'en tête et rejette sinon la requête.
-\item \textbf{Champs d'outils} : la fonction \verb|ajuster_outils| met en conformité le couple \verb|tools| / \verb|tool_choice|, en traitant trois cas. Un tableau d'outils vide est retiré, avec la stratégie d'appel qui n'a plus d'objet ; une stratégie transmise sans outils est retirée de même, les deux configurations étant refusées en 400 par Albert. Enfin, quand des outils sont transmis sans stratégie, le proxy explicite la valeur \verb|"auto"| : quatre des cinq modèles de conversation d'Albert n'appellent sinon aucun outil, même sur une consigne impérative triviale, et répondent du texte à la place. Cette valeur étant celle que la spécification OpenAI donne déjà pour défaut en présence d'outils, l'expliciter ne change pas le sens de la requête et laisse le modèle libre de ne pas appeler d'outil.
+\item \textbf{Ordre des rôles} : un message \verb|user| qui suit directement un résultat d'outil est refusé (\verb|400 Unexpected role 'user' after role 'tool'|), alors que la séquence apparaît dès que l'utilisateur écrit une nouvelle instruction après un tour d'outil. La fonction \verb|bridge_tool_to_user| insère à cette frontière un message \verb|assistant| minimal, dont le contenu est une simple espace, invisible pour le modèle mais suffisante pour qu'Albert accepte la séquence, un contenu vide étant lui aussi refusé.
+\item \textbf{Identifiants et champs vides} : \verb|sanitize_message| raccourcit les identifiants de tool calls trop longs et supprime les tableaux \verb|tool_calls| vides, également refusés.
+\item \textbf{Messages système repliés} : \verb|fold_inline_system| replie dans un message voisin tout message \verb|system| situé en cours de conversation, par exemple un \verb|<system-reminder>| inséré par Claude Code, Albert n'acceptant ce rôle qu'en tête.
+\item \textbf{Couple \texttt{tools} / \texttt{tool\_choice}} : \verb|ajuster_outils| traite trois cas. Un tableau d'outils vide, que Claude Code envoie sur ses requêtes auxiliaires, est retiré avec la stratégie d'appel qui n'a plus d'objet ; une stratégie transmise sans outils est retirée de même, ces deux configurations étant refusées en 400 (\verb|`tools` must not be an empty array| et \verb|When using `tool_choice`, `tools` must be set|). Le troisième cas ne provoque aucune erreur, ce qui le rend plus insidieux : privé de \verb|tool_choice|, un modèle répond souvent par du texte là où il aurait dû appeler un outil. Quatre des cinq modèles de conversation d'Albert n'appellent alors aucun outil, même sur une consigne impérative triviale. Le proxy explicite donc la valeur \verb|"auto"|, que la spécification OpenAI donne déjà pour défaut en présence d'outils : le sens de la requête est inchangé et le modèle reste libre de ne pas appeler d'outil.
 \end{itemize}
 
-Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le même envoi. Les deux points d'entrée retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutilise cet identifiant tel quel (Hermes Agent, par exemple) verrait sinon sa requête rejetée par Albert.
+Ces corrections s'appliquent aux deux endpoints, qui convergent vers le même envoi. Tous deux retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutiliserait cet identifiant tel quel, Hermes Agent par exemple, verrait sa requête rejetée par Albert.
 
-Les champs du corps que le proxy ne nomme pas lui-même sont transmis à Albert tels quels, sans être interprétés. Il ne déclare en effet que ceux sur lesquels il agit, et perdait auparavant tous les autres à la réémission de la requête : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions propres à un moteur, comme le \verb|chat_template_kwargs| par lequel la configuration OpenCode publiée par l'équipe Albert active le raisonnement de DeepSeek-V4-Flash. Seul \verb|stream_options| est écarté, car il n'a de sens qu'avec un flux, que le proxy vient précisément de couper vers Albert.
+Les champs du corps que le proxy ne nomme pas lui-même sont en revanche transmis tels quels, sans être interprétés. Il ne déclare que ceux sur lesquels il agit, et perdait auparavant tous les autres à la réémission : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions propres à un moteur, comme le \verb|chat_template_kwargs| par lequel la configuration OpenCode publiée par l'équipe Albert active le raisonnement de DeepSeek-V4-Flash. Seul \verb|stream_options| est écarté, n'ayant de sens qu'avec un flux, que le proxy vient précisément de couper vers Albert.
 
-\subsection{Traduction Anthropic vers OpenAI}
-\label{sec:features:translate}
+\section{Le traducteur}
+\label{sec:traducteur}
 
-Le point d'entrée \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/mod.rs} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse vers le format Anthropic. Le module \code{src/anthropic_streaming.rs} produit un flux SSE au format attendu par Claude Code. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation (environ quatre caractères par jeton), Albert n'exposant pas de comptage exact.
+L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact.
 
-\subsection{Streaming SSE}
-\label{sec:features:streaming}
+Le passthrough Anthropic, activé par \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| est relayée telle quelle vers l'API Anthropic réelle, les autres continuent vers Albert. Sans passthrough, un modèle Claude demandé par le client est redirigé vers \verb|ALBERT_FALLBACK_MODEL| plutôt que de bloquer la session.
 
-Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|). Or le proxy doit disposer de la réponse complète pour la corriger. Il procède donc en cinq temps : il force \verb|stream: false| vers Albert, obtient la réponse entière, applique le pipeline d'intercepteurs, puis reconvertit le résultat en flux SSE (\code{src/streaming.rs}) qu'il renvoie au client. L'échange est ainsi streamé comme attendu entre le client et le proxy, mais transféré en un seul bloc entre le proxy et Albert.
+\section{Le transport}
+\label{sec:transport}
 
-\subsection{Résilience face aux quotas (429)}
-\label{sec:features:retry}
+Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|), or le proxy a besoin de la réponse complète pour la corriger. Il procède donc en quatre temps : il force \verb|stream: false| vers Albert, obtient la réponse entière, applique le pipeline d'intercepteurs, puis reconvertit le résultat en flux SSE qu'il renvoie au client (\code{src/streaming.rs} pour le format OpenAI, \code{src/anthropic_streaming.rs} pour le format Anthropic). L'échange est ainsi streamé entre le client et le proxy, mais transféré en un seul bloc entre le proxy et Albert.
 
-Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature (limite par minute, par jour ou en jetons par jour), place le modèle concerné en cooldown pour les quotas longs, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. Le cooldown ne vise que ce modèle, car Albert applique ses quotas par routeur : un modèle dont la limite journalière est épuisée ne dit rien de la disponibilité des autres, et le cas est devenu courant depuis qu'Albert supprime ces limites modèle par modèle. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
+Cette mise en tampon a une conséquence qu'il vaut mieux connaître : le délai avant le premier caractère visible par le client vaut la durée de génération complète. Une réponse longue se traduit donc par un silence, puis par tout le texte d'un coup. C'est le prix de la correction, qui ne peut pas s'appliquer à un texte déjà émis.
 
-\subsection{Journalisation de l'usage du contexte}
-\label{sec:features:contexte}
+\section{La résilience aux quotas}
+\label{sec:quotas}
 
-Après chaque réponse, le proxy journalise le pourcentage de la fenêtre de contexte consommé et le coût de la génération :
+Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
+
+Pour les quotas longs, journaliers, le proxy place le modèle en cooldown jusqu'au prochain minuit UTC et refuse localement les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle, car Albert applique ses quotas par routeur : un modèle dont la limite journalière est épuisée ne dit rien de la disponibilité des autres, et le cas est devenu courant depuis qu'Albert supprime ces limites modèle par modèle.
+
+Le délai maximal d'un appel, réglable par \verb|ALBERT_TIMEOUT_SECS|, borne une tentative et non la boucle de réessais. Sa valeur par défaut de 300 secondes tient à deux mesures faites le 30 juillet 2026. D'une part le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille : un prompt inédit de 12 400 jetons coûte 6 secondes, un de 28 100 jetons en coûte 71, et le même renvoyé aussitôt 0,4 seconde grâce au cache de préfixe. D'autre part Claude Code abandonne chaque tentative aux alentours de 300 secondes et réémet sa requête ; attendre davantage ferait patienter le proxy sur une réponse dont plus personne ne veut, en laissant une seconde requête reconsommer le quota.
+
+\section{La journalisation}
+\label{sec:journal}
+
+\subsection{Usage du contexte et coût de la génération}
+
+Après chaque réponse, le proxy journalise le pourcentage de la fenêtre de contexte consommé et ce que la génération a coûté :
 
 \begin{plain_code}
 Contexte openweight-code : 230145 / 262144 tokens (88%)
   -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 \end{plain_code}
 
-Le nombre de jetons d'entrée est le compte exact renvoyé par Albert (\verb|usage.prompt_tokens|), pas une estimation ; la taille de la fenêtre est préchargée une fois au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en niveau \verb|WARN| et suggère de compacter la conversation, pour anticiper le rejet 400 qui survient lorsque l'entrée dépasse la fenêtre du modèle. La durée et les jetons de sortie mesurent l'attente : le proxy interrogeant Albert sans streaming, ce délai est aussi celui que le client passe sans rien voir arriver, et c'est la première chose à regarder quand une réponse tarde.
+Le nombre de jetons d'entrée est le compte exact renvoyé par Albert (\verb|usage.prompt_tokens|), pas une estimation ; la taille de la fenêtre est préchargée au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en niveau \verb|WARN| et suggère de compacter la conversation, pour anticiper le rejet 400 qui survient lorsque l'entrée dépasse la fenêtre du modèle.
 
-\subsection{Télémétrie OpenTelemetry}
-\label{sec:features:otlp}
+La durée et les jetons de sortie mesurent l'attente. Le proxy interrogeant Albert sans streaming (\autoref{sec:transport}), ce délai est aussi celui que le client passe sans rien voir arriver : c'est la première chose à regarder quand une réponse tarde. Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu d'un compte de jetons, Albert renvoyant alors \verb|completion_tokens: 0| bien que la réponse soit complète.
 
-Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\code{src/telemetry/}) envoie les traces vers un collecteur OpenTelemetry (Grafana Alloy, Jaeger, collecteur OTel) en HTTP/protobuf. Chaque requête ouvre un span nommé d'après l'opération (\verb|POST /v1/messages|), et l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions sémantiques OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}), si bien que les tableaux de bord HTTP standards les reconnaissent sans configuration. Ces mêmes attributs alourdiraient le préfixe de chaque ligne de journal, où ils se répètent : la couche console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, le nom de l'opération et le modèle (\code{src/telemetry/champs_console.rs}). Les spans les conservent tous, l'export n'y perd rien. Une requête se lit alors comme une seule trace, au lieu de lignes de journal éparses.
+Chaque ligne émise pendant une requête porte un préfixe qui distingue les requêtes concurrentes, avec l'icône du message, le nom de l'opération et le modèle visé :
 
-Quelques points de comportement : chaque ligne de journal émise pendant une requête porte désormais un préfixe de span (\code{http{...}:}) qui distingue les requêtes concurrentes, que l'export soit actif ou non ; l'export reste au niveau \verb|info| même si la console est réduite ; un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir. Sur \verb|SIGINT| ou \verb|SIGTERM|, le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
+\begin{plain_code}
+INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte ...
+\end{plain_code}
 
-%
-% Architecture
-%
+\subsection{Export OpenTelemetry}
+\label{sec:journal:otlp}
 
-\section{Architecture}
+Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\code{src/telemetry/}) envoie les traces vers un collecteur OpenTelemetry, Grafana Alloy ou Jaeger par exemple, en HTTP/protobuf. Chaque requête ouvre un span nommé d'après l'opération et l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions sémantiques OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}), si bien que les tableaux de bord HTTP standards les reconnaissent sans configuration. Une requête se lit alors comme une seule trace au lieu de lignes de journal éparses.
+
+Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, les spans les conservant tous pour l'export. Trois précautions complètent le dispositif : l'export reste au niveau \verb|info| même si la console est réduite, un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir, et sur \verb|SIGINT| ou \verb|SIGTERM| le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
+
+\section{L'architecture}
 \label{sec:architecture}
 
 \subsection{Trois couches}
 
-Le proxy s'organise en trois couches :
-
-\begin{enumerate}
-\item un \textbf{serveur HTTP Axum} qui reçoit les requêtes des clients et route les quatre points d'entrée vers un cœur commun ;
-\item un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ;
-\item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic pour les modèles Claude.
-\end{enumerate}
+Le proxy s'organise en trois couches : un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les quatre endpoints vers un cœur commun ; un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ; des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic.
 
 \subsection{Carte des modules}
 
 \begin{itemize}
-\item \code{src/main.rs} : serveur Axum, routes des quatre points d'entrée et cœur commun \verb|run_core|.
+\item \code{src/main.rs} : amorçage seulement, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
+\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
-\item \code{src/http/} : les gestionnaires par point d'entrée (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/models/} : les structures de données OpenAI et Anthropic.
-\item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI.
+\item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens.
 \item \code{src/streaming.rs} et \code{src/anthropic_streaming.rs} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
-\item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés, au format XML et au format \verb|[TOOL_CALLS]|.
-\item \code{src/utils/json_repair.rs} : la réparation des arguments JSON tronqués ou mal formés d'un tool call.
-\item \code{src/backend/albert_client/} et \code{src/backend/anthropic_client.rs} : les clients HTTP, avec authentification Bearer, délai réglable par \verb|ALBERT_TIMEOUT_SECS| (300 secondes par défaut), la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), la table des fenêtres de contexte (\code{fenetres_contexte.rs}) et la journalisation du coût (\code{context_log.rs}).
+\item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.
+\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), la table des fenêtres de contexte (\code{fenetres_contexte.rs}) et la journalisation du coût (\code{context_log.rs}) ; \code{src/backend/anthropic_client.rs} : le passthrough.
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify/}, \code{throttle/}, \code{execute/}).
-\item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline, et les intercepteurs de correction, d'assainissement et de réparation des arguments.
-\item \code{src/telemetry/} : la télémétrie OpenTelemetry.
+\item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline et les trois intercepteurs.
+\item \code{src/telemetry/} : les journaux console et l'export OpenTelemetry.
 \end{itemize}
 
 \subsection{Le pipeline d'intercepteurs}
 \label{sec:archi:pipeline}
 
-Les transformations de réponse sont des implémentations du trait \verb|ResponseInterceptor|, enchaînées dans un \verb|InterceptorPipeline|. Ce patron rend l'ajout d'une transformation trivial : il suffit d'écrire un nouveau type qui implémente le trait et de l'ajouter au pipeline.
+Les transformations de réponse sont des implémentations du trait \verb|ResponseInterceptor|, enchaînées dans un \verb|InterceptorPipeline|. Ce patron rend l'ajout d'une transformation trivial : il suffit d'écrire un type qui implémente le trait et de l'ajouter au pipeline.
 
 \begin{plain_code}
 let pipeline = InterceptorPipeline::new()
@@ -398,64 +399,35 @@ let pipeline = InterceptorPipeline::new()
     .add(ToolCallArgsRepairInterceptor::new());
 \end{plain_code}
 
-Trois intercepteurs sont livrés, et leur ordre compte. \verb|ToolCallFixer| convertit d'abord les tool calls textuels (XML ou \verb|[TOOL_CALLS]|) en JSON. \verb|ToolCallSanitizer| filtre ensuite les tool calls natifs dont le \verb|function.name| est corrompu. \verb|ToolCallArgsRepair| rétablit enfin un JSON valide dans les arguments de ceux qui subsistent. Ce dernier vient en queue de chaîne : il serait inutile de réparer les arguments d'un tool call que l'assainisseur va écarter.
+L'ordre compte, et correspond à celui des corrections décrites en \autoref{sec:corrections:toolcalls}. \verb|ToolCallFixer| convertit d'abord les tool calls textuels en JSON. \verb|ToolCallSanitizer| filtre ensuite les tool calls natifs au nom corrompu. \verb|ToolCallArgsRepair| rétablit enfin un JSON valide dans les arguments de ceux qui subsistent : il vient en queue de chaîne, car il serait inutile de réparer les arguments d'un appel que l'assainisseur va écarter. Un maillon qui échoue interrompt la chaîne, plutôt que de livrer une réponse à demi corrigée.
 
 %
-% Clients CLI
+% Partie III : contribuer
 %
 
-\section{Clients en ligne de commande}
-\label{sec:clients}
+\part*{Contribuer}
+\addcontentsline{toc}{part}{Contribuer}
 
-Le dépôt fournit un guide de configuration par client, dans \verb|docs/clients/| : Claude Code, Codex, Mistral Vibe, OpenCode, QwenCode et Hermes Agent. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert.
-
-\subsection{Modèles disponibles}
-
-Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour basculer entre les modèles Albert avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts :
-
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{@{}lXll@{}}
-\hline
-\textbf{Alias} & \textbf{Modèle Albert} & \textbf{Usage} & \textbf{Contexte} \\
-\hline
-\verb|openweight-large| & gpt-oss-120b & raisonnement & 131072 \\
-\verb|openweight-medium| & Mistral-Small-3.2-24B & généraliste, multimodal & 128000 \\
-\verb|openweight-small| & Ministral-3-8B & léger et rapide & 262144 \\
-\verb|openweight-code| & Qwen3-Coder-30B & code & 262144 \\
-\hline
-\end{tabularx}
-\end{center}
-
-La valeur de contexte déclarée côté client doit correspondre à la fenêtre réelle du modèle chez Albert (champ \verb|max_context_length|). Si elle est déclarée trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400. Claude Code, lui, découvre ces modèles automatiquement.
-
-%
-% Développement
-%
-
-\newpage
-
-\section{Développement et tests}
+\section{Compiler et tester}
 \label{sec:dev}
-
-\subsection{Compiler et tester}
 
 \begin{bash_code}
 cargo build --release   # compilation optimisée
 cargo test              # tests unitaires et d'intégration
 \end{bash_code}
 
-Les tests couvrent la sérialisation des structures OpenAI, le parsing XML des tool calls, le pipeline d'intercepteurs et la traduction Anthropic. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt, dans \verb|scripts-test/| : \verb|test_proxy.sh| (correction d'une réponse XML) et \verb|test_proxy_wellformed.sh| (passthrough d'une réponse déjà correcte).
+Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier concerné ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite compte un peu plus de deux cents tests et couvre la sérialisation des structures des deux protocoles, y compris les écarts d'Albert à la spécification, les parseurs de tool calls et la réparation de leurs arguments, le pipeline et chacun de ses maillons, la traduction dans les deux sens, la résilience aux 429, les adaptations de requête, la mise en forme des journaux et la lecture de la configuration. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML et \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte.
 
-\subsection{Compilation et publication des versions}
+Le projet se fixe deux règles de forme, vérifiées à la relecture : pas plus de 200 lignes de code par fichier, un en-tête de module en tête de chaque fichier. Un fichier qui dépasse est découpé par responsabilité, au besoin dans un sous-répertoire.
 
-Le projet ne dispose d'aucun exécuteur Actions sur la forge : il n'y a pas d'intégration continue. La compilation, les tests et la production des binaires se font donc en local. Le script \code{releases.sh} à la racine du dépôt compile les binaires Linux x86\_64 (natif) et Windows x86\_64 (cross \code{mingw-w64}), calcule les sommes de contrôle SHA256, pousse le tag et publie la version. Les binaires ainsi produits sont attachés à la version publiée sur le dépôt \code{jbousquie/llm-proxy} (fonction nommée "Publications" sur Codeberg) à l'aide du client en ligne de commande \code{tea}.
+\section{Publier une version}
+\label{sec:releases}
 
-Un binaire Linux ARM64 peut s'y ajouter en option. Le cross-compile via \code{cross}/Docker lie à une glibc trop récente pour tourner sur un Raspberry Pi OS ou une Debian stable ; ce binaire doit donc être compilé nativement sur une machine ARM64 (un Raspberry Pi, par exemple), puis déposé dans \verb|dist-arm64/llm-proxy| avant de lancer le script. S'il est absent, la release se fait normalement, limitée à x86\_64 et Windows.
+La numérotation suit le versionnage sémantique. Le fichier \code{CHANGELOG.md} consigne chaque version au format inspiré de Keep a Changelog et sert de source aux notes de version.
 
-\subsection{Cycle de version}
+Le projet ne dispose d'aucun exécuteur Actions sur la forge : il n'y a pas d'intégration continue, donc la compilation, les tests et la production des binaires se font en local. Le script \code{releases.sh} à la racine compile les binaires Linux x86\_64 (natif) et Windows x86\_64 (cross \code{mingw-w64}), calcule les sommes de contrôle SHA256, pousse le tag et publie la version sur le dépôt \code{jbousquie/llm-proxy} à l'aide du client en ligne de commande \code{tea}. La fonction correspondante s'appelle "Publications" chez Codeberg.
 
-La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le fichier \code{CHANGELOG.md} consigne chaque version au format inspiré de Keep a Changelog, et sert de source aux notes de release.
+Un binaire Linux ARM64 peut s'y ajouter. Le cross-compile via \code{cross} et Docker lie une glibc trop récente pour Raspberry Pi OS ou Debian stable : ce binaire doit donc être compilé nativement sur une machine ARM64, puis déposé dans \verb|dist-arm64/llm-proxy| avant de lancer le script. S'il est absent, la publication se fait normalement, limitée à x86\_64 et Windows.
 
 %
 % Annexes
@@ -469,11 +441,11 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 \subsection{Glossaire}
 
 \begin{description}
-\item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande). Le proxy corrige les tool calls qu'Albert renvoie mal formés.
-\item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse fragment par fragment au client.
+\item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande).
+\item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse au client.
 \item[Passthrough] Relais direct d'une requête vers un backend sans traduction, utilisé pour joindre l'API Anthropic sur les modèles Claude.
-\item[Backoff] Attente croissante entre deux tentatives après une erreur de quota, ici de 6, 12, 24 puis 48 secondes.
-\item[RPM / RPD / TPD] Requêtes par minute, requêtes par jour, jetons par jour : les trois natures de quota qu'Albert peut signaler par un code 429.
+\item[Backoff] Attente croissante entre deux tentatives après une erreur de quota.
+\item[RPM / RPD / TPD] Requêtes par minute, requêtes par jour, jetons par jour : les natures de quota qu'Albert signale par un code 429.
 \item[OTLP] \emph{OpenTelemetry Protocol}. Protocole d'export des traces vers un collecteur d'observabilité.
 \end{description}
 
@@ -491,15 +463,15 @@ La numérotation suit le versionnage sémantique (patch, mineure, majeure). Le f
 
 \begin{itemize}
 \item \verb|README.md| : présentation, démarrage rapide et clients CLI.
-\item \verb|CHANGELOG.md| : journal des modifications par version, source des notes de release.
-\item \verb|docs/PLAN.md| : plan de travail historique, architecture et décisions techniques.
+\item \verb|CHANGELOG.md| : journal des modifications par version, source des notes de version.
+\item \verb|docs/PLAN.md| : plan de travail, arborescence et décisions techniques.
 \item \verb|docs/ROADMAP.md| : évolutions envisagées pour le projet.
 \item \verb|CONTRIBUTING.md| : guide de contribution.
 \item \verb|docs/architecture.md| : schéma des couches et carte des modules.
-\item \verb|docs/configuration.md| : variables d'environnement et télémétrie OTLP.
-\item \verb|docs/notes-techniques.md| : streaming, ordre des rôles, formats XML, limites connues.
+\item \verb|docs/configuration.md| : variables d'environnement, délais et télémétrie.
+\item \verb|docs/notes-techniques.md| : streaming, ordre des rôles, journaux, limites connues.
 \item \verb|docs/tests.md| : tests curl, unitaires et de bout en bout.
-\item \verb|docs/clients/| : un guide de configuration par client CLI (Claude Code, Codex, Mistral Vibe, OpenCode, QwenCode, Hermes Agent).
+\item \verb|docs/clients/| : un guide de configuration par client CLI.
 \end{itemize}
 
 \subsection{Remerciements}

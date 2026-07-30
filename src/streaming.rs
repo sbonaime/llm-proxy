@@ -25,7 +25,8 @@
 //! 4. **Marqueur de fin** : Message `[DONE]` signalant la fin du flux
 
 use crate::models::openai::{
-    ChatCompletionChunk, ChatCompletionResponse, ChunkChoice, Delta, MessageContent, ToolCallDelta,
+    ChatCompletionChunk, ChatCompletionResponse, Choice, ChunkChoice, Delta, FunctionCallDelta,
+    MessageContent, ToolCallDelta,
 };
 
 /// Convertit une ChatCompletionResponse en format SSE (Server-Sent Events)
@@ -48,115 +49,143 @@ pub fn convert_to_sse(reponse: ChatCompletionResponse) -> Result<String, anyhow:
     let mut sortie_sse = String::new();
 
     for choix in &reponse.choices {
-        // Premier chunk : rôle uniquement.
-        let chunk_role = ChatCompletionChunk {
-            id: reponse.id.clone(),
-            object: "chat.completion.chunk".to_string(),
-            created: reponse.created,
-            model: reponse.model.clone(),
-            choices: vec![ChunkChoice {
-                index: choix.index,
-                delta: Delta {
-                    role: Some(choix.message.role.clone()),
-                    content: None,
-                    tool_calls: None,
-                },
-                finish_reason: None,
-                logprobs: None,
-            }],
-            usage: None,
-            system_fingerprint: None,
-        };
+        ecrire_evenement(&mut sortie_sse, &chunk_de_role(&reponse, choix))?;
 
-        sortie_sse.push_str("data: ");
-        sortie_sse.push_str(&serde_json::to_string(&chunk_role)?);
-        sortie_sse.push_str("\n\n");
-
-        // Le texte du message. Albert renvoie toujours du Text en réponse ; le
-        // format Parts (multimodal) n'apparaît qu'en entrée et n'a pas de
-        // représentation SSE, on le convertit donc en None.
-        let texte_contenu = choix
-            .message
-            .content
-            .as_ref()
-            .and_then(|contenu| match contenu {
-                MessageContent::Text(texte) => Some(texte.clone()),
-                MessageContent::Parts(_) => None,
-            });
-
-        // On n'émet le chunk de contenu que s'il y a réellement du texte ou des
-        // tool_calls. Se fier à `content.is_some()` émettrait un chunk vide, donc
-        // un message perdu, quand le contenu est en Parts sans tool_calls.
-        if texte_contenu.is_some() || choix.message.tool_calls.is_some() {
-            let deltas_outils = choix.message.tool_calls.as_ref().map(|appels| {
-                appels
-                    .iter()
-                    .enumerate()
-                    .map(|(i, appel)| ToolCallDelta {
-                        index: i as u32,
-                        id: Some(appel.id.clone()),
-                        tool_type: Some(appel.tool_type.clone()),
-                        function: Some(crate::models::openai::FunctionCallDelta {
-                            name: Some(appel.function.name.clone()),
-                            arguments: Some(appel.function.arguments.clone()),
-                        }),
-                    })
-                    .collect()
-            });
-
-            let chunk_contenu = ChatCompletionChunk {
-                id: reponse.id.clone(),
-                object: "chat.completion.chunk".to_string(),
-                created: reponse.created,
-                model: reponse.model.clone(),
-                choices: vec![ChunkChoice {
-                    index: choix.index,
-                    delta: Delta {
-                        role: None,
-                        content: texte_contenu,
-                        tool_calls: deltas_outils,
-                    },
-                    finish_reason: None,
-                    logprobs: None,
-                }],
-                usage: None,
-                system_fingerprint: None,
-            };
-
-            sortie_sse.push_str("data: ");
-            sortie_sse.push_str(&serde_json::to_string(&chunk_contenu)?);
-            sortie_sse.push_str("\n\n");
+        if let Some(chunk) = chunk_de_contenu(&reponse, choix) {
+            ecrire_evenement(&mut sortie_sse, &chunk)?;
         }
 
-        // Chunk final avec finish_reason.
-        let chunk_final = ChatCompletionChunk {
-            id: reponse.id.clone(),
-            object: "chat.completion.chunk".to_string(),
-            created: reponse.created,
-            model: reponse.model.clone(),
-            choices: vec![ChunkChoice {
-                index: choix.index,
-                delta: Delta {
-                    role: None,
-                    content: None,
-                    tool_calls: None,
-                },
-                finish_reason: choix.finish_reason.clone(),
-                logprobs: None,
-            }],
-            usage: reponse.usage.clone(),
-            system_fingerprint: reponse.system_fingerprint.clone(),
-        };
-
-        sortie_sse.push_str("data: ");
-        sortie_sse.push_str(&serde_json::to_string(&chunk_final)?);
-        sortie_sse.push_str("\n\n");
+        ecrire_evenement(&mut sortie_sse, &chunk_final(&reponse, choix))?;
     }
 
     // Message de terminaison SSE.
     sortie_sse.push_str("data: [DONE]\n\n");
 
     Ok(sortie_sse)
+}
+
+/// Sérialise un chunk et l'ajoute au flux sous la forme `data: <json>` suivie
+/// d'une ligne vide, comme l'exige le format SSE.
+fn ecrire_evenement(sortie: &mut String, chunk: &ChatCompletionChunk) -> Result<(), anyhow::Error> {
+    sortie.push_str("data: ");
+    sortie.push_str(&serde_json::to_string(chunk)?);
+    sortie.push_str("\n\n");
+    Ok(())
+}
+
+/// Enveloppe commune aux trois chunks d'un même choix.
+///
+/// Les champs d'identité (`id`, `created`, `model`) sont recopiés de la réponse
+/// complète : un client qui rassemble le flux retrouve ainsi la même identité
+/// sur chaque morceau.
+fn enveloppe(reponse: &ChatCompletionResponse, index: u32, delta: Delta) -> ChatCompletionChunk {
+    ChatCompletionChunk {
+        id: reponse.id.clone(),
+        object: "chat.completion.chunk".to_string(),
+        created: reponse.created,
+        model: reponse.model.clone(),
+        choices: vec![ChunkChoice {
+            index,
+            delta,
+            finish_reason: None,
+            logprobs: None,
+        }],
+        usage: None,
+        system_fingerprint: None,
+    }
+}
+
+/// Premier chunk : le rôle seul, sans contenu.
+fn chunk_de_role(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatCompletionChunk {
+    enveloppe(
+        reponse,
+        choix.index,
+        Delta {
+            role: Some(choix.message.role.clone()),
+            content: None,
+            tool_calls: None,
+        },
+    )
+}
+
+/// Chunk de contenu, ou `None` quand il n'y a rien à émettre.
+///
+/// Se fier à `content.is_some()` émettrait un chunk vide, donc un message perdu,
+/// quand le contenu est multimodal sans appel d'outil : le test porte sur le
+/// texte réellement extrait.
+fn chunk_de_contenu(
+    reponse: &ChatCompletionResponse,
+    choix: &Choice,
+) -> Option<ChatCompletionChunk> {
+    let texte = texte_du_message(choix);
+    let outils = deltas_outils(choix);
+
+    if texte.is_none() && outils.is_none() {
+        return None;
+    }
+
+    Some(enveloppe(
+        reponse,
+        choix.index,
+        Delta {
+            role: None,
+            content: texte,
+            tool_calls: outils,
+        },
+    ))
+}
+
+/// Extrait le texte du message.
+///
+/// Albert renvoie toujours du `Text` en réponse ; le format `Parts`
+/// (multimodal) n'apparaît qu'en entrée et n'a pas de représentation SSE, d'où
+/// le `None` dans ce cas.
+fn texte_du_message(choix: &Choice) -> Option<String> {
+    choix
+        .message
+        .content
+        .as_ref()
+        .and_then(|contenu| match contenu {
+            MessageContent::Text(texte) => Some(texte.clone()),
+            MessageContent::Parts(_) => None,
+        })
+}
+
+/// Traduit les appels d'outils en deltas de streaming, numérotés dans l'ordre.
+fn deltas_outils(choix: &Choice) -> Option<Vec<ToolCallDelta>> {
+    choix.message.tool_calls.as_ref().map(|appels| {
+        appels
+            .iter()
+            .enumerate()
+            .map(|(i, appel)| ToolCallDelta {
+                index: i as u32,
+                id: Some(appel.id.clone()),
+                tool_type: Some(appel.tool_type.clone()),
+                function: Some(FunctionCallDelta {
+                    name: Some(appel.function.name.clone()),
+                    arguments: Some(appel.function.arguments.clone()),
+                }),
+            })
+            .collect()
+    })
+}
+
+/// Dernier chunk : le motif d'arrêt et les statistiques d'usage.
+fn chunk_final(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatCompletionChunk {
+    let mut chunk = enveloppe(
+        reponse,
+        choix.index,
+        Delta {
+            role: None,
+            content: None,
+            tool_calls: None,
+        },
+    );
+
+    chunk.choices[0].finish_reason = choix.finish_reason.clone();
+    chunk.usage = reponse.usage.clone();
+    chunk.system_fingerprint = reponse.system_fingerprint.clone();
+    chunk
 }
 
 #[cfg(test)]

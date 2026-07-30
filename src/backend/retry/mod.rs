@@ -2,15 +2,16 @@
 //!
 //! Ce module centralise toute la logique de gestion des erreurs `429 Too
 //! Many Requests` retournées par l'API Albert : classification, mémoire
-//! courte, cooldown long terme, et exécution HTTP avec retries.
+//! courte, cooldown long terme par modèle, et exécution HTTP avec retries.
 //!
 //! ## Découpage en sous-modules
 //!
 //! - [`classify`] : types et fonction `classify_429` qui décident, pour un
 //!   429 donné, s'il faut réessayer ou abandonner. Logique pure, sans I/O.
-//! - [`throttle`] : `ThrottleState`, état partagé qui mémorise les 429 et
-//!   abandons récents pour adapter le comportement (backoff initial, cooldown
-//!   du backend). Helpers temps également ici (minuit UTC, formatage humain).
+//! - [`throttle`] : `ThrottleState`, état partagé qui mémorise, modèle par
+//!   modèle, les 429 et abandons récents pour adapter le comportement
+//!   (backoff initial, cooldown). Helpers temps également ici (minuit UTC,
+//!   formatage humain).
 //! - [`execute`] : `execute_with_retry`, la boucle asynchrone qui combine
 //!   classification et état partagé pour exécuter une requête HTTP en gérant
 //!   tous les cas de 429.

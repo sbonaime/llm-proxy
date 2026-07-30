@@ -1,12 +1,14 @@
 //! # Conversion au format SSE (Server-Sent Events)
 //!
-//! Ce module contient la logique de conversion d'une réponse complète (`ChatCompletionResponse`)
-//! en format de streaming SSE compatible avec l'API OpenAI.
+//! Ce module contient la logique de conversion d'une réponse complète
+//! (`ChatCompletionResponse`) en format de streaming SSE compatible avec
+//! l'API OpenAI.
 //!
 //! ## Format SSE
 //!
-//! Le format SSE est un flux de texte où chaque événement est préfixé par `data: ` :
-//! ```
+//! Le format SSE est un flux de texte où chaque événement est préfixé par
+//! `data: ` :
+//! ```text
 //! data: {"id":"...", "object":"chat.completion.chunk", ...}
 //!
 //! data: {"id":"...", ...}

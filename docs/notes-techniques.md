@@ -55,24 +55,27 @@ Réponse :
     {
       "type": "model",
       "id": "anthropic-albert/openweight-code",
-      "display_name": "openweight-code"
+      "display_name": "openweight-code",
+      "max_context_length": 262144
     }
   ],
   "has_more": false
 }
 ```
 
-Cette route n'expose pas la fenêtre de contexte (`max_context_length`) : pour
-la lire, interrogez directement l'endpoint `/models` de l'API Albert (voir le
-README).
+`max_context_length` reprend le nom du champ d'Albert et n'est présent que
+quand Albert le déclare : un modèle sans fenêtre annoncée voit la clé omise
+plutôt que nulle. Claude Code l'ignore, mais un client qui découvre les modèles
+par cette route en a besoin pour gérer le remplissage du contexte, ce dont se
+sert le plugin OpenCode du dépôt (voir `docs/clients/opencode.md`).
 
-## Log d'usage du contexte
+## Log d'usage du contexte et de la génération
 
-Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé, par
-exemple :
+Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé et
+ce que la génération a coûté, par exemple :
 
 ```
-📊 Contexte openweight-code : 230145 / 262144 tokens (88%)
+📊 Contexte openweight-code : 230145 / 262144 tokens (88%) -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 ```
 
 Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
@@ -82,6 +85,29 @@ Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversat
 (`/compact`, `/new` côté client), pour anticiper le rejet 400 "input tokens >
 context length". Si la fenêtre du modèle n'a pas pu être préchargée, seul le
 nombre de tokens est affiché, sans pourcentage.
+
+Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
+d'un compte de jetons :
+
+```
+📊 Contexte openweight-code-2 : 11 / 393216 tokens (0%) -- réponse en 1.4 s (appel d'outil, jetons de sortie non comptés par Albert)
+```
+
+Albert renvoie en effet `completion_tokens: 0` sur ces réponses, vérifié le
+2026-07-30 sur un appel dont les arguments étaient pourtant complets. Le compte
+est faux en amont, et l'afficher tel quel laisserait croire à une réponse vide,
+donc à un défaut du proxy. En session agentique, où la plupart des tours sont
+des appels d'outils, cette ligne revient souvent : ce n'est pas une anomalie.
+
+La seconde moitié de la ligne mesure l'attente. Le proxy interrogeant Albert
+sans streaming, la durée affichée est aussi celle que le client passe sans rien
+voir arriver : une réponse longue à produire se traduit par un silence de la
+même durée, puis tout le texte d'un coup. C'est la contrepartie de la mise en
+tampon nécessaire à la correction des tool calls, et c'est ce qu'il faut
+regarder avant de suspecter le proxy quand une réponse tarde. Le débit n'est
+affiché qu'au-delà d'une seconde d'appel, en dessous il mesurerait surtout la
+latence réseau. La durée inclut les éventuels réessais 429, dont les
+avertissements de la couche retry détaillent alors la cause.
 
 ## Support du streaming SSE
 
@@ -137,8 +163,9 @@ plutôt que de recevoir une erreur opaque.
 
 En interne, l'erreur du backend porte un `StatusHint` (le statut à renvoyer et,
 quand il est connu, la valeur de `Retry-After`), que la couche HTTP relit pour
-construire la réponse. Le cooldown local du proxy (quota long terme) est lui aussi
-renvoyé en 429, avec le temps restant en `Retry-After`.
+construire la réponse. Le cooldown local du proxy (quota long terme, armé sur le
+seul modèle en cause) est lui aussi renvoyé en 429, avec le temps restant en
+`Retry-After`.
 
 Sur le passthrough Anthropic, les en-têtes utiles de l'amont sont recopiés tels
 quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.

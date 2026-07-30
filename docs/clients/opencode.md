@@ -1,6 +1,6 @@
 # OpenCode CLI
 
-Déclarez les quatre [modèles Albert disponibles](../../README.md#modèles-disponibles) sous leurs alias courts pour pouvoir basculer avec `/model`.
+## Déclarer le provider
 
 Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajoutez les lignes suivantes :
 ```json
@@ -14,19 +14,7 @@ Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajout
   "models": {
     "openweight-large": {
       "name": "openweight-large",
-      "contextWindow": 131072
-    },
-    "openweight-medium": {
-      "name": "openweight-medium",
-      "contextWindow": 128000
-    },
-    "openweight-small": {
-      "name": "openweight-small",
-      "contextWindow": 262144
-    },
-    "openweight-code": {
-      "name": "openweight-code",
-      "contextWindow": 262144
+      "limit": { "context": 131072, "output": 32768 }
     }
   }
 }
@@ -37,7 +25,46 @@ Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajout
   "webFetch":  true
 },
 ```
-Le modèle de départ est `openweight-large` ; on bascule vers un autre (`openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans OpenCode.
+
+La clé `apiKey` reste vide : c'est le proxy qui détient la clé Albert. Le modèle de départ est `openweight-large` ; on bascule vers un autre avec la commande `/model`.
+
+## Découvrir les modèles automatiquement
+
+OpenCode ne découvre pas les modèles d'un provider `openai-compatible` : il n'affiche dans `/model` que ceux déclarés dans `opencode.json`. Chaque modèle qu'Albert ajoute (`openweight-code-2`, `openweight-ocr`...) reste donc invisible jusqu'à ce qu'on pense à l'inscrire dans le fichier.
+
+Le plugin `opencode/albert-modeles.js` de ce dépôt s'en charge. Copiez-le dans le dossier des plugins d'OpenCode :
+
+```bash
+mkdir -p ~/.config/opencode/plugin
+cp opencode/albert-modeles.js ~/.config/opencode/plugin/
+```
+
+Au démarrage, il interroge `GET /v1/models` du proxy et complète la liste des modèles du provider avec ce qu'Albert annonce, fenêtre de contexte comprise (le proxy relaie le champ `max_context_length`). Vérification :
+
+```bash
+opencode models ProxyLLM
+```
+
+Les modèles déclarés à la main dans `opencode.json` restent prioritaires sur ceux découverts, pour que vous puissiez y forcer un réglage particulier. Si le proxy est arrêté, la découverte est abandonnée au bout de deux secondes et seuls les modèles déclarés apparaissent : OpenCode démarre dans tous les cas.
+
+Le plugin est lu au démarrage, comme la configuration : relancez OpenCode après l'avoir installé ou modifié. Le nom du provider qu'il complète est en tête du fichier (constante `PROVIDER`), à changer si vous n'appelez pas le vôtre `ProxyLLM`.
+
+## Se connecter à Albert sans le proxy
+
+L'équipe Albert publie une [configuration OpenCode](https://guides.ia.numerique.gouv.fr/albert-api/guides/ide) qui vise directement l'API, sans passer par le proxy. Elle déclare un seul modèle, `deepseek-v4-flash`, et lui passe l'option `chat_template_kwargs.thinking`.
+
+Une différence à connaître si vous comparez les deux montages : cette configuration porte la clé d'API dans le fichier de configuration d'OpenCode, là où le proxy la garde dans son propre `.env`.
+
+Les options de modèle, elles, traversent le proxy : les champs du corps de requête qu'il ne nomme pas lui-même sont transmis à Albert tels quels. `chat_template_kwargs` arrive donc à destination, ce qui se vérifie sur la réponse du modèle.
+
+```bash
+curl -s http://127.0.0.1:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"openweight-code-2","messages":[{"role":"user","content":"Combien font 2+2 ?"}],
+       "max_tokens":300,"chat_template_kwargs":{"thinking":true}}'
+```
+
+Une réserve tout de même : le raisonnement renvoyé dans un champ de réponse propre au modèle (`reasoning_content`) n'est pas relayé, le proxy reconstruisant la réponse à partir des seuls champs qu'il connaît. Seule la réponse finale parvient au client.
 
 ## Réduire les questions et donner le contexte du projet
 

@@ -1,4 +1,21 @@
+//! # Structures de l'API OpenAI (et donc d'Albert)
+//!
+//! Décrit la requête et la réponse de `/v1/chat/completions`, le format que le
+//! proxy utilise en interne d'un bout à l'autre : le backend, le pipeline
+//! d'intercepteurs et la conversion SSE ne connaissent que ces types.
+//!
+//! Le proxy ne nomme que les champs sur lesquels il agit. Ceux du corps de
+//! requête qu'il ignore sont recueillis dans le fourre-tout
+//! `ChatCompletionRequest::extra` et transmis à Albert tels quels, faute de
+//! quoi ils seraient perdus à la réémission.
+//!
+//! Plusieurs champs de réponse sont volontairement tolérants (`Option`,
+//! `#[serde(default)]`) : Albert renvoie parfois `null` là où la spécification
+//! OpenAI attend une valeur, et une désérialisation stricte ferait échouer la
+//! requête entière pour un champ dont le proxy n'a pas besoin.
+
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatCompletionRequest {
@@ -14,6 +31,20 @@ pub struct ChatCompletionRequest {
     pub max_tokens: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stream: Option<bool>,
+    /// Champs du corps que ce type ne nomme pas, transmis à Albert tels quels.
+    ///
+    /// Le proxy ne déclare que les champs sur lesquels il agit. Tout le reste
+    /// était auparavant perdu à la réémission de la requête, alors que ces
+    /// champs sont le moyen normal de piloter un modèle : `top_p`, `stop`,
+    /// `seed`, ou les extensions propres à un moteur, comme le
+    /// `chat_template_kwargs` par lequel la configuration OpenCode publiée par
+    /// l'équipe Albert active le raisonnement de DeepSeek-V4-Flash.
+    ///
+    /// Le fourre-tout se contente de recopier : le proxy n'interprète pas ces
+    /// champs et laisse Albert les valider. Une carte vide ne sérialise rien,
+    /// donc une requête sans champ inconnu part exactement comme avant.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

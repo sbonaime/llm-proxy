@@ -171,16 +171,18 @@ Configuration des CLI :
 
 ### Modèles disponibles
 
-Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêmes les modèles qu'ils exposent : par défaut, ils n'en verront qu'un seul. Pour pouvoir basculer entre les modèles Albert avec la commande `/model`, déclarez les **quatre modèles de conversation** sous leurs alias courts :
+Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêmes les modèles qu'ils exposent : par défaut, ils n'en verront qu'un seul. Pour pouvoir basculer avec la commande `/model`, déclarez les modèles de conversation sous leurs alias courts. Les fenêtres ci-dessous sont celles qu'Albert annonce, relevées le 30 juillet 2026 :
 
-| Alias | Modèle Albert | Usage | `contextWindow` |
+| Alias | Modèle Albert | Usage | Fenêtre de contexte |
 |---|---|---|---|
 | `openweight-large` | gpt-oss-120b | raisonnement | 131072 |
 | `openweight-medium` | Mistral-Small-3.2-24B | généraliste, multimodal | 128000 |
 | `openweight-small` | Ministral-3-8B | léger et rapide | 262144 |
 | `openweight-code` | Qwen3-Coder-30B | code | 262144 |
+| `openweight-code-2` | DeepSeek-V4-Flash | code, raisonnement | 393216 |
+| `openweight-ocr` | LightOnOCR-2-1B | OCR multimodal | 16384 |
 
-L'exemple OpenCode déclare les quatre ; adaptez de la même façon pour Vibe et QwenCode. Claude Code, lui, découvre ces modèles automatiquement (voir sa page).
+Cette liste bouge : Albert ajoute et retire des modèles, et `openweight-code-2` reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, deux clients la découvrent d'eux-mêmes par `GET /v1/models` : Claude Code nativement (voir sa page), et OpenCode avec le plugin `opencode/albert-modeles.js` fourni ici. Pour Vibe et QwenCode, la déclaration reste manuelle.
 
 **Important** : le `contextWindow` déclaré côté client doit correspondre à la fenêtre de contexte réelle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 ("the model's context length is only N tokens"). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; pour les revérifier (les modèles peuvent évoluer), interrogez directement l'endpoint `/models` de l'API Albert (le `/v1/models` du proxy n'expose pas ce champ ; remplacez les variables par vos valeurs) :
 

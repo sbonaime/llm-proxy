@@ -1,15 +1,24 @@
 //! # État partagé pour la résilience face aux 429
 //!
 //! Mémoire commune à toutes les requêtes concurrentes du proxy : permet
-//! d'adapter le backoff initial après un 429 récent et de placer le backend
+//! d'adapter le backoff initial après un 429 récent et de placer un modèle
 //! en cooldown après détection d'un quota long-terme ou d'une saturation
 //! persistante.
+//!
+//! L'état est tenu par modèle, et non globalement, parce qu'Albert applique
+//! ses quotas par routeur : une limite journalière épuisée sur un modèle ne
+//! dit rien de la disponibilité d'un autre. Le cas s'est concrétisé le
+//! 27 juillet 2026, quand Albert a supprimé les limites journalières du seul
+//! `DeepSeek-V4-Flash` : un cooldown global armé par un 429 journalier venu
+//! du modèle de repli aurait alors refusé pendant des heures des requêtes
+//! vers un modèle dépourvu de quota journalier.
 //!
 //! Ce module contient également deux helpers temps utilisés par la couche
 //! d'exécution : `duration_until_next_utc_midnight` (pour caler le cooldown
 //! TPD/RPD sur le reset Albert) et `format_duration_human` (pour les logs).
 
 use super::classify::LimitKind;
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -69,15 +78,60 @@ pub(super) fn format_duration_human(d: Duration) -> String {
     }
 }
 
-/// État partagé de résilience.
+/// État de résilience d'un seul modèle.
+#[derive(Default)]
+struct ModelThrottle {
+    /// Instant du dernier 429 reçu, pour adapter le backoff initial.
+    last_429_at: Option<Instant>,
+    /// Instant du dernier abandon, pour détecter une saturation persistante.
+    last_abandon_at: Option<Instant>,
+    /// Fin du cooldown : les requêtes vers ce modèle sont refusées localement
+    /// jusque-là.
+    cooldown_until: Option<Instant>,
+}
+
+impl ModelThrottle {
+    /// Vrai si cette entrée ne peut plus influencer aucune décision : cooldown
+    /// expiré, et les deux derniers évènements sortis de leurs fenêtres.
+    ///
+    /// Sert à purger la table, dont les clés viennent du champ `model` des
+    /// requêtes clientes et croîtraient donc au fil des modèles demandés.
+    fn is_stale(&self, now: Instant) -> bool {
+        let cooldown_termine = match self.cooldown_until {
+            Some(until) => until <= now,
+            None => true,
+        };
+        let dernier_429_oublie = match self.last_429_at {
+            Some(t) => now.duration_since(t) >= RECENT_429_WINDOW,
+            None => true,
+        };
+        let dernier_abandon_oublie = match self.last_abandon_at {
+            Some(t) => now.duration_since(t) >= CONSECUTIVE_ABANDON_WINDOW,
+            None => true,
+        };
+        cooldown_termine && dernier_429_oublie && dernier_abandon_oublie
+    }
+}
+
+/// État partagé de résilience, indexé par modèle Albert.
 ///
-/// Mémorise :
+/// Mémorise, pour chaque modèle rencontré :
 /// - l'instant du dernier 429 (pour adapter le backoff initial)
 /// - l'instant du dernier abandon (pour détecter une saturation persistante)
 /// - une éventuelle fin de cooldown (refus local des requêtes pendant ce délai)
 ///
-/// Tous les champs sont des `Arc<Mutex<...>>` pour rester partagés à travers
-/// les `clone()` que fait Axum sur l'`AppState`.
+/// La table est un `Arc<Mutex<...>>` pour rester partagée à travers les
+/// `clone()` que fait Axum sur l'`AppState`.
+///
+/// ## Granularité de l'indexation
+///
+/// La clé est le nom de modèle transmis à Albert, alias et repli déjà résolus
+/// par les handlers. Les quotas d'Albert portent en réalité sur le routeur qui
+/// sert le modèle, et un routeur peut exposer plusieurs noms : deux alias du
+/// même routeur auront ici deux entrées distinctes, donc deux cooldowns armés
+/// séparément. Le proxy ne connaît pas la table des routeurs, et l'erreur va
+/// dans le sens prudent, chaque entrée restant plus permissive que la réalité
+/// plutôt que l'inverse.
 ///
 /// ## Choix de `std::sync::Mutex` plutôt que `tokio::sync::Mutex`
 ///
@@ -92,9 +146,9 @@ pub(super) fn format_duration_human(d: Duration) -> String {
 ///
 /// ## Gestion du poison silencieuse
 ///
-/// Si un thread panique en tenant l'un de ces verrous, les `lock()`
-/// suivants renverront un `Err(PoisonError)` -- qu'on traite comme "pas
-/// d'info disponible" : `was_recently_throttled` renvoie `false`,
+/// Si un thread panique en tenant ce verrou, les `lock()` suivants
+/// renverront un `Err(PoisonError)` -- qu'on traite comme "pas d'info
+/// disponible" : `was_recently_throttled` renvoie `false`,
 /// `cooldown_remaining` renvoie `None`, `record_*` ne fait rien.
 ///
 /// Conséquence : après une panique interne, le throttling se désactive
@@ -104,9 +158,8 @@ pub(super) fn format_duration_human(d: Duration) -> String {
 /// risque de sécurité (la panique est interne au proxy, pas attacker-controlled).
 #[derive(Clone, Default)]
 pub struct ThrottleState {
-    last_429_at: Arc<Mutex<Option<Instant>>>,
-    last_abandon_at: Arc<Mutex<Option<Instant>>>,
-    cooldown_until: Arc<Mutex<Option<Instant>>>,
+    /// Table `nom de modèle -> état de résilience`.
+    per_model: Arc<Mutex<HashMap<String, ModelThrottle>>>,
 }
 
 impl ThrottleState {
@@ -114,25 +167,26 @@ impl ThrottleState {
         Self::default()
     }
 
-    /// Enregistre la réception d'un 429 (cas retry, pas abandon).
-    pub(super) fn record_429(&self) {
-        if let Ok(mut guard) = self.last_429_at.lock() {
-            *guard = Some(Instant::now());
-        }
+    /// Enregistre la réception d'un 429 sur un modèle (cas retry, pas abandon).
+    pub(super) fn record_429(&self, model: &str) {
+        self.modifier_entree(model, |entree, now| {
+            entree.last_429_at = Some(now);
+        });
     }
 
-    /// Vrai si un 429 a été reçu dans la dernière `RECENT_429_WINDOW`.
-    pub(super) fn was_recently_throttled(&self) -> bool {
-        match self.last_429_at.lock() {
-            Ok(guard) => guard
-                .as_ref()
+    /// Vrai si ce modèle a reçu un 429 dans la dernière `RECENT_429_WINDOW`.
+    pub(super) fn was_recently_throttled(&self, model: &str) -> bool {
+        match self.per_model.lock() {
+            Ok(table) => table
+                .get(model)
+                .and_then(|entree| entree.last_429_at)
                 .map(|t| t.elapsed() < RECENT_429_WINDOW)
                 .unwrap_or(false),
             Err(_) => false,
         }
     }
 
-    /// Enregistre un abandon et applique le cooldown si nécessaire.
+    /// Enregistre un abandon sur un modèle et applique le cooldown si nécessaire.
     ///
     /// Deux niveaux de cooldown :
     /// - **Quota journalier (`PerDay`)** : cooldown jusqu'au prochain minuit
@@ -141,41 +195,58 @@ impl ThrottleState {
     /// - **Saturation persistante** (deux abandons à moins de
     ///   `CONSECUTIVE_ABANDON_WINDOW` d'écart) : cooldown court de filet de
     ///   sécurité (`SHORT_BACKEND_COOLDOWN`).
-    pub(super) fn record_abandon(&self, kind: &LimitKind) {
-        let now = Instant::now();
+    ///
+    /// Dans les deux cas, le cooldown ne vise que le modèle en cause.
+    pub(super) fn record_abandon(&self, model: &str, kind: &LimitKind) {
+        let quota_journalier = matches!(kind, LimitKind::PerDay(_));
 
-        let was_recent_abandon = if let Ok(mut guard) = self.last_abandon_at.lock() {
-            let recent = guard
+        self.modifier_entree(model, |entree, now| {
+            let abandon_recent = entree
+                .last_abandon_at
                 .map(|t| now.duration_since(t) < CONSECUTIVE_ABANDON_WINDOW)
                 .unwrap_or(false);
-            *guard = Some(now);
-            recent
-        } else {
-            false
-        };
+            entree.last_abandon_at = Some(now);
 
-        let cooldown_duration = if matches!(kind, LimitKind::PerDay(_)) {
-            duration_until_next_utc_midnight() + TPD_RESET_MARGIN
-        } else if was_recent_abandon {
-            SHORT_BACKEND_COOLDOWN
-        } else {
-            return;
-        };
+            let cooldown_duration = if quota_journalier {
+                duration_until_next_utc_midnight() + TPD_RESET_MARGIN
+            } else if abandon_recent {
+                SHORT_BACKEND_COOLDOWN
+            } else {
+                return;
+            };
 
-        if let Ok(mut guard) = self.cooldown_until.lock() {
-            *guard = Some(now + cooldown_duration);
-        }
+            entree.cooldown_until = Some(now + cooldown_duration);
+        });
     }
 
-    /// Renvoie la durée restante du cooldown, ou `None` s'il n'est pas actif.
-    pub(super) fn cooldown_remaining(&self) -> Option<Duration> {
-        let guard = self.cooldown_until.lock().ok()?;
-        let until = (*guard)?;
+    /// Renvoie la durée restante du cooldown de ce modèle, ou `None` s'il n'est
+    /// pas actif.
+    pub(super) fn cooldown_remaining(&self, model: &str) -> Option<Duration> {
+        let table = self.per_model.lock().ok()?;
+        let until = table.get(model)?.cooldown_until?;
         let now = Instant::now();
         if until > now {
             Some(until - now)
         } else {
             None
+        }
+    }
+
+    /// Applique une modification à l'entrée d'un modèle, en la créant au besoin.
+    ///
+    /// La table est purgée de ses entrées inertes au passage. Purger avant de
+    /// chercher l'entrée du modèle courant est sans effet sur la décision : une
+    /// entrée jugée inerte n'aurait de toute façon armé aucun cooldown ni
+    /// décalé aucun backoff.
+    fn modifier_entree<F>(&self, model: &str, modification: F)
+    where
+        F: FnOnce(&mut ModelThrottle, Instant),
+    {
+        if let Ok(mut table) = self.per_model.lock() {
+            let now = Instant::now();
+            table.retain(|_, entree| !entree.is_stale(now));
+            let entree = table.entry(model.to_string()).or_default();
+            modification(entree, now);
         }
     }
 }
@@ -185,38 +256,49 @@ mod tests {
     use super::*;
     use crate::backend::retry::classify::Resource;
 
+    /// Modèle témoin des tests, et son voisin pour vérifier l'isolation.
+    const MODELE: &str = "openweight-large";
+    const AUTRE_MODELE: &str = "DeepSeek-V4-Flash";
+
     #[test]
     fn recent_initialement_faux() {
         let t = ThrottleState::new();
-        assert!(!t.was_recently_throttled());
+        assert!(!t.was_recently_throttled(MODELE));
     }
 
     #[test]
     fn recent_vrai_apres_record() {
         let t = ThrottleState::new();
-        t.record_429();
-        assert!(t.was_recently_throttled());
+        t.record_429(MODELE);
+        assert!(t.was_recently_throttled(MODELE));
     }
 
     #[test]
     fn recent_partage_entre_clones() {
         let t = ThrottleState::new();
         let c = t.clone();
-        c.record_429();
-        assert!(t.was_recently_throttled());
+        c.record_429(MODELE);
+        assert!(t.was_recently_throttled(MODELE));
+    }
+
+    #[test]
+    fn recent_ne_deborde_pas_sur_un_autre_modele() {
+        let t = ThrottleState::new();
+        t.record_429(MODELE);
+        assert!(!t.was_recently_throttled(AUTRE_MODELE));
     }
 
     #[test]
     fn cooldown_initialement_inactif() {
         let t = ThrottleState::new();
-        assert!(t.cooldown_remaining().is_none());
+        assert!(t.cooldown_remaining(MODELE).is_none());
     }
 
     #[test]
     fn cooldown_actif_apres_perday() {
         let t = ThrottleState::new();
-        t.record_abandon(&LimitKind::PerDay(Resource::Tokens));
-        let remaining = t.cooldown_remaining();
+        t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+        let remaining = t.cooldown_remaining(MODELE);
         assert!(remaining.is_some());
         let d = remaining.unwrap();
         // Cooldown jusqu'au prochain minuit UTC + marge : entre quelques secondes
@@ -225,39 +307,97 @@ mod tests {
         assert!(d <= Duration::from_secs(SECONDS_PER_DAY) + TPD_RESET_MARGIN);
     }
 
+    /// Le cas qui motive l'indexation par modèle : Albert a supprimé les limites
+    /// journalières de `DeepSeek-V4-Flash` seul. Un 429 journalier venu du modèle
+    /// de repli ne doit pas refuser les requêtes vers un modèle qui n'a plus de
+    /// quota journalier.
+    #[test]
+    fn cooldown_journalier_ne_deborde_pas_sur_un_autre_modele() {
+        let t = ThrottleState::new();
+        t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+        assert!(t.cooldown_remaining(MODELE).is_some());
+        assert!(t.cooldown_remaining(AUTRE_MODELE).is_none());
+    }
+
     #[test]
     fn cooldown_inactif_apres_perminute_unique() {
         let t = ThrottleState::new();
-        t.record_abandon(&LimitKind::PerMinute(Resource::Tokens));
-        assert!(t.cooldown_remaining().is_none());
+        t.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Tokens));
+        assert!(t.cooldown_remaining(MODELE).is_none());
     }
 
     #[test]
     fn cooldown_apres_2_abandons_consecutifs() {
         let t = ThrottleState::new();
-        t.record_abandon(&LimitKind::PerMinute(Resource::Tokens));
-        assert!(t.cooldown_remaining().is_none());
-        t.record_abandon(&LimitKind::PerMinute(Resource::Tokens));
-        let remaining = t.cooldown_remaining();
+        t.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Tokens));
+        assert!(t.cooldown_remaining(MODELE).is_none());
+        t.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Tokens));
+        let remaining = t.cooldown_remaining(MODELE);
         assert!(remaining.is_some());
         let d = remaining.unwrap();
         assert!(d <= SHORT_BACKEND_COOLDOWN);
         assert!(d > SHORT_BACKEND_COOLDOWN - Duration::from_secs(2));
     }
 
+    /// Deux abandons par minute sur deux modèles différents ne sont pas deux
+    /// abandons consécutifs : chaque modèle compte les siens.
+    #[test]
+    fn deux_abandons_sur_deux_modeles_ne_declenchent_pas_de_cooldown() {
+        let t = ThrottleState::new();
+        t.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Tokens));
+        t.record_abandon(AUTRE_MODELE, &LimitKind::PerMinute(Resource::Tokens));
+        assert!(t.cooldown_remaining(MODELE).is_none());
+        assert!(t.cooldown_remaining(AUTRE_MODELE).is_none());
+    }
+
     #[test]
     fn cooldown_perhour_seul_ne_declenche_pas() {
         let t = ThrottleState::new();
-        t.record_abandon(&LimitKind::PerHour(Resource::Requests));
-        assert!(t.cooldown_remaining().is_none());
+        t.record_abandon(MODELE, &LimitKind::PerHour(Resource::Requests));
+        assert!(t.cooldown_remaining(MODELE).is_none());
     }
 
     #[test]
     fn cooldown_partage_entre_clones() {
         let t = ThrottleState::new();
         let c = t.clone();
-        c.record_abandon(&LimitKind::PerDay(Resource::Tokens));
-        assert!(t.cooldown_remaining().is_some());
+        c.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+        assert!(t.cooldown_remaining(MODELE).is_some());
+    }
+
+    /// Une entrée sans cooldown actif et dont les évènements sont sortis de
+    /// leurs fenêtres est purgée, sinon la table croîtrait au fil des modèles
+    /// demandés par les clients.
+    #[test]
+    fn entree_inerte_purgee_a_la_modification_suivante() {
+        let t = ThrottleState::new();
+        t.record_429(MODELE);
+        // On vieillit artificiellement l'entrée au-delà de la fenêtre des 429.
+        // `checked_sub` renvoie `None` sur une machine démarrée depuis moins
+        // longtemps que la fenêtre, cas où l'entrée est inerte de la même façon.
+        if let Ok(mut table) = t.per_model.lock() {
+            let entree = table.get_mut(MODELE).unwrap();
+            entree.last_429_at =
+                Instant::now().checked_sub(RECENT_429_WINDOW + Duration::from_secs(1));
+        }
+
+        t.record_429(AUTRE_MODELE);
+
+        let table = t.per_model.lock().unwrap();
+        assert!(!table.contains_key(MODELE));
+        assert!(table.contains_key(AUTRE_MODELE));
+    }
+
+    /// À l'inverse, un cooldown encore actif protège son entrée de la purge,
+    /// même longtemps après le 429 qui l'a armé.
+    #[test]
+    fn entree_en_cooldown_survit_a_la_purge() {
+        let t = ThrottleState::new();
+        t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+
+        t.record_429(AUTRE_MODELE);
+
+        assert!(t.cooldown_remaining(MODELE).is_some());
     }
 
     #[test]

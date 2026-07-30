@@ -13,7 +13,8 @@
 //! 2. Sinon, on inspecte le corps de la réponse :
 //!    - "per day" / "per hour" → on abandonne
 //!    - rien de reconnaissable ou "per minute" / "per second" → backoff
-//! 3. Par défaut, backoff exponentiel : 6 s, 12 s, 24 s, 48 s (4 tentatives).
+//! 3. Par défaut, backoff exponentiel : 6 s, 12 s, 24 s, 48 s, soit quatre
+//!    réessais après l'appel initial.
 
 use std::time::Duration;
 

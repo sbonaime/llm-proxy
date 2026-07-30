@@ -7,8 +7,8 @@
 //! corriger et on transmet la réponse octet pour octet.
 //!
 //! Ce module ne connaît que reqwest : il envoie la requête et rend la réponse
-//! brute. Le relais vers le client (côté axum, en flux SSE ou JSON) est fait
-//! dans `main.rs`.
+//! brute. Le relais vers le client, en flux SSE ou en JSON selon ce qu'a
+//! demandé le client, est fait dans `crate::http::anthropic`.
 
 use crate::config::Config;
 use anyhow::{Context, Result};
@@ -126,6 +126,7 @@ mod tests {
             passthrough_prefix: prefix.to_string(),
             anthropic_version: "2023-06-01".to_string(),
             fallback_model: "openweight-large".to_string(),
+            albert_timeout_secs: 300,
         }
     }
 

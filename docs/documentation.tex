@@ -246,6 +246,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \code{.../etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
+\verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
 \verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|false| \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
 \verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
@@ -271,7 +272,7 @@ La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut
 \subsection{Correction des tool calls mal formés}
 \label{sec:features:xml}
 
-Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés. Les deux premières sont au format XML : la première encapsule la fonction dans une balise \verb|<tool_call>| ; la seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call.rs}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI :
+Le cœur du proxy détecte et corrige trois variantes de tool calls mal formés. Les deux premières sont au format XML : la première encapsule la fonction dans une balise \verb|<tool_call>| ; la seconde, produite notamment par OpenCode, commence directement par \verb|<function=...>| sans balise englobante. Le parseur (\code{src/utils/xml_tool_call/}, sans dépendance externe) choisit l'extraction selon la présence ou non du \verb|<tool_call>|, puis convertit chaque appel en structure JSON OpenAI :
 
 \begin{json_code}
 {
@@ -315,6 +316,8 @@ Avant l'envoi à Albert, le client backend (\code{src/backend/albert_client/}) a
 
 Ces corrections s'appliquent aux deux points d'entrée, qui convergent vers le même envoi. Les deux points d'entrée retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutilise cet identifiant tel quel (Hermes Agent, par exemple) verrait sinon sa requête rejetée par Albert.
 
+Les champs du corps que le proxy ne nomme pas lui-même sont transmis à Albert tels quels, sans être interprétés. Il ne déclare en effet que ceux sur lesquels il agit, et perdait auparavant tous les autres à la réémission de la requête : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions propres à un moteur, comme le \verb|chat_template_kwargs| par lequel la configuration OpenCode publiée par l'équipe Albert active le raisonnement de DeepSeek-V4-Flash. Seul \verb|stream_options| est écarté, car il n'a de sens qu'avec un flux, que le proxy vient précisément de couper vers Albert.
+
 \subsection{Traduction Anthropic vers OpenAI}
 \label{sec:features:translate}
 
@@ -328,17 +331,24 @@ Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|)
 \subsection{Résilience face aux quotas (429)}
 \label{sec:features:retry}
 
-Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature (limite par minute, par jour ou en jetons par jour), applique un cooldown partagé pour les quotas longs, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
+Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature (limite par minute, par jour ou en jetons par jour), place le modèle concerné en cooldown pour les quotas longs, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. Le cooldown ne vise que ce modèle, car Albert applique ses quotas par routeur : un modèle dont la limite journalière est épuisée ne dit rien de la disponibilité des autres, et le cas est devenu courant depuis qu'Albert supprime ces limites modèle par modèle. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
 
 \subsection{Journalisation de l'usage du contexte}
 \label{sec:features:contexte}
 
-Après chaque réponse, le proxy journalise le pourcentage de la fenêtre de contexte consommé, par exemple \verb|230145 / 262144 jetons (88 %)|. Le nombre de jetons d'entrée est le compte exact renvoyé par Albert (\verb|usage.prompt_tokens|), pas une estimation ; la taille de la fenêtre est préchargée une fois au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en niveau \verb|WARN| et suggère de compacter la conversation, pour anticiper le rejet 400 qui survient lorsque l'entrée dépasse la fenêtre du modèle.
+Après chaque réponse, le proxy journalise le pourcentage de la fenêtre de contexte consommé et le coût de la génération :
+
+\begin{plain_code}
+Contexte openweight-code : 230145 / 262144 tokens (88%)
+  -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
+\end{plain_code}
+
+Le nombre de jetons d'entrée est le compte exact renvoyé par Albert (\verb|usage.prompt_tokens|), pas une estimation ; la taille de la fenêtre est préchargée une fois au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en niveau \verb|WARN| et suggère de compacter la conversation, pour anticiper le rejet 400 qui survient lorsque l'entrée dépasse la fenêtre du modèle. La durée et les jetons de sortie mesurent l'attente : le proxy interrogeant Albert sans streaming, ce délai est aussi celui que le client passe sans rien voir arriver, et c'est la première chose à regarder quand une réponse tarde.
 
 \subsection{Télémétrie OpenTelemetry}
 \label{sec:features:otlp}
 
-Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\code{src/telemetry.rs}) envoie les traces vers un collecteur OpenTelemetry (Grafana Alloy, Jaeger, collecteur OTel) en HTTP/protobuf. Chaque requête ouvre un span nommé d'après l'opération (\verb|POST /v1/messages|), et l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions sémantiques OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}), si bien que les tableaux de bord HTTP standards les reconnaissent sans configuration. Une requête se lit alors comme une seule trace, au lieu de lignes de journal éparses.
+Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\code{src/telemetry/}) envoie les traces vers un collecteur OpenTelemetry (Grafana Alloy, Jaeger, collecteur OTel) en HTTP/protobuf. Chaque requête ouvre un span nommé d'après l'opération (\verb|POST /v1/messages|), et l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions sémantiques OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}), si bien que les tableaux de bord HTTP standards les reconnaissent sans configuration. Ces mêmes attributs alourdiraient le préfixe de chaque ligne de journal, où ils se répètent : la couche console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, le nom de l'opération et le modèle (\code{src/telemetry/champs_console.rs}). Les spans les conservent tous, l'export n'y perd rien. Une requête se lit alors comme une seule trace, au lieu de lignes de journal éparses.
 
 Quelques points de comportement : chaque ligne de journal émise pendant une requête porte désormais un préfixe de span (\code{http{...}:}) qui distingue les requêtes concurrentes, que l'export soit actif ou non ; l'export reste au niveau \verb|info| même si la console est réduite ; un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir. Sur \verb|SIGINT| ou \verb|SIGTERM|, le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
 
@@ -368,12 +378,12 @@ Le proxy s'organise en trois couches :
 \item \code{src/models/} : les structures de données OpenAI et Anthropic.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI.
 \item \code{src/streaming.rs} et \code{src/anthropic_streaming.rs} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
-\item \code{src/utils/xml_tool_call.rs} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés, au format XML et au format \verb|[TOOL_CALLS]|.
+\item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés, au format XML et au format \verb|[TOOL_CALLS]|.
 \item \code{src/utils/json_repair.rs} : la réparation des arguments JSON tronqués ou mal formés d'un tool call.
-\item \code{src/backend/albert_client/} et \code{src/backend/anthropic_client.rs} : les clients HTTP, avec authentification Bearer, délai de 120 secondes, et les corrections de requête (\code{message_sanitize.rs}, \code{context_log.rs}).
+\item \code{src/backend/albert_client/} et \code{src/backend/anthropic_client.rs} : les clients HTTP, avec authentification Bearer, délai réglable par \verb|ALBERT_TIMEOUT_SECS| (300 secondes par défaut), et les corrections de requête (\code{message_sanitize.rs}, \code{context_log.rs}).
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify.rs}, \code{throttle.rs}, \code{execute.rs}).
 \item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline, et les intercepteurs de correction, d'assainissement et de réparation des arguments.
-\item \code{src/telemetry.rs} : la télémétrie OpenTelemetry.
+\item \code{src/telemetry/} : la télémétrie OpenTelemetry.
 \end{itemize}
 
 \subsection{Le pipeline d'intercepteurs}
@@ -388,7 +398,7 @@ let pipeline = InterceptorPipeline::new()
     .add(ToolCallArgsRepairInterceptor::new());
 \end{plain_code}
 
-Trois intercepteurs sont livrés, et leur ordre compte : \verb|ToolCallFixerInterceptor| convertit d'abord les tool calls textuels (XML ou \verb|[TOOL_CALLS]|) en JSON, \verb|ToolCallSanitizerInterceptor| filtre ensuite les tool calls natifs dont le \verb|function.name| est corrompu, et \verb|ToolCallArgsRepairInterceptor| rétablit enfin un JSON valide dans les arguments de ceux qui subsistent. Ce dernier vient en queue de chaîne : il serait inutile de réparer les arguments d'un tool call que l'assainisseur va écarter.
+Trois intercepteurs sont livrés, et leur ordre compte. \verb|ToolCallFixer| convertit d'abord les tool calls textuels (XML ou \verb|[TOOL_CALLS]|) en JSON. \verb|ToolCallSanitizer| filtre ensuite les tool calls natifs dont le \verb|function.name| est corrompu. \verb|ToolCallArgsRepair| rétablit enfin un JSON valide dans les arguments de ceux qui subsistent. Ce dernier vient en queue de chaîne : il serait inutile de réparer les arguments d'un tool call que l'assainisseur va écarter.
 
 %
 % Clients CLI

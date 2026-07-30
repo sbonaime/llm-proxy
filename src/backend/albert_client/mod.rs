@@ -5,7 +5,8 @@
 //! des messages aux contraintes d'Albert vit dans les sous-modules :
 //! - [`message_sanitize`] : nettoyage des IDs, pontage des rôles, repli des
 //!   messages `system` en cours de conversation ;
-//! - [`context_log`] : construction du log d'usage du contexte.
+//! - [`context_log`] : construction du log d'usage du contexte et du coût de
+//!   la génération (durée de l'appel, jetons de sortie).
 
 mod context_log;
 mod message_sanitize;
@@ -17,19 +18,12 @@ use crate::models::openai::{
 };
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
-use context_log::context_usage_message;
+use context_log::{context_usage_message, generation_summary};
 use message_sanitize::{bridge_tool_to_user, fold_inline_system, sanitize_message};
 use reqwest::Client;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-
-/// Délai maximal (en secondes) d'une requête vers Albert.
-///
-/// Généreux, car un modèle lent ou un contexte très long peut légitimement
-/// mettre plus d'une minute à répondre. Au-delà, la requête est abandonnée avec
-/// une erreur de timeout plutôt que de rester pendante indéfiniment.
-const ALBERT_TIMEOUT_SECS: u64 = 120;
 
 /// Délai minimal entre deux tentatives de chargement de la table des fenêtres
 /// de contexte.
@@ -97,10 +91,18 @@ pub struct AlbertBackend {
 
 impl AlbertBackend {
     pub fn new(config: Config) -> Result<Self> {
+        // Délai réglable par `ALBERT_TIMEOUT_SECS` : le temps de lecture du
+        // contexte par Albert croît très vite avec sa taille, et une valeur trop
+        // basse coupe les conversations longues (voir `Config`).
         let client = Client::builder()
-            .timeout(std::time::Duration::from_secs(ALBERT_TIMEOUT_SECS))
+            .timeout(Duration::from_secs(config.albert_timeout_secs))
             .build()
             .context("Impossible de créer le client HTTP")?;
+
+        tracing::info!(
+            "⏱  Délai maximal d'un appel à Albert : {} s",
+            config.albert_timeout_secs
+        );
 
         if config.retry_enabled {
             tracing::info!("🛡  Résilience 429 activée (RETRY_ENABLED=true)");
@@ -224,6 +226,24 @@ impl AlbertBackend {
         // Forcer stream: false -- le proxy gère lui-même la conversion SSE
         request.stream = Some(false);
 
+        // `stream_options` n'a de sens qu'avec `stream: true`, et la spécification
+        // OpenAI la refuse dans le cas contraire. Le champ traverse le proxy par
+        // le fourre-tout des champs inconnus, alors que le flux vers Albert vient
+        // d'être coupé juste au-dessus : on l'écarte par précaution, sans attendre
+        // de savoir si Albert la tolère, un client qui demande `include_usage`
+        // n'ayant de toute façon aucun flux à recevoir de ce côté.
+        if request.extra.remove("stream_options").is_some() {
+            tracing::debug!("stream_options retiré (le proxy interroge Albert en non-streamé)");
+        }
+
+        if !request.extra.is_empty() {
+            let noms: Vec<&str> = request.extra.keys().map(String::as_str).collect();
+            tracing::debug!(
+                "Champs de requête transmis tels quels : {}",
+                noms.join(", ")
+            );
+        }
+
         // Nettoyer les champs incompatibles avec l'API Albert
         request.messages = request.messages.into_iter().map(sanitize_message).collect();
 
@@ -245,18 +265,26 @@ impl AlbertBackend {
             serde_json::to_vec(&request).context("Impossible de sérialiser la requête")?,
         );
 
+        // Chronomètre l'appel pour le journaliser plus bas. Le proxy interroge
+        // Albert sans streaming, donc cette durée est aussi celle que le client
+        // passe à attendre son premier caractère.
+        let debut_appel = Instant::now();
+
         let response_body = if self.config.retry_enabled {
             retry::execute_with_retry(
                 &self.client,
                 &url,
                 &self.config.albert_api_key,
                 body,
+                &request.model,
                 &self.throttle,
             )
             .await?
         } else {
             retry::execute_simple(&self.client, &url, &self.config.albert_api_key, body).await?
         };
+
+        let duree_appel = debut_appel.elapsed();
 
         tracing::trace!("Réponse brute: {}", response_body);
 
@@ -279,6 +307,8 @@ impl AlbertBackend {
         // d'entrée (usage.prompt_tokens). Rapporté à la fenêtre du modèle, il
         // donne le pourcentage de contexte utilisé, et passe en WARN au-delà
         // du seuil pour signaler qu'une compaction (/compact, /new) approche.
+        // La même ligne porte le coût de la génération, durée et jetons de
+        // sortie, pour qu'une attente longue se lise sans recouper le journal.
         if let Some(usage) = completion_response.usage.as_ref() {
             let max = self
                 .context_length_for(&request.model)
@@ -289,16 +319,37 @@ impl AlbertBackend {
             if max.is_none() {
                 self.spawn_context_lengths_reload();
             }
+            // Albert ne compte pas les jetons d'un appel d'outil : le résumé a
+            // besoin de le savoir pour ne pas annoncer une réponse vide.
+            let contient_appel_outil = completion_response.choices.iter().any(|choix| {
+                choix
+                    .message
+                    .tool_calls
+                    .as_ref()
+                    .is_some_and(|appels| !appels.is_empty())
+            });
+
             let (message, depasse_seuil) =
                 context_usage_message(&request.model, usage.prompt_tokens, max);
+            let generation =
+                generation_summary(duree_appel, usage.completion_tokens, contient_appel_outil);
             if depasse_seuil {
                 tracing::warn!(
-                    "{} -- proche de la limite, pensez à /compact ou /new",
-                    message
+                    "{} -- {} -- proche de la limite, pensez à /compact ou /new",
+                    message,
+                    generation
                 );
             } else {
-                tracing::info!("{}", message);
+                tracing::info!("{} -- {}", message, generation);
             }
+        } else {
+            // Albert n'a pas renvoyé de bloc `usage`. Le temps d'attente reste
+            // l'information la plus utile du journal, on ne le perd pas.
+            tracing::info!(
+                "📊 Contexte {} : usage absent de la réponse -- réponse en {:.1} s",
+                request.model,
+                duree_appel.as_secs_f64()
+            );
         }
 
         Ok(completion_response)

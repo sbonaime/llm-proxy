@@ -47,6 +47,7 @@ RUST_LOG=info
 | `PROXY_PORT` | Port d'écoute du proxy | `8080` |
 | `ALBERT_API_URL` | URL de base de l'API Albert | `https://albert.api.etalab.gouv.fr/v1` |
 | `ALBERT_FALLBACK_MODEL` | Modèle Albert de repli si un modèle Claude est demandé sans passthrough | `openweight-large` |
+| `ALBERT_TIMEOUT_SECS` | Délai maximal d'un appel à Albert, en secondes | `300` |
 | `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `false` |
 | `PASSTHROUGH_ENABLED` | Relais direct des requêtes `/v1/messages` vers l'API Anthropic | `false` |
 | `PASSTHROUGH_MODEL_PREFIX` | Préfixe de modèle qui déclenche le passthrough | `claude` |
@@ -102,10 +103,26 @@ Points de comportement à connaître :
 
 ## Délais (timeouts)
 
-Trois délais sont fixés en dur dans le code (constantes), non configurables par
-variable d'environnement :
+Le délai des appels à Albert se règle par `ALBERT_TIMEOUT_SECS`, en secondes,
+avec 300 par défaut. Il borne une tentative et non la boucle de réessais : un
+appel qui essuie des 429 peut donc dépasser ce délai au total.
 
-- **Requête vers Albert** : 120 s (`ALBERT_TIMEOUT_SECS`).
+Deux mesures expliquent cette valeur. D'abord, le temps mis par Albert à lire
+un contexte croît beaucoup plus vite que sa taille : relevé le 30 juillet 2026,
+un prompt inédit de 12 400 jetons coûte 6 secondes, un de 28 100 jetons en
+coûte 71, et le même renvoyé aussitôt 0,4 seconde grâce au cache de préfixe
+d'Albert. Les 120 secondes retenues jusque-là coupaient donc les conversations
+devenues longues, avec une erreur de timeout que rien n'expliquait côté client.
+Ensuite, Claude Code abandonne chaque tentative aux alentours de 300 secondes et
+réémet sa requête : au-delà, le proxy attendrait une réponse dont plus personne
+ne veut, tout en laissant partir une seconde requête qui reconsomme le quota.
+
+Une valeur illisible, négative ou nulle est ignorée avec un avertissement, et le
+défaut s'applique. Zéro en particulier ne désactive pas le délai, il le rendrait
+immédiat.
+
+Deux autres délais restent fixés en dur dans le code :
+
 - **Lecture du corps d'une requête entrante** : 60 s, protection contre les
   clients "slow loris", sans limiter la durée des réponses en streaming.
 - **Délai de grâce à l'arrêt** : 10 s après un signal d'arrêt, puis sortie

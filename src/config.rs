@@ -1,3 +1,19 @@
+//! # Configuration du proxy
+//!
+//! Rassemble en une structure [`Config`] les réglages lus dans
+//! l'environnement, `.env` compris : l'adresse d'écoute, l'accès à Albert, le
+//! modèle de repli, la résilience 429 et le passthrough Anthropic.
+//!
+//! Une seule variable n'a pas de valeur par défaut, `ALBERT_API_KEY` : sans
+//! elle le proxy ne peut pas s'authentifier, donc son absence fait échouer le
+//! démarrage plutôt que la première requête. Les trois fonctions optionnelles
+//! sont désactivées par défaut, pour préserver le comportement historique.
+//!
+//! Deux réglages échappent volontairement à ce module, `RUST_LOG` et les
+//! variables `OTLP_*` : le subscriber `tracing` doit exister avant le
+//! chargement de la configuration, pour que les erreurs de config soient
+//! elles-mêmes journalisées (voir `crate::telemetry`).
+
 use anyhow::{Context, Result};
 use std::env;
 
@@ -33,6 +49,24 @@ pub struct Config {
     /// Code propose toujours Opus/Sonnet/Haiku dans son sélecteur).
     /// Défaut : `openweight-large`.
     pub fallback_model: String,
+
+    /// Délai maximal, en secondes, d'un appel HTTP à Albert.
+    ///
+    /// Il borne une seule tentative, pas la boucle de retry : un appel qui
+    /// essuie des 429 peut donc dépasser ce délai au total.
+    ///
+    /// Le défaut de 300 secondes tient à deux mesures. D'une part le temps de
+    /// lecture du contexte par Albert croît beaucoup plus vite que sa taille :
+    /// relevé le 2026-07-30, un prompt inédit de 12 400 jetons coûte 6
+    /// secondes, un de 28 100 jetons en coûte 71, et le même renvoyé aussitôt
+    /// 0,4 seconde grâce au cache de préfixe. L'ancienne valeur de 120
+    /// secondes coupait donc les conversations devenues longues, avec une
+    /// erreur de timeout qu'aucun message n'expliquait côté client. D'autre
+    /// part Claude Code abandonne chaque tentative aux alentours de 300
+    /// secondes et réémet sa requête : au-delà, le proxy attendrait une
+    /// réponse dont plus personne ne veut, tout en laissant partir une seconde
+    /// requête qui reconsomme le quota.
+    pub albert_timeout_secs: u64,
 }
 
 // Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
@@ -69,6 +103,7 @@ impl Config {
             passthrough_prefix: env_ou_defaut("PASSTHROUGH_MODEL_PREFIX", "claude"),
             anthropic_version: env_ou_defaut("ANTHROPIC_VERSION", "2023-06-01"),
             fallback_model: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-large"),
+            albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
         })
     }
 
@@ -105,6 +140,32 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
     }
 }
 
+/// Parse une durée en secondes depuis une variable d'environnement.
+///
+/// Revient à `defaut` si la variable est absente, illisible, ou vaut zéro. Le
+/// cas de zéro mérite d'être écarté : `Duration::from_secs(0)` ne désactive pas
+/// le délai chez `reqwest`, il le rend immédiat, si bien qu'une faute de frappe
+/// ferait échouer toutes les requêtes. Une valeur invalide est signalée, pour
+/// qu'un réglage silencieusement ignoré ne se transforme pas en mystère.
+pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {
+    let Ok(brut) = env::var(name) else {
+        return defaut;
+    };
+
+    match brut.trim().parse::<u64>() {
+        Ok(secondes) if secondes > 0 => secondes,
+        _ => {
+            tracing::warn!(
+                "⚠  {}='{}' ignoré (attendu : un nombre de secondes supérieur à zéro),                  valeur par défaut de {} s conservée",
+                name,
+                brut,
+                defaut
+            );
+            defaut
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +193,49 @@ mod tests {
             assert!(!parse_bool_env("TEST_BOOL_FALSE", true), "valeur '{}'", v);
         }
         env::remove_var("TEST_BOOL_FALSE");
+    }
+
+    #[test]
+    fn duree_absente_revient_au_defaut() {
+        env::remove_var("TEST_DUREE_ABSENTE");
+        assert_eq!(parse_duree_secondes_env("TEST_DUREE_ABSENTE", 300), 300);
+    }
+
+    #[test]
+    fn duree_valide_est_lue() {
+        env::set_var("TEST_DUREE_VALIDE", "600");
+        assert_eq!(parse_duree_secondes_env("TEST_DUREE_VALIDE", 300), 600);
+        env::remove_var("TEST_DUREE_VALIDE");
+    }
+
+    #[test]
+    fn duree_entouree_d_espaces_est_lue() {
+        env::set_var("TEST_DUREE_ESPACES", "  90  ");
+        assert_eq!(parse_duree_secondes_env("TEST_DUREE_ESPACES", 300), 90);
+        env::remove_var("TEST_DUREE_ESPACES");
+    }
+
+    #[test]
+    fn duree_invalide_revient_au_defaut() {
+        for valeur in ["", "abc", "-5", "12.5"] {
+            env::set_var("TEST_DUREE_INVALIDE", valeur);
+            assert_eq!(
+                parse_duree_secondes_env("TEST_DUREE_INVALIDE", 300),
+                300,
+                "valeur '{}'",
+                valeur
+            );
+        }
+        env::remove_var("TEST_DUREE_INVALIDE");
+    }
+
+    /// Zéro ne désactive pas le délai chez `reqwest`, il le rend immédiat : on
+    /// refuse la valeur plutôt que de faire échouer toutes les requêtes.
+    #[test]
+    fn duree_zero_revient_au_defaut() {
+        env::set_var("TEST_DUREE_ZERO", "0");
+        assert_eq!(parse_duree_secondes_env("TEST_DUREE_ZERO", 300), 300);
+        env::remove_var("TEST_DUREE_ZERO");
     }
 
     #[test]

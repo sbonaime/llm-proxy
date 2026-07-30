@@ -4,6 +4,7 @@ use super::extraction::{extraire_texte_systeme, extraire_texte_valeur, message_t
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
 use anyhow::Result;
+use serde_json::Map;
 
 /// Convertit une requête `/v1/messages` en requête `/v1/chat/completions`.
 pub fn anthropic_to_openai(req: ant::MessagesRequest) -> Result<oai::ChatCompletionRequest> {
@@ -35,6 +36,9 @@ pub fn anthropic_to_openai(req: ant::MessagesRequest) -> Result<oai::ChatComplet
         max_tokens: Some(req.max_tokens),
         // Le backend force de toute façon stream=false ; le handler gère le SSE.
         stream: None,
+        // Rien à transmettre : les champs Anthropic non traduits sont écartés
+        // plus haut, ils n'ont pas d'équivalent OpenAI.
+        extra: Map::new(),
     })
 }
 

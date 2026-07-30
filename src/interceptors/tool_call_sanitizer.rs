@@ -5,7 +5,7 @@
 //! greedy en amont, ces tool_calls natifs peuvent contenir un `function.name`
 //! corrompu : fragments de prose markdown, balises XML, retours à la ligne
 //! ou backticks. OpenCode rejette alors ces tool_calls avec
-//! "Model tried to call unavailable tool '<fragment>'".
+//! `Model tried to call unavailable tool '<fragment>'`.
 //!
 //! Cet intercepteur valide chaque `function.name` selon la spec OpenAI
 //! (`^[a-zA-Z0-9_-]{1,64}$`) et filtre ceux qui sortent de cette regex. Tout

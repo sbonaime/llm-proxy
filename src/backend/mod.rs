@@ -1,3 +1,15 @@
+//! # Backends : les appels sortants du proxy
+//!
+//! Regroupe les deux destinations possibles d'une requête et la couche qui
+//! encaisse les refus d'Albert :
+//! - [`albert_client`] : l'API Albert (Étalab), destination par défaut ;
+//! - [`anthropic_client`] : l'API Anthropic réelle, quand le passthrough est
+//!   activé et que le modèle demandé est un modèle Claude ;
+//! - [`retry`] : classification des 429 d'Albert, backoff et cooldown.
+//!
+//! Ce module ne contient lui-même que [`StatusHint`], le marqueur par lequel
+//! un backend fait remonter à la couche HTTP le statut à renvoyer au client.
+
 pub mod albert_client;
 pub mod anthropic_client;
 pub mod retry;

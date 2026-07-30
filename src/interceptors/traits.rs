@@ -1,3 +1,14 @@
+//! # Contrat des intercepteurs et enchaînement
+//!
+//! Un intercepteur reçoit une réponse OpenAI et en rend une autre, corrigée ou
+//! inchangée. Le trait [`ResponseInterceptor`] tient en deux méthodes,
+//! `intercept` et `name`, ce dernier ne servant qu'aux logs.
+//!
+//! [`InterceptorPipeline`] les enchaîne dans l'ordre où ils ont été ajoutés,
+//! la sortie de l'un devenant l'entrée du suivant. Un maillon qui échoue
+//! interrompt la chaîne : mieux vaut remonter l'erreur que livrer au client
+//! une réponse à demi corrigée.
+
 use crate::models::openai::ChatCompletionResponse;
 use anyhow::Result;
 

@@ -16,7 +16,7 @@ Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
 └──────────────────────────────────────┘
     ↓ ChatCompletionRequest
 ┌──────────────────────────────────────┐
-│ AlbertBackend (albert_client.rs)     │
+│ AlbertBackend (albert_client/)       │
 │   - reqwest client / Bearer auth     │
 │   - 120s timeout                     │
 │   - sanitize_message (ID raccourcis) │
@@ -26,7 +26,7 @@ Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
 ┌──────────────────────────────────────┐
 │ retry::execute_with_retry            │
 │   - classify : RPM / RPD / TPD       │
-│   - throttle : cooldown long         │
+│   - throttle : cooldown par modèle   │
 │   - backoff 6 / 12 / 24 / 48s        │
 └──────────────────────────────────────┘
     ↓ ChatCompletionResponse (brute)
@@ -59,26 +59,31 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `models.rs` : endpoint `/v1/models`
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
-- **`src/models/openai.rs`** : Structures de données compatibles OpenAI
+- **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
 - **`src/anthropic_streaming.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
 - **`src/utils/`** : Utilitaires sans dépendance externe
-  - `xml_tool_call.rs` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)
+  - `xml_tool_call/` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)
   - `bracket_tool_call.rs` : parseur des tool calls au format `[TOOL_CALLS]nom{...}`
-  - `mod.rs` : helper `joindre_url` (normalisation des slashs pour les URL Albert)
+  - `json_repair.rs` : réparation des arguments JSON tronqués ou mal formés
+  - `mod.rs` : helpers `joindre_url` (normalisation des slashs pour les URL Albert) et `format_body_preview` (troncature d'un corps dans les logs)
 - **`src/backend/mod.rs`** : type `StatusHint` (statut HTTP et `Retry-After` à propager au client, attaché aux erreurs du backend)
-- **`src/backend/albert_client.rs`** : Client HTTP vers l'API Albert (Bearer, timeout `ALBERT_TIMEOUT_SECS`, `sanitize_message`, identifiants raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
+- **`src/backend/albert_client/`** : Client HTTP vers l'API Albert (Bearer, timeout réglable `ALBERT_TIMEOUT_SECS`, 300 s par défaut, `sanitize_message`, identifiants raccourcis, `bridge_tool_to_user` pour l'ordre des rôles)
+  - `message_sanitize.rs` : adaptations de messages exigées par Albert
+  - `context_log.rs` : construction du log d'usage du contexte
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
   - `classify.rs` : classification des 429 (RPM, RPD, TPD) et calcul du backoff
-  - `throttle.rs` : cooldown partagé pour les quotas longs (RPD/TPD)
+  - `throttle.rs` : cooldown par modèle pour les quotas longs (RPD/TPD)
   - `execute.rs` : boucle de retry avec backoff adaptatif
 - **`src/interceptors/traits.rs`** : Trait `ResponseInterceptor` et pipeline
-- **`src/interceptors/tool_call_fixer.rs`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON
+- **`src/interceptors/tool_call_fixer/`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON, 1er maillon du pipeline
 - **`src/interceptors/tool_call_sanitizer.rs`** : Intercepteur qui filtre les tool calls natifs d'Albert au `function.name` corrompu (2e maillon du pipeline)
+- **`src/interceptors/tool_call_args_repair.rs`** : Intercepteur qui répare les arguments JSON des tool calls (3e maillon du pipeline)
 - **`src/streaming.rs`** : Conversion d'une réponse complète en flux SSE
+- **`src/telemetry/`** : Subscriber `tracing` : couche console (dont le tri des champs du préfixe, `champs_console.rs`) et export OTLP optionnel
 
 ## Modularité
 

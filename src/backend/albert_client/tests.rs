@@ -7,6 +7,7 @@ use super::message_sanitize::{
 
 use super::*;
 use crate::models::openai::{FunctionDefinition, Message, MessageContent, Tool, ToolChoice};
+use serde_json::Map;
 
 #[tokio::test]
 #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
@@ -31,6 +32,7 @@ async fn test_real_request_to_albert() {
         temperature: None,
         max_tokens: Some(50),
         stream: Some(false),
+        extra: Map::new(),
     };
 
     let response = backend
@@ -59,6 +61,7 @@ fn test_backend_creation() {
         passthrough_prefix: "claude".to_string(),
         anthropic_version: "2023-06-01".to_string(),
         fallback_model: "openweight-large".to_string(),
+        albert_timeout_secs: 300,
     };
 
     let backend = AlbertBackend::new(config);
@@ -362,6 +365,7 @@ fn config_vers(url_albert: &str) -> Config {
         passthrough_prefix: "claude".to_string(),
         anthropic_version: "2023-06-01".to_string(),
         fallback_model: "openweight-large".to_string(),
+        albert_timeout_secs: 300,
     }
 }
 
@@ -378,6 +382,7 @@ fn requete_avec_outils(
         temperature: None,
         max_tokens: Some(50),
         stream: Some(false),
+        extra: Map::new(),
     }
 }
 

@@ -21,7 +21,10 @@
 //! - OTLP : `info` fixe, pour que baisser la verbosité console
 //!   (`RUST_LOG=warn`) ne coupe pas silencieusement l'export des traces.
 
+mod champs_console;
+
 use crate::config::{env_ou_defaut, parse_bool_env};
+use champs_console::ChampsConsole;
 use opentelemetry::trace::TracerProvider;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::trace::SdkTracerProvider;
@@ -55,11 +58,15 @@ pub fn initialiser() -> Option<SdkTracerProvider> {
     let filtre_console =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    // Couche console : mêmes réglages que le comportement historique.
+    // Couche console : mêmes réglages que le comportement historique, à ceci
+    // près que le tri des champs du préfixe est confié à `ChampsConsole` (cf.
+    // le module du même nom). Les spans gardent tous leurs attributs, seul
+    // leur affichage est allégé ; l'export OTLP reste complet.
     let console = tracing_subscriber::fmt::layer()
         .with_target(false)
         .with_thread_ids(false)
         .with_level(true)
+        .fmt_fields(ChampsConsole)
         .with_filter(filtre_console);
 
     // Couche OTLP optionnelle. `Layer` est implémenté pour `Option<L>` :

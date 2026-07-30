@@ -64,18 +64,19 @@ pub struct ParsedToolCall {
 ///
 /// Détecte automatiquement le format utilisé et applique le parsing approprié.
 ///
-/// Supporte deux formats :
-/// Format 1 (avec wrapper) :
+/// Supporte deux formats, avec ou sans balise englobante :
+/// ```xml
 /// <tool_call>
 /// <function=write_file>
 /// <parameter=filename>toto.txt</parameter>
 /// </function>
 /// </tool_call>
-///
-/// Format 2 (sans wrapper) :
+/// ```
+/// ```xml
 /// <function=write_file>
 /// <parameter=filename>toto.txt</parameter>
 /// </function>
+/// ```
 pub fn parse_xml_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
     let mut tool_calls = Vec::new();
 

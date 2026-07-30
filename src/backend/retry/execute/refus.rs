@@ -1,0 +1,193 @@
+//! # Du refus d'Albert à la décision du proxy
+//!
+//! Rassemble ce qui transforme une réponse refusée en décision : attendre et
+//! réessayer, ou abandonner en remontant au client un statut qu'il comprenne.
+//! La boucle d'envoi, elle, vit dans [`super`].
+
+use super::super::classify::{classify_429, extract_detail, LimitKind, RetryDecision, MAX_RETRIES};
+use super::super::throttle::{
+    format_duration_human, ThrottleState, RECENT_429_BACKOFF_OFFSET, RECENT_429_WINDOW,
+};
+use crate::utils::format_body_preview;
+use anyhow::Result;
+
+/// Longueur maximale (en caractères) du corps d'erreur amont repris dans le
+/// message d'erreur du proxy.
+///
+/// Albert renvoie ses erreurs de validation en y réinjectant la requête
+/// entière : sans troncature, une seule ligne de log pèse des dizaines de
+/// kilo-octets et noie le motif réel du refus. Cette borne garde le motif, qui
+/// vient en tête du corps, et coupe le reste. Le corps complet reste accessible
+/// en `RUST_LOG=trace`.
+pub(super) const APERCU_ERREUR_MAX_CHARS: usize = 400;
+
+/// Construit l'erreur du refus local dû à un cooldown en cours.
+///
+/// Le client reçoit un 429 avec le temps restant en `Retry-After`, pour qu'il
+/// attende plutôt que de voir un 500 opaque.
+pub(super) fn refus_par_cooldown(model: &str, restant: std::time::Duration) -> anyhow::Error {
+    let pretty = format_duration_human(restant);
+    tracing::warn!(
+        "🛑 Modèle {} en cooldown pour encore {}, requête refusée localement",
+        model,
+        pretty
+    );
+
+    anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+        429,
+        Some(restant.as_secs().to_string()),
+    ))
+    .context(format!(
+        "Modèle Albert {} en cooldown ({} restantes), quota long-terme ou \
+         saturation persistante détectée",
+        model, pretty
+    ))
+}
+
+/// Décale l'indice de départ du backoff si ce modèle vient d'essuyer un 429.
+pub(super) fn decalage_backoff(model: &str, throttle: &ThrottleState) -> u32 {
+    if !throttle.was_recently_throttled(model) {
+        return 0;
+    }
+
+    tracing::info!(
+        "⏱  429 récent (<{}s) sur {}, backoff initial décalé de +{}",
+        RECENT_429_WINDOW.as_secs(),
+        model,
+        RECENT_429_BACKOFF_OFFSET
+    );
+    RECENT_429_BACKOFF_OFFSET
+}
+
+/// Classe un 429 reçu et applique la décision : attente puis `Ok(())`, ou
+/// abandon en renvoyant l'erreur à remonter au client.
+pub(super) async fn traiter_429(
+    response: reqwest::Response,
+    attempt: u32,
+    backoff_offset: u32,
+    model: &str,
+    throttle: &ThrottleState,
+) -> Result<()> {
+    let retry_after = response
+        .headers()
+        .get("Retry-After")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let body = response.text().await.unwrap_or_default();
+
+    let (decision, kind) = classify_429(retry_after.as_deref(), &body, attempt + backoff_offset);
+    let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
+
+    let refus = Refus429 {
+        kind,
+        attempt,
+        detail: &detail,
+        body: &body,
+        retry_after: retry_after.as_deref(),
+        model,
+    };
+
+    handle_429_decision(decision, &refus, throttle).await
+}
+
+/// Construit l'erreur d'un statut amont non traité (4xx hors 429, 5xx).
+///
+/// Le statut est propagé tel quel pour que le client le voie, au lieu d'un 500
+/// générique qui masquerait la nature de la panne.
+pub(super) async fn erreur_statut_amont(response: reqwest::Response) -> anyhow::Error {
+    let status = response.status();
+    let error_text = response.text().await.unwrap_or_else(|e| {
+        tracing::warn!("Impossible de lire le corps de l'erreur HTTP: {}", e);
+        "Corps d'erreur illisible".to_string()
+    });
+    tracing::trace!("Corps d'erreur complet: {}", error_text);
+
+    anyhow::Error::new(crate::backend::StatusHint::new(status.as_u16())).context(format!(
+        "Erreur HTTP {} depuis Albert API: {}",
+        status,
+        format_body_preview(&error_text, APERCU_ERREUR_MAX_CHARS)
+    ))
+}
+
+/// Tout ce qu'on sait d'un 429 reçu, rassemblé pour la prise de décision.
+///
+/// Ces six informations voyagent toujours ensemble : les passer une à une
+/// donnait une signature de huit paramètres, que Clippy refuse à juste titre.
+struct Refus429<'a> {
+    /// Type de limite reconnu dans le corps ou l'en-tête (RPM, TPM, RPD, TPD).
+    kind: LimitKind,
+    /// Numéro de la tentative qui vient d'échouer.
+    attempt: u32,
+    /// Motif du refus, extrait du champ `detail` du corps.
+    detail: &'a str,
+    /// Corps brut, repris tronqué dans l'erreur remontée au client.
+    body: &'a str,
+    /// En-tête `Retry-After` reçu d'Albert, s'il était présent.
+    retry_after: Option<&'a str>,
+    /// Modèle visé par la requête, clé de l'état de throttling.
+    model: &'a str,
+}
+
+/// Applique la décision issue de `classify_429` :
+/// - retry → log warn + sleep + retour `Ok(())` pour relancer la boucle
+/// - abandon limite longue → log + bail
+/// - retries épuisés → log + bail
+async fn handle_429_decision(
+    decision: RetryDecision,
+    refus: &Refus429<'_>,
+    throttle: &ThrottleState,
+) -> Result<()> {
+    match decision {
+        RetryDecision::RetryAfter(delay) if refus.attempt <= MAX_RETRIES => {
+            throttle.record_429(refus.model);
+            tracing::warn!(
+                "⚠️ Albert 429 [{}] sur {} tentative {}/{} -- \"{}\" → attente {}s",
+                refus.kind,
+                refus.model,
+                refus.attempt,
+                MAX_RETRIES,
+                refus.detail,
+                delay.as_secs()
+            );
+            tokio::time::sleep(delay).await;
+            Ok(())
+        }
+        RetryDecision::Abandon => {
+            throttle.record_abandon(refus.model, &refus.kind);
+            tracing::warn!(
+                "⚠️ Albert 429 [{}] sur {} tentative {} -- \"{}\" → abandon (limite longue)",
+                refus.kind,
+                refus.model,
+                refus.attempt,
+                refus.detail
+            );
+            Err(erreur_429(refus.body, refus.retry_after))
+        }
+        RetryDecision::RetryAfter(_) => {
+            // Retries épuisés : on a fait `MAX_RETRIES` retries après l'appel
+            // initial et la réponse reste un 429.
+            throttle.record_abandon(refus.model, &refus.kind);
+            tracing::warn!(
+                "⚠️ Albert 429 [{}] sur {} : {} retries effectués sans succès -- \"{}\" → abandon",
+                refus.kind,
+                refus.model,
+                MAX_RETRIES,
+                refus.detail
+            );
+            Err(erreur_429(refus.body, refus.retry_after))
+        }
+    }
+}
+
+/// Construit l'erreur d'abandon 429, en y attachant le statut à propager au
+/// client et l'éventuel `Retry-After` reçu d'Albert.
+fn erreur_429(body: &str, retry_after: Option<&str>) -> anyhow::Error {
+    anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+        429,
+        retry_after.map(str::to_string),
+    ))
+    .context(format!(
+        "Erreur HTTP 429 depuis Albert API: {}",
+        format_body_preview(body, APERCU_ERREUR_MAX_CHARS)
+    ))
+}

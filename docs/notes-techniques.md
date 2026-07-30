@@ -178,7 +178,7 @@ quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.
 
 Albert impose sur ces deux champs des contraintes que la spécification OpenAI
 ne connaît pas, et que les clients en mode agent violent sans le savoir. La
-fonction `ajuster_outils` (`src/backend/albert_client/mod.rs`) les met en
+fonction `ajuster_outils` (`src/backend/albert_client/preparation.rs`) les met en
 conformité juste avant la sérialisation de la requête, donc pour les deux
 endpoints du proxy et non pour le seul `/v1/messages`.
 

@@ -1,5 +1,6 @@
 //! Journalisation de l'usage du contexte et du coût de la génération.
 
+use crate::models::openai::ChatCompletionResponse;
 use std::time::Duration;
 
 /// Seuil (en %) d'occupation du contexte au-delà duquel le log passe en `WARN`.
@@ -91,6 +92,55 @@ pub(super) fn generation_summary(
     resume
 }
 
+/// Journalise l'usage du contexte et le coût de la génération.
+///
+/// Le compte de jetons d'entrée vient d'Albert (`usage.prompt_tokens`), et
+/// rapporté à la fenêtre du modèle il donne le pourcentage consommé, qui
+/// passe en `WARN` au-delà du seuil pour signaler qu'une compaction approche.
+/// La même ligne porte la durée de l'appel et les jetons de sortie, pour
+/// qu'une attente longue se lise sans recouper le journal.
+pub(super) fn journaliser_cout(
+    modele_demande: &str,
+    reponse: &ChatCompletionResponse,
+    duree_appel: Duration,
+    fenetre: Option<u32>,
+) {
+    let Some(usage) = reponse.usage.as_ref() else {
+        // Albert n'a pas renvoyé de bloc `usage`. Le temps d'attente reste
+        // l'information la plus utile du journal, on ne le perd pas.
+        tracing::info!(
+            "📊 Contexte {} : usage absent de la réponse -- réponse en {:.1} s",
+            modele_demande,
+            duree_appel.as_secs_f64()
+        );
+        return;
+    };
+
+    // Albert ne compte pas les jetons d'un appel d'outil : le résumé a besoin
+    // de le savoir pour ne pas annoncer une réponse vide.
+    let contient_appel_outil = reponse.choices.iter().any(|choix| {
+        choix
+            .message
+            .tool_calls
+            .as_ref()
+            .is_some_and(|appels| !appels.is_empty())
+    });
+
+    let (message, depasse_seuil) =
+        context_usage_message(modele_demande, usage.prompt_tokens, fenetre);
+    let generation = generation_summary(duree_appel, usage.completion_tokens, contient_appel_outil);
+
+    if depasse_seuil {
+        tracing::warn!(
+            "{} -- {} -- proche de la limite, pensez à /compact ou /new",
+            message,
+            generation
+        );
+    } else {
+        tracing::info!("{} -- {}", message, generation);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,12 +194,42 @@ mod tests {
     }
 
     #[test]
-    fn le_message_de_contexte_reste_inchange() {
-        let (message, depasse) = context_usage_message("openweight-code-2", 10_489, Some(393_216));
-        assert_eq!(
-            message,
-            "📊 Contexte openweight-code-2 : 10489 / 393216 tokens (2%)"
-        );
-        assert!(!depasse);
+    fn sous_le_seuil() {
+        let (msg, over) = context_usage_message("openweight-code", 131072, Some(262144));
+        assert!(msg.contains("openweight-code"));
+        assert!(msg.contains("131072 / 262144"));
+        assert!(msg.contains("(50%)"));
+        assert!(!over);
+    }
+
+    #[test]
+    fn au_dessus_du_seuil() {
+        // 230145 / 262144 = 87 % >= 85 %
+        let (msg, over) = context_usage_message("openweight-code", 230145, Some(262144));
+        assert!(msg.contains("(87%)"));
+        assert!(over);
+    }
+
+    #[test]
+    fn pile_au_seuil() {
+        // 85 % exactement doit déclencher l'alerte.
+        let (_msg, over) = context_usage_message("m", 85, Some(100));
+        assert!(over);
+    }
+
+    #[test]
+    fn fenetre_inconnue() {
+        let (msg, over) = context_usage_message("openweight-audio", 1000, None);
+        assert!(msg.contains("fenêtre inconnue"));
+        assert!(!msg.contains('%'));
+        assert!(!over);
+    }
+
+    #[test]
+    fn max_zero_traite_comme_inconnu() {
+        // Un max à 0 ne doit pas provoquer de division par zéro.
+        let (msg, over) = context_usage_message("m", 10, Some(0));
+        assert!(msg.contains("fenêtre inconnue"));
+        assert!(!over);
     }
 }

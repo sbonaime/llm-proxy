@@ -1,0 +1,239 @@
+//! Tests de la boucle d'envoi et de la gestion des 429.
+
+use super::*;
+use crate::backend::retry::classify::{LimitKind, Resource, MAX_RETRIES};
+use serde_json::json;
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+/// Modèle témoin des tests, et son voisin pour vérifier l'isolation des
+/// cooldowns.
+const MODELE: &str = "openweight-large";
+const AUTRE_MODELE: &str = "DeepSeek-V4-Flash";
+
+fn empty_body() -> Bytes {
+    Bytes::from_static(b"{}")
+}
+
+fn url_for(server: &MockServer) -> String {
+    format!("{}/v1/chat/completions", server.uri())
+}
+
+#[tokio::test]
+async fn execute_with_retry_success_first_try() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert_eq!(result.unwrap(), "OK");
+}
+
+#[tokio::test(start_paused = true)]
+async fn execute_with_retry_retry_then_success() {
+    let server = MockServer::start().await;
+    // 1ère réponse : 429, 2e : 200
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .set_body_json(json!({"detail":"10 requests per minute exceeded (remaining: 0)."})),
+        )
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn execute_with_retry_exhausted() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .set_body_json(json!({"detail":"10 requests per minute exceeded (remaining: 0)."})),
+        )
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert!(result.is_err());
+    // 1 appel initial + MAX_RETRIES tentatives = MAX_RETRIES+1 appels
+    assert_eq!(
+        server.received_requests().await.unwrap().len(),
+        (MAX_RETRIES + 1) as usize
+    );
+}
+
+#[tokio::test]
+async fn execute_with_retry_immediate_abandon_on_perday() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .set_body_json(json!({"detail":"500 requests per day exceeded (remaining: 0)."})),
+        )
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert!(result.is_err());
+    // Un seul appel : abandon immédiat, pas de retry
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+    // Le cooldown doit être armé (TPD reset au prochain minuit UTC), et sur
+    // le seul modèle qui a reçu le 429.
+    assert!(throttle.cooldown_remaining(MODELE).is_some());
+    assert!(throttle.cooldown_remaining(AUTRE_MODELE).is_none());
+}
+
+#[tokio::test]
+async fn execute_with_retry_cooldown_pre_flight_blocks() {
+    let server = MockServer::start().await;
+    // Aucun mock posé : si la requête atteint le serveur, elle échouera
+    // mais on ne veut même pas qu'elle parte.
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    // Arme le cooldown manuellement
+    throttle.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert!(result.is_err());
+    let err = result.unwrap_err().to_string();
+    assert!(
+        err.contains("cooldown"),
+        "le message d'erreur doit mentionner cooldown, reçu: {}",
+        err
+    );
+    // Aucune requête ne doit avoir atteint le serveur
+    assert_eq!(server.received_requests().await.unwrap().len(), 0);
+}
+
+/// Un cooldown armé sur un modèle ne doit pas refuser les requêtes vers un
+/// autre : depuis le 27 juillet 2026, `DeepSeek-V4-Flash` n'a plus de limite
+/// journalière alors que les autres modèles gardent la leur.
+#[tokio::test]
+async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    // Le modèle de repli a épuisé son quota journalier.
+    throttle.record_abandon(MODELE, &LimitKind::PerDay(Resource::Tokens));
+
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        "tok",
+        empty_body(),
+        AUTRE_MODELE,
+        &throttle,
+    )
+    .await;
+
+    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn execute_simple_no_retry_on_429() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(429).set_body_string("nope"))
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let result = execute_simple(&client, &url_for(&server), "tok", empty_body()).await;
+
+    assert!(result.is_err());
+    // Une seule tentative, pas de retry
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn execute_simple_success() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+
+    let client = Client::new();
+    let result = execute_simple(&client, &url_for(&server), "tok", empty_body()).await;
+
+    assert_eq!(result.unwrap(), "OK");
+}

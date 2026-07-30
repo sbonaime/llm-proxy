@@ -1,0 +1,219 @@
+//! # Table des fenêtres de contexte des modèles
+//!
+//! Albert annonce dans `/v1/models` la fenêtre de chaque modèle
+//! (`max_context_length`). Le proxy la conserve ici, indexée par identifiant et
+//! par alias, pour journaliser le pourcentage de contexte consommé après chaque
+//! réponse.
+//!
+//! La table se remplit une fois au démarrage. Un échec n'est pas fatal, le log
+//! d'usage omet alors le pourcentage, et une reprise est tentée plus tard depuis
+//! le chemin d'une requête de conversation. Ce module ne fait aucun appel
+//! réseau : il décide seulement quand une tentative est permise, et recueille
+//! le résultat de celles que le backend mène.
+
+use crate::models::openai::ModelEntry;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Délai minimal entre deux tentatives de chargement.
+///
+/// Sans ce délai, un Albert durablement injoignable ferait interroger
+/// `/v1/models` à chaque requête de conversation, sans aucune chance de succès
+/// supplémentaire.
+const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
+
+/// Contenu de la table, sous le verrou.
+#[derive(Default)]
+struct Etat {
+    /// Table `alias|id de modèle -> fenêtre de contexte`.
+    table: HashMap<String, u32>,
+    /// Passe à `true` dès qu'un chargement a abouti.
+    ///
+    /// Sert à distinguer deux situations que la seule table ne permet pas de
+    /// départager : un modèle absent parce qu'Albert ne lui déclare pas de
+    /// fenêtre (cas des modèles audio), et un modèle absent parce que la table
+    /// n'a jamais pu être remplie. Seul le second cas justifie une nouvelle
+    /// tentative.
+    chargee: bool,
+    /// Instant de la dernière tentative, pour espacer les reprises.
+    derniere_tentative: Option<Instant>,
+}
+
+impl Etat {
+    /// Décide si une tentative de chargement est autorisée, et note l'instant de
+    /// celle qui est accordée.
+    fn reclamer(&mut self, delai: Duration) -> bool {
+        if self.chargee {
+            return false;
+        }
+        let autorisee = match self.derniere_tentative {
+            None => true,
+            Some(instant) => instant.elapsed() >= delai,
+        };
+        if autorisee {
+            self.derniere_tentative = Some(Instant::now());
+        }
+        autorisee
+    }
+}
+
+/// Table partagée entre les clones du backend.
+///
+/// Le verrou n'est jamais tenu à travers un `await` : chaque méthode le prend et
+/// le relâche, l'appel réseau restant à la charge de l'appelant. Un `Mutex` de
+/// la bibliothèque standard suffit donc, et un verrou empoisonné est traité
+/// comme une absence d'information plutôt que comme une panne.
+#[derive(Clone, Default)]
+pub(super) struct TableFenetres {
+    etat: Arc<Mutex<Etat>>,
+}
+
+impl TableFenetres {
+    /// Autorise ou refuse une tentative de chargement.
+    ///
+    /// Refuse dans deux cas : la table est déjà chargée, donc un modèle absent
+    /// l'est réellement ; ou la tentative précédente est trop récente, ce qui
+    /// évite de marteler Albert quand il ne répond pas.
+    pub(super) fn reclamer_chargement(&self) -> bool {
+        let Ok(mut etat) = self.etat.lock() else {
+            return false;
+        };
+        etat.reclamer(DELAI_ENTRE_TENTATIVES)
+    }
+
+    /// Remplace le contenu de la table par les fenêtres annoncées par Albert.
+    ///
+    /// Chaque modèle est inscrit sous son identifiant et sous chacun de ses
+    /// alias, puisque le client peut demander n'importe lequel des deux.
+    pub(super) fn remplir(&self, modeles: Vec<ModelEntry>) {
+        let Ok(mut etat) = self.etat.lock() else {
+            return;
+        };
+
+        etat.table.clear();
+        for modele in modeles {
+            if let Some(fenetre) = modele.max_context_length {
+                for alias in &modele.aliases {
+                    etat.table.insert(alias.clone(), fenetre);
+                }
+                etat.table.insert(modele.id.clone(), fenetre);
+            }
+        }
+        etat.chargee = true;
+
+        tracing::info!(
+            "📊 Fenêtres de contexte chargées ({} entrée(s))",
+            etat.table.len()
+        );
+    }
+
+    /// Renvoie la fenêtre connue pour un modèle, identifiant ou alias.
+    pub(super) fn fenetre_de(&self, modele: &str) -> Option<u32> {
+        let etat = self.etat.lock().ok()?;
+        etat.table.get(modele).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Délai arbitraire, assez long pour qu'aucune tentative consécutive ne
+    /// passe pendant l'exécution du test.
+    const DELAI_TEST: Duration = Duration::from_secs(60);
+
+    /// Construit un état dont la dernière tentative remonte à `anciennete`.
+    fn etat_avec_tentative(anciennete: Duration) -> Etat {
+        Etat {
+            derniere_tentative: Instant::now().checked_sub(anciennete),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn la_premiere_tentative_est_autorisee() {
+        let mut etat = Etat::default();
+        assert!(etat.reclamer(DELAI_TEST));
+        // La tentative accordée doit être notée, sinon le délai ne s'appliquerait
+        // jamais et Albert serait interrogé à chaque requête.
+        assert!(etat.derniere_tentative.is_some());
+    }
+
+    #[test]
+    fn une_reprise_trop_rapprochee_est_refusee() {
+        let mut etat = Etat::default();
+        assert!(etat.reclamer(DELAI_TEST));
+        assert!(!etat.reclamer(DELAI_TEST));
+    }
+
+    #[test]
+    fn une_reprise_est_autorisee_apres_le_delai() {
+        let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
+        assert!(etat.reclamer(DELAI_TEST));
+    }
+
+    /// Cas des modèles sans fenêtre déclarée (audio) : leur absence de la table
+    /// est définitive, la recharger n'y changerait rien.
+    #[test]
+    fn aucune_reprise_une_fois_la_table_chargee() {
+        let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
+        etat.chargee = true;
+        assert!(!etat.reclamer(DELAI_TEST));
+    }
+
+    #[test]
+    fn les_alias_et_l_identifiant_donnent_la_meme_fenetre() {
+        let table = TableFenetres::default();
+        table.remplir(vec![ModelEntry {
+            id: "deepseek-v4-flash".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec!["openweight-code-2".to_string()],
+            max_context_length: Some(393_216),
+        }]);
+
+        assert_eq!(table.fenetre_de("deepseek-v4-flash"), Some(393_216));
+        assert_eq!(table.fenetre_de("openweight-code-2"), Some(393_216));
+        assert_eq!(table.fenetre_de("inconnu"), None);
+    }
+
+    /// Un modèle sans fenêtre annoncée ne doit pas entrer dans la table, mais il
+    /// ne doit pas empêcher les autres d'y entrer.
+    #[test]
+    fn un_modele_sans_fenetre_est_ignore() {
+        let table = TableFenetres::default();
+        table.remplir(vec![
+            ModelEntry {
+                id: "audio".to_string(),
+                model_type: "automatic-speech-recognition".to_string(),
+                aliases: vec![],
+                max_context_length: None,
+            },
+            ModelEntry {
+                id: "texte".to_string(),
+                model_type: "text-generation".to_string(),
+                aliases: vec![],
+                max_context_length: Some(1024),
+            },
+        ]);
+
+        assert_eq!(table.fenetre_de("audio"), None);
+        assert_eq!(table.fenetre_de("texte"), Some(1024));
+    }
+
+    /// La table est partagée entre les clones du backend : un remplissage fait
+    /// par l'un doit être visible par l'autre.
+    #[test]
+    fn la_table_est_partagee_entre_les_clones() {
+        let table = TableFenetres::default();
+        let clone = table.clone();
+        clone.remplir(vec![ModelEntry {
+            id: "m".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec![],
+            max_context_length: Some(42),
+        }]);
+
+        assert_eq!(table.fenetre_de("m"), Some(42));
+    }
+}

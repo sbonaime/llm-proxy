@@ -114,10 +114,26 @@ export const AlbertModeles = async () => {
         return;
       }
 
-      // Les modèles déclarés à la main restent prioritaires : ils peuvent porter
-      // des réglages que la découverte ne connaît pas (options, headers...).
+      // Fusion champ par champ, et non modèle par modèle : une entrée écrite à la
+      // main peut ainsi n'ajouter qu'un réglage, `reasoning: true` par exemple,
+      // sans perdre le nom ni la fenêtre que la découverte apporte. Ce qui est
+      // écrit à la main l'emporte toujours, champ par champ.
       const decouverts = Object.fromEntries(entrees.map(versModeleOpenCode));
-      provider.models = { ...decouverts, ...(provider.models ?? {}) };
+      const declares = provider.models ?? {};
+      const fusionnes = {};
+
+      for (const [alias, decouvert] of Object.entries(decouverts)) {
+        fusionnes[alias] = { ...decouvert, ...(declares[alias] ?? {}) };
+      }
+      // Un modèle déclaré mais absent de la découverte est conservé tel quel :
+      // il peut viser un routeur que le proxy n'expose pas.
+      for (const [alias, declare] of Object.entries(declares)) {
+        if (!fusionnes[alias]) {
+          fusionnes[alias] = declare;
+        }
+      }
+
+      provider.models = fusionnes;
     },
   };
 };

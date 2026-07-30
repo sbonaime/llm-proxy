@@ -45,7 +45,23 @@ Au démarrage, il interroge `GET /v1/models` du proxy et complète la liste des 
 opencode models ProxyLLM
 ```
 
-Les modèles déclarés à la main dans `opencode.json` restent prioritaires sur ceux découverts, pour que vous puissiez y forcer un réglage particulier. Si le proxy est arrêté, la découverte est abandonnée au bout de deux secondes et seuls les modèles déclarés apparaissent : OpenCode démarre dans tous les cas.
+Ce qui est écrit à la main l'emporte, mais champ par champ : une entrée partielle ajoute son réglage sans perdre le nom ni la fenêtre que la découverte apporte. C'est ainsi qu'on active le raisonnement sur les modèles qui le gèrent, en deux lignes et sans rien recopier :
+
+```json
+"models": {
+  "openweight-code-2": { "reasoning": true },
+  "openweight-large": { "reasoning": true }
+}
+```
+
+Ce drapeau est ce qui fait apparaître le réglage d'effort dans OpenCode. Il faut le déclarer soi-même parce qu'Albert n'annonce aucune capacité de ce genre : son `/v1/models` ne donne que l'identifiant, les alias, le type, la date, le propriétaire, la fenêtre de contexte et les coûts. Le proxy relaie ce qu'il reçoit et n'a donc rien à en déduire.
+
+Attention en revanche à ne pas le déclarer partout. Sondés le 30 juillet 2026, `openweight-code-2` et `openweight-large` acceptent l'option de raisonnement et renvoient un champ `reasoning`, tandis que `openweight-medium` et `openweight-small` la refusent par un 400 explicite, `chat_template is not supported for Mistral tokenizers`. Comme le proxy transmet les champs qu'il ne connaît pas, ce refus parvient tel quel au client : une requête vers un modèle Mistral portant cette option échoue, là où l'ancien proxy l'aurait ignorée en silence.
+
+Si le proxy est arrêté, la découverte est abandonnée au bout de deux secondes et seuls les modèles déclarés apparaissent : OpenCode démarre dans tous les cas.
+
+> [!TIP]
+> La clé `contextWindow`, que la version précédente de cette page utilisait, n'existe pas dans le schéma d'OpenCode : une entrée qui la porte se retrouve avec une fenêtre nulle et le client ne sait plus quand compacter. La forme attendue est `limit: { context, output }`. Le plus simple reste de laisser la découverte fournir ces valeurs. Pour vérifier ce qu'OpenCode a retenu : `curl -s http://127.0.0.1:4096/config/providers` sur un `opencode serve --port 4096`.
 
 Le plugin est lu au démarrage, comme la configuration : relancez OpenCode après l'avoir installé ou modifié. Le nom du provider qu'il complète est en tête du fichier (constante `PROVIDER`), à changer si vous n'appelez pas le vôtre `ProxyLLM`.
 

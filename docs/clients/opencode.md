@@ -53,6 +53,8 @@ Le plugin est lu au démarrage, comme la configuration : relancez OpenCode aprè
 
 L'équipe Albert publie une [configuration OpenCode](https://guides.ia.numerique.gouv.fr/albert-api/guides/ide) qui vise directement l'API, sans passer par le proxy. Elle déclare un seul modèle, `deepseek-v4-flash`, et lui passe l'option `chat_template_kwargs.thinking`.
 
+Trois détails à corriger en la recopiant sous Linux. La clé y figure sous la forme `${API_KEY}`, qui n'est pas une syntaxe de substitution d'OpenCode : elle serait envoyée littéralement et l'API répondrait 401. Les formes reconnues sont `{env:ALBERT_API_KEY}` et `{file:~/chemin/vers/la/cle}`. La clé `shell` pointe vers Git Bash et ne concerne que Windows. Enfin la fenêtre déclarée, 131 072 jetons, est inférieure aux 393 216 qu'Albert annonce pour ce modèle : la garder fait compacter plus tôt, ce qui est le sens prudent, l'inverse exposant à un rejet.
+
 Une différence à connaître si vous comparez les deux montages : cette configuration porte la clé d'API dans le fichier de configuration d'OpenCode, là où le proxy la garde dans son propre `.env`.
 
 Les options de modèle, elles, traversent le proxy : les champs du corps de requête qu'il ne nomme pas lui-même sont transmis à Albert tels quels. `chat_template_kwargs` arrive donc à destination, ce qui se vérifie sur la réponse du modèle.
@@ -64,7 +66,7 @@ curl -s http://127.0.0.1:8080/v1/chat/completions \
        "max_tokens":300,"chat_template_kwargs":{"thinking":true}}'
 ```
 
-Une réserve tout de même : le raisonnement renvoyé dans un champ de réponse propre au modèle (`reasoning_content`) n'est pas relayé, le proxy reconstruisant la réponse à partir des seuls champs qu'il connaît. Seule la réponse finale parvient au client.
+Une réserve tout de même : le raisonnement renvoyé dans un champ de réponse propre au modèle (`reasoning`, relevé le 30 juillet 2026) n'est pas relayé, le proxy reconstruisant la réponse à partir des seuls champs qu'il connaît. Seule la réponse finale parvient au client.
 
 ## Réduire les questions et donner le contexte du projet
 

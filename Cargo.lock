@@ -830,6 +830,7 @@ dependencies = [
  "axum",
  "bytes",
  "dotenvy",
+ "nu-ansi-term",
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",

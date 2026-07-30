@@ -8,7 +8,7 @@
 //! ligne, d'où des préfixes de 133 caractères avant le moindre message :
 //!
 //! ```text
-//! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code-2}: 🩹 6 message(s)...
+//! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code-2}: 6 message(s)...
 //! ```
 //!
 //! Or les trois attributs du span `http` disent la même chose : `otel.name`
@@ -17,8 +17,11 @@
 //! donc l'export OTLP reste complet ; seul l'affichage change :
 //!
 //! ```text
-//! http{POST /v1/messages}:albert_send{openweight-code-2}: 🩹 6 message(s)...
+//! http{POST /v1/messages}:albert_send{openweight-code-2}: 6 message(s)...
 //! ```
+//!
+//! La place de l'icône, elle, est l'affaire de [`super::format_console`] : elle
+//! est remontée avant ce préfixe, au contact du niveau.
 
 use std::fmt;
 use tracing::field::{Field, Visit};

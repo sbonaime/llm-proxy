@@ -21,10 +21,12 @@
 //! - OTLP : `info` fixe, pour que baisser la verbosité console
 //!   (`RUST_LOG=warn`) ne coupe pas silencieusement l'export des traces.
 
-mod champs_console;
+pub(super) mod champs_console;
+mod format_console;
 
 use crate::config::{env_ou_defaut, parse_bool_env};
 use champs_console::ChampsConsole;
+use format_console::FormatConsole;
 use opentelemetry::trace::TracerProvider;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::trace::SdkTracerProvider;
@@ -58,15 +60,19 @@ pub fn initialiser() -> Option<SdkTracerProvider> {
     let filtre_console =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    // Couche console : mêmes réglages que le comportement historique, à ceci
-    // près que le tri des champs du préfixe est confié à `ChampsConsole` (cf.
-    // le module du même nom). Les spans gardent tous leurs attributs, seul
-    // leur affichage est allégé ; l'export OTLP reste complet.
+    // Couche console. Deux formatteurs maison la gouvernent, chacun documenté
+    // dans son module : `ChampsConsole` trie les champs du préfixe, pour que
+    // les attributs normalisés destinés à l'export n'encombrent pas la ligne,
+    // et `FormatConsole` dispose les éléments, notamment l'icône du message
+    // qu'il remonte au contact du niveau. Les spans gardent tous leurs
+    // attributs dans les deux cas : l'export OTLP reste complet.
+    //
+    // Les réglages `with_target`, `with_level` et `with_thread_ids` du
+    // constructeur ne s'appliquent qu'au formatteur par défaut : ils seraient
+    // sans effet ici, d'où leur absence.
     let console = tracing_subscriber::fmt::layer()
-        .with_target(false)
-        .with_thread_ids(false)
-        .with_level(true)
         .fmt_fields(ChampsConsole)
+        .event_format(FormatConsole::default())
         .with_filter(filtre_console);
 
     // Couche OTLP optionnelle. `Layer` est implémenté pour `Option<L>` :

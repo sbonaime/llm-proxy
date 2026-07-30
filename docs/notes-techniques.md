@@ -75,8 +75,12 @@ Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé 
 ce que la génération a coûté, par exemple :
 
 ```
-📊 Contexte openweight-code : 230145 / 262144 tokens (88%) -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
+INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte openweight-code : 230145 / 262144 tokens (88%) -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 ```
+
+L'icône précède le contexte de spans, au contact du niveau, pour rester
+reconnaissable dans un journal qui défile ; le contexte, lui, ne garde que les
+attributs utiles à l'oeil, les autres restant réservés à l'export OTLP.
 
 Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
 (`usage.prompt_tokens`), et non une estimation. La fenêtre de contexte du modèle
@@ -90,7 +94,7 @@ Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :
 
 ```
-📊 Contexte openweight-code-2 : 11 / 393216 tokens (0%) -- réponse en 1.4 s (appel d'outil, jetons de sortie non comptés par Albert)
+INFO 📊 http{POST /v1/chat/completions}:albert_send{openweight-code-2}: Contexte openweight-code-2 : 11 / 393216 tokens (0%) -- réponse en 1.4 s (appel d'outil, jetons de sortie non comptés par Albert)
 ```
 
 Albert renvoie en effet `completion_tokens: 0` sur ces réponses, vérifié le

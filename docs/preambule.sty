@@ -96,6 +96,12 @@
 %
 % Hyperref et métadonnées PDF
 %
+% Points de conduite sur les entrées de section de la table des matières :
+% la classe article n'en met que sur les sous-sections, ce qui laisse les
+% numéros de page des sections flotter loin de leur titre.
+\usepackage{tocloft}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+
 \usepackage{hyperref}
 \pdfstringdefDisableCommands{%
   \def\textsuperscript#1{#1}%

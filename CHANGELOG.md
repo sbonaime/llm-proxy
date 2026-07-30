@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.5.0] - 2026-07-30
 
 ### Ajouté
 - Délai des appels à Albert réglable par `ALBERT_TIMEOUT_SECS`, et porté de 120 à 300 secondes par défaut. Le temps mis par Albert à lire un contexte croît beaucoup plus vite que sa taille : mesuré le 30 juillet 2026, un prompt inédit de 12 400 jetons coûte 6 secondes, un de 28 100 jetons en coûte 71, et le même renvoyé aussitôt 0,4 seconde grâce au cache de préfixe. Une conversation devenue longue dépassait donc l'ancienne borne et se voyait coupée par le proxy, avec une erreur de timeout que rien n'expliquait côté client. Le plafond de 300 secondes n'est pas arbitraire : Claude Code abandonne chaque tentative aux alentours de cette durée et réémet sa requête, si bien qu'attendre davantage ferait patienter le proxy sur une réponse dont plus personne ne veut, en laissant une seconde requête reconsommer le quota. Une valeur illisible, négative ou nulle est ignorée avec un avertissement plutôt que d'être appliquée : zéro ne désactive pas le délai chez `reqwest`, il le rend immédiat. Le délai retenu est journalisé au démarrage.

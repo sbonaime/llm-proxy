@@ -67,6 +67,29 @@ TAG="${1:-v$VERSION}"
 echo "=== Release $TAG -> $REPO ==="
 echo "    commit cible : $(git rev-parse --short "$COMMIT")"
 
+# --- Concordance des numéros de version ---
+# Trois fichiers portent le numéro : Cargo.toml, Cargo.lock et la version
+# affichée par la documentation LaTeX. Seul le premier détermine le tag, si bien
+# qu'un oubli sur les autres passerait inaperçu et publierait une version dont
+# le PDF annonce la précédente. On refuse de publier dans ce cas.
+VERSION_LOCK="$(git show "$COMMIT:Cargo.lock" \
+    | grep -A1 -m1 '^name = "llm-proxy"' \
+    | grep -m1 '^version' | sed -E 's/.*"([^"]+)".*/\1/')"
+if [ "$VERSION_LOCK" != "$VERSION" ]; then
+    echo "ERREUR : Cargo.lock annonce $VERSION_LOCK, Cargo.toml $VERSION." >&2
+    echo "        Lancer 'cargo build' pour resynchroniser le lock, puis commiter." >&2
+    exit 1
+fi
+
+VERSION_DOC="$(git show "$COMMIT:docs/documentation.tex" \
+    | grep -m1 'newcommand{.version}' | sed -E 's/.*\{v?([0-9.]+)\}.*/\1/')"
+if [ "$VERSION_DOC" != "$VERSION" ]; then
+    echo "ERREUR : docs/documentation.tex annonce ${VERSION_DOC:-rien}, Cargo.toml $VERSION." >&2
+    echo "        Corriger \\version dans documentation.tex, recompiler le PDF, puis commiter." >&2
+    exit 1
+fi
+echo "    versions concordantes : Cargo.toml, Cargo.lock et documentation.tex"
+
 # --- Compilation dans un worktree propre placé sur le commit cible ---
 WT="$(mktemp -d)"
 cleanup() { git worktree remove --force "$WT" 2>/dev/null || true; rm -rf "$WT"; }

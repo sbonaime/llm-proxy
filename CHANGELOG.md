@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- Contrôle de concordance des numéros de version dans `releases.sh`, avant toute compilation. Trois fichiers portent le numéro, `Cargo.toml`, `Cargo.lock` et la version affichée par la documentation LaTeX, et seul le premier détermine le tag : un oubli sur les deux autres publiait une version dont le PDF annonçait la précédente, sans que rien ne le signale. Le script compare désormais les trois au commit ciblé et refuse de publier en cas d'écart, avec le geste de correction à faire. La publication de la 0.5.0 a montré le besoin : le numéro du PDF a été mis à jour à la main, et rien n'aurait averti de son oubli.
+
 ## [0.5.0] - 2026-07-30
 
 ### Ajouté

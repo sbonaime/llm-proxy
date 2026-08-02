@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.6.0] - 2026-08-03
 
 ### Ajouté
 - Repli par palier de modèle Claude : `ALBERT_FALLBACK_HAIKU`, `_SONNET`, `_OPUS` et `_FABLE`. Claude Code envoie ses tâches de fond (titres, résumés, compactage) en Haiku ; les router vers un petit modèle évite de payer le modèle de la conversation pour ça. Un palier non renseigné reprend `ALBERT_FALLBACK_MODEL`, donc rien ne change sans configuration.

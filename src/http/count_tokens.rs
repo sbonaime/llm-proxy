@@ -1,8 +1,9 @@
 //! Endpoint `/v1/messages/count_tokens` : estimation locale du nombre de tokens.
 
-use super::AppError;
+use super::{AppError, AppState};
 use crate::models::anthropic::{ContentBlock, CountTokensRequest, Message, MessageContent, System};
 use axum::{
+    extract::State,
     response::{IntoResponse, Response},
     Json,
 };
@@ -19,8 +20,14 @@ use tracing::info;
 /// d'interroger l'API Anthropic. C'est approximatif pour un modèle Claude,
 /// mais sans conséquence sur le fonctionnement du client.
 pub(super) async fn count_tokens_handler(
+    State(state): State<AppState>,
     Json(request): Json<CountTokensRequest>,
 ) -> Result<Response, AppError> {
+    state
+        .backend
+        .metriques()
+        .enregistrer_endpoint("/v1/messages/count_tokens");
+
     let tokens_estimes = estimer_tokens(&request.system, &request.messages);
     info!("🔢 count_tokens: estimation={}", tokens_estimes);
     Ok(Json(json!({ "input_tokens": tokens_estimes })).into_response())

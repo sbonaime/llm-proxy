@@ -164,3 +164,14 @@ fn limit_kind_display_lisible() {
     assert_eq!(LimitKind::HeaderRetryAfter(8).to_string(), "Retry-After=8s");
     assert_eq!(LimitKind::Unknown.to_string(), "indéterminé");
 }
+
+/// L'étiquette des compteurs ne doit pas embarquer la valeur du `Retry-After` :
+/// une durée variable multiplierait les clés d'une table censée rester bornée.
+#[test]
+fn l_etiquette_de_limite_reste_bornee() {
+    assert_eq!(LimitKind::HeaderRetryAfter(30).etiquette(), "Retry-After");
+    assert_eq!(LimitKind::HeaderRetryAfter(300).etiquette(), "Retry-After");
+    assert_eq!(LimitKind::PerMinute(Resource::Tokens).etiquette(), "TPM");
+    assert_eq!(LimitKind::PerDay(Resource::Requests).etiquette(), "RPD");
+    assert_eq!(LimitKind::Unknown.etiquette(), "indéterminé");
+}

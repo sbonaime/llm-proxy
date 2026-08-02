@@ -50,7 +50,8 @@ fn valid_tool_call_passes_through() {
     let response = make_response(Some(vec![make_tool_call("call_abc", "write")]), None);
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     let tcs = result.choices[0].message.tool_calls.as_ref().unwrap();
     assert_eq!(tcs.len(), 1);
     assert_eq!(tcs[0].function.name, "write");
@@ -61,7 +62,8 @@ fn empty_name_is_filtered() {
     let response = make_response(Some(vec![make_tool_call("c1", "")]), Some("texte"));
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     // Tous filtrés ; content était présent, donc on ne le remplace pas.
     assert!(result.choices[0].message.tool_calls.is_none());
     assert!(result.choices[0].message.content.is_some());
@@ -73,7 +75,8 @@ fn name_with_xml_fragment_is_filtered() {
     let response = make_response(Some(vec![make_tool_call("c1", bad_name)]), None);
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     assert!(result.choices[0].message.tool_calls.is_none());
     // Tous filtrés et content était null : message informatif + stop.
     match &result.choices[0].message.content {
@@ -91,7 +94,8 @@ fn name_with_newline_is_filtered() {
     );
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     assert!(result.choices[0].message.tool_calls.is_none());
 }
 
@@ -101,7 +105,8 @@ fn name_too_long_is_filtered() {
     let response = make_response(Some(vec![make_tool_call("c1", &long_name)]), None);
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     assert!(result.choices[0].message.tool_calls.is_none());
 }
 
@@ -117,7 +122,8 @@ fn mix_valid_and_invalid_keeps_only_valid() {
     );
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     let tcs = result.choices[0].message.tool_calls.as_ref().unwrap();
     assert_eq!(tcs.len(), 2);
     assert_eq!(tcs[0].function.name, "write");
@@ -129,7 +135,8 @@ fn response_without_tool_calls_is_unchanged() {
     let response = make_response(None, Some("Bonjour"));
     let result = ToolCallSanitizerInterceptor::new()
         .intercept(response)
-        .unwrap();
+        .unwrap()
+        .reponse;
     assert!(result.choices[0].message.tool_calls.is_none());
     assert_eq!(
         result.choices[0].finish_reason.as_deref(),

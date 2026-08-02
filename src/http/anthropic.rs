@@ -85,12 +85,18 @@ pub(super) async fn messages_handler(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    state
+        .backend
+        .metriques()
+        .enregistrer_endpoint("/v1/messages");
+
     // On formate toute erreur au format Anthropic pour que Claude Code puisse
     // l'afficher, plutôt que de rester bloqué sur une erreur non reconnue.
     match traiter_messages(&state, &headers, body).await {
         Ok(reponse) => reponse,
         Err(erreur) => {
             error!("❌ Erreur /v1/messages: {:#}", erreur.0);
+            super::compter_erreur(&state, &erreur.0);
             // 502 seulement à défaut de diagnostic : quand le backend a attaché
             // un statut (429 de quota, 5xx amont), c'est celui-là qui part.
             let verdict = erreurs::analyser(&erreur.0, StatusCode::BAD_GATEWAY);
@@ -156,14 +162,23 @@ async fn traiter_messages(
         is_streaming
     );
 
-    // Anthropic -> OpenAI
-    let openai_request = translate::anthropic_to_openai(anthropic_request, raisonnement)?;
+    // Anthropic -> OpenAI. Les pertes du sens aller sont enregistrées avant
+    // l'appel : elles ont eu lieu, qu'Albert réponde ou non.
+    let traduite = translate::anthropic_to_openai(anthropic_request, raisonnement)?;
+    let metriques = state.backend.metriques();
+    metriques.enregistrer_traduction(&traduite.pertes);
+    metriques.enregistrer_expansion(traduite.messages_entrants, traduite.messages_sortants);
 
     // Coeur commun (identique à l'endpoint OpenAI)
-    let corrected_response = run_core(state, openai_request).await?;
+    let corrected_response = run_core(state, traduite.requete).await?;
 
     // OpenAI -> Anthropic
-    let anthropic_response = translate::openai_to_anthropic(corrected_response)?;
+    let retraduite = translate::openai_to_anthropic(corrected_response)?;
+    metriques.enregistrer_traduction(&retraduite.pertes);
+    if let Some(motif) = &retraduite.reponse.stop_reason {
+        metriques.enregistrer_stop_reason(motif);
+    }
+    let anthropic_response = retraduite.reponse;
 
     if is_streaming {
         info!("🌊 Conversion en format SSE Anthropic");

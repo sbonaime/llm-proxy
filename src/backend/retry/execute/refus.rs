@@ -69,6 +69,7 @@ pub(super) async fn traiter_429(
     backoff_offset: u32,
     model: &str,
     throttle: &ThrottleState,
+    metriques: &crate::metriques::Metriques,
 ) -> Result<()> {
     let retry_after = response
         .headers()
@@ -78,6 +79,10 @@ pub(super) async fn traiter_429(
     let body = response.text().await.unwrap_or_default();
 
     let (decision, kind) = classify_429(retry_after.as_deref(), &body, attempt + backoff_offset);
+
+    // Le type de limite est ce qui commande la conduite : un TPM se résorbe en
+    // une minute, un TPD signifie que la journée est finie.
+    metriques.enregistrer_refus_429(kind.etiquette());
     let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
 
     let refus = Refus429 {

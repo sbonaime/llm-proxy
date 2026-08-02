@@ -19,12 +19,30 @@
 //! - [`vers_anthropic`] : réponse sortante OpenAI -> Anthropic ;
 //! - [`extraction`] : utilitaires d'extraction de texte partagés.
 
+//! ## Pertes de traduction
+//!
+//! Les deux formats ne se recouvrent pas exactement : à chaque passage, le
+//! proxy renonce à transmettre ce qui n'a pas d'équivalent. Ces renoncements
+//! sont assumés mais étaient jusqu'ici muets, y compris en `RUST_LOG=trace`.
+//! Chaque sens rend donc la liste de ce qu'il a laissé de côté, sous forme
+//! d'étiquettes statiques que la page d'état agrège.
+
 mod extraction;
 mod vers_anthropic;
 mod vers_openai;
 
 pub use vers_anthropic::openai_to_anthropic;
 pub use vers_openai::anthropic_to_openai;
+
+/// Ajoute une étiquette de perte si elle n'y figure pas déjà.
+///
+/// Une perte est comptée une fois par traduction, pas une fois par occurrence :
+/// ce qui se suit est la proportion de requêtes concernées, pas le volume.
+pub(crate) fn noter(pertes: &mut Vec<&'static str>, etiquette: &'static str) {
+    if !pertes.contains(&etiquette) {
+        pertes.push(etiquette);
+    }
+}
 
 #[cfg(test)]
 mod tests;

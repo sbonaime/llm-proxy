@@ -59,8 +59,12 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `models.rs` : endpoint `/v1/models`
   - `erreurs.rs` : verdict commun aux deux endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
+  - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/paliers.rs`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
+- **`src/metriques/`** : Compteurs d'activité lus par la page d'état
+  - `modeles.rs` : consommation par modèle, fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
+  - `compteurs.rs` : tables `nom -> occurrences` bornées (corrections, refus 429 par type de limite, erreurs par statut, requêtes par endpoint, pertes de traduction, motifs d'arrêt)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
@@ -99,9 +103,14 @@ Le patron d'intercepteurs permet d'ajouter facilement de nouvelles transformatio
 struct JournalInterceptor;
 
 impl ResponseInterceptor for JournalInterceptor {
-    fn intercept(&self, response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+    fn intercept(&self, response: ChatCompletionResponse) -> Result<Interception> {
         tracing::debug!("Réponse : {:?}", response);
-        Ok(response)
+        // Les étiquettes nomment ce qui a été corrigé, pour la page d'état.
+        // Un intercepteur qui ne corrige rien en rend la liste vide.
+        Ok(Interception {
+            reponse: response,
+            corrections: Vec::new(),
+        })
     }
 
     fn name(&self) -> &str {

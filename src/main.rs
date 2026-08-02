@@ -16,6 +16,7 @@ mod backend;
 mod config;
 mod http;
 mod interceptors;
+mod metriques;
 mod models;
 mod paliers;
 mod streaming;
@@ -108,6 +109,7 @@ async fn main() -> anyhow::Result<()> {
         passthrough,
         passthrough_prefix: config.passthrough_prefix.to_lowercase(),
         paliers: config.paliers.clone(),
+        status_enabled: config.status_enabled,
     };
 
     let app = http::build_router(state);
@@ -126,23 +128,29 @@ async fn main() -> anyhow::Result<()> {
     // OTLP : sans elle, axum::serve ne retourne jamais et le tampon de spans
     // (jusqu'à 5 s de requêtes, les dernières avant l'arrêt) serait perdu à
     // chaque `systemctl stop` ou Ctrl-C.
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            signal_extinction().await;
-            // Signal reçu : on arme un délai de grâce. Si les connexions en
-            // cours (par exemple un streaming qui ne se ferme pas) dépassent ce
-            // délai, on force la sortie plutôt que de laisser systemd envoyer un
-            // SIGKILL après TimeoutStopSec.
-            tokio::spawn(async {
-                tokio::time::sleep(std::time::Duration::from_secs(GRACE_SHUTDOWN_SECS)).await;
-                tracing::warn!(
-                    "Arrêt gracieux dépassé ({}s), sortie forcée.",
-                    GRACE_SHUTDOWN_SECS
-                );
-                std::process::exit(0);
-            });
-        })
-        .await?;
+    // `into_make_service_with_connect_info` transmet l'adresse du pair aux
+    // handlers. La page d'état s'en sert pour n'accepter que l'interface
+    // locale, quelle que soit la valeur de PROXY_HOST.
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        signal_extinction().await;
+        // Signal reçu : on arme un délai de grâce. Si les connexions en
+        // cours (par exemple un streaming qui ne se ferme pas) dépassent ce
+        // délai, on force la sortie plutôt que de laisser systemd envoyer un
+        // SIGKILL après TimeoutStopSec.
+        tokio::spawn(async {
+            tokio::time::sleep(std::time::Duration::from_secs(GRACE_SHUTDOWN_SECS)).await;
+            tracing::warn!(
+                "Arrêt gracieux dépassé ({}s), sortie forcée.",
+                GRACE_SHUTDOWN_SECS
+            );
+            std::process::exit(0);
+        });
+    })
+    .await?;
 
     info!("🛑 Serveur arrêté, export des derniers spans OTLP...");
     telemetry::arreter(provider_otlp);

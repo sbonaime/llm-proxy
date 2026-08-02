@@ -21,6 +21,7 @@ fn config_vers(url_albert: &str) -> Config {
         anthropic_version: "2023-06-01".to_string(),
         paliers: crate::paliers::PaliersRepli::from_env(),
         albert_timeout_secs: 300,
+        status_enabled: false,
     }
 }
 

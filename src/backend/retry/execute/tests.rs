@@ -37,6 +37,7 @@ async fn execute_with_retry_success_first_try() {
         empty_body(),
         MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 
@@ -71,6 +72,7 @@ async fn execute_with_retry_retry_then_success() {
         empty_body(),
         MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 
@@ -99,6 +101,7 @@ async fn execute_with_retry_exhausted() {
         empty_body(),
         MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 
@@ -131,6 +134,7 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
         empty_body(),
         MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 
@@ -161,6 +165,7 @@ async fn execute_with_retry_cooldown_pre_flight_blocks() {
         empty_body(),
         MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 
@@ -199,6 +204,7 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
         empty_body(),
         AUTRE_MODELE,
         &throttle,
+        &crate::metriques::Metriques::new(),
     )
     .await;
 

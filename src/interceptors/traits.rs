@@ -12,11 +12,26 @@
 use crate::models::openai::ChatCompletionResponse;
 use anyhow::Result;
 
+/// Ce qu'un intercepteur rend : la réponse, et ce qu'il y a corrigé.
+///
+/// Les étiquettes sont des chaînes statiques nommant le type de correction
+/// (`tool_calls_xml`, `arguments_json_repares`...), et non le nombre d'éléments
+/// touchés : ce qui se suit dans le temps est la proportion de réponses ayant
+/// demandé une réparation, pas le volume réparé. Une liste vide signifie que
+/// l'intercepteur a laissé la réponse intacte, ce qui est le cas courant.
+///
+/// Rendre ces étiquettes plutôt que d'enregistrer une métrique sur place garde
+/// les intercepteurs ignorants des compteurs, donc testables tels quels.
+pub struct Interception {
+    pub reponse: ChatCompletionResponse,
+    pub corrections: Vec<&'static str>,
+}
+
 /// Trait pour les intercepteurs de réponse
 /// Chaque intercepteur peut transformer une réponse avant qu'elle soit renvoyée au client
 pub trait ResponseInterceptor: Send + Sync {
     /// Applique une transformation sur la réponse
-    fn intercept(&self, response: ChatCompletionResponse) -> Result<ChatCompletionResponse>;
+    fn intercept(&self, response: ChatCompletionResponse) -> Result<Interception>;
 
     /// Nom de l'intercepteur pour le logging
     fn name(&self) -> &str;
@@ -41,20 +56,27 @@ impl InterceptorPipeline {
         self
     }
 
-    /// Applique tous les intercepteurs séquentiellement sur la réponse
-    pub fn apply(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+    /// Applique tous les intercepteurs séquentiellement sur la réponse, en
+    /// rassemblant les étiquettes des corrections faites par chacun.
+    pub fn apply(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
         tracing::debug!(
             "Application du pipeline ({} intercepteurs)",
             self.interceptors.len()
         );
 
+        let mut corrections: Vec<&'static str> = Vec::new();
         for interceptor in &self.interceptors {
             tracing::trace!("Application de l'intercepteur: {}", interceptor.name());
-            response = interceptor.intercept(response)?;
+            let interception = interceptor.intercept(response)?;
+            response = interception.reponse;
+            corrections.extend(interception.corrections);
         }
 
         tracing::debug!("Pipeline appliqué avec succès");
-        Ok(response)
+        Ok(Interception {
+            reponse: response,
+            corrections,
+        })
     }
 }
 
@@ -75,17 +97,17 @@ mod tests {
     }
 
     impl ResponseInterceptor for PrefixInterceptor {
-        fn intercept(
-            &self,
-            mut response: ChatCompletionResponse,
-        ) -> Result<ChatCompletionResponse> {
+        fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
             for choice in &mut response.choices {
                 if let Some(MessageContent::Text(text)) = &choice.message.content {
                     choice.message.content =
                         Some(MessageContent::Text(format!("{}{}", self.prefix, text)));
                 }
             }
-            Ok(response)
+            Ok(Interception {
+                reponse: response,
+                corrections: vec!["prefixe"],
+            })
         }
 
         fn name(&self) -> &str {
@@ -99,14 +121,14 @@ mod tests {
     }
 
     impl ResponseInterceptor for FinishReasonInterceptor {
-        fn intercept(
-            &self,
-            mut response: ChatCompletionResponse,
-        ) -> Result<ChatCompletionResponse> {
+        fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
             for choice in &mut response.choices {
                 choice.finish_reason = Some(self.new_reason.clone());
             }
-            Ok(response)
+            Ok(Interception {
+                reponse: response,
+                corrections: Vec::new(),
+            })
         }
 
         fn name(&self) -> &str {
@@ -149,9 +171,9 @@ mod tests {
         let response = create_test_response("Hello");
         let result = pipeline.apply(response.clone()).unwrap();
 
-        assert_eq!(result.id, response.id);
+        assert_eq!(result.reponse.id, response.id);
         assert_eq!(
-            result.choices[0].message.content,
+            result.reponse.choices[0].message.content,
             response.choices[0].message.content
         );
     }
@@ -168,7 +190,7 @@ mod tests {
         let result = pipeline.apply(response).unwrap();
 
         assert_eq!(
-            result.choices[0].message.content,
+            result.reponse.choices[0].message.content,
             Some(MessageContent::Text("[PREFIX] Hello".to_string()))
         );
     }
@@ -190,7 +212,7 @@ mod tests {
 
         // Les intercepteurs s'appliquent dans l'ordre
         assert_eq!(
-            result.choices[0].message.content,
+            result.reponse.choices[0].message.content,
             Some(MessageContent::Text("[B] [A] Hello".to_string()))
         );
     }
@@ -209,10 +231,13 @@ mod tests {
         let result = pipeline.apply(response).unwrap();
 
         assert_eq!(
-            result.choices[0].message.content,
+            result.reponse.choices[0].message.content,
             Some(MessageContent::Text(">> Test".to_string()))
         );
-        assert_eq!(result.choices[0].finish_reason.as_deref(), Some("modified"));
+        assert_eq!(
+            result.reponse.choices[0].finish_reason.as_deref(),
+            Some("modified")
+        );
     }
 
     #[test]
@@ -225,6 +250,6 @@ mod tests {
         response.choices[0].message.content = None;
 
         let result = pipeline.apply(response).unwrap();
-        assert!(result.choices[0].message.content.is_none());
+        assert!(result.reponse.choices[0].message.content.is_none());
     }
 }

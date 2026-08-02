@@ -1,0 +1,338 @@
+//! # Compteurs d'activité du proxy
+//!
+//! Agrège ce que les journaux disent déjà appel par appel, pour que la page
+//! d'état le montre d'un coup d'oeil. Six familles :
+//!
+//! - la consommation par modèle ([`modeles`]) ;
+//! - les corrections appliquées, par type, qui mesurent la raison d'être du
+//!   proxy et permettent de savoir si un correcteur sert encore ;
+//! - les refus 429, par type de limite, un TPM et un TPD n'appelant pas la
+//!   même conduite ;
+//! - les erreurs renvoyées au client, par statut ;
+//! - les requêtes, par endpoint ;
+//! - la fidélité de la traduction, c'est-à-dire ce que le passage d'un format
+//!   à l'autre renonce à transmettre.
+//!
+//! Tout est remis à zéro au démarrage : ces compteurs décrivent la vie du
+//! processus courant, pas un historique. Ce qui a un axe des temps appartient à
+//! l'export OTLP et à son collecteur, pas à une page écrite à la main.
+//!
+//! Le verrou suit le choix déjà fait pour `ThrottleState` : `std::sync::Mutex`,
+//! jamais tenu à travers un `await`, et empoisonnement traité comme une absence
+//! de mesure plutôt que comme une panne.
+
+pub mod compteurs;
+pub mod modeles;
+
+use compteurs::{Compteurs, InstantaneCompteur};
+use modeles::{AppelAlbert, InstantaneModele, StatsModele};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Compteurs partagés par toutes les requêtes.
+#[derive(Clone)]
+pub struct Metriques {
+    demarrage: Instant,
+    etat: Arc<Mutex<Etat>>,
+}
+
+#[derive(Default)]
+struct Etat {
+    modeles: HashMap<String, StatsModele>,
+    corrections: Compteurs,
+    refus_429: Compteurs,
+    erreurs_client: Compteurs,
+    endpoints: Compteurs,
+    /// Erreurs renvoyées avec `x-should-retry: false`, donc les abandons.
+    reprises_coupees: u64,
+
+    /// Ce que la traduction Anthropic vers OpenAI a renoncé à transmettre.
+    pertes_traduction: Compteurs,
+    /// Motifs d'arrêt renvoyés au client (`end_turn`, `tool_use`, `max_tokens`).
+    stop_reasons: Compteurs,
+    /// Passes de traduction effectuées, et celles qui n'ont rien perdu.
+    passes_traduction: u64,
+    passes_sans_perte: u64,
+    /// Messages avant et après traduction, cumulés : leur rapport mesure ce que
+    /// la traduction ajoute au contexte de chaque requête.
+    messages_entrants: u64,
+    messages_sortants: u64,
+}
+
+/// Vue complète de l'activité, telle que la page d'état la sérialise.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Instantane {
+    pub fonctionne_depuis_secs: u64,
+    pub modeles: Vec<InstantaneModele>,
+    pub corrections: Vec<InstantaneCompteur>,
+    /// Nombre de réponses d'Albert ayant demandé au moins une correction,
+    /// rapporté au nombre de requêtes : c'est le taux qui se compare d'une
+    /// semaine à l'autre, là où un total brut ne dit rien.
+    pub corrections_total: u64,
+    pub refus_429: Vec<InstantaneCompteur>,
+    pub erreurs_client: Vec<InstantaneCompteur>,
+    pub reprises_coupees: u64,
+    pub endpoints: Vec<InstantaneCompteur>,
+
+    /// Pertes de traduction, par type. Ne concerne que `/v1/messages` : sur
+    /// `/v1/chat/completions` aucune traduction n'a lieu.
+    pub pertes_traduction: Vec<InstantaneCompteur>,
+    /// Part des passes de traduction n'ayant rien laissé de côté, en pourcent.
+    /// `None` tant qu'aucune traduction n'a eu lieu.
+    pub fidelite_pct: Option<u32>,
+    pub passes_traduction: u64,
+    pub stop_reasons: Vec<InstantaneCompteur>,
+    /// Messages transmis à Albert pour cent messages reçus du client. Au-delà
+    /// de 100, la traduction ajoute des tours (pontage `tool` vers `user`,
+    /// éclatement des `tool_result`). `None` sans traduction.
+    pub expansion_messages_pct: Option<u32>,
+}
+
+impl Metriques {
+    pub fn new() -> Self {
+        Metriques {
+            demarrage: Instant::now(),
+            etat: Arc::new(Mutex::new(Etat::default())),
+        }
+    }
+
+    /// Durée écoulée depuis le démarrage du proxy.
+    pub fn duree_fonctionnement(&self) -> Duration {
+        self.demarrage.elapsed()
+    }
+
+    /// Enregistre un appel abouti à Albert.
+    ///
+    /// Appelé au même endroit que la ligne de journal d'usage : les deux
+    /// décrivent le même évènement et ne peuvent donc pas diverger.
+    pub fn enregistrer_appel(&self, appel: AppelAlbert) {
+        self.modifier(|etat, maintenant| {
+            etat.modeles
+                .entry(appel.modele.to_string())
+                .or_default()
+                .enregistrer(&appel, maintenant);
+        });
+    }
+
+    /// Note les corrections appliquées à une requête ou à une réponse.
+    ///
+    /// Les étiquettes sont des chaînes statiques nommant le type de correction,
+    /// pas le nombre d'éléments corrigés : ce qui intéresse est la proportion
+    /// d'échanges ayant demandé une réparation.
+    pub fn enregistrer_corrections(&self, etiquettes: &[&'static str]) {
+        if etiquettes.is_empty() {
+            return;
+        }
+        self.modifier(|etat, _| {
+            for etiquette in etiquettes {
+                etat.corrections.incrementer(etiquette);
+            }
+        });
+    }
+
+    /// Note un 429 d'Albert, sous le libellé de sa limite (TPM, TPD...).
+    pub fn enregistrer_refus_429(&self, limite: &str) {
+        self.modifier(|etat, _| etat.refus_429.incrementer(limite));
+    }
+
+    /// Note une erreur renvoyée au client, sous son statut HTTP.
+    ///
+    /// `reprise_coupee` distingue les échecs que le proxy a tranchés, ceux qui
+    /// partent avec `x-should-retry: false`.
+    pub fn enregistrer_erreur_client(&self, statut: u16, reprise_coupee: bool) {
+        self.modifier(|etat, _| {
+            etat.erreurs_client.incrementer(&statut.to_string());
+            if reprise_coupee {
+                etat.reprises_coupees += 1;
+            }
+        });
+    }
+
+    /// Note une passe de traduction et ce qu'elle a laissé de côté.
+    ///
+    /// Une passe est un sens de traduction, requête ou réponse : une requête
+    /// `/v1/messages` menée à terme en produit donc deux. Compter les passes
+    /// plutôt que les requêtes permet d'enregistrer le sens aller même quand
+    /// Albert échoue ensuite, sans quoi les pertes de la requête seraient
+    /// perdues avec elle.
+    pub fn enregistrer_traduction(&self, pertes: &[&'static str]) {
+        self.modifier(|etat, _| {
+            etat.passes_traduction += 1;
+            if pertes.is_empty() {
+                etat.passes_sans_perte += 1;
+            }
+            for perte in pertes {
+                etat.pertes_traduction.incrementer(perte);
+            }
+        });
+    }
+
+    /// Note l'expansion du nombre de messages sur une requête traduite.
+    pub fn enregistrer_expansion(&self, entrants: u64, sortants: u64) {
+        self.modifier(|etat, _| {
+            etat.messages_entrants += entrants;
+            etat.messages_sortants += sortants;
+        });
+    }
+
+    /// Note le motif d'arrêt renvoyé au client.
+    ///
+    /// Une part notable de `max_tokens` signale des réponses tronquées, ce qui
+    /// explique bien des comportements erratiques en session agentique.
+    pub fn enregistrer_stop_reason(&self, motif: &str) {
+        self.modifier(|etat, _| etat.stop_reasons.incrementer(motif));
+    }
+
+    /// Note une requête reçue sur un endpoint.
+    pub fn enregistrer_endpoint(&self, endpoint: &'static str) {
+        self.modifier(|etat, _| etat.endpoints.incrementer(endpoint));
+    }
+
+    /// Vue complète de l'activité.
+    pub fn instantane(&self) -> Instantane {
+        let Ok(mut etat) = self.etat.lock() else {
+            return Instantane {
+                fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
+                modeles: Vec::new(),
+                corrections: Vec::new(),
+                corrections_total: 0,
+                refus_429: Vec::new(),
+                erreurs_client: Vec::new(),
+                reprises_coupees: 0,
+                endpoints: Vec::new(),
+                pertes_traduction: Vec::new(),
+                fidelite_pct: None,
+                passes_traduction: 0,
+                stop_reasons: Vec::new(),
+                expansion_messages_pct: None,
+            };
+        };
+
+        let maintenant = Instant::now();
+        let mut modeles: Vec<InstantaneModele> = etat
+            .modeles
+            .iter_mut()
+            .map(|(nom, stats)| stats.instantane(nom, maintenant))
+            .collect();
+        modeles.sort_by_key(|ligne| std::cmp::Reverse(ligne.requetes));
+
+        Instantane {
+            fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
+            modeles,
+            corrections: etat.corrections.instantane(),
+            corrections_total: etat.corrections.total(),
+            refus_429: etat.refus_429.instantane(),
+            erreurs_client: etat.erreurs_client.instantane(),
+            reprises_coupees: etat.reprises_coupees,
+            endpoints: etat.endpoints.instantane(),
+            pertes_traduction: etat.pertes_traduction.instantane(),
+            fidelite_pct: part(etat.passes_sans_perte, etat.passes_traduction),
+            passes_traduction: etat.passes_traduction,
+            stop_reasons: etat.stop_reasons.instantane(),
+            expansion_messages_pct: part(etat.messages_sortants, etat.messages_entrants),
+        }
+    }
+
+    /// Applique une modification sous le verrou, en ignorant l'empoisonnement.
+    fn modifier<F>(&self, modification: F)
+    where
+        F: FnOnce(&mut Etat, Instant),
+    {
+        if let Ok(mut etat) = self.etat.lock() {
+            modification(&mut etat, Instant::now());
+        }
+    }
+}
+
+/// Part de `numerateur` dans `total`, en pourcent, ou `None` si le total est nul.
+///
+/// Un pourcentage calculé sur zéro observation ne vaut rien : mieux vaut ne
+/// rien afficher qu'un « 0 % » ou un « 100 % » qui n'a jamais été mesuré.
+fn part(numerateur: u64, total: u64) -> Option<u32> {
+    if total == 0 {
+        return None;
+    }
+    Some((numerateur * 100 / total) as u32)
+}
+
+impl Default for Metriques {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn appel(modele: &str) -> AppelAlbert<'_> {
+        AppelAlbert {
+            modele,
+            jetons_entree: 100,
+            jetons_sortie: 10,
+            duree: Duration::from_millis(200),
+            occupation_contexte_pct: Some(5),
+        }
+    }
+
+    #[test]
+    fn les_modeles_sont_tries_par_sollicitation() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_appel(appel("openweight-small"));
+        for _ in 0..3 {
+            metriques.enregistrer_appel(appel("openweight-code-2"));
+        }
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.modeles[0].modele, "openweight-code-2");
+        assert_eq!(vue.modeles[0].requetes, 3);
+        assert_eq!(vue.modeles[1].modele, "openweight-small");
+    }
+
+    #[test]
+    fn les_corrections_sont_comptees_par_type() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_corrections(&["tool_calls_xml", "arguments_json_repares"]);
+        metriques.enregistrer_corrections(&["tool_calls_xml"]);
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.corrections_total, 3);
+        assert_eq!(vue.corrections[0].nom, "tool_calls_xml");
+        assert_eq!(vue.corrections[0].total, 2);
+    }
+
+    /// Une liste vide est le cas courant : la majorité des réponses n'a besoin
+    /// d'aucune correction, et n'a donc pas à créer d'entrée.
+    #[test]
+    fn aucune_correction_ne_cree_aucune_ligne() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_corrections(&[]);
+
+        let vue = metriques.instantane();
+        assert!(vue.corrections.is_empty());
+        assert_eq!(vue.corrections_total, 0);
+    }
+
+    #[test]
+    fn les_abandons_sont_distingues_des_autres_erreurs() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_erreur_client(429, true);
+        metriques.enregistrer_erreur_client(429, true);
+        metriques.enregistrer_erreur_client(502, false);
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.reprises_coupees, 2);
+        assert_eq!(vue.erreurs_client[0].nom, "429");
+        assert_eq!(vue.erreurs_client[0].total, 2);
+    }
+
+    #[test]
+    fn un_proxy_sans_trafic_a_un_instantane_vide() {
+        let vue = Metriques::new().instantane();
+        assert!(vue.modeles.is_empty());
+        assert!(vue.corrections.is_empty());
+        assert!(vue.refus_429.is_empty());
+        assert!(vue.endpoints.is_empty());
+    }
+}

@@ -78,6 +78,7 @@ RUST_LOG=info
 | `ANTHROPIC_API_KEY` | Clé d'API Anthropic (en-tête `x-api-key`), requise si le passthrough est actif | (aucun) |
 | `ANTHROPIC_API_URL` | Racine de l'API Anthropic | `https://api.anthropic.com` |
 | `ANTHROPIC_VERSION` | Valeur par défaut de l'en-tête `anthropic-version` | `2023-06-01` |
+| `STATUS_ENABLED` | Page d'état sur `/` et `/status`, réservée à l'interface locale | `false` |
 | `OTLP_ENABLED` | Export des traces vers un collecteur OTLP | `false` |
 | `OTLP_ENDPOINT` | URL du collecteur OpenTelemetry | `http://127.0.0.1:4318/v1/traces` |
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |
@@ -161,6 +162,87 @@ OpenAI, sous le nom de champ reçu d'Albert. Le raisonnement des tours
 précédents n'est pas renvoyé à Albert : son API ne prévoit aucun champ pour le
 recevoir, et c'est aussi la convention de l'API DeepSeek, qui écarte elle-même
 le raisonnement qu'on lui renvoie.
+
+## Page d'état
+
+`STATUS_ENABLED=true` ajoute deux routes : `GET /status`, qui renvoie l'état du
+proxy en JSON, et `GET /`, qui sert une page HTML autonome lisant ce JSON toutes
+les cinq secondes. Sans cette variable, les deux routes répondent 404 et le
+proxy expose exactement ses quatre endpoints habituels.
+
+La page reprend la forme du journal du proxy, en version agrégée : mêmes icônes,
+mêmes niveaux, et le préfixe de span (`quota{openweight-code-2}:`, `pipeline:`,
+`retry:`) en tête de chaque carte. Elle se rafraîchit seule toutes les cinq
+secondes en relisant `/status`, sans recharger la page.
+
+En tête, une carte de saturation isole le modèle le plus sollicité de la
+dernière minute, celui qui décide si la session va au mur : part du quota
+consommée, marge restante, et cette marge traduite en nombre d'appels de la
+taille de ceux qui viennent de passer. Suivent cinq cartes : consommation par
+modèle, corrections appliquées, refus et abandons, requêtes par endpoint,
+fenêtres de contexte connues.
+
+**Les corrections appliquées** sont la carte la plus parlante pour ce projet,
+puisqu'elles mesurent sa raison d'être. Chaque type est compté séparément
+(`tool_calls_xml`, `arguments_json_repares`, `identifiants_raccourcis`,
+`tour_assistant_insere`...), avec son taux rapporté au nombre de requêtes. Ce
+taux est ce qui se compare d'une semaine à l'autre : un correcteur qui ne se
+déclenche plus est un correcteur qu'on peut envisager de retirer, et une
+proportion qui grimpe signale une régression du modèle.
+
+**La fidélité de traduction** mesure ce que le proxy renonce à transmettre entre
+les deux formats. Ces renoncements sont assumés, faute d'équivalent d'un côté ou
+de l'autre, mais ils étaient muets y compris en `RUST_LOG=trace` :
+`stop_sequences_ignorees`, `bloc_non_modelise`, `raisonnement_non_rejoue`,
+`image_inexploitable`, `arguments_non_json`, `usage_absent`. La carte donne la
+part des passes de traduction n'ayant rien laissé de côté, la distribution des
+`stop_reason` (une part notable de `max_tokens` signale des réponses tronquées,
+ce qui explique bien des enchaînements erratiques en session agentique), et
+l'expansion du nombre de messages, qui dit combien de tours le pontage `tool`
+vers `user` et l'éclatement des `tool_result` ajoutent au contexte. Cette carte
+ne concerne que `/v1/messages` : sur `/v1/chat/completions` aucune traduction
+n'a lieu, et elle le dit plutôt que d'afficher des zéros trompeurs.
+
+**Les refus 429** sont ventilés par type de limite, `TPM`, `TPD`, `RPM`, `RPD`
+ou `Retry-After`. La distinction commande la conduite : un TPM se résorbe en une
+minute, un TPD signifie que la journée est finie et qu'il faut changer de
+modèle. Les erreurs renvoyées au client sont comptées par statut, et le nombre
+de réponses portant `x-should-retry: false` isole les échecs que le proxy a
+tranchés lui-même.
+
+**Les latences** sont données en médiane et au 95e centile sur la fenêtre d'une
+minute, plutôt qu'au seul dernier appel : c'est le 95e centile qui révèle les
+appels lents qu'une moyenne noierait. Le pic d'occupation du contexte, lui,
+montre à quel point les sessions ont frôlé la fenêtre du modèle avant compactage.
+
+Tous ces compteurs repartent de zéro à chaque redémarrage du proxy : ils
+décrivent la vie du processus courant, pas un historique. Ce qui a un axe des
+temps relève de l'export OTLP et de son collecteur.
+
+La colonne qui justifie la page est celle des jetons d'entrée des soixante
+dernières secondes. Les quotas d'Albert comptent par minute, 246 000 sur
+`DeepSeek-V4-Flash`, et rien ne permettait jusqu'ici de voir la saturation venir
+autrement qu'en la subissant sur un 429. La jauge rapporte la valeur à ce
+repère, qui reste indicatif puisque les autres modèles ont leurs propres
+limites.
+
+### Deux protections, aucune ne remplaçant l'autre
+
+Ces routes n'acceptent que l'interface locale. La vérification porte sur
+l'adresse réelle du client, pas sur l'interface d'écoute : un proxy exposé par
+`PROXY_HOST=0.0.0.0` continue donc de les réserver à la machine elle-même. Cela
+écarte le réseau local.
+
+Elles sont par ailleurs tenues à l'écart du CORS permissif appliqué aux quatre
+endpoints de l'API. Ce second point ne fait pas double emploi avec le premier :
+une page web ouverte dans votre navigateur s'adresse elle aussi à l'interface
+locale, et la première protection la laisserait donc passer. C'est l'absence
+d'en-tête `Access-Control-Allow-Origin` qui l'empêche de lire la réponse.
+
+Enfin, la page est en lecture seule. Elle ne propose aucune action sur le proxy,
+redémarrage compris : `systemctl --user restart llm-proxy` fait déjà ce travail
+sans ouvrir de surface, et le durcissement du service (`NoNewPrivileges`,
+`ProtectSystem=strict`) rendrait de toute façon l'opération contournée.
 
 ## Traces OpenTelemetry (OTLP)
 

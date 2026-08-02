@@ -20,7 +20,24 @@ use tracing::info;
 /// 5. Sinon, retourne la réponse JSON corrigée
 pub(super) async fn chat_completions_handler(
     State(state): State<AppState>,
-    Json(mut request): Json<ChatCompletionRequest>,
+    Json(request): Json<ChatCompletionRequest>,
+) -> Result<Response, AppError> {
+    state
+        .backend
+        .metriques()
+        .enregistrer_endpoint("/v1/chat/completions");
+
+    let resultat = traiter_completions(&state, request).await;
+    if let Err(erreur) = &resultat {
+        super::compter_erreur(&state, &erreur.0);
+    }
+    resultat
+}
+
+/// Traitement d'une requête `/v1/chat/completions`, isolé du comptage.
+async fn traiter_completions(
+    state: &AppState,
+    mut request: ChatCompletionRequest,
 ) -> Result<Response, AppError> {
     let is_streaming = request.stream.unwrap_or(false);
 
@@ -41,7 +58,7 @@ pub(super) async fn chat_completions_handler(
     // Forcer stream=false vers le backend pour obtenir une réponse complète
     request.stream = Some(false);
 
-    let corrected_response = run_core(&state, request).await?;
+    let corrected_response = run_core(state, request).await?;
 
     if is_streaming {
         info!("🌊 Conversion en format SSE OpenAI");

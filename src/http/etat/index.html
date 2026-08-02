@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-proxy</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+
+<div class="bandeau">
+  <span class="titre">llm-proxy</span>
+  <span class="meta" id="meta">connexion...</span>
+  <span class="pouls" id="pouls">●</span>
+</div>
+
+<div class="grille">
+  <section class="flux">
+    <header class="prefixe" id="entete-quota"><b>quota</b>: fenêtre glissante de 60 s</header>
+    <div class="corps" id="quota"></div>
+    <p class="commentaire" id="verdict"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>albert_send</b>: consommation par modèle</header>
+    <div class="corps" id="modeles"></div>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>pipeline</b>: corrections appliquées</header>
+    <div class="corps" id="corrections"></div>
+    <p class="commentaire" id="note-corrections"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>translate</b>: Anthropic vers OpenAI</header>
+    <div class="corps" id="traduction"></div>
+    <p class="commentaire" id="note-traduction"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>retry</b>: refus, abandons et cooldowns</header>
+    <div class="corps" id="retry"></div>
+    <p class="commentaire" id="note-retry"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>http</b>: requêtes par endpoint</header>
+    <div class="corps" id="endpoints"></div>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>models</b>: fenêtres de contexte connues</header>
+    <div class="corps" id="fenetres"></div>
+    <p class="commentaire">Albert déclare deux ou trois noms pour un même
+    modèle. Survolez-en un pour voir les autres.</p>
+  </section>
+</div>
+
+<script>/*SCRIPT*/</script>
+</body>
+</html>

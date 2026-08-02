@@ -1,11 +1,25 @@
 //! Sens Anthropic -> OpenAI (traduction de la requête entrante).
 
 use super::extraction::{extraire_texte_systeme, extraire_texte_valeur, message_texte};
+use super::noter;
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
 use crate::paliers::Raisonnement;
 use anyhow::Result;
 use serde_json::{json, Map};
+
+/// Résultat d'une traduction de requête : la requête OpenAI, ce que la
+/// traduction a laissé de côté, et l'expansion du nombre de messages.
+pub struct RequeteTraduite {
+    pub requete: oai::ChatCompletionRequest,
+    pub pertes: Vec<&'static str>,
+    /// Messages reçus du client, avant traduction.
+    pub messages_entrants: u64,
+    /// Messages transmis à Albert. Le pontage d'un tour `tool` vers `user` et
+    /// l'éclatement des `tool_result` en font un nombre supérieur : l'écart
+    /// mesure ce que la traduction ajoute au contexte de chaque requête.
+    pub messages_sortants: u64,
+}
 
 /// Convertit une requête `/v1/messages` en requête `/v1/chat/completions`.
 ///
@@ -15,8 +29,14 @@ use serde_json::{json, Map};
 pub fn anthropic_to_openai(
     req: ant::MessagesRequest,
     raisonnement: Raisonnement,
-) -> Result<oai::ChatCompletionRequest> {
+) -> Result<RequeteTraduite> {
     let mut messages: Vec<oai::Message> = Vec::new();
+    let mut pertes: Vec<&'static str> = Vec::new();
+    let messages_entrants = req.messages.len() as u64;
+
+    if req.stop_sequences.is_some() {
+        noter(&mut pertes, "stop_sequences_ignorees");
+    }
 
     // Le prompt système Anthropic devient le premier message OpenAI (rôle system).
     if let Some(system) = req.system {
@@ -28,7 +48,7 @@ pub fn anthropic_to_openai(
 
     // Chaque message Anthropic est traduit et ajouté à la suite.
     for message in req.messages {
-        traduire_message(message, &mut messages);
+        traduire_message(message, &mut messages, &mut pertes);
     }
 
     // Les stop_sequences Anthropic ne sont pas transmises : la requête OpenAI
@@ -43,7 +63,7 @@ pub fn anthropic_to_openai(
         );
     }
 
-    Ok(oai::ChatCompletionRequest {
+    let requete = oai::ChatCompletionRequest {
         model: req.model,
         messages,
         tools: req.tools.map(traduire_outils),
@@ -53,6 +73,13 @@ pub fn anthropic_to_openai(
         // Le backend force de toute façon stream=false ; le handler gère le SSE.
         stream: None,
         extra,
+    };
+
+    Ok(RequeteTraduite {
+        messages_entrants,
+        messages_sortants: requete.messages.len() as u64,
+        requete,
+        pertes,
     })
 }
 
@@ -86,7 +113,11 @@ fn encoder_raisonnement(politique: Raisonnement, demande: Option<&ant::Thinking>
 /// Un message à contenu simple donne un seul message OpenAI. Un message à
 /// blocs peut en produire plusieurs : d'abord les résultats d'outils (rôle
 /// `tool`), puis le message du rôle d'origine (texte et/ou appels d'outils).
-fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
+fn traduire_message(
+    message: ant::Message,
+    sortie: &mut Vec<oai::Message>,
+    pertes: &mut Vec<&'static str>,
+) {
     match message.content {
         ant::MessageContent::Text(texte) => {
             sortie.push(message_texte(&message.role, texte));
@@ -102,8 +133,9 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                     ant::ContentBlock::Text { text } => morceaux_texte.push(text),
                     ant::ContentBlock::Image { source } => {
                         // Une source d'image inexploitable est simplement ignorée.
-                        if let Some(partie) = image_openai(source) {
-                            images.push(partie);
+                        match image_openai(source) {
+                            Some(partie) => images.push(partie),
+                            None => noter(pertes, "image_inexploitable"),
                         }
                     }
                     ant::ContentBlock::ToolUse { id, name, input } => {
@@ -127,9 +159,11 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                     // C'est aussi la convention de l'API DeepSeek, qui écarte
                     // elle-même le raisonnement qu'on lui renvoie. Le bloc
                     // reste modélisé pour être reconnu plutôt que subi.
-                    ant::ContentBlock::Thinking { .. } => {}
+                    ant::ContentBlock::Thinking { .. } => {
+                        noter(pertes, "raisonnement_non_rejoue");
+                    }
                     // Bloc de type non modélisé : ignoré.
-                    ant::ContentBlock::Unknown => {}
+                    ant::ContentBlock::Unknown => noter(pertes, "bloc_non_modelise"),
                 }
             }
 

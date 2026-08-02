@@ -19,7 +19,9 @@ fn systeme_devient_premier_message_system() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     assert_eq!(openai.messages.len(), 2);
     assert_eq!(openai.messages[0].role, "system");
@@ -37,7 +39,9 @@ fn contenu_texte_simple_est_transmis() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     match &openai.messages[0].content {
         Some(oai::MessageContent::Text(texte)) => assert_eq!(texte, "Dis bonjour"),
@@ -61,7 +65,9 @@ fn tool_use_assistant_devient_tool_call() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     assert_eq!(openai.messages.len(), 1);
     let message = &openai.messages[0];
@@ -91,7 +97,9 @@ fn tool_result_devient_message_role_tool() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     // Le résultat d'outil précède le texte utilisateur restant.
     assert_eq!(openai.messages.len(), 2);
@@ -122,7 +130,9 @@ fn tool_result_avec_blocs_extrait_le_texte() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     assert_eq!(openai.messages.len(), 1);
     match &openai.messages[0].content {
@@ -147,7 +157,9 @@ fn outils_et_choix_outil_sont_traduits() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     let outils = openai.tools.as_ref().expect("tools attendu");
     assert_eq!(outils.len(), 1);
@@ -196,7 +208,9 @@ fn option_thinking(requete: &oai::ChatCompletionRequest) -> Option<bool> {
 fn politique_defaut_n_envoie_aucune_option() {
     let req = requete_avec_thinking(r#"{"type": "enabled", "budget_tokens": 1024}"#);
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     // Rien ne doit partir : c'est ce qui protège les modèles à tokenizer
     // Mistral, qui refusent chat_template_kwargs par un 400.
@@ -206,11 +220,15 @@ fn politique_defaut_n_envoie_aucune_option() {
 #[test]
 fn politique_actif_et_coupe_priment_sur_le_client() {
     let req = requete_avec_thinking(r#"{"type": "disabled"}"#);
-    let openai = anthropic_to_openai(req, Raisonnement::Actif).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Actif)
+        .unwrap()
+        .requete;
     assert_eq!(option_thinking(&openai), Some(true));
 
     let req = requete_avec_thinking(r#"{"type": "enabled", "budget_tokens": 4096}"#);
-    let openai = anthropic_to_openai(req, Raisonnement::Coupe).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Coupe)
+        .unwrap()
+        .requete;
     assert_eq!(option_thinking(&openai), Some(false));
 }
 
@@ -228,8 +246,9 @@ fn politique_client_suit_la_demande_de_la_requete() {
     ];
 
     for (thinking, attendu) in cas {
-        let openai =
-            anthropic_to_openai(requete_avec_thinking(thinking), Raisonnement::Client).unwrap();
+        let openai = anthropic_to_openai(requete_avec_thinking(thinking), Raisonnement::Client)
+            .unwrap()
+            .requete;
         assert_eq!(option_thinking(&openai), attendu, "thinking={}", thinking);
     }
 }
@@ -253,11 +272,112 @@ fn le_raisonnement_des_tours_precedents_n_est_pas_rejoue() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut)
+        .unwrap()
+        .requete;
 
     assert_eq!(openai.messages.len(), 1);
     match &openai.messages[0].content {
         Some(oai::MessageContent::Text(texte)) => assert_eq!(texte, "Voici ma réponse."),
         _ => panic!("Seul le texte devrait subsister"),
     }
+}
+
+// ============================================================================
+// Pertes de traduction
+// ============================================================================
+
+#[test]
+fn une_traduction_ordinaire_ne_perd_rien() {
+    let req = requete_anthropic(
+        r#"{
+            "model": "albert-large",
+            "max_tokens": 50,
+            "messages": [{"role": "user", "content": "Bonjour"}]
+        }"#,
+    );
+
+    let traduite = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    assert!(traduite.pertes.is_empty());
+}
+
+#[test]
+fn les_renoncements_sont_nommes() {
+    let req = requete_anthropic(
+        r#"{
+            "model": "albert-large",
+            "max_tokens": 50,
+            "stop_sequences": ["FIN"],
+            "messages": [{
+                "role": "assistant",
+                "content": [
+                    {"type": "thinking", "thinking": "réflexion"},
+                    {"type": "document", "source": {"type": "text"}},
+                    {"type": "image", "source": {"type": "base64"}},
+                    {"type": "text", "text": "Voici."}
+                ]
+            }]
+        }"#,
+    );
+
+    let traduite = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+
+    let mut pertes = traduite.pertes.clone();
+    pertes.sort_unstable();
+    assert_eq!(
+        pertes,
+        vec![
+            "bloc_non_modelise",
+            "image_inexploitable",
+            "raisonnement_non_rejoue",
+            "stop_sequences_ignorees",
+        ]
+    );
+}
+
+/// Une perte est comptée une fois par traduction, quel que soit le nombre de
+/// blocs concernés : ce qui se suit est la proportion de requêtes touchées.
+#[test]
+fn une_perte_repetee_n_est_comptee_qu_une_fois() {
+    let req = requete_anthropic(
+        r#"{
+            "model": "albert-large",
+            "max_tokens": 50,
+            "messages": [{
+                "role": "assistant",
+                "content": [
+                    {"type": "thinking", "thinking": "une"},
+                    {"type": "thinking", "thinking": "deux"},
+                    {"type": "thinking", "thinking": "trois"}
+                ]
+            }]
+        }"#,
+    );
+
+    let traduite = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    assert_eq!(traduite.pertes, vec!["raisonnement_non_rejoue"]);
+}
+
+#[test]
+fn l_expansion_compte_les_tours_ajoutes_par_la_traduction() {
+    // Un message user portant deux tool_result devient deux messages `tool`
+    // plus le message user restant : trois messages pour un.
+    let req = requete_anthropic(
+        r#"{
+            "model": "albert-large",
+            "max_tokens": 50,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "a", "content": "un"},
+                    {"type": "tool_result", "tool_use_id": "b", "content": "deux"},
+                    {"type": "text", "text": "et ensuite ?"}
+                ]
+            }]
+        }"#,
+    );
+
+    let traduite = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
+    assert_eq!(traduite.messages_entrants, 1);
+    assert_eq!(traduite.messages_sortants, 3);
 }

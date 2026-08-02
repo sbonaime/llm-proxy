@@ -20,7 +20,7 @@
 //! d'outil syntaxiquement correct mais dépourvu de ses paramètres, que le
 //! client exécuterait pour de bon. Mieux vaut lui laisser voir l'erreur.
 
-use crate::interceptors::traits::ResponseInterceptor;
+use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::ChatCompletionResponse;
 use crate::utils::format_body_preview;
 use crate::utils::json_repair::{reparer, Reparation};
@@ -44,7 +44,9 @@ impl Default for ToolCallArgsRepairInterceptor {
 }
 
 impl ResponseInterceptor for ToolCallArgsRepairInterceptor {
-    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
+        let mut corrections: Vec<&'static str> = Vec::new();
+
         for choice in &mut response.choices {
             let Some(tool_calls) = choice.message.tool_calls.as_mut() else {
                 continue;
@@ -65,8 +67,16 @@ impl ResponseInterceptor for ToolCallArgsRepairInterceptor {
                             format_body_preview(&arguments, APERCU_ARGUMENTS_MAX_CHARS)
                         );
                         tool_call.function.arguments = arguments;
+                        if !corrections.contains(&"arguments_json_repares") {
+                            corrections.push("arguments_json_repares");
+                        }
                     }
                     Reparation::Echouee => {
+                        // Comptée aussi : un argument irréparable transmis tel
+                        // quel est une anomalie qu'il faut pouvoir suivre.
+                        if !corrections.contains(&"arguments_json_irreparables") {
+                            corrections.push("arguments_json_irreparables");
+                        }
                         tracing::warn!(
                             "⚠️ Arguments JSON irréparables pour {} (id={}), transmis tels quels : {}",
                             tool_call.function.name,
@@ -80,7 +90,10 @@ impl ResponseInterceptor for ToolCallArgsRepairInterceptor {
                 }
             }
         }
-        Ok(response)
+        Ok(Interception {
+            reponse: response,
+            corrections,
+        })
     }
 
     fn name(&self) -> &str {
@@ -142,7 +155,8 @@ mod tests {
         let attendu = r#"{"chemin": "toto.txt"}"#;
         let response = ToolCallArgsRepairInterceptor::new()
             .intercept(reponse_avec(Some(vec![tool_call_avec(attendu)])))
-            .unwrap();
+            .unwrap()
+            .reponse;
         assert_eq!(arguments(&response), attendu);
     }
 
@@ -152,7 +166,8 @@ mod tests {
             .intercept(reponse_avec(Some(vec![tool_call_avec(
                 r#"{"chemin": "toto.txt""#,
             )])))
-            .unwrap();
+            .unwrap()
+            .reponse;
         assert_eq!(arguments(&response), r#"{"chemin": "toto.txt"}"#);
     }
 
@@ -160,7 +175,8 @@ mod tests {
     fn arguments_vides_deviennent_objet_vide() {
         let response = ToolCallArgsRepairInterceptor::new()
             .intercept(reponse_avec(Some(vec![tool_call_avec("")])))
-            .unwrap();
+            .unwrap()
+            .reponse;
         assert_eq!(arguments(&response), "{}");
     }
 
@@ -171,7 +187,8 @@ mod tests {
         let brut = r#"{"chemin":"#;
         let response = ToolCallArgsRepairInterceptor::new()
             .intercept(reponse_avec(Some(vec![tool_call_avec(brut)])))
-            .unwrap();
+            .unwrap()
+            .reponse;
         assert_eq!(arguments(&response), brut);
     }
 
@@ -181,7 +198,8 @@ mod tests {
         entree.choices[0].message.content = Some(MessageContent::Text("bonjour".to_string()));
         let response = ToolCallArgsRepairInterceptor::new()
             .intercept(entree)
-            .unwrap();
+            .unwrap()
+            .reponse;
         assert!(response.choices[0].message.tool_calls.is_none());
     }
 
@@ -195,7 +213,8 @@ mod tests {
                 tool_call_avec(r#"{"b": 2}"#),
                 tool_call_avec(r#"{"c": [3"#),
             ])))
-            .unwrap();
+            .unwrap()
+            .reponse;
 
         let tool_calls = response.choices[0].message.tool_calls.as_ref().unwrap();
         assert_eq!(tool_calls[0].function.arguments, r#"{"a": 1}"#);

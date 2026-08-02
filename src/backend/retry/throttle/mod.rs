@@ -156,6 +156,24 @@ impl ModelThrottle {
 /// fail-open). C'est un compromis volontaire : on préfère laisser passer
 /// du trafic plutôt que de bloquer le proxy sur un état incohérent. Aucun
 /// risque de sécurité (la panique est interne au proxy, pas attacker-controlled).
+/// État de résilience d'un modèle, tel que la page d'état le montre.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct InstantaneThrottle {
+    pub modele: String,
+    /// Secondes restantes avant la fin du cooldown, s'il est armé.
+    pub cooldown_restant_secs: Option<u64>,
+    /// Ancienneté du dernier 429 suivi d'un nouvel essai, en secondes.
+    pub dernier_429_il_y_a_secs: Option<u64>,
+    /// Ancienneté du dernier abandon, en secondes.
+    ///
+    /// Distinct du champ précédent, qui n'est renseigné que sur les 429 suivis
+    /// d'une nouvelle tentative. Un abandon est pourtant l'évènement le plus
+    /// parlant : c'est celui qui a fait remonter une erreur au client. Le taire
+    /// laisserait un modèle refusé passer pour un modèle sans histoire, tant
+    /// qu'un second abandon rapproché n'a pas armé de cooldown.
+    pub dernier_abandon_il_y_a_secs: Option<u64>,
+}
+
 #[derive(Clone, Default)]
 pub struct ThrottleState {
     /// Table `nom de modèle -> état de résilience`.
@@ -230,6 +248,51 @@ impl ThrottleState {
         } else {
             None
         }
+    }
+
+    /// Instantané de la résilience, modèle par modèle, pour la page d'état.
+    ///
+    /// Ne renvoie que les modèles qui portent une information vivante : un
+    /// cooldown en cours ou un 429 récent. Les entrées inertes ne diraient rien
+    /// et alourdiraient la lecture.
+    ///
+    /// Un verrou empoisonné donne une liste vide, dans la même logique
+    /// d'ouverture que le reste du module : l'absence de mesure ne doit pas
+    /// faire échouer une requête de consultation.
+    pub fn instantane(&self) -> Vec<InstantaneThrottle> {
+        let Ok(table) = self.per_model.lock() else {
+            return Vec::new();
+        };
+
+        let maintenant = Instant::now();
+        let mut lignes: Vec<InstantaneThrottle> = table
+            .iter()
+            .filter_map(|(modele, etat)| {
+                let cooldown = etat
+                    .cooldown_until
+                    .filter(|fin| *fin > maintenant)
+                    .map(|fin| (fin - maintenant).as_secs());
+                let dernier_429 = etat
+                    .last_429_at
+                    .map(|instant| maintenant.duration_since(instant).as_secs());
+                let dernier_abandon = etat
+                    .last_abandon_at
+                    .map(|instant| maintenant.duration_since(instant).as_secs());
+
+                if cooldown.is_none() && dernier_429.is_none() && dernier_abandon.is_none() {
+                    return None;
+                }
+                Some(InstantaneThrottle {
+                    modele: modele.clone(),
+                    cooldown_restant_secs: cooldown,
+                    dernier_429_il_y_a_secs: dernier_429,
+                    dernier_abandon_il_y_a_secs: dernier_abandon,
+                })
+            })
+            .collect();
+
+        lignes.sort_by(|a, b| a.modele.cmp(&b.modele));
+        lignes
     }
 
     /// Applique une modification à l'entrée d'un modèle, en la créant au besoin.

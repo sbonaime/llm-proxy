@@ -1,0 +1,123 @@
+/* Le poste de contrôle : la page reprend la forme du journal du proxy, ses
+   icônes et ses préfixes de span, en version agrégée. Sombre par défaut,
+   comme le terminal d'où elle vient ; la palette est sémantique et non
+   décorative, elle suit les niveaux que le proxy journalise déjà. */
+:root {
+  --fond: #10131a;
+  --surface: #171b24;
+  --creux: #0b0e13;
+  --texte: #d7dce5;
+  --attenue: #79839a;
+  --trait: #262c38;
+  --info: #6ea8fe;
+  --ok: #5ec27a;
+  --warn: #e6b450;
+  --erreur: #ff6b6b;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --fond: #f7f8fa;
+    --surface: #ffffff;
+    --creux: #eceef2;
+    --texte: #1c2230;
+    --attenue: #626c82;
+    --trait: #dfe3ea;
+    --info: #1c5fd6;
+    --ok: #1c7c43;
+    --warn: #8a5c00;
+    --erreur: #c02626;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  background: var(--fond);
+  color: var(--texte);
+  font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature : le préfixe de span, repris tel quel des lignes de journal. */
+.prefixe { color: var(--attenue); }
+.prefixe b { color: var(--texte); font-weight: 700; }
+
+.bandeau {
+  display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline;
+  padding: 0.5rem 0.75rem; margin-bottom: 1rem;
+  background: var(--creux); border-left: 3px solid var(--info);
+}
+.bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
+.bandeau .meta { color: var(--attenue); font-size: 0.85em; }
+.pouls { margin-left: auto; color: var(--ok); font-size: 0.85em; white-space: nowrap; }
+.pouls.perdu { color: var(--erreur); }
+
+.grille { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
+.flux > header {
+  padding: 0.45rem 0.75rem;
+  background: var(--creux);
+  border-bottom: 1px solid var(--trait);
+  font-size: 0.85em;
+}
+.flux > .corps { padding: 0.6rem 0.75rem; overflow-x: auto; }
+
+.ligne { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.18rem 0; white-space: nowrap; }
+/* La colonne de marque est large quand elle porte un mot de niveau (INFO,
+   WARN, ERROR), étroite quand elle porte une marque de gravité d'un seul
+   caractère. Sans cette distinction, la marque laissait deux caractères et
+   demi de vide avant le libellé. La largeur reste fixe dans les deux cas,
+   pour que les libellés d'une même carte s'alignent. */
+.ligne .niv { width: 3.4em; flex: none; font-size: 0.82em; letter-spacing: 0.04em; }
+.ligne .niv.icone {
+  /* Boîte carrée, glyphe centré : l'alignement ne dépend plus de la chasse de
+     l'emoji, qui varie d'un bloc Unicode à l'autre. */
+  width: 1.5em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+/* Correction optique. À corps égal, les emoji ne couvrent pas la même surface
+   d'encre : un 🛑 remplit son cadratin quand un 🧹 n'est qu'un trait en
+   diagonale. On compense donc au dessin, pas au code. */
+.ligne .niv.plein { font-size: 0.86em; }
+.ligne .niv.moyen { font-size: 0.98em; }
+.ligne .niv.fin   { font-size: 1.12em; }
+.ligne .niv.info { color: var(--info); }
+.ligne .niv.ok { color: var(--ok); }
+.ligne .niv.warn { color: var(--warn); }
+.ligne .niv.err { color: var(--erreur); }
+/* Ordre de sacrifice quand la ligne est trop large pour la carte : le
+   complément cède en premier, le libellé ensuite mais jamais en deçà d'un
+   plancher lisible, la valeur jamais. Sans ce plancher, un nom de modèle se
+   réduisait à « o… », alors que c'est la seule information de la ligne qui ne
+   se déduise pas du contexte. */
+.ligne .cle { flex: 1 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.ligne .val { flex: none; font-weight: 700; }
+.ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
+/* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
+.ligne .cle[title], .ligne .suffixe[title] { cursor: help; }
+
+.barre { display: block; height: 3px; background: var(--trait); margin: 0.15rem 0 0.5rem; }
+.barre span { display: block; height: 100%; background: var(--info); transition: width 0.4s ease; }
+.barre span.tiede { background: var(--warn); }
+.barre span.chaud { background: var(--erreur); }
+
+/* La part de quota se distingue par la couleur, pas par la taille : la carte
+   se lit comme les autres. */
+.saturation.tiede { color: var(--warn); }
+.saturation.chaud { color: var(--erreur); }
+
+.commentaire .niv { width: auto; font-size: 1em; }
+.commentaire {
+  color: var(--attenue); font-size: 0.85em;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-top: 1px solid var(--trait);
+  white-space: normal; margin: 0;
+}
+.rien { color: var(--attenue); font-style: italic; }
+
+@media (prefers-reduced-motion: reduce) {
+  .barre span { transition: none; }
+}

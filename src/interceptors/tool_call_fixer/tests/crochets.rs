@@ -17,7 +17,7 @@ fn test_fix_tool_call_with_text_preamble() {
 
     let response = create_malformed_response(content);
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let choice = &result.choices[0];
     assert!(
@@ -61,7 +61,7 @@ fn test_skip_when_content_is_prose_mentioning_xml() {
 
     let response = create_malformed_response(prose_with_xml_examples);
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let choice = &result.choices[0];
     assert!(
@@ -90,7 +90,7 @@ fn test_fix_bracket_tool_call_format() {
 
     let response = create_malformed_response(content);
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let choice = &result.choices[0];
     assert!(choice.message.content.is_none());
@@ -111,7 +111,7 @@ fn test_fix_bracket_tool_call_with_text_preamble() {
 
     let response = create_malformed_response(content);
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let choice = &result.choices[0];
     assert!(choice.message.content.is_none());
@@ -126,7 +126,7 @@ fn test_skip_when_bracket_format_only_in_backticks() {
 
     let response = create_malformed_response(prose);
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let choice = &result.choices[0];
     assert!(choice.message.content.is_some());

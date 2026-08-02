@@ -70,6 +70,7 @@ fn test_backend_creation() {
         anthropic_version: "2023-06-01".to_string(),
         paliers: crate::paliers::PaliersRepli::from_env(),
         albert_timeout_secs: 300,
+        status_enabled: false,
     };
 
     let backend = AlbertBackend::new(config);

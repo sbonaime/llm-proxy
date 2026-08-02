@@ -72,6 +72,11 @@ pub struct Config {
     /// réponse dont plus personne ne veut, tout en laissant partir une seconde
     /// requête qui reconsomme le quota.
     pub albert_timeout_secs: u64,
+
+    /// Sert la page d'état sur `/` et son JSON sur `/status`. Défaut : false,
+    /// comme les autres fonctions optionnelles. Ces routes sont réservées à
+    /// l'interface locale et tenues à l'écart du CORS permissif du proxy.
+    pub status_enabled: bool,
 }
 
 // Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
@@ -109,6 +114,7 @@ impl Config {
             anthropic_version: env_ou_defaut("ANTHROPIC_VERSION", "2023-06-01"),
             paliers: PaliersRepli::from_env(),
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
+            status_enabled: parse_bool_env("STATUS_ENABLED", false),
         })
     }
 

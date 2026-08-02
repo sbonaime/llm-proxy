@@ -19,7 +19,7 @@ toto
     let response = create_malformed_response(xml_content);
     let interceptor = ToolCallFixerInterceptor::new();
 
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     assert_eq!(result.choices.len(), 1);
     let choice = &result.choices[0];
@@ -67,7 +67,7 @@ fn test_fix_multiple_tool_calls() {
     let response = create_malformed_response(xml_content);
     let interceptor = ToolCallFixerInterceptor::new();
 
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     let tool_calls = result.choices[0].message.tool_calls.as_ref().unwrap();
     assert_eq!(tool_calls.len(), 2);
@@ -85,7 +85,7 @@ fn test_no_modification_for_normal_response() {
     let response = create_malformed_response(normal_content);
     let interceptor = ToolCallFixerInterceptor::new();
 
-    let result = interceptor.intercept(response.clone()).unwrap();
+    let result = interceptor.intercept(response.clone()).unwrap().reponse;
 
     // Rien ne doit changer
     assert_eq!(
@@ -102,7 +102,7 @@ fn test_no_modification_for_empty_content() {
     response.choices[0].message.content = None;
 
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     assert!(result.choices[0].message.content.is_none());
     assert!(result.choices[0].message.tool_calls.is_none());
@@ -138,7 +138,7 @@ toto
     response.id = "chatcmpl-9886eb55d592c8cb".to_string();
 
     let interceptor = ToolCallFixerInterceptor::new();
-    let result = interceptor.intercept(response).unwrap();
+    let result = interceptor.intercept(response).unwrap().reponse;
 
     assert!(result.choices[0].message.content.is_none());
     assert_eq!(

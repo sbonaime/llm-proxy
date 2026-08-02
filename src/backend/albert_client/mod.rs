@@ -15,6 +15,8 @@ mod preparation;
 
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
+use crate::metriques::modeles::AppelAlbert;
+use crate::metriques::Metriques;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
@@ -33,6 +35,9 @@ pub struct AlbertBackend {
     /// rechargées en tâche de fond si le préchargement a échoué. Sert à
     /// afficher le pourcentage de contexte utilisé dans les logs.
     fenetres: TableFenetres,
+    /// Compteurs d'activité, alimentés à chaque appel abouti et lus par la
+    /// page d'état.
+    metriques: Metriques,
 }
 
 impl AlbertBackend {
@@ -61,7 +66,33 @@ impl AlbertBackend {
             config,
             throttle: ThrottleState::new(),
             fenetres: TableFenetres::default(),
+            metriques: Metriques::new(),
         })
+    }
+
+    /// Compteurs d'activité, pour la page d'état.
+    pub fn metriques(&self) -> &Metriques {
+        &self.metriques
+    }
+
+    /// État de résilience 429, modèle par modèle, pour la page d'état.
+    pub fn instantane_throttle(&self) -> Vec<crate::backend::retry::InstantaneThrottle> {
+        self.throttle.instantane()
+    }
+
+    /// Modèles connus et leur fenêtre de contexte, pour la page d'état.
+    pub fn instantane_fenetres(&self) -> Vec<fenetres_contexte::ModeleDeclare> {
+        self.fenetres.instantane()
+    }
+
+    /// Racine de l'API Albert visée, pour la page d'état.
+    pub fn url_backend(&self) -> &str {
+        &self.config.albert_api_url
+    }
+
+    /// Vrai si la résilience 429 est active.
+    pub fn retry_actif(&self) -> bool {
+        self.config.retry_enabled
     }
 
     /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
@@ -121,14 +152,20 @@ impl AlbertBackend {
         mut request: ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
-        let body = preparer_corps(&mut request, &url)?;
+        let prepare = preparer_corps(&mut request, &url)?;
+
+        // Les corrections de requête sont comptées avant l'appel : elles ont
+        // eu lieu, qu'Albert réponde ou non.
+        self.metriques.enregistrer_corrections(&prepare.corrections);
 
         // Chronomètre l'appel pour le journaliser plus bas. Le proxy interroge
         // Albert sans streaming, donc cette durée est aussi celle que le client
         // passe à attendre son premier caractère.
         let debut_appel = Instant::now();
 
-        let response_body = self.appeler_albert(&url, body, &request.model).await?;
+        let response_body = self
+            .appeler_albert(&url, prepare.corps, &request.model)
+            .await?;
 
         let duree_appel = debut_appel.elapsed();
 
@@ -167,6 +204,7 @@ impl AlbertBackend {
                 body,
                 modele,
                 &self.throttle,
+                &self.metriques,
             )
             .await
         } else {
@@ -187,6 +225,19 @@ impl AlbertBackend {
 
         if fenetre.is_none() {
             self.relancer_chargement_fenetres();
+        }
+
+        // Les compteurs sont alimentés ici, au même endroit que la ligne de
+        // journal : les deux décrivent le même appel et ne peuvent donc pas
+        // raconter deux histoires différentes.
+        if let Some(usage) = &reponse.usage {
+            self.metriques.enregistrer_appel(AppelAlbert {
+                modele: modele_demande,
+                jetons_entree: usage.prompt_tokens,
+                jetons_sortie: usage.completion_tokens,
+                duree,
+                occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
+            });
         }
 
         journaliser_cout(modele_demande, reponse, duree, fenetre);
@@ -239,3 +290,12 @@ impl AlbertBackend {
 
 #[cfg(test)]
 mod tests;
+
+/// Part de la fenêtre de contexte occupée par le prompt, en pourcent.
+///
+/// `None` quand la fenêtre est inconnue : mieux vaut ne rien afficher qu'un
+/// pourcentage calculé sur une valeur inventée.
+fn occupation_contexte(jetons_entree: u32, fenetre: Option<u32>) -> Option<u32> {
+    let fenetre = fenetre.filter(|taille| *taille > 0)?;
+    Some((jetons_entree as u64 * 100 / fenetre as u64) as u32)
+}

@@ -16,7 +16,7 @@
 //! était null, on remet un `content` informatif et bascule `finish_reason`
 //! à `stop` pour que le client ait une réponse cohérente.
 
-use crate::interceptors::traits::ResponseInterceptor;
+use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, MessageContent};
 use anyhow::Result;
 
@@ -55,7 +55,9 @@ impl Default for ToolCallSanitizerInterceptor {
 }
 
 impl ResponseInterceptor for ToolCallSanitizerInterceptor {
-    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
+        let mut corrections: Vec<&'static str> = Vec::new();
+
         for choice in &mut response.choices {
             let Some(tool_calls) = choice.message.tool_calls.take() else {
                 continue;
@@ -79,6 +81,9 @@ impl ResponseInterceptor for ToolCallSanitizerInterceptor {
                 .collect();
 
             let removed = total_before - valid.len();
+            if removed > 0 && !corrections.contains(&"noms_outils_ecartes") {
+                corrections.push("noms_outils_ecartes");
+            }
             if removed > 0 {
                 tracing::warn!(
                     "ToolCallSanitizer : {} / {} tool_call(s) natif(s) filtré(s)",
@@ -99,7 +104,10 @@ impl ResponseInterceptor for ToolCallSanitizerInterceptor {
                 choice.message.tool_calls = Some(valid);
             }
         }
-        Ok(response)
+        Ok(Interception {
+            reponse: response,
+            corrections,
+        })
     }
 
     fn name(&self) -> &str {

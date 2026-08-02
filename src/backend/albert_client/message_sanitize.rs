@@ -20,6 +20,31 @@ pub(super) fn shorten_id(id: &str) -> String {
     format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64)
 }
 
+/// Vrai si ce message porte un identifiant de tool call qui sera raccourci.
+///
+/// Sert au seul comptage des corrections, avant que `sanitize_message` ne les
+/// applique : la transformation elle-même n'a pas à savoir qu'on l'observe.
+pub(super) fn a_des_identifiants_longs(msg: &Message) -> bool {
+    let dans_les_appels = msg
+        .tool_calls
+        .iter()
+        .flatten()
+        .any(|appel| appel.id != shorten_id(&appel.id));
+    let dans_la_reference = msg
+        .tool_call_id
+        .as_ref()
+        .is_some_and(|id| *id != shorten_id(id));
+
+    dans_les_appels || dans_la_reference
+}
+
+/// Vrai si ce message porte un `tool_calls` vide, qu'Albert refuse.
+pub(super) fn a_des_tool_calls_vides(msg: &Message) -> bool {
+    msg.tool_calls
+        .as_ref()
+        .is_some_and(|appels| appels.is_empty())
+}
+
 /// Nettoie un message avant envoi à l'API Albert.
 ///
 /// Corrections appliquées :

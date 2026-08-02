@@ -12,6 +12,7 @@
 pub mod anthropic;
 pub mod count_tokens;
 mod erreurs;
+mod etat;
 pub mod models;
 pub mod openai;
 
@@ -65,6 +66,8 @@ pub(crate) struct AppState {
     /// Modèles Albert de repli, par palier de modèle Claude, et politique de
     /// raisonnement de chaque palier.
     pub(crate) paliers: PaliersRepli,
+    /// Vrai si la page d'état est servie (`STATUS_ENABLED`).
+    pub(crate) status_enabled: bool,
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.
@@ -82,17 +85,24 @@ pub(crate) struct AppState {
 /// (`POST /v1/messages`), à la place du nom statique `http` que les macros
 /// tracing imposent ; en console, il apparaît comme un champ du préfixe.
 pub(crate) fn build_router(state: AppState) -> Router {
-    Router::new()
-        .route(
-            "/v1/chat/completions",
-            post(openai::chat_completions_handler),
-        )
-        .route("/v1/messages", post(anthropic::messages_handler))
-        .route(
-            "/v1/messages/count_tokens",
-            post(count_tokens::count_tokens_handler),
-        )
-        .route("/v1/models", get(models::models_handler))
+    // Les routes de l'API portent le CORS permissif ; celles de la page d'état
+    // sont montées à part, sans lui, pour qu'une page web tierce ouverte dans
+    // le navigateur ne puisse pas lire l'état du proxy (voir `etat`).
+    let api = routes_api().layer(
+        CorsLayer::new()
+            .allow_origin(Any)
+            .allow_methods(Any)
+            .allow_headers(Any),
+    );
+
+    let mut routeur = Router::new().merge(api);
+
+    if state.status_enabled {
+        info!("📈 Page d'état activée sur / (réservée à l'interface locale)");
+        routeur = routeur.merge(routes_etat());
+    }
+
+    routeur
         .layer(
             // Span compact plutôt que le span par défaut de TraceLayer, trop
             // verbeux pour les logs console (version HTTP, en-têtes...).
@@ -128,18 +138,35 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .layer(tower_http::timeout::RequestBodyTimeoutLayer::new(
             std::time::Duration::from_secs(LECTURE_CORPS_TIMEOUT_SECS),
         ))
-        // CORS permissif : autorise les widgets web (origine file:// ou autre)
-        // à appeler le proxy en fallback quand l'API Albert, elle, n'émet aucun
-        // en-tête CORS. Couche la plus externe : elle répond aux preflight
-        // OPTIONS avant les autres traitements. Pas de credentials (cookies) :
-        // l'authentification passe par la clé du .env, côté proxy.
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                .allow_headers(Any),
-        )
         .with_state(state)
+}
+
+/// Les quatre routes de l'API, celles qui reçoivent le CORS permissif.
+///
+/// Ce CORS autorise les widgets web (origine `file://` ou autre) à appeler le
+/// proxy en repli quand l'API Albert, elle, n'émet aucun en-tête CORS. Pas de
+/// credentials (cookies) : l'authentification passe par la clé du `.env`, côté
+/// proxy.
+fn routes_api() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/v1/chat/completions",
+            post(openai::chat_completions_handler),
+        )
+        .route("/v1/messages", post(anthropic::messages_handler))
+        .route(
+            "/v1/messages/count_tokens",
+            post(count_tokens::count_tokens_handler),
+        )
+        .route("/v1/models", get(models::models_handler))
+}
+
+/// Les routes de la page d'état, montées sans CORS et gardées par une
+/// vérification d'adresse locale dans leurs handlers.
+fn routes_etat() -> Router<AppState> {
+    Router::new()
+        .route("/", get(etat::page_handler))
+        .route("/status", get(etat::status_handler))
 }
 
 /// Coeur commun aux deux endpoints : envoi de la requête au backend puis
@@ -154,8 +181,29 @@ async fn run_core(
     let response = state.backend.send_request(request).await?;
     info!("📤 Réponse reçue du backend");
 
-    let corrected_response = state.pipeline.apply(response)?;
-    Ok(corrected_response)
+    let interception = state.pipeline.apply(response)?;
+
+    // Les corrections sont comptées ici, à la sortie du pipeline : c'est le
+    // seul endroit qui les voit toutes, quel que soit l'endpoint d'entrée.
+    state
+        .backend
+        .metriques()
+        .enregistrer_corrections(&interception.corrections);
+
+    Ok(interception.reponse)
+}
+
+/// Compte une erreur renvoyée au client, sous son statut réel.
+///
+/// Le verdict est recalculé ici plutôt que récupéré de la construction de la
+/// réponse : celle-ci a lieu dans `AppError::into_response`, qui ne connaît que
+/// l'erreur et n'a aucun accès à l'état de l'application.
+pub(super) fn compter_erreur(state: &AppState, erreur: &anyhow::Error) {
+    let verdict = erreurs::analyser(erreur, StatusCode::INTERNAL_SERVER_ERROR);
+    state
+        .backend
+        .metriques()
+        .enregistrer_erreur_client(verdict.statut.as_u16(), !verdict.client_peut_reessayer);
 }
 
 /// Construit une réponse HTTP SSE à partir d'un flux déjà sérialisé.

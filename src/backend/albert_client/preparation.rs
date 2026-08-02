@@ -8,9 +8,19 @@
 //! Les adaptations de messages, elles, vivent dans
 //! [`super::message_sanitize`] : ce module ne fait que les enchaîner.
 
-use super::message_sanitize::{bridge_tool_to_user, fold_inline_system, sanitize_message};
+use super::message_sanitize::{
+    a_des_identifiants_longs, a_des_tool_calls_vides, bridge_tool_to_user, fold_inline_system,
+    sanitize_message,
+};
 use crate::models::openai::{ChatCompletionRequest, ToolChoice};
 use anyhow::{Context, Result};
+
+/// Ce que la préparation a rendu : le corps sérialisé et les corrections
+/// qu'elle a dû appliquer pour qu'Albert accepte la requête.
+pub(super) struct CorpsPrepare {
+    pub corps: bytes::Bytes,
+    pub corrections: Vec<&'static str>,
+}
 
 /// Applique à la requête les adaptations exigées par Albert, puis la sérialise.
 ///
@@ -20,7 +30,8 @@ use anyhow::{Context, Result};
 pub(super) fn preparer_corps(
     request: &mut ChatCompletionRequest,
     url: &str,
-) -> Result<bytes::Bytes> {
+) -> Result<CorpsPrepare> {
+    let mut corrections: Vec<&'static str> = Vec::new();
     request.stream = Some(false);
 
     // `stream_options` n'a de sens qu'avec `stream: true`, et la spécification
@@ -44,19 +55,44 @@ pub(super) fn preparer_corps(
     // Nettoyer les champs incompatibles avec l'API Albert, replier les messages
     // `system` insérés en cours de conversation, puis insérer un tour assistant
     // entre un message `tool` et un message qui n'est ni `tool` ni `assistant`.
+    //
+    // Les corrections sont observées avant ou après chaque étape, sans que les
+    // transformations aient à en rendre compte : elles restent ainsi de simples
+    // fonctions de messages vers messages, testables telles quelles.
     let messages = std::mem::take(&mut request.messages);
-    request.messages = bridge_tool_to_user(fold_inline_system(
-        messages.into_iter().map(sanitize_message).collect(),
-    ));
 
-    ajuster_outils(request);
+    if messages.iter().any(a_des_tool_calls_vides) {
+        corrections.push("tool_calls_vides_retires");
+    }
+    if messages.iter().any(a_des_identifiants_longs) {
+        corrections.push("identifiants_raccourcis");
+    }
+
+    let nettoyes: Vec<_> = messages.into_iter().map(sanitize_message).collect();
+    let avant_repli = nettoyes.len();
+
+    let replies = fold_inline_system(nettoyes);
+    if replies.len() != avant_repli {
+        corrections.push("system_replie");
+    }
+    let avant_pont = replies.len();
+
+    request.messages = bridge_tool_to_user(replies);
+    if request.messages.len() != avant_pont {
+        corrections.push("tour_assistant_insere");
+    }
+
+    corrections.extend(ajuster_outils(request));
 
     tracing::debug!("Envoi requête vers Albert: {}", url);
     tracing::trace!("Requête: {:?}", request);
 
-    Ok(bytes::Bytes::from(
-        serde_json::to_vec(request).context("Impossible de sérialiser la requête")?,
-    ))
+    Ok(CorpsPrepare {
+        corps: bytes::Bytes::from(
+            serde_json::to_vec(request).context("Impossible de sérialiser la requête")?,
+        ),
+        corrections,
+    })
 }
 
 /// Met le couple `tools` / `tool_choice` en conformité avec ce qu'attend Albert.
@@ -87,24 +123,31 @@ pub(super) fn preparer_corps(
 /// - **`tool_choice` sans `tools`** : Albert rejette là aussi la requête en 400
 ///   ("When using `tool_choice`, `tools` must be set"), symétriquement du cas
 ///   de la liste vide. Le champ resté seul est donc retiré.
-pub(super) fn ajuster_outils(request: &mut ChatCompletionRequest) {
+pub(super) fn ajuster_outils(request: &mut ChatCompletionRequest) -> Vec<&'static str> {
     let Some(outils) = &request.tools else {
         if request.tool_choice.is_some() {
             tracing::debug!("🧹 `tool_choice` orphelin retiré (aucun outil transmis)");
             request.tool_choice = None;
+            return vec!["tool_choice_orphelin_retire"];
         }
-        return;
+        return Vec::new();
     };
 
     if outils.is_empty() {
         tracing::debug!("🧹 `tools: []` retiré de la requête (incompatible Albert)");
         request.tools = None;
         request.tool_choice = None;
-    } else if request.tool_choice.is_none() {
+        return vec!["outils_vides_retires"];
+    }
+
+    if request.tool_choice.is_none() {
         tracing::debug!(
             "🔧 `tool_choice: \"auto\"` ajouté ({} outil(s) sans stratégie explicite)",
             outils.len()
         );
         request.tool_choice = Some(ToolChoice::String("auto".to_string()));
+        return vec!["tool_choice_auto_ajoute"];
     }
+
+    Vec::new()
 }

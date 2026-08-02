@@ -1,18 +1,27 @@
 //! Sens OpenAI -> Anthropic (traduction de la réponse sortante).
 
 use super::extraction::texte_du_message;
+use super::noter;
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
 use anyhow::Result;
 use serde_json::json;
 use tracing::warn;
 
+/// Résultat d'une traduction de réponse : la réponse Anthropic et ce que la
+/// traduction a laissé de côté.
+pub struct ReponseTraduite {
+    pub reponse: ant::MessagesResponse,
+    pub pertes: Vec<&'static str>,
+}
+
 /// Convertit une réponse `/v1/chat/completions` en réponse `/v1/messages`.
 ///
 /// La réponse a déjà traversé le pipeline de correction : ses tool calls sont
 /// donc du JSON OpenAI propre, prêts à devenir des blocs `tool_use` Anthropic.
-pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::MessagesResponse> {
+pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ReponseTraduite> {
     let mut blocs: Vec<ant::ContentBlock> = Vec::new();
+    let mut pertes: Vec<&'static str> = Vec::new();
     let mut appel_outil_present = false;
     let mut finish_reason: Option<String> = None;
 
@@ -41,7 +50,7 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
         if let Some(appels) = choix.message.tool_calls {
             for appel in appels {
                 appel_outil_present = true;
-                blocs.push(bloc_tool_use(appel));
+                blocs.push(bloc_tool_use(appel, &mut pertes));
             }
         }
     }
@@ -59,6 +68,7 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
             // croirait la requête gratuite et le suivi du contexte serait faussé
             // silencieusement.
             warn!("Réponse OpenAI sans bloc `usage` : tokens comptabilisés à 0.");
+            noter(&mut pertes, "usage_absent");
             ant::Usage {
                 input_tokens: 0,
                 output_tokens: 0,
@@ -66,15 +76,18 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
         }
     };
 
-    Ok(ant::MessagesResponse {
-        id: reponse.id,
-        message_type: "message".to_string(),
-        role: "assistant".to_string(),
-        model: reponse.model,
-        content: blocs,
-        stop_reason: Some(stop_reason),
-        stop_sequence: None,
-        usage,
+    Ok(ReponseTraduite {
+        reponse: ant::MessagesResponse {
+            id: reponse.id,
+            message_type: "message".to_string(),
+            role: "assistant".to_string(),
+            model: reponse.model,
+            content: blocs,
+            stop_reason: Some(stop_reason),
+            stop_sequence: None,
+            usage,
+        },
+        pertes,
     })
 }
 
@@ -83,12 +96,13 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
 ///
 /// Si les arguments ne sont pas du JSON valide (cas résiduel malgré le
 /// pipeline de correction), on renvoie un objet vide plutôt que d'échouer.
-fn bloc_tool_use(appel: oai::ToolCall) -> ant::ContentBlock {
+fn bloc_tool_use(appel: oai::ToolCall, pertes: &mut Vec<&'static str>) -> ant::ContentBlock {
     let input = serde_json::from_str(&appel.function.arguments).unwrap_or_else(|_| {
         tracing::warn!(
             "Arguments de tool call non-JSON pour '{}', objet vide utilisé",
             appel.function.name
         );
+        noter(pertes, "arguments_non_json");
         json!({})
     });
 

@@ -102,6 +102,41 @@ pub enum LimitKind {
     Unknown,
 }
 
+impl LimitKind {
+    /// Nom stable du type de limite, destiné aux compteurs de la page d'état.
+    ///
+    /// Distinct de l'affichage : celui-ci fait figurer la valeur du
+    /// `Retry-After`, ce qui donnerait autant de clés distinctes que de durées
+    /// annoncées par Albert. Une table de compteurs doit rester bornée, donc on
+    /// ne garde ici que la nature de la limite.
+    pub fn etiquette(&self) -> &'static str {
+        match self {
+            LimitKind::HeaderRetryAfter(_) => "Retry-After",
+            LimitKind::PerSecond(r) => match r.letter() {
+                "R" => "RPS",
+                "T" => "TPS",
+                _ => "par seconde",
+            },
+            LimitKind::PerMinute(r) => match r.letter() {
+                "R" => "RPM",
+                "T" => "TPM",
+                _ => "par minute",
+            },
+            LimitKind::PerHour(r) => match r.letter() {
+                "R" => "RPH",
+                "T" => "TPH",
+                _ => "par heure",
+            },
+            LimitKind::PerDay(r) => match r.letter() {
+                "R" => "RPD",
+                "T" => "TPD",
+                _ => "par jour",
+            },
+            LimitKind::Unknown => "indéterminé",
+        }
+    }
+}
+
 impl std::fmt::Display for LimitKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

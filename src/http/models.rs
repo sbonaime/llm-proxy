@@ -39,6 +39,8 @@ const MODELES_ALBERT_REPLI: &[&str] = &[
 /// l'id ne commence pas par `claude` ou `anthropic`). Le nom court est renvoyé
 /// dans `display_name` pour un affichage propre dans le sélecteur `/model`.
 pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
+    state.backend.metriques().enregistrer_endpoint("/v1/models");
+
     // Alias court et fenêtre de contexte, quand Albert la déclare.
     let alias_modeles: Vec<(String, Option<u32>)> = match state.backend.list_models().await {
         Ok(modeles) => {

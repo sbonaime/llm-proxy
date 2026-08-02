@@ -86,6 +86,7 @@ pub async fn execute_with_retry(
     body: Bytes,
     model: &str,
     throttle: &ThrottleState,
+    metriques: &crate::metriques::Metriques,
 ) -> Result<String> {
     if let Some(restant) = throttle.cooldown_remaining(model) {
         return Err(refus_par_cooldown(model, restant));
@@ -108,7 +109,15 @@ pub async fn execute_with_retry(
 
         if status == StatusCode::TOO_MANY_REQUESTS {
             attempt += 1;
-            traiter_429(response, attempt, backoff_offset, model, throttle).await?;
+            traiter_429(
+                response,
+                attempt,
+                backoff_offset,
+                model,
+                throttle,
+                metriques,
+            )
+            .await?;
             // `traiter_429` a soit attendu, soit abandonné en renvoyant une
             // erreur : si on revient ici, c'est qu'il a attendu.
             continue;

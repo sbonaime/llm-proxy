@@ -16,6 +16,16 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Un modèle d'Albert et l'ensemble des noms sous lesquels on peut le viser.
+#[derive(Debug, Clone)]
+pub(crate) struct ModeleDeclare {
+    /// Nom le plus court, celui qu'un utilisateur écrit.
+    pub nom: String,
+    /// Les autres noms du même modèle, identifiant complet compris.
+    pub autres_noms: Vec<String>,
+    pub fenetre: u32,
+}
+
 /// Délai minimal entre deux tentatives de chargement.
 ///
 /// Sans ce délai, un Albert durablement injoignable ferait interroger
@@ -23,11 +33,21 @@ use std::time::{Duration, Instant};
 /// supplémentaire.
 const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
 
+/// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
+/// `openweight-small`...). C'est sous ces noms que les clients sont configurés,
+/// ce sont donc eux que la page d'état doit nommer.
+const PREFIXE_ALIAS_STABLE: &str = "openweight-";
+
 /// Contenu de la table, sous le verrou.
 #[derive(Default)]
 struct Etat {
     /// Table `alias|id de modèle -> fenêtre de contexte`.
     table: HashMap<String, u32>,
+    /// Les modèles tels qu'Albert les déclare, un par entrée, avec tous leurs
+    /// noms. La table ci-dessus est plate pour être interrogeable par n'importe
+    /// lequel de ces noms ; cette liste-ci garde le regroupement, sans quoi la
+    /// page d'état montrerait trois lignes pour un seul modèle.
+    modeles: Vec<ModeleDeclare>,
     /// Passe à `true` dès qu'un chargement a abouti.
     ///
     /// Sert à distinguer deux situations que la seule table ne permet pas de
@@ -92,14 +112,27 @@ impl TableFenetres {
         };
 
         etat.table.clear();
+        etat.modeles.clear();
         for modele in modeles {
             if let Some(fenetre) = modele.max_context_length {
                 for alias in &modele.aliases {
                     etat.table.insert(alias.clone(), fenetre);
                 }
                 etat.table.insert(modele.id.clone(), fenetre);
+
+                let mut noms: Vec<String> = modele.aliases.clone();
+                noms.push(modele.id.clone());
+                let rang = choisir_nom(&noms);
+                let nom = noms.remove(rang);
+                etat.modeles.push(ModeleDeclare {
+                    nom,
+                    autres_noms: noms,
+                    fenetre,
+                });
             }
         }
+        etat.modeles
+            .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
         etat.chargee = true;
 
         tracing::info!(
@@ -113,6 +146,41 @@ impl TableFenetres {
         let etat = self.etat.lock().ok()?;
         etat.table.get(modele).copied()
     }
+
+    /// Les modèles déclarés par Albert, un par entrée, de la plus grande
+    /// fenêtre à la plus petite.
+    ///
+    pub(crate) fn instantane(&self) -> Vec<ModeleDeclare> {
+        match self.etat.lock() {
+            Ok(etat) => etat.modeles.clone(),
+            Err(_) => Vec::new(),
+        }
+    }
+}
+
+/// Choisit, parmi les noms d'un modèle, celui sous lequel le nommer.
+///
+/// L'alias `openweight-*` prime : c'est le nom court et stable qu'Albert
+/// documente et sous lequel les clients sont configurés. Les modèles qui n'en
+/// ont pas, comme `qwen3-vl-embedding-8b`, retombent sur leur nom le plus
+/// court, l'identifiant complet du dépôt d'origine étant le moins parlant.
+///
+/// Sans cette règle, la liste mêlait trois conventions de nommage : un alias
+/// Albert ici, un identifiant normalisé là, selon lequel se trouvait être le
+/// plus court.
+fn choisir_nom(noms: &[String]) -> usize {
+    let stable = noms
+        .iter()
+        .position(|n| n.starts_with(PREFIXE_ALIAS_STABLE));
+    if let Some(rang) = stable {
+        return rang;
+    }
+
+    noms.iter()
+        .enumerate()
+        .min_by_key(|(_, n)| (n.len(), (*n).clone()))
+        .map(|(rang, _)| rang)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -151,6 +219,27 @@ mod tests {
     fn une_reprise_est_autorisee_apres_le_delai() {
         let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
         assert!(etat.reclamer(DELAI_TEST));
+    }
+
+    #[test]
+    fn l_alias_openweight_prime_sur_les_autres_noms() {
+        let noms = vec![
+            "deepseek-v4-flash".to_string(),
+            "openweight-code-2".to_string(),
+            "deepseek-ai/DeepSeek-V4-Flash".to_string(),
+        ];
+        assert_eq!(noms[choisir_nom(&noms)], "openweight-code-2");
+    }
+
+    /// Sans alias `openweight-*`, le nom le plus court reste le plus lisible :
+    /// l'identifiant complet porte le dépôt d'origine, qui ne parle à personne.
+    #[test]
+    fn a_defaut_le_nom_le_plus_court_est_retenu() {
+        let noms = vec![
+            "Qwen/Qwen3-VL-Embedding-8B".to_string(),
+            "qwen3-vl-embedding-8b".to_string(),
+        ];
+        assert_eq!(noms[choisir_nom(&noms)], "qwen3-vl-embedding-8b");
     }
 
     /// Cas des modèles sans fenêtre déclarée (audio) : leur absence de la table

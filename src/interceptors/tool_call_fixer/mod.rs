@@ -35,7 +35,7 @@
 
 mod backtick;
 
-use crate::interceptors::traits::ResponseInterceptor;
+use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
 use crate::utils::bracket_tool_call::{contains_bracket_tool_calls, parse_bracket_tool_calls};
 use crate::utils::xml_tool_call::{
@@ -76,7 +76,9 @@ impl Default for ToolCallFixerInterceptor {
 }
 
 impl ResponseInterceptor for ToolCallFixerInterceptor {
-    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<ChatCompletionResponse> {
+    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
+        let mut corrections: Vec<&'static str> = Vec::new();
+
         for choice in &mut response.choices {
             // Extraire le contenu textuel du message
             let content = match &choice.message.content {
@@ -169,11 +171,25 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
                 choice.message.content = None;
                 choice.finish_reason = Some("tool_calls".to_string());
 
+                // Deux étiquettes distinctes : savoir lequel des deux formats
+                // mal formés Albert produit encore oriente le diagnostic.
+                let etiquette = if is_xml {
+                    "tool_calls_xml"
+                } else {
+                    "tool_calls_crochets"
+                };
+                if !corrections.contains(&etiquette) {
+                    corrections.push(etiquette);
+                }
+
                 tracing::info!("✅ Réponse corrigée avec succès");
             }
         }
 
-        Ok(response)
+        Ok(Interception {
+            reponse: response,
+            corrections,
+        })
     }
 
     fn name(&self) -> &str {

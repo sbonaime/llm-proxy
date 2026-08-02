@@ -17,6 +17,7 @@ mod config;
 mod http;
 mod interceptors;
 mod models;
+mod paliers;
 mod streaming;
 mod telemetry;
 mod translate;
@@ -106,7 +107,7 @@ async fn main() -> anyhow::Result<()> {
         pipeline,
         passthrough,
         passthrough_prefix: config.passthrough_prefix.to_lowercase(),
-        fallback_model: config.fallback_model.clone(),
+        paliers: config.paliers.clone(),
     };
 
     let app = http::build_router(state);

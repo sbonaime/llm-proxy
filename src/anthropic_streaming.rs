@@ -71,11 +71,42 @@ pub fn convert_to_sse(reponse: MessagesResponse) -> Result<String, anyhow::Error
 /// Émet les trois événements d'un bloc de contenu (start, delta, stop).
 ///
 /// Un bloc texte porte un `text_delta` ; un bloc `tool_use` porte un
-/// `input_json_delta` dont le `partial_json` contient l'objet d'entrée
-/// entier sérialisé. Les autres variantes de bloc n'apparaissent jamais en
-/// réponse et sont ignorées.
+/// `input_json_delta` dont le `partial_json` contient l'objet d'entrée entier
+/// sérialisé ; un bloc de raisonnement porte un `thinking_delta`. Les autres
+/// variantes de bloc n'apparaissent jamais en réponse et sont ignorées.
 fn ajouter_bloc(flux: &mut String, index: usize, bloc: &ContentBlock) {
     match bloc {
+        ContentBlock::Thinking {
+            thinking,
+            signature,
+        } => {
+            let debut = json!({
+                "type": "content_block_start",
+                "index": index,
+                "content_block": {"type": "thinking", "thinking": ""}
+            });
+            ajouter_evenement(flux, "content_block_start", &debut);
+
+            let delta = json!({
+                "type": "content_block_delta",
+                "index": index,
+                "delta": {"type": "thinking_delta", "thinking": thinking}
+            });
+            ajouter_evenement(flux, "content_block_delta", &delta);
+
+            // Anthropic clôt ses blocs de raisonnement par un `signature_delta`.
+            // Le proxy n'en produit pas, mais relaie celle qu'il aurait reçue.
+            if let Some(signature) = signature {
+                let delta_signature = json!({
+                    "type": "content_block_delta",
+                    "index": index,
+                    "delta": {"type": "signature_delta", "signature": signature}
+                });
+                ajouter_evenement(flux, "content_block_delta", &delta_signature);
+            }
+
+            ajouter_fin_de_bloc(flux, index);
+        }
         ContentBlock::Text { text } => {
             let debut = json!({
                 "type": "content_block_start",
@@ -194,6 +225,48 @@ mod tests {
         let flux = convert_to_sse(reponse_texte()).unwrap();
         assert!(flux.contains("\"text_delta\""));
         assert!(flux.contains("Bonjour"));
+    }
+
+    #[test]
+    fn bloc_thinking_emet_un_thinking_delta_avant_le_texte() {
+        let mut reponse = reponse_texte();
+        reponse.content = vec![
+            ContentBlock::Thinking {
+                thinking: "Deux plus deux font quatre.".to_string(),
+                signature: None,
+            },
+            ContentBlock::Text {
+                text: "4".to_string(),
+            },
+        ];
+
+        let flux = convert_to_sse(reponse).unwrap();
+
+        assert!(flux.contains("\"thinking_delta\""));
+        assert!(flux.contains("Deux plus deux font quatre."));
+        // Sans signature reçue, aucun signature_delta n'est inventé.
+        assert!(!flux.contains("signature_delta"));
+
+        let position_raisonnement = flux.find("thinking_delta").expect("thinking_delta attendu");
+        let position_texte = flux.find("text_delta").expect("text_delta attendu");
+        assert!(position_raisonnement < position_texte);
+    }
+
+    /// Le streaming est le mode normal de Claude Code : un bloc de raisonnement
+    /// perdu ici ne parviendrait jamais au client, quand bien même la réponse
+    /// JSON le porterait.
+    #[test]
+    fn bloc_thinking_relaie_la_signature_recue() {
+        let mut reponse = reponse_texte();
+        reponse.content = vec![ContentBlock::Thinking {
+            thinking: "réflexion".to_string(),
+            signature: Some("sig_abc".to_string()),
+        }];
+
+        let flux = convert_to_sse(reponse).unwrap();
+
+        assert!(flux.contains("\"signature_delta\""));
+        assert!(flux.contains("sig_abc"));
     }
 
     #[test]

@@ -8,6 +8,8 @@
   - Les `stop_sequences` envoyées par le client sont ignorées (la requête OpenAI du proxy ne porte pas de champ `stop`).
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
   - Le streaming ré-émet la réponse complète en un seul bloc de contenu par `delta`, ce que Claude Code accepte.
+  - Le raisonnement des tours précédents n'est pas renvoyé à Albert, dont l'API ne prévoit aucun champ pour le recevoir. C'est la convention de l'API DeepSeek, qui écarte elle-même le raisonnement qu'on lui renvoie.
+  - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
 
 ## Appeler les endpoints utilitaires
 
@@ -124,6 +126,15 @@ Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) p
 4. La réponse corrigée est convertie en flux SSE
 5. Le flux est envoyé au client avec les en-têtes appropriés
 
+Les deux conversions relaient le raisonnement du modèle quand Albert en renvoie
+un. Le flux Anthropic émet pour cela un bloc `thinking` complet, soit un
+`content_block_start`, un `thinking_delta`, un `signature_delta` si une
+signature avait été reçue, puis un `content_block_stop`. Le flux OpenAI émet un
+chunk dédié, placé entre le chunk de rôle et celui du contenu, portant le champ
+sous le nom reçu d'Albert (`reasoning` ou `reasoning_content`) plutôt que sous
+les deux, pour ne pas faire afficher le raisonnement en double à un client qui
+lirait les deux.
+
 **Conséquence à connaître avant de passer à un vrai streaming.** Le proxy reste
 muet jusqu'au retour du handler : axum n'émet les en-têtes qu'à ce moment, donc
 aucun octet ne part pendant l'attente du backend, retries 429 compris. Reste à
@@ -173,6 +184,29 @@ seul modèle en cause) est lui aussi renvoyé en 429, avec le temps restant en
 
 Sur le passthrough Anthropic, les en-têtes utiles de l'amont sont recopiés tels
 quels : `Retry-After`, les quotas `anthropic-ratelimit-*` et `x-request-id`.
+
+### `x-should-retry: false`
+
+Le proxy encaisse déjà les 429 pour le compte du client, avec backoff et
+cooldown. Si le client relance de son côté après l'échec final, deux boucles de
+reprise se superposent et consomment deux fois le quota que le proxy venait de
+protéger. Le proxy ajoute donc `x-should-retry: false` à sa réponse quand il a
+lui-même tranché : retries épuisés, quota long terme reconnu, ou refus local
+pendant un cooldown. C'est une convention du SDK Anthropic, que Claude Code
+respecte en désarmant sa boucle de reprise pour cette réponse.
+
+L'en-tête accompagne aussi les statuts dont la relance ne peut rien changer
+(400, 401, 403, 404, 422), y compris quand c'est le proxy qui les produit sur
+une requête qu'il n'arrive pas à désérialiser.
+
+À l'inverse, un 429 encore rattrapable ou un 5xx amont laissent la reprise du
+client ouverte : le proxy n'a pas de verdict à imposer dans ces cas.
+
+Ces trois informations (statut, `Retry-After`, consigne de reprise) sont
+calculées au même endroit pour les deux endpoints, dans `src/http/erreurs.rs`.
+`/v1/messages` en tire en plus le nom d'erreur de la nomenclature Anthropic
+(`rate_limit_error` pour un 429, `invalid_request_error` pour un 400...), là où
+toute erreur était auparavant présentée comme un `api_error` en 502.
 
 ## Normalisation du couple `tools` / `tool_choice`
 

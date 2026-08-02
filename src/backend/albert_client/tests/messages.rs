@@ -29,6 +29,8 @@ fn test_sanitize_message_empty_tool_calls() {
         tool_calls: Some(vec![]),
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
     let sanitized = sanitize_message(msg);
     assert!(sanitized.tool_calls.is_none());
@@ -42,6 +44,8 @@ fn test_sanitize_message_long_tool_call_id() {
         tool_calls: None,
         tool_call_id: Some("call_550e8400e29b41d4a716446655440000".to_string()),
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
     let sanitized = sanitize_message(msg);
     assert_eq!(sanitized.tool_call_id.unwrap().len(), 9);

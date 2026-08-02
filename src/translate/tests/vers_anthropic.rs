@@ -4,6 +4,7 @@ use super::super::*;
 use super::requete_anthropic;
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
+use crate::paliers::Raisonnement;
 use serde_json::json;
 
 /// Construit une réponse OpenAI minimale pour tester le sens retour.
@@ -40,6 +41,8 @@ fn reponse_texte_devient_bloc_text_et_end_turn() {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
 
     let anthropic = openai_to_anthropic(reponse_openai(message, "stop")).unwrap();
@@ -58,6 +61,82 @@ fn reponse_texte_devient_bloc_text_et_end_turn() {
 }
 
 #[test]
+fn le_raisonnement_d_albert_devient_un_bloc_thinking() {
+    let message = oai::Message {
+        role: "assistant".to_string(),
+        content: Some(oai::MessageContent::Text("4".to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+        reasoning: Some("2 plus 2 font 4.".to_string()),
+        reasoning_content: None,
+    };
+
+    let anthropic = openai_to_anthropic(reponse_openai(message, "stop")).unwrap();
+
+    // Le raisonnement précède la réponse, comme chez Anthropic.
+    assert_eq!(anthropic.content.len(), 2);
+    match &anthropic.content[0] {
+        ant::ContentBlock::Thinking {
+            thinking,
+            signature,
+        } => {
+            assert_eq!(thinking, "2 plus 2 font 4.");
+            assert!(signature.is_none());
+        }
+        _ => panic!("Bloc thinking attendu en tête"),
+    }
+    match &anthropic.content[1] {
+        ant::ContentBlock::Text { text } => assert_eq!(text, "4"),
+        _ => panic!("Bloc texte attendu ensuite"),
+    }
+}
+
+#[test]
+fn le_raisonnement_sous_le_nom_de_vllm_est_relaye_aussi() {
+    let message = oai::Message {
+        role: "assistant".to_string(),
+        content: Some(oai::MessageContent::Text("4".to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+        // Une réponse Albert porte les deux clés : ici seule la seconde est
+        // renseignée, l'autre étant nulle.
+        reasoning: None,
+        reasoning_content: Some("2 plus 2 font 4.".to_string()),
+    };
+
+    let anthropic = openai_to_anthropic(reponse_openai(message, "stop")).unwrap();
+
+    assert_eq!(anthropic.content.len(), 2);
+    assert!(matches!(
+        &anthropic.content[0],
+        ant::ContentBlock::Thinking { .. }
+    ));
+}
+
+#[test]
+fn un_raisonnement_vide_ne_produit_pas_de_bloc() {
+    let message = oai::Message {
+        role: "assistant".to_string(),
+        content: Some(oai::MessageContent::Text("4".to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+        reasoning: Some("   ".to_string()),
+        reasoning_content: None,
+    };
+
+    let anthropic = openai_to_anthropic(reponse_openai(message, "stop")).unwrap();
+
+    assert_eq!(anthropic.content.len(), 1);
+    assert!(matches!(
+        &anthropic.content[0],
+        ant::ContentBlock::Text { .. }
+    ));
+}
+
+#[test]
 fn reponse_tool_call_devient_bloc_tool_use() {
     let message = oai::Message {
         role: "assistant".to_string(),
@@ -72,6 +151,8 @@ fn reponse_tool_call_devient_bloc_tool_use() {
         }]),
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
 
     let anthropic = openai_to_anthropic(reponse_openai(message, "tool_calls")).unwrap();
@@ -106,6 +187,8 @@ fn arguments_non_json_donnent_objet_vide() {
         }]),
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
 
     let anthropic = openai_to_anthropic(reponse_openai(message, "tool_calls")).unwrap();
@@ -128,6 +211,8 @@ fn reponse_tronquee_devient_max_tokens() {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     };
 
     // finish_reason "length" = limite max_tokens atteinte.
@@ -151,7 +236,7 @@ fn tool_result_sans_contenu_donne_texte_vide() {
         }"#,
     );
 
-    let openai = anthropic_to_openai(req).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
 
     assert_eq!(openai.messages.len(), 1);
     assert_eq!(openai.messages[0].role, "tool");
@@ -164,7 +249,7 @@ fn tool_result_sans_contenu_donne_texte_vide() {
 
 #[test]
 fn bloc_inconnu_est_tolere_et_ignore() {
-    // Un bloc de type non modélisé (ici "thinking") ne doit pas faire échouer
+    // Un bloc de type non modélisé (ici "document") ne doit pas faire échouer
     // la désérialisation ; il est simplement ignoré à la traduction.
     let req = requete_anthropic(
         r#"{
@@ -173,14 +258,14 @@ fn bloc_inconnu_est_tolere_et_ignore() {
             "messages": [{
                 "role": "user",
                 "content": [
-                    {"type": "thinking", "thinking": "réflexion interne"},
+                    {"type": "document", "source": {"type": "text", "data": "x"}},
                     {"type": "text", "text": "bonjour"}
                 ]
             }]
         }"#,
     );
 
-    let openai = anthropic_to_openai(req).unwrap();
+    let openai = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
 
     assert_eq!(openai.messages.len(), 1);
     match &openai.messages[0].content {

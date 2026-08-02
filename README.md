@@ -116,7 +116,7 @@ Le proxy détecte le XML, le parse, génère des identifiants uniques et reconst
 
 Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : identifiants de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
 
-Enfin, les erreurs d'Albert (429 de rate-limit, 5xx) sont relayées au client avec leur vrai statut HTTP et l'en-tête `Retry-After`, plutôt qu'aplaties en 500 : le client peut ainsi appliquer son propre backoff.
+Enfin, les erreurs d'Albert (429 de rate-limit, 5xx) sont relayées au client avec leur vrai statut HTTP et l'en-tête `Retry-After`, plutôt qu'aplaties en 500 : le client peut ainsi appliquer son propre backoff. Quand le proxy a épuisé ses propres tentatives, il ajoute `x-should-retry: false` pour que le client ne relance pas une seconde boucle de reprise par-dessus la sienne.
 
 ## Démarrage rapide
 

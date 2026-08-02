@@ -20,6 +20,18 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<ant::
     if let Some(choix) = reponse.choices.into_iter().next() {
         finish_reason = choix.finish_reason.clone();
 
+        // Le raisonnement précède la réponse, comme chez Anthropic.
+        if let Some(raisonnement) = choix.message.raisonnement() {
+            blocs.push(ant::ContentBlock::Thinking {
+                thinking: raisonnement.to_string(),
+                // Anthropic signe ses blocs de raisonnement pour les
+                // authentifier ; le proxy n'a rien à signer et laisse le champ
+                // absent. Claude Code affiche le bloc sans lui, puis le renvoie
+                // dans l'historique, où la traduction l'écarte.
+                signature: None,
+            });
+        }
+
         if let Some(texte) = texte_du_message(&choix.message.content) {
             if !texte.is_empty() {
                 blocs.push(ant::ContentBlock::Text { text: texte });

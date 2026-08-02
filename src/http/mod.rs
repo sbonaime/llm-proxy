@@ -11,6 +11,7 @@
 
 pub mod anthropic;
 pub mod count_tokens;
+mod erreurs;
 pub mod models;
 pub mod openai;
 
@@ -18,6 +19,7 @@ use crate::backend::albert_client::AlbertBackend;
 use crate::backend::anthropic_client::AnthropicBackend;
 use crate::interceptors::traits::InterceptorPipeline;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
+use crate::paliers::PaliersRepli;
 use axum::{
     http::{header, StatusCode},
     response::{IntoResponse, Response},
@@ -60,8 +62,9 @@ pub(crate) struct AppState {
     /// même quand le passthrough est désactivé, pour détecter un modèle Claude
     /// demandé à tort et le rediriger vers le modèle de repli.
     pub(crate) passthrough_prefix: String,
-    /// Modèle Albert de repli pour un modèle Claude demandé sans passthrough.
-    pub(crate) fallback_model: String,
+    /// Modèles Albert de repli, par palier de modèle Claude, et politique de
+    /// raisonnement de chaque palier.
+    pub(crate) paliers: PaliersRepli,
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.
@@ -184,22 +187,12 @@ impl IntoResponse for AppError {
         // Par défaut 500, sauf si une couche inférieure (backend Albert) a
         // attaché un StatusHint : on propage alors le vrai statut (429 quota,
         // 5xx amont...) pour que le client puisse appliquer son backoff au lieu
-        // de recevoir un 500 opaque.
-        let hint = self.0.downcast_ref::<crate::backend::StatusHint>();
-        let statut = hint
-            .and_then(|h| StatusCode::from_u16(h.code).ok())
-            .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        // de recevoir un 500 opaque. Le verdict porte aussi le Retry-After à
+        // relayer et l'éventuelle consigne de ne pas réessayer.
+        let verdict = erreurs::analyser(&self.0, StatusCode::INTERNAL_SERVER_ERROR);
 
-        let mut reponse = (statut, format!("Erreur interne: {:#}", self.0)).into_response();
-
-        // Relaie le Retry-After connu (429), pour indiquer au client combien de
-        // temps attendre avant de réessayer.
-        if let Some(retry_after) = hint.and_then(|h| h.retry_after.as_deref()) {
-            if let Ok(valeur) = axum::http::HeaderValue::from_str(retry_after) {
-                reponse.headers_mut().insert(header::RETRY_AFTER, valeur);
-            }
-        }
-
+        let mut reponse = (verdict.statut, format!("Erreur interne: {:#}", self.0)).into_response();
+        verdict.appliquer(&mut reponse);
         reponse
     }
 }

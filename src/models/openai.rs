@@ -82,6 +82,44 @@ pub struct Message {
     pub tool_call_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Raisonnement du modèle, hors spécification OpenAI.
+    ///
+    /// Champ de réponse seulement : le proxy ne le renseigne jamais dans une
+    /// requête. Sans lui, la réponse étant reconstruite à partir des seuls
+    /// champs connus, le raisonnement d'un modèle qui en produit était perdu en
+    /// route et seule la réponse finale parvenait au client.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<String>,
+    /// Même contenu sous le nom retenu par vLLM et par l'API DeepSeek.
+    ///
+    /// Les deux noms ne sont pas alternatifs : une réponse Albert porte les
+    /// deux clés à la fois, l'une renseignée et l'autre nulle selon le moteur.
+    /// Les déclarer comme deux alias d'un même champ ferait donc échouer la
+    /// désérialisation sur un doublon. On lit les deux et on interroge le
+    /// résultat par [`Message::raisonnement`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
+}
+
+impl Message {
+    /// Raisonnement du modèle, quel que soit le nom sous lequel il est arrivé.
+    ///
+    /// Renvoie `None` si aucun des deux champs ne porte autre chose que des
+    /// blancs. Les deux sont examinés à tour de rôle plutôt que de retenir le
+    /// premier renseigné : un `reasoning` présent mais vide masquerait sinon un
+    /// `reasoning_content` bien rempli.
+    pub fn raisonnement(&self) -> Option<&str> {
+        for contenu in [&self.reasoning, &self.reasoning_content]
+            .into_iter()
+            .flatten()
+        {
+            let contenu = contenu.trim();
+            if !contenu.is_empty() {
+                return Some(contenu);
+            }
+        }
+        None
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -203,6 +241,15 @@ pub struct Delta {
     pub content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<ToolCallDelta>>,
+    /// Raisonnement du modèle, sous les deux noms rencontrés en réponse.
+    ///
+    /// Le proxy recopie celui qui était renseigné en amont plutôt que d'en
+    /// choisir un : les clients ne lisent pas tous le même, et relayer les deux
+    /// ferait afficher le raisonnement en double à celui qui lit les deux.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
 }
 
 /// Appel d'outil au format delta de streaming.

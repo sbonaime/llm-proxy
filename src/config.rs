@@ -1,8 +1,8 @@
 //! # Configuration du proxy
 //!
 //! Rassemble en une structure [`Config`] les réglages lus dans
-//! l'environnement, `.env` compris : l'adresse d'écoute, l'accès à Albert, le
-//! modèle de repli, la résilience 429 et le passthrough Anthropic.
+//! l'environnement, `.env` compris : l'adresse d'écoute, l'accès à Albert, les
+//! modèles de repli, la résilience 429 et le passthrough Anthropic.
 //!
 //! Une seule variable n'a pas de valeur par défaut, `ALBERT_API_KEY` : sans
 //! elle le proxy ne peut pas s'authentifier, donc son absence fait échouer le
@@ -14,6 +14,7 @@
 //! chargement de la configuration, pour que les erreurs de config soient
 //! elles-mêmes journalisées (voir `crate::telemetry`).
 
+use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
 use std::env;
 
@@ -44,11 +45,15 @@ pub struct Config {
     /// Valeur par défaut de l'en-tête `anthropic-version` si le client n'en
     /// fournit pas. Défaut : `2023-06-01`.
     pub anthropic_version: String,
-    /// Modèle Albert de repli utilisé quand un modèle Claude est demandé alors
-    /// que le passthrough est désactivé. Évite de bloquer la session (Claude
-    /// Code propose toujours Opus/Sonnet/Haiku dans son sélecteur).
-    /// Défaut : `openweight-large`.
-    pub fallback_model: String,
+    /// Modèles Albert de repli utilisés quand un modèle Claude est demandé
+    /// alors que le passthrough est désactivé, et politique de raisonnement
+    /// associée à chacun. Évite de bloquer la session (Claude Code propose
+    /// toujours Fable/Opus/Sonnet/Haiku dans son sélecteur) et permet de
+    /// n'accorder un modèle lourd qu'aux paliers qui en ont besoin.
+    ///
+    /// Les variables correspondantes (`ALBERT_FALLBACK_*`, `REASONING_*`) sont
+    /// lues par [`PaliersRepli::from_env`], qui les documente.
+    pub paliers: PaliersRepli,
 
     /// Délai maximal, en secondes, d'un appel HTTP à Albert.
     ///
@@ -102,7 +107,7 @@ impl Config {
                 .filter(|cle| !cle.trim().is_empty()),
             passthrough_prefix: env_ou_defaut("PASSTHROUGH_MODEL_PREFIX", "claude"),
             anthropic_version: env_ou_defaut("ANTHROPIC_VERSION", "2023-06-01"),
-            fallback_model: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-large"),
+            paliers: PaliersRepli::from_env(),
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
         })
     }

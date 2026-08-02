@@ -125,7 +125,7 @@ mod tests {
             anthropic_api_key: Some("cle_anthropic".to_string()),
             passthrough_prefix: prefix.to_string(),
             anthropic_version: "2023-06-01".to_string(),
-            fallback_model: "openweight-large".to_string(),
+            paliers: crate::paliers::PaliersRepli::from_env(),
             albert_timeout_secs: 300,
         }
     }

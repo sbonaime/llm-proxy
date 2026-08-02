@@ -57,6 +57,8 @@ Ces variables peuvent aussi être placées dans le bloc `env` du fichier `~/.cla
 
 Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Haiku...) dans son sélecteur `/model`, en plus des modèles Albert découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque pas la session : le proxy redirige la requête vers le modèle Albert de repli (`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
 
+Ce repli se règle aussi palier par palier, avec `ALBERT_FALLBACK_HAIKU`, `ALBERT_FALLBACK_SONNET`, `ALBERT_FALLBACK_OPUS` et `ALBERT_FALLBACK_FABLE`. L'intérêt tient à ce que Claude Code envoie en Haiku : les titres de conversation, les résumés et le compactage de l'historique. Router ce palier vers `openweight-small` évite de payer un modèle lourd pour ces tâches. Voir la [page de configuration](../configuration.md#repli-par-palier-de-modèle).
+
 ## Consommation de jetons : deux pièges à connaître
 
 Les quotas d'Albert comptent les jetons d'entrée par minute, et une session Claude Code en consomme beaucoup plus que la difficulté des questions ne le laisse croire. Le plafond dépend du modèle visé et du rôle du compte : il vaut 246 000 jetons par minute pour tous les rôles sur `DeepSeek-V4-Flash`, valeur retenue comme ordre de grandeur dans ce qui suit. Les autres se lisent sur la [page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/) et dans la [documentation des quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas). Deux mécanismes suffisent à saturer un tel plafond.
@@ -74,6 +76,8 @@ the safety of Bash right now.
 ```
 
 Le remède est de quitter le mode "auto" : le classifieur disparaît, et avec lui la totalité de ce trafic. Déplacer `ALBERT_FALLBACK_MODEL` ne sert à rien, les quotas d'Albert étant appliqués par routeur. Le pointer sur le modèle qui sert la conversation transporte la saturation vers cet échange, jusque-là épargné. Le pointer sur un modèle inutilisé par ailleurs ne change rien non plus : le classifieur épuise le quota de ce modèle au lieu de celui du repli habituel, et le même message d'indisponibilité revient au bout de cinq à douze commandes.
+
+Le repli par palier ne change rien à cette saturation, le classifieur consommant toujours autant. Il permet seulement de la confiner : le classifieur interrogeant `claude-sonnet-5`, `ALBERT_FALLBACK_SONNET` l'isole sur un modèle à lui, sans avoir à déplacer celui qui sert la conversation.
 
 ### Le poids du catalogue d'outils
 

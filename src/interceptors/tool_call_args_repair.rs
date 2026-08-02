@@ -118,6 +118,8 @@ mod tests {
                     tool_calls,
                     tool_call_id: None,
                     name: None,
+                    reasoning: None,
+                    reasoning_content: None,
                 },
                 finish_reason: Some("tool_calls".to_string()),
                 logprobs: None,

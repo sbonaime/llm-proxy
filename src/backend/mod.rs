@@ -28,20 +28,35 @@ pub struct StatusHint {
     pub code: u16,
     /// Valeur de l'en-tête `Retry-After` à relayer, si elle est connue.
     pub retry_after: Option<String>,
+    /// Le client gagne-t-il quelque chose à réessayer de lui-même ?
+    ///
+    /// `false` quand le proxy a déjà tranché : retries épuisés, quota
+    /// long-terme reconnu, ou refus local pendant un cooldown. Dans ces cas la
+    /// couche HTTP ajoute `x-should-retry: false` à la réponse. Sans cet
+    /// en-tête, Claude Code relance sa propre boucle par-dessus la nôtre et
+    /// reconsomme le quota que le proxy venait justement de protéger.
+    pub client_peut_reessayer: bool,
 }
 
 impl StatusHint {
-    /// Crée un indice de statut sans `Retry-After`.
+    /// Crée un indice de statut sans `Retry-After`, en laissant au client la
+    /// liberté de réessayer.
     pub fn new(code: u16) -> Self {
         Self {
             code,
             retry_after: None,
+            client_peut_reessayer: true,
         }
     }
 
-    /// Crée un indice de statut avec un `Retry-After` optionnel.
-    pub fn with_retry_after(code: u16, retry_after: Option<String>) -> Self {
-        Self { code, retry_after }
+    /// Crée un indice de statut terminal : le proxy a épuisé ses propres
+    /// tentatives, réessayer côté client ne ferait que consommer du quota.
+    pub fn finalise(code: u16, retry_after: Option<String>) -> Self {
+        Self {
+            code,
+            retry_after,
+            client_peut_reessayer: false,
+        }
     }
 }
 

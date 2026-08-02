@@ -63,11 +63,14 @@ fn compter_caracteres_contenu(contenu: &MessageContent) -> usize {
 ///
 /// Les blocs texte et les résultats d'outils comptent leur texte ; les appels
 /// d'outils comptent leur objet d'entrée sérialisé ; les images sont ignorées.
+///
+/// Le raisonnement des tours précédents compte pour zéro : la traduction ne le
+/// rejoue pas vers Albert, il n'occupe donc aucune place dans le contexte réel.
 fn compter_caracteres_bloc(bloc: &ContentBlock) -> usize {
     match bloc {
         ContentBlock::Text { text } => text.chars().count(),
         ContentBlock::ToolUse { input, .. } => input.to_string().chars().count(),
         ContentBlock::ToolResult { content, .. } => content.to_string().chars().count(),
-        ContentBlock::Image { .. } | ContentBlock::Unknown => 0,
+        ContentBlock::Image { .. } | ContentBlock::Thinking { .. } | ContentBlock::Unknown => 0,
     }
 }

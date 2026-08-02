@@ -49,6 +49,30 @@ pub struct MessagesRequest {
     pub stop_sequences: Option<Vec<String>>,
     #[serde(default)]
     pub stream: Option<bool>,
+    /// Raisonnement demandé par le client. Lu, mais soumis à la politique du
+    /// palier : voir `crate::paliers::Raisonnement`.
+    #[serde(default)]
+    pub thinking: Option<Thinking>,
+}
+
+/// Raisonnement demandé par le client dans une requête `/v1/messages`.
+///
+/// Anthropic joint un `budget_tokens` à `enabled`, que ce type ne déclare pas :
+/// Albert n'expose qu'un interrupteur booléen, sans réglage d'intensité, donc
+/// le proxy n'aurait rien à en faire. Le champ est simplement ignoré à la
+/// désérialisation, comme tout champ non déclaré d'une variante de structure.
+/// Le modéliser pour ne pas s'en servir ferait dépendre le sens de `enabled`
+/// d'une valeur que le proxy ne transmet pas : un budget absent le ferait
+/// alors passer pour une demande d'arrêt.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Thinking {
+    Enabled {},
+    Disabled,
+    /// Valeur non reconnue : traitée comme une absence de demande, plutôt que
+    /// de faire échouer la désérialisation de toute la requête.
+    #[serde(other)]
+    Unknown,
 }
 
 /// Un message de la conversation (rôle `user` ou `assistant`).
@@ -145,9 +169,21 @@ pub enum ContentBlock {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         is_error: Option<bool>,
     },
-    /// Bloc de type non modélisé (par ex. `thinking`, `document`, ou une image
-    /// à source non gérée). Accepté pour ne pas faire échouer la
-    /// désérialisation de toute la requête, puis ignoré lors de la traduction.
+    /// Raisonnement de l'assistant.
+    ///
+    /// Émis en sortie quand Albert renvoie un champ de raisonnement, et accepté
+    /// en entrée puisque Claude Code renvoie l'historique tel qu'il l'a reçu.
+    /// La `signature` est celle qu'Anthropic joint à ses propres blocs pour les
+    /// authentifier : le proxy n'en produit pas et ne vérifie pas celles qu'il
+    /// reçoit, d'où un champ optionnel.
+    Thinking {
+        thinking: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        signature: Option<String>,
+    },
+    /// Bloc de type non modélisé (par ex. `document`, ou une image à source non
+    /// gérée). Accepté pour ne pas faire échouer la désérialisation de toute la
+    /// requête, puis ignoré lors de la traduction.
     #[serde(other)]
     Unknown,
 }

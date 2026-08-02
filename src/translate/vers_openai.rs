@@ -3,11 +3,19 @@
 use super::extraction::{extraire_texte_systeme, extraire_texte_valeur, message_texte};
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
+use crate::paliers::Raisonnement;
 use anyhow::Result;
-use serde_json::Map;
+use serde_json::{json, Map};
 
 /// Convertit une requête `/v1/messages` en requête `/v1/chat/completions`.
-pub fn anthropic_to_openai(req: ant::MessagesRequest) -> Result<oai::ChatCompletionRequest> {
+///
+/// `raisonnement` est la politique du palier vers lequel la requête a été
+/// routée. Elle décide, avec le champ `thinking` de la requête, de ce que le
+/// proxy demande à Albert.
+pub fn anthropic_to_openai(
+    req: ant::MessagesRequest,
+    raisonnement: Raisonnement,
+) -> Result<oai::ChatCompletionRequest> {
     let mut messages: Vec<oai::Message> = Vec::new();
 
     // Le prompt système Anthropic devient le premier message OpenAI (rôle system).
@@ -27,6 +35,14 @@ pub fn anthropic_to_openai(req: ant::MessagesRequest) -> Result<oai::ChatComplet
     // du proxy ne porte pas de champ `stop`. Claude Code n'en dépend pas pour
     // fonctionner ; on les ignore volontairement plutôt que d'élargir le type
     // partagé ChatCompletionRequest.
+    let mut extra = Map::new();
+    if let Some(actif) = encoder_raisonnement(raisonnement, req.thinking.as_ref()) {
+        extra.insert(
+            "chat_template_kwargs".to_string(),
+            json!({ "thinking": actif }),
+        );
+    }
+
     Ok(oai::ChatCompletionRequest {
         model: req.model,
         messages,
@@ -36,10 +52,32 @@ pub fn anthropic_to_openai(req: ant::MessagesRequest) -> Result<oai::ChatComplet
         max_tokens: Some(req.max_tokens),
         // Le backend force de toute façon stream=false ; le handler gère le SSE.
         stream: None,
-        // Rien à transmettre : les champs Anthropic non traduits sont écartés
-        // plus haut, ils n'ont pas d'équivalent OpenAI.
-        extra: Map::new(),
+        extra,
     })
+}
+
+/// Décide s'il faut demander le raisonnement à Albert, et sous quelle forme.
+///
+/// `None` signifie "ne rien envoyer" : la requête part alors sans
+/// `chat_template_kwargs`, ce qui est le seul comportement sûr pour les modèles
+/// à tokenizer Mistral, qui refusent ce champ par un 400.
+///
+/// La politique du palier prime sur la demande du client, sauf en mode
+/// [`Raisonnement::Client`] où c'est le champ `thinking` de la requête qui
+/// tranche. Le budget de jetons qui accompagne `enabled` est sans emploi ici :
+/// Albert n'offre pas de réglage d'intensité, seulement un interrupteur.
+fn encoder_raisonnement(politique: Raisonnement, demande: Option<&ant::Thinking>) -> Option<bool> {
+    match politique {
+        Raisonnement::Defaut => None,
+        Raisonnement::Actif => Some(true),
+        Raisonnement::Coupe => Some(false),
+        Raisonnement::Client => match demande {
+            Some(ant::Thinking::Enabled {}) => Some(true),
+            Some(ant::Thinking::Disabled) => Some(false),
+            // Client muet ou valeur non reconnue : rien à demander.
+            Some(ant::Thinking::Unknown) | None => None,
+        },
+    }
 }
 
 /// Traduit un message Anthropic en un ou plusieurs messages OpenAI, ajoutés
@@ -82,6 +120,14 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                             is_error,
                         ));
                     }
+                    // Le raisonnement des tours précédents n'est pas rejoué
+                    // vers Albert. Ce n'est pas un oubli : l'API ne prévoit
+                    // aucun champ pour le recevoir, et le réinjecter dans le
+                    // texte de l'assistant le ferait passer pour une réponse.
+                    // C'est aussi la convention de l'API DeepSeek, qui écarte
+                    // elle-même le raisonnement qu'on lui renvoie. Le bloc
+                    // reste modélisé pour être reconnu plutôt que subi.
+                    ant::ContentBlock::Thinking { .. } => {}
                     // Bloc de type non modélisé : ignoré.
                     ant::ContentBlock::Unknown => {}
                 }
@@ -103,6 +149,8 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                     tool_calls: Some(appels_outils),
                     tool_call_id: None,
                     name: None,
+                    reasoning: None,
+                    reasoning_content: None,
                 });
             } else if contenu.is_some() {
                 sortie.push(oai::Message {
@@ -111,6 +159,8 @@ fn traduire_message(message: ant::Message, sortie: &mut Vec<oai::Message>) {
                     tool_calls: None,
                     tool_call_id: None,
                     name: None,
+                    reasoning: None,
+                    reasoning_content: None,
                 });
             }
             // Un message user ne contenant que des tool_result n'ajoute rien
@@ -172,6 +222,8 @@ fn message_resultat_outil(
         tool_calls: None,
         tool_call_id: Some(tool_use_id),
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     }
 }
 

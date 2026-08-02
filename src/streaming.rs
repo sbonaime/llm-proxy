@@ -51,6 +51,13 @@ pub fn convert_to_sse(reponse: ChatCompletionResponse) -> Result<String, anyhow:
     for choix in &reponse.choices {
         ecrire_evenement(&mut sortie_sse, &chunk_de_role(&reponse, choix))?;
 
+        // Le raisonnement précède la réponse, dans son propre chunk : c'est
+        // l'ordre dans lequel le modèle l'a produit, et celui qu'un client qui
+        // l'affiche à part attend.
+        if let Some(chunk) = chunk_de_raisonnement(&reponse, choix) {
+            ecrire_evenement(&mut sortie_sse, &chunk)?;
+        }
+
         if let Some(chunk) = chunk_de_contenu(&reponse, choix) {
             ecrire_evenement(&mut sortie_sse, &chunk)?;
         }
@@ -104,8 +111,35 @@ fn chunk_de_role(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatComple
             role: Some(choix.message.role.clone()),
             content: None,
             tool_calls: None,
+            reasoning: None,
+            reasoning_content: None,
         },
     )
+}
+
+/// Chunk de raisonnement, ou `None` si le modèle n'en a pas produit.
+///
+/// Les deux champs sont recopiés tels quels : Albert renseigne l'un ou l'autre
+/// selon le moteur, et un client qui ne lit que le sien le retrouve sous le nom
+/// qu'il attend. Sans ce chunk, le raisonnement n'atteignait le client qu'en
+/// réponse non streamée, c'est-à-dire presque jamais.
+fn chunk_de_raisonnement(
+    reponse: &ChatCompletionResponse,
+    choix: &Choice,
+) -> Option<ChatCompletionChunk> {
+    choix.message.raisonnement()?;
+
+    Some(enveloppe(
+        reponse,
+        choix.index,
+        Delta {
+            role: None,
+            content: None,
+            tool_calls: None,
+            reasoning: choix.message.reasoning.clone(),
+            reasoning_content: choix.message.reasoning_content.clone(),
+        },
+    ))
 }
 
 /// Chunk de contenu, ou `None` quand il n'y a rien à émettre.
@@ -131,6 +165,8 @@ fn chunk_de_contenu(
             role: None,
             content: texte,
             tool_calls: outils,
+            reasoning: None,
+            reasoning_content: None,
         },
     ))
 }
@@ -179,6 +215,8 @@ fn chunk_final(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatCompleti
             role: None,
             content: None,
             tool_calls: None,
+            reasoning: None,
+            reasoning_content: None,
         },
     );
 
@@ -210,6 +248,8 @@ mod tests {
                     tool_calls: None,
                     tool_call_id: None,
                     name: None,
+                    reasoning: None,
+                    reasoning_content: None,
                 },
                 finish_reason: Some("stop".to_string()),
                 logprobs: None,
@@ -240,6 +280,86 @@ mod tests {
         assert_eq!(sse.matches("data: ").count(), 4);
     }
 
+    /// Construit une réponse d'un seul message, pour les tests de raisonnement.
+    fn reponse_avec(message: Message) -> ChatCompletionResponse {
+        ChatCompletionResponse {
+            id: "test-raisonnement".to_string(),
+            object: "chat.completion".to_string(),
+            created: 1234567890,
+            model: "openweight-code-2".to_string(),
+            choices: vec![Choice {
+                index: 0,
+                message,
+                finish_reason: Some("stop".to_string()),
+                logprobs: None,
+            }],
+            usage: None,
+            system_fingerprint: None,
+            service_tier: None,
+        }
+    }
+
+    #[test]
+    fn le_raisonnement_est_emis_dans_son_propre_chunk_avant_le_contenu() {
+        let response = reponse_avec(Message {
+            role: "assistant".to_string(),
+            content: Some(MessageContent::Text("4".to_string())),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            reasoning: Some("Deux plus deux font quatre.".to_string()),
+            reasoning_content: None,
+        });
+
+        let sse = convert_to_sse(response).unwrap();
+
+        assert!(sse.contains("\"reasoning\":\"Deux plus deux font quatre.\""));
+        // Rôle, raisonnement, contenu, chunk final, puis [DONE].
+        assert_eq!(sse.matches("data: ").count(), 5);
+
+        let position_raisonnement = sse.find("Deux plus deux").expect("raisonnement attendu");
+        let position_contenu = sse.find("\"content\":\"4\"").expect("contenu attendu");
+        assert!(position_raisonnement < position_contenu);
+    }
+
+    /// Le nom du champ reçu est conservé : un client qui ne lit que
+    /// `reasoning_content` le retrouve sous ce nom, et rien n'est émis en double.
+    #[test]
+    fn le_nom_du_champ_de_raisonnement_est_conserve() {
+        let response = reponse_avec(Message {
+            role: "assistant".to_string(),
+            content: Some(MessageContent::Text("4".to_string())),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            reasoning: None,
+            reasoning_content: Some("Deux plus deux font quatre.".to_string()),
+        });
+
+        let sse = convert_to_sse(response).unwrap();
+
+        assert!(sse.contains("\"reasoning_content\":\"Deux plus deux font quatre.\""));
+        assert!(!sse.contains("\"reasoning\":\""));
+    }
+
+    #[test]
+    fn sans_raisonnement_le_flux_est_inchange() {
+        let response = reponse_avec(Message {
+            role: "assistant".to_string(),
+            content: Some(MessageContent::Text("4".to_string())),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+            reasoning: None,
+            reasoning_content: None,
+        });
+
+        let sse = convert_to_sse(response).unwrap();
+
+        assert!(!sse.contains("reasoning"));
+        assert_eq!(sse.matches("data: ").count(), 4);
+    }
+
     #[test]
     fn test_convert_tool_calls_response() {
         let response = ChatCompletionResponse {
@@ -262,6 +382,8 @@ mod tests {
                     }]),
                     tool_call_id: None,
                     name: None,
+                    reasoning: None,
+                    reasoning_content: None,
                 },
                 finish_reason: Some("tool_calls".to_string()),
                 logprobs: None,

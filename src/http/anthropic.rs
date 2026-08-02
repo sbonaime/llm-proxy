@@ -4,9 +4,11 @@
 //! activé et modèle Claude), ou traduction vers Albert (cas par défaut). Les
 //! erreurs sont renvoyées au format Anthropic pour ne pas bloquer Claude Code.
 
+use super::erreurs::{self, VerdictErreur};
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::backend::anthropic_client::AnthropicBackend;
 use crate::models::anthropic::MessagesRequest;
+use crate::paliers::Raisonnement;
 use crate::{anthropic_streaming, translate};
 use axum::{
     extract::State,
@@ -31,15 +33,39 @@ struct ModelPeek {
 ///
 /// Indispensable sur `/v1/messages` : Claude Code sait interpréter et afficher
 /// ce format, alors qu'une erreur en texte brut le laisse bloqué (retries).
-fn reponse_erreur_anthropic(statut: StatusCode, type_erreur: &str, message: &str) -> Response {
+///
+/// Le verdict fournit le statut, le `Retry-After` à relayer et la consigne de
+/// reprise. Sans lui, un 429 de quota arrivait ici aplati en 502 : le client ne
+/// voyait ni le motif réel ni le délai à respecter, et relançait aussitôt.
+fn reponse_erreur(verdict: VerdictErreur, message: &str) -> Response {
     let corps = json!({
         "type": "error",
         "error": {
-            "type": type_erreur,
+            "type": type_erreur_anthropic(verdict.statut),
             "message": message,
         }
     });
-    (statut, Json(corps)).into_response()
+
+    let mut reponse = (verdict.statut, Json(corps)).into_response();
+    verdict.appliquer(&mut reponse);
+    reponse
+}
+
+/// Nomme l'erreur selon la nomenclature Anthropic, à partir du statut HTTP.
+///
+/// Claude Code se sert de ce nom pour choisir son message et son comportement :
+/// un `rate_limit_error` ne se traite pas comme un `invalid_request_error`.
+fn type_erreur_anthropic(statut: StatusCode) -> &'static str {
+    match statut.as_u16() {
+        400 => "invalid_request_error",
+        401 => "authentication_error",
+        403 => "permission_error",
+        404 => "not_found_error",
+        413 => "request_too_large",
+        429 => "rate_limit_error",
+        529 => "overloaded_error",
+        _ => "api_error",
+    }
 }
 
 /// Handler pour l'endpoint `/v1/messages` (format Anthropic / Claude Code).
@@ -65,11 +91,10 @@ pub(super) async fn messages_handler(
         Ok(reponse) => reponse,
         Err(erreur) => {
             error!("❌ Erreur /v1/messages: {:#}", erreur.0);
-            reponse_erreur_anthropic(
-                StatusCode::BAD_GATEWAY,
-                "api_error",
-                &format!("{:#}", erreur.0),
-            )
+            // 502 seulement à défaut de diagnostic : quand le backend a attaché
+            // un statut (429 de quota, 5xx amont), c'est celui-là qui part.
+            let verdict = erreurs::analyser(&erreur.0, StatusCode::BAD_GATEWAY);
+            reponse_erreur(verdict, &format!("{:#}", erreur.0))
         }
     }
 }
@@ -87,9 +112,8 @@ async fn traiter_messages(
     let peek: ModelPeek = match serde_json::from_slice(&body) {
         Ok(peek) => peek,
         Err(e) => {
-            return Ok(reponse_erreur_anthropic(
-                StatusCode::BAD_REQUEST,
-                "invalid_request_error",
+            return Ok(reponse_erreur(
+                VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
                 &format!("Requête invalide (champ model) : {}", e),
             ))
         }
@@ -108,9 +132,8 @@ async fn traiter_messages(
     let mut anthropic_request: MessagesRequest = match serde_json::from_slice(&body) {
         Ok(requete) => requete,
         Err(e) => {
-            return Ok(reponse_erreur_anthropic(
-                StatusCode::BAD_REQUEST,
-                "invalid_request_error",
+            return Ok(reponse_erreur(
+                VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
                 &format!("Requête invalide : {}", e),
             ))
         }
@@ -122,21 +145,7 @@ async fn traiter_messages(
         anthropic_request.model = reel.to_string();
     }
 
-    // Repli : un modèle Claude demandé alors que le passthrough est désactivé
-    // (Claude Code propose toujours Opus/Sonnet/Haiku) est redirigé vers le
-    // modèle Albert de repli, pour ne pas bloquer la session.
-    if state.passthrough.is_none()
-        && anthropic_request
-            .model
-            .to_lowercase()
-            .starts_with(&state.passthrough_prefix)
-    {
-        info!(
-            "↺ Modèle Claude '{}' sans passthrough : repli sur '{}'",
-            anthropic_request.model, state.fallback_model
-        );
-        anthropic_request.model = state.fallback_model.clone();
-    }
+    let raisonnement = appliquer_repli(state, &mut anthropic_request.model);
 
     let is_streaming = anthropic_request.stream.unwrap_or(false);
 
@@ -148,7 +157,7 @@ async fn traiter_messages(
     );
 
     // Anthropic -> OpenAI
-    let openai_request = translate::anthropic_to_openai(anthropic_request)?;
+    let openai_request = translate::anthropic_to_openai(anthropic_request, raisonnement)?;
 
     // Coeur commun (identique à l'endpoint OpenAI)
     let corrected_response = run_core(state, openai_request).await?;
@@ -165,6 +174,37 @@ async fn traiter_messages(
         info!("✅ Réponse JSON Anthropic envoyée au client");
         Ok(Json(anthropic_response).into_response())
     }
+}
+
+/// Choisit le modèle Albert et la politique de raisonnement de la requête.
+///
+/// Un modèle Claude demandé alors que le passthrough est désactivé (Claude Code
+/// propose toujours Fable/Opus/Sonnet/Haiku dans son sélecteur) est remplacé
+/// par le modèle Albert de son palier, pour ne pas bloquer la session. Router
+/// chaque palier séparément évite surtout de traiter les requêtes de fond de
+/// Claude Code, qui partent en Haiku, avec le même modèle lourd que la boucle
+/// principale.
+///
+/// Un modèle Albert demandé nommément garde son nom : il n'emprunte au palier
+/// par défaut que sa politique de raisonnement.
+fn appliquer_repli(state: &AppState, modele: &mut String) -> Raisonnement {
+    let est_modele_claude =
+        state.passthrough.is_none() && modele.to_lowercase().starts_with(&state.passthrough_prefix);
+
+    if !est_modele_claude {
+        return state.paliers.defaut().raisonnement;
+    }
+
+    let palier = state.paliers.palier_pour(modele);
+    // La politique de raisonnement figure dans la ligne : c'est le seul endroit
+    // où un réglage par palier se constate, la requête partant ensuite avec ou
+    // sans `chat_template_kwargs` sans que rien d'autre ne le dise.
+    info!(
+        "↺ Modèle Claude '{}' sans passthrough : repli sur '{}' (raisonnement {})",
+        modele, palier.modele, palier.raisonnement
+    );
+    *modele = palier.modele.clone();
+    palier.raisonnement
 }
 
 /// Relaie une requête vers l'API Anthropic réelle et renvoie sa réponse au

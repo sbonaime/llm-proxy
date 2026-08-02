@@ -82,7 +82,7 @@ curl -s http://127.0.0.1:8080/v1/chat/completions \
        "max_tokens":300,"chat_template_kwargs":{"thinking":true}}'
 ```
 
-Une réserve tout de même : le raisonnement renvoyé dans un champ de réponse propre au modèle (`reasoning`, relevé le 30 juillet 2026) n'est pas relayé, le proxy reconstruisant la réponse à partir des seuls champs qu'il connaît. Seule la réponse finale parvient au client.
+Le raisonnement renvoyé par le modèle est relayé au client depuis la version 0.6.0. Il arrive sous le champ `reasoning` (relevé le 30 juillet 2026) ou `reasoning_content` selon le moteur ; le proxy lit les deux et transmet celui qui est renseigné. Auparavant la réponse était reconstruite à partir des seuls champs connus du proxy, et seule la réponse finale parvenait au client.
 
 ## Réduire les questions et donner le contexte du projet
 

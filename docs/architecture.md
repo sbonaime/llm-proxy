@@ -55,10 +55,12 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 - **`src/http/`** : Couche HTTP
   - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), cœur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
   - `openai.rs` : endpoint `/v1/chat/completions`
-  - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
+  - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `models.rs` : endpoint `/v1/models`
+  - `erreurs.rs` : verdict commun aux deux endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
+- **`src/paliers.rs`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)

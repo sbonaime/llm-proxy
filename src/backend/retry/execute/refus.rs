@@ -24,7 +24,9 @@ pub(super) const APERCU_ERREUR_MAX_CHARS: usize = 400;
 /// Construit l'erreur du refus local dû à un cooldown en cours.
 ///
 /// Le client reçoit un 429 avec le temps restant en `Retry-After`, pour qu'il
-/// attende plutôt que de voir un 500 opaque.
+/// attende plutôt que de voir un 500 opaque. Le refus est marqué terminal : le
+/// proxy sait déjà que le modèle est indisponible pour la durée annoncée, une
+/// relance immédiate du client se heurterait au même cooldown.
 pub(super) fn refus_par_cooldown(model: &str, restant: std::time::Duration) -> anyhow::Error {
     let pretty = format_duration_human(restant);
     tracing::warn!(
@@ -33,7 +35,7 @@ pub(super) fn refus_par_cooldown(model: &str, restant: std::time::Duration) -> a
         pretty
     );
 
-    anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+    anyhow::Error::new(crate::backend::StatusHint::finalise(
         429,
         Some(restant.as_secs().to_string()),
     ))
@@ -181,8 +183,11 @@ async fn handle_429_decision(
 
 /// Construit l'erreur d'abandon 429, en y attachant le statut à propager au
 /// client et l'éventuel `Retry-After` reçu d'Albert.
+///
+/// L'abandon est terminal par construction : on n'y arrive qu'après avoir
+/// épuisé les retries du proxy ou reconnu un quota long-terme.
 fn erreur_429(body: &str, retry_after: Option<&str>) -> anyhow::Error {
-    anyhow::Error::new(crate::backend::StatusHint::with_retry_after(
+    anyhow::Error::new(crate::backend::StatusHint::finalise(
         429,
         retry_after.map(str::to_string),
     ))

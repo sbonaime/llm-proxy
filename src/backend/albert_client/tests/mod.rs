@@ -32,6 +32,8 @@ async fn test_real_request_to_albert() {
             tool_calls: None,
             tool_call_id: None,
             name: None,
+            reasoning: None,
+            reasoning_content: None,
         }],
         tools: None,
         tool_choice: None,
@@ -66,7 +68,7 @@ fn test_backend_creation() {
         anthropic_api_key: None,
         passthrough_prefix: "claude".to_string(),
         anthropic_version: "2023-06-01".to_string(),
-        fallback_model: "openweight-large".to_string(),
+        paliers: crate::paliers::PaliersRepli::from_env(),
         albert_timeout_secs: 300,
     };
 
@@ -82,6 +84,8 @@ pub(super) fn msg(role: &str) -> Message {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     }
 }
 
@@ -97,6 +101,8 @@ pub(super) fn msg_txt(role: &str, texte: &str) -> Message {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     }
 }
 

@@ -72,5 +72,7 @@ pub(super) fn message_texte(role: &str, texte: String) -> oai::Message {
         tool_calls: None,
         tool_call_id: None,
         name: None,
+        reasoning: None,
+        reasoning_content: None,
     }
 }

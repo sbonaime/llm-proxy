@@ -2,4 +2,9 @@
 .env
 /dist
 /dist-arm64
-media/
+
+# Fichiers intermédiaires de LuaLaTeX, régénérés à chaque compilation du PDF.
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc

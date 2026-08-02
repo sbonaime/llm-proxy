@@ -377,6 +377,33 @@ Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\emph{OpenTelemetry Protoco
 
 Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, les spans les conservant tous pour l'export. Trois précautions complètent le dispositif : l'export reste au niveau \verb|info| même si la console est réduite, un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir, et sur \verb|SIGINT| ou \verb|SIGTERM| le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
 
+\subsection{La page d'état}
+\label{sec:journal:page}
+
+Le journal dit tout, mais ligne à ligne : il faut le lire pour savoir où en est la session. La page d'état donne la même information agrégée, d'un coup d'oeil. Elle est facultative et s'active par \verb|STATUS_ENABLED=true|, qui ajoute deux routes, \verb|GET /status| en JSON et \verb|GET /| en HTML. Sans cette variable, les deux répondent 404 et le proxy expose exactement ses quatre endpoints habituels.
+
+\begin{center}
+\includegraphics[width=\linewidth]{images/page-etat.png}
+\end{center}
+
+La page reprend la forme du journal : mêmes icônes, mêmes niveaux, et le préfixe de span en tête de chaque carte. Elle se rafraîchit toutes les cinq secondes en relisant \verb|/status|.
+
+La carte de tête répond à la seule question qui se pose pendant une session : quelle part du quota par minute est déjà consommée sur le modèle le plus sollicité, et combien d'appels de la taille des derniers la marge restante autorise encore. Rien ne permettait de voir cette saturation venir autrement qu'en la subissant sur un 429.
+
+Les autres cartes montrent la consommation par modèle (latences médiane et au 95\textsuperscript{e} centile, pic d'occupation du contexte), les corrections appliquées par type, la fidélité de la traduction, l'état des refus et des cooldowns, les requêtes par endpoint et les fenêtres de contexte connues.
+
+Deux mesures méritent l'attention. Les \textbf{corrections par type} mesurent la raison d'être du proxy : un correcteur qui ne se déclenche plus peut être envisagé au retrait, une proportion qui grimpe signale une régression du modèle. La \textbf{fidélité de la traduction} compte ce que le passage d'un format à l'autre renonce à transmettre, faute d'équivalent : \verb|stop_sequences|, blocs de type non modélisé, raisonnement des tours précédents, images inexploitables. Ces renoncements sont assumés, mais ils étaient jusqu'ici muets, y compris en \verb|RUST_LOG=trace|.
+
+Tous ces compteurs repartent de zéro au démarrage : ils décrivent la vie du processus courant, pas un historique. Ce qui a un axe des temps relève de l'export OTLP (\autoref{sec:journal:otlp}) et de son collecteur.
+
+\subsubsection{Deux protections, aucune ne remplaçant l'autre}
+
+Ces routes n'acceptent que l'interface locale. La vérification porte sur l'adresse réelle du client et non sur l'interface d'écoute : elle tient donc même avec \verb|PROXY_HOST=0.0.0.0|. Cela écarte le réseau local.
+
+Elles sont par ailleurs montées hors du \verb|CorsLayer| permissif appliqué aux quatre endpoints de l'API. Ce second point ne fait pas double emploi avec le premier : une page web ouverte dans le navigateur de l'utilisateur s'adresse elle aussi à l'interface locale, et la première protection la laisserait donc passer. C'est l'absence d'en-tête \verb|Access-Control-Allow-Origin| qui l'empêche de lire la réponse.
+
+Enfin, la page est en lecture seule. Elle ne propose aucune action sur le proxy, redémarrage compris : \verb|systemctl --user restart llm-proxy| fait déjà ce travail sans ouvrir de surface, et le durcissement d'un service systemd rendrait de toute façon l'opération contournée. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
+
 \section{L'architecture}
 \label{sec:architecture}
 

@@ -118,6 +118,16 @@ Dans l'autre sens, le proxy corrige le second problème en adaptant les requête
 
 Enfin, les erreurs d'Albert (429 de rate-limit, 5xx) sont relayées au client avec leur vrai statut HTTP et l'en-tête `Retry-After`, plutôt qu'aplaties en 500 : le client peut ainsi appliquer son propre backoff. Quand le proxy a épuisé ses propres tentatives, il ajoute `x-should-retry: false` pour que le client ne relance pas une seconde boucle de reprise par-dessus la sienne.
 
+### Page d'état
+
+Le proxy peut servir une page d'état locale, activée par `STATUS_ENABLED=true` dans le `.env`. Elle reprend la forme de son journal, en version agrégée, et se rafraîchit toutes les cinq secondes.
+
+![Page d'état du proxy : sept cartes montrant la saturation du quota par minute, la consommation par modèle, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
+
+La carte de tête répond à la question qui se pose pendant une session : quelle part du quota par minute d'Albert est déjà consommée, et combien d'appels de la taille des derniers la marge restante autorise encore. Les autres montrent ce que le proxy corrige, ce que la traduction laisse de côté, et l'état des cooldowns.
+
+Deux protections, dont aucune ne remplace l'autre : ces routes n'acceptent que l'interface locale, et elles sont tenues à l'écart du CORS permissif du proxy, sans quoi une page ouverte dans votre navigateur pourrait les lire. La page est en lecture seule. Voir [la configuration](docs/configuration.md#page-détat).
+
 ## Démarrage rapide
 
 ### Télécharger un binaire

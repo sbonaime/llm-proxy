@@ -78,7 +78,7 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Le proxy remplit trois fonctions complémentaires. Il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, et qu'un client ignore alors purement et simplement : l'outil n'est jamais exécuté. Il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et qui reviennent sinon en 400. Et il traduit le format Anthropic vers le format OpenAI, et inversement, pour prendre en charge Claude Code. Le détail de ces corrections est donné plus loin, dans \emph{Comprendre le proxy}.
 
-La figure~\ref{fig:flux} résume ce fonctionnement : les clients OpenAI, y compris les clients web autorisés par la couche CORS (\emph{Cross-Origin Resource Sharing}), atteignent directement le cœur du proxy, tandis que Claude Code passe d'abord par la couche de traduction ; dans les deux cas, la requête corrigée est transmise à Albert, dont la réponse revient par le même chemin.
+La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignent directement le cœur du proxy, les clients web compris via la couche CORS (\emph{Cross-Origin Resource Sharing}). Claude Code passe d'abord par la traduction. Dans les deux cas, la requête corrigée part vers Albert et la réponse revient par le même chemin.
 
 \begin{figure}[ht]
 \centering
@@ -325,7 +325,7 @@ Albert valide les requêtes plus strictement que la spécification OpenAI, et le
 
 Ces corrections s'appliquent aux deux endpoints, qui convergent vers le même envoi. Tous deux retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutiliserait cet identifiant tel quel, Hermes Agent par exemple, verrait sa requête rejetée par Albert.
 
-Les champs du corps que le proxy ne nomme pas lui-même sont en revanche transmis tels quels, sans être interprétés. Il ne déclare que ceux sur lesquels il agit, et perdait auparavant tous les autres à la réémission : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions propres à un moteur, comme le \verb|chat_template_kwargs| par lequel la configuration OpenCode publiée par l'équipe Albert active le raisonnement de DeepSeek-V4-Flash. Seul \verb|stream_options| est écarté, n'ayant de sens qu'avec un flux, que le proxy vient précisément de couper vers Albert.
+Les champs du corps que le proxy ne nomme pas lui-même sont en revanche transmis tels quels, sans être interprétés. Il ne déclare que ceux sur lesquels il agit, et perdait auparavant tous les autres à la réémission : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions propres à un moteur. C'est le cas du \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Seul \verb|stream_options| est écarté, n'ayant de sens qu'avec un flux, que le proxy vient précisément de couper vers Albert.
 
 \section{Le traducteur}
 \label{sec:traducteur}
@@ -337,7 +337,16 @@ Le passthrough Anthropic, activé par \verb|PASSTHROUGH_ENABLED| et une clé Ant
 \section{Le transport}
 \label{sec:transport}
 
-Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|), or le proxy a besoin de la réponse complète pour la corriger. Il procède donc en quatre temps : il force \verb|stream: false| vers Albert, obtient la réponse entière, applique le pipeline d'intercepteurs, puis reconvertit le résultat en flux SSE (\emph{Server-Sent Events}) qu'il renvoie au client (\code{src/streaming.rs} pour le format OpenAI, \code{src/anthropic_streaming.rs} pour le format Anthropic). L'échange est ainsi streamé entre le client et le proxy, mais transféré en un seul bloc entre le proxy et Albert.
+Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|), or le proxy a besoin de la réponse complète pour la corriger. Il procède donc en quatre temps :
+
+\begin{enumerate}
+\item force \verb|stream: false| vers Albert ;
+\item obtient la réponse entière ;
+\item applique le pipeline d'intercepteurs ;
+\item reconvertit le résultat en flux SSE (\emph{Server-Sent Events}).
+\end{enumerate}
+
+La conversion vit dans \code{src/streaming.rs} pour le format OpenAI et \code{src/anthropic_streaming.rs} pour le format Anthropic. L'échange est ainsi streamé entre le client et le proxy, mais transféré en un seul bloc entre le proxy et Albert.
 
 Cette mise en tampon a une conséquence qu'il vaut mieux connaître : le délai avant le premier caractère visible par le client vaut la durée de génération complète. Une réponse longue se traduit donc par un silence, puis par tout le texte d'un coup. C'est le prix de la correction, qui ne peut pas s'appliquer à un texte déjà émis.
 
@@ -348,7 +357,7 @@ Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} enca
 
 Pour les quotas longs, journaliers, le proxy place le modèle en cooldown jusqu'au prochain minuit UTC et refuse localement les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle, car Albert applique ses quotas par routeur : un modèle dont la limite journalière est épuisée ne dit rien de la disponibilité des autres, et le cas est devenu courant depuis qu'Albert supprime ces limites modèle par modèle.
 
-Le délai maximal d'un appel, réglable par \verb|ALBERT_TIMEOUT_SECS|, borne une tentative et non la boucle de réessais. Sa valeur par défaut de 300 secondes tient à deux mesures faites le 30 juillet 2026. D'une part le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille : un prompt inédit de 12 400 jetons coûte 6 secondes, un de 28 100 jetons en coûte 71, et le même renvoyé aussitôt 0,4 seconde grâce au cache de préfixe. D'autre part Claude Code abandonne chaque tentative aux alentours de 300 secondes et réémet sa requête ; attendre davantage ferait patienter le proxy sur une réponse dont plus personne ne veut, en laissant une seconde requête reconsommer le quota.
+Le délai maximal d'un appel, réglable par \verb|ALBERT_TIMEOUT_SECS|, borne une tentative et non la boucle de réessais. Sa valeur par défaut de 300 secondes tient à deux mesures faites le 30 juillet 2026. D'une part, le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille. Un prompt inédit de 12 400 jetons coûte 6 secondes, un de 28 100 jetons en coûte 71. Le même renvoyé aussitôt coûte 0,4 seconde, grâce au cache de préfixe. D'autre part Claude Code abandonne chaque tentative aux alentours de 300 secondes et réémet sa requête ; attendre davantage ferait patienter le proxy sur une réponse dont plus personne ne veut, en laissant une seconde requête reconsommer le quota.
 
 \section{La journalisation}
 \label{sec:journal}
@@ -377,7 +386,13 @@ INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte ...
 
 Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\emph{OpenTelemetry Protocol}, \code{src/telemetry/}) envoie les traces vers un collecteur OpenTelemetry, Grafana Alloy ou Jaeger par exemple, en HTTP/protobuf. Chaque requête ouvre un span nommé d'après l'opération et l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions sémantiques OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}), si bien que les tableaux de bord HTTP standards les reconnaissent sans configuration. Une requête se lit alors comme une seule trace au lieu de lignes de journal éparses.
 
-Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, les spans les conservant tous pour l'export. Trois précautions complètent le dispositif : l'export reste au niveau \verb|info| même si la console est réduite, un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir, et sur \verb|SIGINT| ou \verb|SIGTERM| le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
+Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la console n'affiche que la valeur de ceux qui aident à relier une ligne à sa requête, les spans les conservant tous pour l'export. Trois précautions complètent le dispositif :
+
+\begin{itemize}
+\item l'export reste au niveau \verb|info| même si la console est réduite ;
+\item un collecteur injoignable ou une URL malformée n'empêche pas le proxy de servir ;
+\item sur \verb|SIGINT| ou \verb|SIGTERM|, le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
+\end{itemize}
 
 \subsection{La page d'état}
 \label{sec:journal:page}
@@ -388,7 +403,19 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : 
 \includegraphics[width=\linewidth]{images/page-etat.png}
 \end{center}
 
-Sept cartes : part du quota par minute consommée sur la fenêtre glissante de 60 secondes, consommation par modèle (latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte), corrections appliquées par type, pertes de traduction et motifs d'arrêt, refus 429 et cooldowns, requêtes par endpoint, fenêtres de contexte connues. Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
+Sept cartes :
+
+\begin{itemize}
+\item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes ;
+\item consommation par modèle : latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
+\item corrections appliquées, par type ;
+\item pertes de traduction et motifs d'arrêt ;
+\item refus 429 et cooldowns ;
+\item requêtes par endpoint ;
+\item fenêtres de contexte connues.
+\end{itemize}
+
+Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
 
 Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| appliqué aux endpoints de l'API, faute de quoi une page tierce ouverte dans le navigateur pourrait les lire. Et elles sont en lecture seule : aucune action sur le proxy. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
 
@@ -397,7 +424,13 @@ Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, 
 
 \subsection{Trois couches}
 
-Le proxy s'organise en trois couches : un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les quatre endpoints vers un cœur commun ; un \textbf{pipeline d'intercepteurs} qui transforme les réponses selon un patron à base de traits ; des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec l'API Albert par défaut et, en passthrough, avec l'API Anthropic.
+Le proxy s'organise en trois couches :
+
+\begin{itemize}
+\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les quatre endpoints vers un cœur commun ;
+\item un pipeline d'\textbf{intercepteurs} qui transforme les réponses, selon un patron à base de traits ;
+\item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec Albert et, en passthrough, avec l'API Anthropic.
+\end{itemize}
 
 \subsection{Carte des modules}
 
@@ -437,7 +470,17 @@ cargo build --release   # compilation optimisée
 cargo test              # tests unitaires et d'intégration
 \end{bash_code}
 
-Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier concerné ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite compte un peu plus de deux cents tests et couvre la sérialisation des structures des deux protocoles, y compris les écarts d'Albert à la spécification, les parseurs de tool calls et la réparation de leurs arguments, le pipeline et chacun de ses maillons, la traduction dans les deux sens, la résilience aux 429, les adaptations de requête, la mise en forme des journaux et la lecture de la configuration. Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML et \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte.
+Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier concerné ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite compte un peu plus de deux cents tests. Elle couvre :
+
+\begin{itemize}
+\item la sérialisation des structures des deux protocoles, écarts d'Albert compris ;
+\item les parseurs de tool calls et la réparation de leurs arguments ;
+\item le pipeline et chacun de ses maillons ;
+\item la traduction dans les deux sens ;
+\item la classification des 429, le backoff et les cooldowns ;
+\item les adaptations de requête exigées par Albert ;
+\item la conversion SSE des deux protocoles.
+\end{itemize} Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML et \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte.
 
 Le projet se fixe deux règles de forme, vérifiées à la relecture : pas plus de 200 lignes de code par fichier, un en-tête de module en tête de chaque fichier. Un fichier qui dépasse est découpé par responsabilité, au besoin dans un sous-répertoire.
 

@@ -382,15 +382,15 @@ Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la
 \subsection{La page d'état}
 \label{sec:journal:page}
 
-Le journal dit tout, mais ligne à ligne. La page d'état donne la même information agrégée. Facultative, elle s'active par \verb|STATUS_ENABLED=true|, qui ajoute \verb|GET /status| en JSON et \verb|GET /| en HTML ; sans cette variable, les deux répondent 404.
+Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : \verb|GET /status|, l'état du proxy en JSON, et \verb|GET /|, une page HTML qui relit ce JSON toutes les cinq secondes. Sans cette variable, les deux répondent 404.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
 \end{center}
 
-La carte de tête répond à la question qui se pose en session : quelle part du quota par minute est déjà consommée, et combien d'appels la marge restante autorise encore. Rien ne permettait de voir cette saturation venir autrement qu'en la subissant sur un 429. Les autres montrent la consommation par modèle, les corrections appliquées par type, ce que la traduction laisse de côté, les refus et cooldowns, les requêtes par endpoint et les fenêtres de contexte. Ces compteurs repartent de zéro au démarrage : ce qui a un axe des temps relève de l'export OTLP (\autoref{sec:journal:otlp}).
+Sept cartes : part du quota par minute consommée sur la fenêtre glissante de 60 secondes, consommation par modèle (latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte), corrections appliquées par type, pertes de traduction et motifs d'arrêt, refus 429 et cooldowns, requêtes par endpoint, fenêtres de contexte connues. Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
 
-Deux protections, dont aucune ne remplace l'autre. Ces routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur l'interface d'écoute. Et elles sont tenues hors du \verb|CorsLayer| permissif de l'API, sans quoi une page ouverte dans le navigateur de l'utilisateur, qui s'adresse elle aussi au bouclage, pourrait lire l'état du proxy. La page est en lecture seule et n'offre aucune action, redémarrage compris.
+Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| appliqué aux endpoints de l'API, faute de quoi une page tierce ouverte dans le navigateur pourrait les lire. Et elles sont en lecture seule : aucune action sur le proxy. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
 
 \section{L'architecture}
 \label{sec:architecture}

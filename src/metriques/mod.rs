@@ -46,6 +46,13 @@ struct Etat {
     endpoints: Compteurs,
     /// Erreurs renvoyées avec `x-should-retry: false`, donc les abandons.
     reprises_coupees: u64,
+    /// Requêtes préparées pour Albert, abouties ou non.
+    ///
+    /// Dénominateur du taux de correction. Le compte des appels aboutis, tenu
+    /// par modèle, ne convient pas : les corrections de requête s'appliquent
+    /// avant l'envoi, y compris à celles qu'Albert refusera ensuite, et le taux
+    /// dépassait alors 100 %.
+    requetes_traitees: u64,
 
     /// Ce que la traduction Anthropic vers OpenAI a renoncé à transmettre.
     pertes_traduction: Compteurs,
@@ -70,6 +77,8 @@ pub struct Instantane {
     /// rapporté au nombre de requêtes : c'est le taux qui se compare d'une
     /// semaine à l'autre, là où un total brut ne dit rien.
     pub corrections_total: u64,
+    /// Requêtes passées par les corrections, dénominateur de leur taux.
+    pub requetes_traitees: u64,
     pub refus_429: Vec<InstantaneCompteur>,
     pub erreurs_client: Vec<InstantaneCompteur>,
     pub reprises_coupees: u64,
@@ -129,6 +138,15 @@ impl Metriques {
                 etat.corrections.incrementer(etiquette);
             }
         });
+    }
+
+    /// Note une requête préparée pour Albert, aboutie ou non.
+    ///
+    /// Appelée une fois par requête sortante, au moment où les corrections de
+    /// requête viennent d'être appliquées : c'est le dénominateur qui leur
+    /// correspond.
+    pub fn enregistrer_requete_traitee(&self) {
+        self.modifier(|etat, _| etat.requetes_traitees += 1);
     }
 
     /// Note un 429 d'Albert, sous le libellé de sa limite (TPM, TPD...).
@@ -197,6 +215,7 @@ impl Metriques {
                 modeles: Vec::new(),
                 corrections: Vec::new(),
                 corrections_total: 0,
+                requetes_traitees: 0,
                 refus_429: Vec::new(),
                 erreurs_client: Vec::new(),
                 reprises_coupees: 0,
@@ -222,6 +241,7 @@ impl Metriques {
             modeles,
             corrections: etat.corrections.instantane(),
             corrections_total: etat.corrections.total(),
+            requetes_traitees: etat.requetes_traitees,
             refus_429: etat.refus_429.instantane(),
             erreurs_client: etat.erreurs_client.instantane(),
             reprises_coupees: etat.reprises_coupees,
@@ -312,6 +332,28 @@ mod tests {
         let vue = metriques.instantane();
         assert!(vue.corrections.is_empty());
         assert_eq!(vue.corrections_total, 0);
+    }
+
+    /// Le taux de correction ne peut pas dépasser 100 %. Il le faisait quand le
+    /// dénominateur comptait les appels aboutis : une requête corrigée puis
+    /// refusée par Albert augmentait le numérateur sans toucher au diviseur.
+    #[test]
+    fn le_taux_de_correction_ne_depasse_pas_cent_pour_cent() {
+        let metriques = Metriques::new();
+
+        // Deux requêtes préparées, toutes deux corrigées, mais une seule
+        // aboutit chez Albert.
+        for _ in 0..2 {
+            metriques.enregistrer_requete_traitee();
+            metriques.enregistrer_corrections(&["identifiants_raccourcis"]);
+        }
+        metriques.enregistrer_appel(appel("openweight-code-2"));
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.requetes_traitees, 2);
+        assert_eq!(vue.corrections[0].total, 2);
+        // 2 / 2 = 100 %, et non 2 / 1 = 200 %.
+        assert!(vue.corrections[0].total <= vue.requetes_traitees);
     }
 
     #[test]

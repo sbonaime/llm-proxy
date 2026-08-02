@@ -157,7 +157,10 @@ function afficherModeles(modeles) {
 function afficherCorrections(etat) {
   const cible = document.getElementById("corrections");
   const note = document.getElementById("note-corrections");
-  const requetes = etat.modeles.reduce(function (n, m) { return n + m.requetes; }, 0);
+  // Dénominateur : les requêtes préparées pour Albert, abouties ou non. Le
+  // compte des appels aboutis donnait un taux au-dessus de 100 %, les
+  // corrections de requête s'appliquant avant l'envoi.
+  const requetes = etat.requetes_traitees;
 
   if (etat.corrections.length === 0) {
     cible.innerHTML = vide("Aucune correction : Albert répond conforme et les requêtes passent telles quelles.");

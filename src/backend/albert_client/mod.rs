@@ -155,7 +155,11 @@ impl AlbertBackend {
         let prepare = preparer_corps(&mut request, &url)?;
 
         // Les corrections de requête sont comptées avant l'appel : elles ont
-        // eu lieu, qu'Albert réponde ou non.
+        // eu lieu, qu'Albert réponde ou non. La requête elle-même est comptée
+        // ici, pour servir de dénominateur à leur taux : le compte des appels
+        // aboutis, tenu par modèle, laissait le taux dépasser 100 % dès qu'une
+        // requête corrigée n'aboutissait pas.
+        self.metriques.enregistrer_requete_traitee();
         self.metriques.enregistrer_corrections(&prepare.corrections);
 
         // Chronomètre l'appel pour le journaliser plus bas. Le proxy interroge

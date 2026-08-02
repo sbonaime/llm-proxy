@@ -18,6 +18,13 @@ Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.
 
 Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
+Deux endpoints **facultatifs** s'y ajoutent, servis seulement si `STATUS_ENABLED=true` :
+
+| endpoint  | fonction  |
+|---------|---------|
+| `/` | **Page d'état** en HTML, rafraîchie toutes les cinq secondes ([aperçu](#page-détat)) |
+| `/status` | **État du proxy** en JSON, ce que la page lit |
+
 ## Fonctionnement
 
 Le cœur du proxy et sa correction des tool calls sont identiques pour le protocole `OpenAI` et le protocole `Anthropic`. Cependant, l'endpoint de traduction `/v1/messages` convertit la requête Anthropic vers le format OpenAI puis inversement pour la réponse.

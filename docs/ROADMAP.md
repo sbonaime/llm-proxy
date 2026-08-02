@@ -1,5 +1,12 @@
 # Feuille de route
 
+## Proxy sortant (réseau filtré)
+
+- [ ] Atteindre l'API Albert à travers un proxy sortant, pour les postes derrière le filtrage d'un rectorat ou d'une université. Trois variables : `UPSTREAM_PROXY`, `UPSTREAM_PROXY_USER`, `UPSTREAM_PROXY_PASSWORD`.
+- [ ] La branche `origin/proxy-sortant` (commit du 2026-06-22) porte déjà ce travail, mais elle est **à réimplémenter, pas à rebaser** : elle part de 129 commits en arrière et modifie `src/backend/albert_client.rs`, qui est devenu un répertoire depuis le découpage des fichiers de plus de 200 lignes.
+- [ ] **À trancher** : le passthrough Anthropic doit-il passer par ce proxy ? La branche d'origine ne touchait que le client Albert, mais `src/backend/anthropic_client.rs` existe depuis et se heurterait au même filtrage.
+- [ ] **À trancher** : que faire quand le proxy sortant est injoignable ? Et ne jamais journaliser le mot de passe, ni dans l'URL affichée au démarrage.
+
 ## Préfixe des modèles
 
 - [x] Le préfixe `anthropic-albert/` exposé par `/v1/models` est conservé : Claude Code ignore, dans son sélecteur `/model`, tout identifiant qui ne commence pas par `claude` ou `anthropic`. Le renommer aurait cassé la découverte automatique des modèles Albert côté Claude Code.

@@ -2,3 +2,4 @@
 .env
 /dist
 /dist-arm64
+media/

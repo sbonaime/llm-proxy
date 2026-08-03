@@ -1,0 +1,46 @@
+- generic [ref=f13e1]:
+  - generic [ref=f13e2]:
+    - generic [ref=f13e3]: llm-proxy
+    - generic [ref=f13e4]: "bac à sable : une requête au proxy, la réponse telle qu'il la renvoie"
+    - link "état du proxy" [ref=f13e6] [cursor=pointer]:
+      - /url: /
+  - generic [ref=f13e7]:
+    - generic [ref=f13e8]: "clients: brancher un agent ou un CLI"
+    - paragraph [ref=f13e10]:
+      - text: "Ce bac à sable vérifie seulement que le proxy répond. Brancher un client dessus se configure de son côté, différemment pour chacun :"
+      - link "Claude Code" [ref=f13e11] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/claude-code.md
+      - text: ","
+      - link "OpenCode" [ref=f13e12] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/opencode.md
+      - text: ","
+      - link "Mistral Vibe" [ref=f13e13] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/mistral-vibe.md
+      - text: ","
+      - link "QwenCode" [ref=f13e14] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/qwencode.md
+      - text: ","
+      - link "Hermes" [ref=f13e15] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/hermes-agent.md
+      - text: ","
+      - link "Codex" [ref=f13e16] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/codex.md
+      - text: ","
+      - link [ref=f13e17] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/configuration.md
+        - text: variables du
+        - code [ref=f13e18]: .env
+      - text: ","
+      - link "documentation PDF" [ref=f13e19] [cursor=pointer]:
+        - /url: https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf
+      - text: ". Attention à la fenêtre de contexte déclarée côté client : elle doit correspondre à celle du modèle chez Albert."
+  - generic [ref=f13e21]:
+    - generic [ref=f13e22]:
+      - text: "chat:"
+      - combobox [ref=f13e23]:
+        - option "chargement..." [selected]
+      - button "nouvelle conversation" [ref=f13e24] [cursor=pointer]
+    - paragraph [ref=f13e26]: "Un message est déjà écrit : Entrée suffit à vérifier la chaîne complète, du navigateur à Albert."
+    - generic [ref=f13e28]:
+      - textbox "Votre message. Entrée pour envoyer, Maj+Entrée pour un retour à la ligne." [active] [ref=f13e29]: Explique en trois phrases ce qu'est un proxy d'API, comme à un collègue qui n'est pas informaticien.
+      - button "envoyer" [ref=f13e30] [cursor=pointer]

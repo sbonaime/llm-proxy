@@ -273,16 +273,24 @@ else
 fi
 
 # --- Création de la release puis envoi des assets, via tea ---
-# En deux temps, et un fichier à la fois : `tea releases create` avec plusieurs
-# --asset échoue par intermittence sur un « Error: » vide, sans rien créer
-# (observé en 0.4.0 et 0.5.0). La création note seule, puis un envoi par
-# fichier, est passée du premier coup à chaque fois.
-tea releases create \
-    --login "$TEA_LOGIN" \
-    --repo "$REPO" \
-    --tag "$TAG" \
-    --title "llm-proxy $TAG" \
-    --note "$NOTE"
+# En deux temps, et un fichier à la fois : `tea releases create` échoue par
+# intermittence sur un « Error: » vide, sans rien créer (0.4.0, 0.5.0, 0.6.1).
+# Le nombre d'assets passés n'y change rien, la 0.6.1 ayant échoué sur une
+# création note seule ; c'est bien la commande qui rate, et la relancer passe.
+# D'où le second essai ci-dessous et l'envoi des fichiers un par un ensuite.
+creer_release() {
+    tea releases create \
+        --login "$TEA_LOGIN" \
+        --repo "$REPO" \
+        --tag "$TAG" \
+        --title "llm-proxy $TAG" \
+        --note "$NOTE"
+}
+creer_release || {
+    echo "-- tea a échoué sans message, second essai dans 3 s --" >&2
+    sleep 3
+    creer_release
+}
 
 for f in "${ASSETS[@]}"; do
     echo "-- Envoi de $f --"

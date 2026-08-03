@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Passerelle pour l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert}
-\newcommand{\version}{v0.6.0}
+\newcommand{\version}{v0.6.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -193,7 +193,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \code{https://api.anthropic.com} \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
-\verb|STATUS_ENABLED| & Page d'état sur \verb|/| et \verb|/status|, réservée à l'interface locale & \verb|false| \\
+\verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, réservées à l'interface locale & \verb|false| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \code{http://127.0.0.1:4318/v1/traces} \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
@@ -227,7 +227,7 @@ Le proxy expose quatre endpoints, par défaut sur \verb|http://127.0.0.1:8080|, 
 \verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
 \verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
-\verb|/| et \verb|/status| & \emph{Facultatifs} : page d'état et son JSON, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}). \\
+\verb|/|, \verb|/status| et \verb|/chat| & \emph{Facultatifs} : page d'état, son JSON et le bac à sable, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}). \\
 \hline
 \end{tabularx}
 \end{center}
@@ -403,7 +403,7 @@ Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la
 \subsection{La page d'état}
 \label{sec:journal:page}
 
-Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : \verb|GET /status|, l'état du proxy en JSON, et \verb|GET /|, une page HTML qui relit ce JSON toutes les cinq secondes. Sans cette variable, les deux répondent 404.
+Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : \verb|GET /status|, l'état du proxy en JSON, et \verb|GET /|, une page HTML qui relit ce JSON toutes les cinq secondes. La même variable sert le bac à sable (\autoref{sec:journal:chat}). Sans elle, ces routes répondent 404.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
@@ -426,6 +426,21 @@ Les cartes présentes dans la page d'état:
 Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
 
 Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| appliqué aux endpoints de l'API, faute de quoi une page tierce ouverte dans le navigateur pourrait les lire. Et elles sont en lecture seule : aucune action sur le proxy. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
+
+\newpage
+
+\subsection{Le bac à sable}
+\label{sec:journal:chat}
+
+Servi par la même variable, sur \verb|GET /chat|. La page vérifie qu'une installation fonctionne sans passer par un client : elle liste les modèles exposés par \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie, la touche Entrée suffit donc à parcourir toute la chaîne, du navigateur à Albert.
+
+\begin{center}
+\includegraphics[width=\linewidth]{images/page-chat.png}
+\captionsetup{type=figure}
+\caption{Bac à sable, par défaut sur \url{http://localhost:8080/chat}.}
+\end{center}
+
+La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine et n'envoie aucune authentification. Elle n'ajoute aucune capacité au proxy, se contentant d'appeler l'endpoint OpenAI comme n'importe quel client, et hérite des protections de la page d'état. La conversation vit dans l'onglet, sans trace côté serveur ; le bouton \emph{nouvelle conversation} la vide.
 
 \newpage
 

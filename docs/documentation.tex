@@ -125,9 +125,9 @@ Cette documentation s'adresse aux utilisateurs qui veulent brancher un client CL
 \section{Installation et démarrage}
 \label{sec:install}
 
-\subsection{Depuis un binaire}
+\subsection{Depuis une archive}
 
-Des binaires Linux x86\_64 et Windows x86\_64 sont publiés sur la page des versions du dépôt, ainsi qu'un binaire Linux ARM64 selon les versions (voir \autoref{sec:dev}). C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
+Des archives Linux x86\_64 et Windows x86\_64 sont publiées sur la page des versions du dépôt, auxquelles s'ajoute une archive Linux ARM64 selon les versions (voir \autoref{sec:dev}). Chacune contient l'exécutable et le présent document dans sa version correspondante. C'est la voie la plus simple : aucune chaîne de compilation Rust n'est nécessaire sur le poste cible.
 
 \subsection{Depuis les sources}
 
@@ -149,7 +149,7 @@ Créer un fichier \verb|.env| dans le répertoire du binaire, en partant du \ver
 ALBERT_API_KEY=votre_cle_api_ici
 \end{bash_code}
 
-Toutes les autres ont une valeur par défaut adaptée à un usage local ; l'\autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
+Toutes les autres ont une valeur par défaut adaptée à un usage local ; la \autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
 
 \begin{bash_code}
 llm-proxy                 # depuis un binaire téléchargé
@@ -161,6 +161,8 @@ Au démarrage, une bannière affiche la version, l'empreinte git et la date de c
 %
 % Configuration
 %
+
+\newpage
 
 \section{Configuration}
 \label{sec:config}
@@ -204,6 +206,8 @@ La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut
 %
 % Clients
 %
+
+\newpage
 
 \section{Brancher un client}
 \label{sec:clients}
@@ -394,6 +398,8 @@ Ces mêmes attributs se répètent et alourdiraient chaque ligne de journal : la
 \item sur \verb|SIGINT| ou \verb|SIGTERM|, le serveur termine les requêtes en cours puis vide le tampon d'export avant de quitter.
 \end{itemize}
 
+\newpage
+
 \subsection{La page d'état}
 \label{sec:journal:page}
 
@@ -401,9 +407,11 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : 
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
+\captionsetup{type=figure}
+\caption{Page d'état, par défaut sur \url{http://localhost:8080}.}
 \end{center}
 
-Sept cartes :
+Les cartes présentes dans la page d'état:
 
 \begin{itemize}
 \item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes ;
@@ -418,6 +426,8 @@ Sept cartes :
 Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
 
 Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| appliqué aux endpoints de l'API, faute de quoi une page tierce ouverte dans le navigateur pourrait les lire. Et elles sont en lecture seule : aucune action sur le proxy. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
+
+\newpage
 
 \section{L'architecture}
 \label{sec:architecture}
@@ -485,6 +495,8 @@ Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| 
 Le projet se fixe deux règles de forme, vérifiées à la relecture : pas plus de 200 lignes de code par fichier, un en-tête de module en tête de chaque fichier. Un fichier qui dépasse est découpé par responsabilité, au besoin dans un sous-répertoire.
 
 La numérotation des versions suit le versionnage sémantique, et \code{CHANGELOG.md} consigne chaque version au format inspiré de Keep a Changelog : il sert de source aux notes de version. Le projet ne dispose d'aucun exécuteur Actions sur la forge, donc les binaires sont produits en local par le script \code{releases.sh}. Celui pour ARM64 doit être compilé nativement sur une machine ARM64, la cross-compilation le liant à une glibc trop récente pour Raspberry Pi OS ou Debian stable. La marche à suivre est décrite dans \verb|CONTRIBUTING.md| et en tête du script.
+
+\newpage
 
 \section{Ce que le proxy ne fait pas}
 \label{sec:limites}

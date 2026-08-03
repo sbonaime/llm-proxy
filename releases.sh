@@ -272,19 +272,25 @@ else
     NOTE="$FOOTER"
 fi
 
-# --- Création de la release + upload des assets, via tea ---
-ASSET_ARGS=()
-for f in "${ASSETS[@]}"; do
-    ASSET_ARGS+=(--asset "dist/$f")
-done
-
+# --- Création de la release puis envoi des assets, via tea ---
+# En deux temps, et un fichier à la fois : `tea releases create` avec plusieurs
+# --asset échoue par intermittence sur un « Error: » vide, sans rien créer
+# (observé en 0.4.0 et 0.5.0). La création note seule, puis un envoi par
+# fichier, est passée du premier coup à chaque fois.
 tea releases create \
     --login "$TEA_LOGIN" \
     --repo "$REPO" \
     --tag "$TAG" \
     --title "llm-proxy $TAG" \
-    --note "$NOTE" \
-    "${ASSET_ARGS[@]}"
+    --note "$NOTE"
+
+for f in "${ASSETS[@]}"; do
+    echo "-- Envoi de $f --"
+    tea releases assets create \
+        --login "$TEA_LOGIN" \
+        --repo "$REPO" \
+        "$TAG" "dist/$f"
+done
 
 echo
 echo "Terminé. Release publiée : https://codeberg.org/$REPO/releases/tag/$TAG"

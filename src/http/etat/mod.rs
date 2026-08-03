@@ -1,9 +1,13 @@
-//! # Page d'état du proxy
+//! # Pages locales du proxy
 //!
 //! Expose ce que le proxy sait de lui-même : version, durée de fonctionnement,
 //! modèles connus, consommation par modèle et état de la résilience 429. Deux
 //! routes, `GET /status` qui renvoie du JSON et `GET /` qui sert une page HTML
 //! autonome lisant ce JSON.
+//!
+//! Une troisième, `GET /chat`, sert un bac à sable : de quoi envoyer un message
+//! au proxy depuis le navigateur, sans écrire de JSON ni exposer la clé Albert,
+//! pour vérifier une installation en quelques secondes.
 //!
 //! ## Deux protections, pour deux menaces distinctes
 //!
@@ -45,11 +49,22 @@ const SQUELETTE: &str = include_str!("index.html");
 const STYLE: &str = include_str!("index.css");
 const SCRIPT: &str = include_str!("index.js");
 
+/// Bac à sable, page autonome qui reprend le style de la page d'état.
+///
+/// Son script tient en quelques dizaines de lignes et reste dans le fichier,
+/// contrairement à celui de la page d'état.
+const CHAT: &str = include_str!("chat.html");
+
 /// Assemble la page à partir de ses trois fichiers.
 fn page_assemblee() -> String {
     SQUELETTE
         .replace("/*STYLE*/", STYLE)
         .replace("/*SCRIPT*/", SCRIPT)
+}
+
+/// Assemble le bac à sable, qui n'emprunte que le style.
+fn chat_assemblee() -> String {
+    CHAT.replace("/*STYLE*/", STYLE)
 }
 
 /// Renvoie la réponse de refus si le pair n'est pas sur l'interface locale, et
@@ -122,6 +137,20 @@ struct CorpsStatus {
 
 /// Handler de `GET /` : la page HTML.
 pub(super) async fn page_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> Response {
+    servir_page(pair, page_assemblee())
+}
+
+/// Handler de `GET /chat` : le bac à sable.
+///
+/// Il n'ajoute aucune capacité au proxy, la page se contentant d'appeler
+/// `/v1/chat/completions` comme n'importe quel client. Elle évite d'avoir à
+/// écrire un JSON à la main pour vérifier une installation.
+pub(super) async fn chat_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> Response {
+    servir_page(pair, chat_assemblee())
+}
+
+/// Sert une page embarquée, sous la même garde que le reste du module.
+fn servir_page(pair: SocketAddr, html: String) -> Response {
     if let Some(refus) = refus_hors_bouclage(pair) {
         return refus;
     }
@@ -135,7 +164,7 @@ pub(super) async fn page_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> 
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),
             (header::CACHE_CONTROL, "no-store"),
         ],
-        page_assemblee(),
+        html,
     )
         .into_response()
 }
@@ -188,17 +217,34 @@ mod tests {
         assert!(refus_hors_bouclage("203.0.113.7:52000".parse().unwrap()).is_some());
     }
 
-    /// La page est embarquée : elle ne doit dépendre d'aucune ressource
-    /// externe, qu'un proxy sur une machine sans accès réseau ne chargerait
+    /// Les pages sont embarquées : elles ne doivent charger aucune ressource
+    /// externe, qu'un proxy sur une machine sans accès réseau n'obtiendrait
     /// pas, et qui exposerait au passage la consultation à un tiers.
+    ///
+    /// Ce sont les chargements automatiques qui sont proscrits, pas les liens :
+    /// un `<a href>` vers la documentation ne part qu'au clic, et l'utilisateur
+    /// sait alors qu'il quitte sa machine.
     #[test]
     fn la_page_est_autonome() {
-        let page = page_assemblee();
-        assert!(page.contains("<html"));
-        assert!(!page.contains("http://"));
-        assert!(!page.contains("https://"));
-        assert!(!page.contains("<script src"));
-        assert!(!page.contains("<link"));
+        const CHARGEMENTS_EXTERNES: [&str; 6] = [
+            "<script src",
+            "<link",
+            "@import",
+            "url(http",
+            "src=\"http",
+            "fetch(\"http",
+        ];
+
+        for page in [page_assemblee(), chat_assemblee()] {
+            assert!(page.contains("<html"));
+            for motif in CHARGEMENTS_EXTERNES {
+                assert!(
+                    !page.contains(motif),
+                    "ressource externe chargée : {}",
+                    motif
+                );
+            }
+        }
     }
 
     /// Le script lit l'état par `etat.<chemin>` : un champ absent du JSON donne
@@ -295,5 +341,35 @@ mod tests {
             "le script n'a pas été inséré"
         );
         assert!(page.len() > SQUELETTE.len());
+
+        let chat = chat_assemblee();
+        assert!(
+            !chat.contains("/*STYLE*/"),
+            "marqueur de style non remplacé"
+        );
+        assert!(chat.contains("--fond:"), "le style n'a pas été inséré");
+    }
+
+    /// Le bac à sable n'appelle que des endpoints réellement montés : une route
+    /// renommée d'un côté casserait la page en silence, avec un 404 visible
+    /// seulement à l'usage. Les deux côtés sont donc lus à la source, faute de
+    /// pouvoir énumérer les routes d'un `Router` axum.
+    #[test]
+    fn le_bac_a_sable_n_appelle_que_des_routes_montees() {
+        const ROUTES_DECLAREES: &str = include_str!("../mod.rs");
+
+        for route in ["/v1/models", "/v1/chat/completions"] {
+            let cite = format!("\"{}\"", route);
+            assert!(
+                CHAT.contains(&cite),
+                "le bac à sable n'appelle plus {}",
+                route
+            );
+            assert!(
+                ROUTES_DECLAREES.contains(&cite),
+                "le bac à sable appelle {}, que le routeur ne monte pas",
+                route
+            );
+        }
     }
 }

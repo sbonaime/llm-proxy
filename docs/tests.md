@@ -1,5 +1,12 @@
 # Tests
 
+## Vérifier une installation depuis le navigateur
+
+Posez `STATUS_ENABLED=true` dans le `.env`, relancez le proxy et ouvrez
+`127.0.0.1:8080/chat`. La page liste les modèles disponibles et envoie votre
+message au proxy : une réponse affichée signifie que la chaîne complète
+fonctionne, du navigateur à Albert. Aucune clé n'est manipulée côté navigateur.
+
 ## Tester avec curl
 
 ### Test 1 : Correction d'une réponse mal formée (openweight-code)

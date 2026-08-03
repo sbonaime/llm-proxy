@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- Bac à sable sur `/chat`, servi par le même `STATUS_ENABLED=true` que la page d'état. Il liste les modèles exposés, envoie le message à `/v1/chat/completions` et affiche la réponse sortie du pipeline de correction. Vérifier une installation ne demande donc plus d'écrire un JSON à la main, et la clé Albert reste côté proxy. Mêmes protections que la page d'état : interface locale seulement, hors du CORS permissif.
+
 ## [0.6.0] - 2026-08-03
 
 ### Ajouté

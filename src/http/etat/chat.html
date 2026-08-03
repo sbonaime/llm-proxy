@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-proxy - bac à sable</title>
+<style>/*STYLE*/
+/* Ajouts propres au bac à sable : le reste vient du style de la page d'état. */
+.echange { display: grid; gap: 0.75rem; grid-template-columns: 1fr; max-width: 60rem; }
+.tour { padding: 0.5rem 0.75rem; border-left: 3px solid var(--trait); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tour.moi { border-left-color: var(--info); }
+.tour.lui { border-left-color: var(--ok); }
+.tour.echec { border-left-color: var(--erreur); color: var(--erreur); }
+.tour .qui { color: var(--attenue); font-size: 0.85em; display: block; }
+.saisie { display: flex; gap: 0.5rem; align-items: flex-end; }
+.saisie textarea {
+  flex: 1; min-height: 4.5rem; resize: vertical;
+  padding: 0.5rem; font: inherit;
+  background: var(--creux); color: var(--texte);
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+select, button {
+  padding: 0.4rem 0.6rem; font: inherit;
+  background: var(--creux); color: var(--texte);
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+button { cursor: pointer; }
+button[disabled] { opacity: 0.5; cursor: progress; }
+a { color: var(--info); }
+/* Une seule colonne, bandeau compris, et des lignes de réponse lisibles :
+   au-delà d'une soixantaine de caractères, l'oeil retrouve mal le début de la
+   suivante. La page d'état, elle, garde ses cartes sur toute la largeur. */
+.bandeau, .notice, .grille { max-width: 60rem; }
+.notice { margin-bottom: 0.75rem; }
+.notice p { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="bandeau">
+  <span class="titre">llm-proxy</span>
+  <span class="meta">bac à sable : une requête au proxy, la réponse telle qu'il la renvoie</span>
+  <span class="pouls"><a href="/">état du proxy</a></span>
+</div>
+
+<section class="flux notice">
+  <header class="prefixe"><b>clients</b>: brancher un agent ou un CLI</header>
+  <div class="corps"><p>Ce bac à sable vérifie seulement que le proxy répond.
+  Brancher un client dessus se configure de son côté, différemment pour chacun :
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/claude-code.md">Claude Code</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/opencode.md">OpenCode</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/mistral-vibe.md">Mistral Vibe</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/qwencode.md">QwenCode</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/hermes-agent.md">Hermes</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/clients/codex.md">Codex</a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/src/branch/master/docs/configuration.md">variables du <code>.env</code></a>,
+  <a href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">documentation PDF</a>.
+  Attention à la fenêtre de contexte déclarée côté client : elle doit
+  correspondre à celle du modèle chez Albert.</p></div>
+</section>
+
+<div class="grille">
+  <section class="flux">
+    <header class="prefixe"><b>chat</b>: <select id="modele"><option>chargement...</option></select>
+      <button id="vider" type="button">nouvelle conversation</button></header>
+    <div class="corps">
+      <div class="echange" id="echange"></div>
+      <p class="rien" id="vide">Un message est déjà écrit : Entrée suffit à vérifier la chaîne complète, du navigateur à Albert.</p>
+    </div>
+    <div class="commentaire">
+      <div class="saisie">
+        <textarea id="question" placeholder="Votre message. Entrée pour envoyer, Maj+Entrée pour un retour à la ligne.">Explique en trois phrases ce qu'est un proxy d'API, comme à un collègue qui n'est pas informaticien.</textarea>
+        <button id="envoyer" type="button">envoyer</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+// Le proxy détient la clé Albert : la page n'envoie aucune authentification et
+// s'adresse à sa propre origine, donc le CORS ne la concerne pas.
+const echange = document.getElementById("echange");
+const vide = document.getElementById("vide");
+const question = document.getElementById("question");
+const envoyer = document.getElementById("envoyer");
+const modele = document.getElementById("modele");
+const historique = [];
+
+// Ajoute un tour de parole. Le contenu passe par textContent : une réponse de
+// modèle est du texte, jamais du balisage à interpréter.
+function afficher(qui, texte, classe) {
+  vide.hidden = true;
+  const bloc = document.createElement("div");
+  bloc.className = "tour " + classe;
+  const etiquette = document.createElement("span");
+  etiquette.className = "qui";
+  etiquette.textContent = qui;
+  bloc.append(etiquette, document.createTextNode(texte));
+  echange.append(bloc);
+  bloc.scrollIntoView({ block: "nearest" });
+}
+
+// Remplit le sélecteur avec les modèles que le proxy expose vraiment.
+async function chargerModeles() {
+  try {
+    const reponse = await fetch("/v1/models");
+    const { data } = await reponse.json();
+    modele.replaceChildren(...data.map((m) => new Option(m.display_name || m.id, m.id)));
+  } catch (erreur) {
+    modele.replaceChildren(new Option("modèles indisponibles", ""));
+    afficher("proxy", "Impossible de lister les modèles : " + erreur.message, "echec");
+  }
+}
+
+// Un aller-retour complet, sans streaming : le proxy renvoie la réponse entière.
+async function demander() {
+  const texte = question.value.trim();
+  if (!texte || envoyer.disabled) return;
+
+  historique.push({ role: "user", content: texte });
+  afficher("vous", texte, "moi");
+  question.value = "";
+  envoyer.disabled = true;
+
+  try {
+    const reponse = await fetch("/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: modele.value, messages: historique }),
+    });
+    const brut = await reponse.text();
+    if (!reponse.ok) throw new Error(reponse.status + " " + brut);
+
+    const message = JSON.parse(brut).choices[0].message;
+    historique.push(message);
+    // Un tool call corrigé par le pipeline n'a pas de texte : on montre alors
+    // l'appel lui-même, c'est justement ce que le proxy sert à réparer.
+    afficher(
+      modele.value,
+      message.content || JSON.stringify(message.tool_calls, null, 2),
+      "lui"
+    );
+  } catch (erreur) {
+    historique.pop();
+    afficher("échec", erreur.message, "echec");
+  } finally {
+    envoyer.disabled = false;
+    question.focus();
+  }
+}
+
+envoyer.addEventListener("click", demander);
+question.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    demander();
+  }
+});
+document.getElementById("vider").addEventListener("click", () => {
+  historique.length = 0;
+  echange.replaceChildren();
+  vide.hidden = false;
+  question.focus();
+});
+
+chargerModeles();
+question.focus();
+</script>
+</body>
+</html>

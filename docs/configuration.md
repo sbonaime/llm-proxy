@@ -78,7 +78,7 @@ RUST_LOG=info
 | `ANTHROPIC_API_KEY` | Clé d'API Anthropic (en-tête `x-api-key`), requise si le passthrough est actif | (aucun) |
 | `ANTHROPIC_API_URL` | Racine de l'API Anthropic | `https://api.anthropic.com` |
 | `ANTHROPIC_VERSION` | Valeur par défaut de l'en-tête `anthropic-version` | `2023-06-01` |
-| `STATUS_ENABLED` | Page d'état sur `/` et `/status`, réservée à l'interface locale | `false` |
+| `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, réservées à l'interface locale | `false` |
 | `OTLP_ENABLED` | Export des traces vers un collecteur OTLP | `false` |
 | `OTLP_ENDPOINT` | URL du collecteur OpenTelemetry | `http://127.0.0.1:4318/v1/traces` |
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |

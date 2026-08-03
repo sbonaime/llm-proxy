@@ -98,7 +98,7 @@ pub(crate) fn build_router(state: AppState) -> Router {
     let mut routeur = Router::new().merge(api);
 
     if state.status_enabled {
-        info!("📈 Page d'état activée sur / (réservée à l'interface locale)");
+        info!("📈 Pages locales activées sur / et /chat (réservées à l'interface locale)");
         routeur = routeur.merge(routes_etat());
     }
 
@@ -161,12 +161,13 @@ fn routes_api() -> Router<AppState> {
         .route("/v1/models", get(models::models_handler))
 }
 
-/// Les routes de la page d'état, montées sans CORS et gardées par une
-/// vérification d'adresse locale dans leurs handlers.
+/// Les routes des pages locales, état et bac à sable, montées sans CORS et
+/// gardées par une vérification d'adresse locale dans leurs handlers.
 fn routes_etat() -> Router<AppState> {
     Router::new()
         .route("/", get(etat::page_handler))
         .route("/status", get(etat::status_handler))
+        .route("/chat", get(etat::chat_handler))
 }
 
 /// Coeur commun aux deux endpoints : envoi de la requête au backend puis

@@ -18,12 +18,13 @@ Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.
 
 Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
-Deux endpoints **facultatifs** s'y ajoutent, servis seulement si `STATUS_ENABLED=true` :
+Trois endpoints **facultatifs** s'y ajoutent, servis seulement si `STATUS_ENABLED=true` :
 
 | endpoint  | fonction  |
 |---------|---------|
 | `/` | **Page d'état** en HTML, rafraîchie toutes les cinq secondes ([aperçu](#page-détat)) |
 | `/status` | **État du proxy** en JSON, ce que la page lit |
+| `/chat` | **Bac à sable**, pour envoyer un message au proxy depuis le navigateur |
 
 ## Fonctionnement
 
@@ -132,6 +133,10 @@ Le proxy peut servir une page d'état locale, activée par `STATUS_ENABLED=true`
 ![Page d'état du proxy : sept cartes montrant la saturation du quota par minute, la consommation par modèle, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
 
 Deux protections : ces routes n'acceptent que l'interface locale, et elles sont tenues à l'écart du CORS permissif du proxy, sans quoi une page ouverte dans votre navigateur pourrait les lire. La page est en lecture seule. Voir [la configuration](docs/configuration.md#page-détat).
+
+### Bac à sable
+
+Le même drapeau sert une page de conversation sur `/chat`. Elle liste les modèles que le proxy expose, envoie votre message à `/v1/chat/completions` et affiche la réponse telle qu'elle sort du pipeline de correction. C'est le moyen le plus court de vérifier une installation : rien à écrire en JSON, aucune clé à manipuler dans le navigateur puisque le proxy détient la sienne.
 
 ## Démarrage rapide
 

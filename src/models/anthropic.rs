@@ -40,12 +40,12 @@ pub struct MessagesRequest {
     pub tool_choice: Option<ToolChoice>,
     #[serde(default)]
     pub temperature: Option<f32>,
-    /// Séquences d'arrêt. Parsées pour rester fidèle au format Anthropic mais
-    /// non transmises : la requête OpenAI du proxy ne porte pas de champ `stop`
-    /// et Claude Code n'en dépend pas. `#[allow(dead_code)]` assume ce choix
-    /// délibéré (champ désérialisé mais volontairement inutilisé).
+    /// Séquences d'arrêt. Non transmises : la requête OpenAI du proxy ne porte
+    /// pas de champ `stop` et Claude Code n'en dépend pas. Le champ est lu tout
+    /// de même, par `translate::vers_openai`, qui compte cette perte de
+    /// traduction (étiquette `stop_sequences_ignorees`) : la page d'état montre
+    /// ainsi ce que le proxy renonce à faire suivre.
     #[serde(default)]
-    #[allow(dead_code)]
     pub stop_sequences: Option<Vec<String>>,
     #[serde(default)]
     pub stream: Option<bool>,

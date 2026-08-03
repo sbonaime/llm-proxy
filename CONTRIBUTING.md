@@ -85,6 +85,12 @@ automatiquement. Les binaires Linux et Windows sont donc produits en local
 (cross-compilation via la cible `x86_64-pc-windows-gnu`) puis attachés à la
 release avec `tea`. Voir le script `releases.sh`.
 
+Ils sont publiés sous forme d'archives (`.tar.gz` pour Linux, `.zip` pour
+Windows) contenant l'exécutable, `docs/documentation.pdf`, `.env.example` et
+`LICENSE.md`. Le PDF est lu au commit publié, et la version imprimée sur sa
+page de garde est comparée à celle gravée dans chaque exécutable : il faut
+donc l'avoir recompilé et commité, sans quoi le script refuse de publier.
+
 Les notes de version se rédigent à la main dans `docs/notes-de-version/<TAG>.md`,
 une vingtaine de lignes à destination de qui se demande s'il doit changer de
 binaire ; le README de ce dossier en donne les règles. Sans ce fichier, le script

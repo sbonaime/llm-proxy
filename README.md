@@ -135,9 +135,9 @@ Deux protections : ces routes n'acceptent que l'interface locale, et elles sont 
 
 ## Démarrage rapide
 
-### Télécharger un binaire
+### Télécharger une archive
 
-Binaires Linux, Windows et ARM64 sur la page des [releases](https://codeberg.org/jbousquie/llm-proxy/releases)
+Archives Linux, Windows et ARM64 sur la page des [releases](https://codeberg.org/jbousquie/llm-proxy/releases). Chacune contient l'exécutable et la documentation PDF de la version.
 
 ### Compiler depuis les sources
 

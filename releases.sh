@@ -61,6 +61,10 @@ rustup target list --installed | grep -q "$WIN_TARGET" || {
     echo "ERREUR : cible $WIN_TARGET absente. Faire : rustup target add $WIN_TARGET" >&2; exit 1; }
 command -v x86_64-w64-mingw32-gcc >/dev/null || {
     echo "ERREUR : linker mingw absent. Faire : sudo apt install -y gcc-mingw-w64-x86-64" >&2; exit 1; }
+command -v zip >/dev/null || {
+    echo "ERREUR : zip introuvable (archive Windows). Faire : sudo apt install -y zip" >&2; exit 1; }
+command -v pdftotext >/dev/null || {
+    echo "ERREUR : pdftotext introuvable (contrôle du PDF). Faire : sudo apt install -y poppler-utils" >&2; exit 1; }
 
 # --- Cible et tag ---
 git fetch "$REMOTE" --quiet 2>/dev/null || true
@@ -120,10 +124,71 @@ echo "-- Build Windows x86_64 (cross mingw) --"
 ( cd "$WT" && cargo build --release --target "$WIN_TARGET" --locked )
 
 # --- Préparation des artefacts + sommes de contrôle ---
+# Chaque cible est publiée sous forme d'archive plutôt que de binaire nu :
+# l'exécutable y voyage avec la documentation PDF, le .env.example et la
+# licence de la même version, si bien que celui qui télécharge repart avec le
+# mode d'emploi de ce qu'il installe. Ces fichiers sont pris dans le worktree,
+# donc au commit publié.
+DOC_PDF="$WT/docs/documentation.pdf"
+[ -f "$DOC_PDF" ] || {
+    echo "ERREUR : docs/documentation.pdf absent du commit ciblé." >&2
+    echo "        Recompiler le PDF et le commiter avant de publier." >&2
+    exit 1; }
+
+# Version réellement imprimée en page de garde du PDF, relevée une fois pour
+# toutes. Le contrôle plus haut porte sur documentation.tex, c'est-à-dire sur
+# la source ; or le PDF est un artefact commité à la main, qui peut très bien
+# dater d'avant le dernier changement de \version. Sans cette lecture, une
+# archive livrerait le mode d'emploi de la version précédente.
+PDF_TEXTE="$(pdftotext -f 1 -l 1 "$DOC_PDF" -)"
+VERSION_PDF="$(grep -m1 -oE 'Version v?[0-9]+\.[0-9]+\.[0-9]+' <<< "$PDF_TEXTE" | sed -E 's/.*[ v]//')"
+[ -n "$VERSION_PDF" ] || {
+    echo "ERREUR : aucune version lisible en page de garde de documentation.pdf." >&2; exit 1; }
+echo "    version imprimée dans le PDF : $VERSION_PDF"
+
 rm -rf dist && mkdir -p dist
-cp "$WT/target/release/llm-proxy"                 dist/llm-proxy-linux-x86_64
-cp "$WT/target/$WIN_TARGET/release/llm-proxy.exe" dist/llm-proxy-windows-x86_64.exe
-ASSETS=(llm-proxy-linux-x86_64 llm-proxy-windows-x86_64.exe)
+ASSETS=()
+
+# Fabrique dist/<nom>.tar.gz (ou .zip) contenant un dossier <nom>/ avec
+# l'exécutable et la documentation. Le dossier évite l'archive qui se déverse
+# dans le répertoire courant à l'extraction.
+#   $1 = nom de base de l'archive
+#   $2 = chemin de l'exécutable à empaqueter
+#   $3 = format, "tar" (Linux) ou "zip" (Windows)
+make_archive() {
+    local nom="$1" bin="$2" format="$3" dir="dist/$1" exe=llm-proxy version_bin
+    [ "$format" = zip ] && exe=llm-proxy.exe
+
+    # L'exécutable et le PDF empaquetés ensemble doivent annoncer la même
+    # version : une archive qui livre le mode d'emploi d'une autre version est
+    # pire qu'une archive sans documentation. Le contrôle vaut pour chaque
+    # cible, l'ARM64 en particulier venant d'une autre machine.
+    # Le `|| true` évite que le SIGPIPE de `grep -m1` sur `strings` n'arrête la
+    # release sans message (voir l'explication au contrôle ARM64).
+    version_bin="$(strings "$bin" | grep -m1 -oE 'llm-proxy v[0-9.]+' | sed -E 's/.*v//' || true)"
+    if [ "$version_bin" != "$VERSION_PDF" ]; then
+        echo "ERREUR : $nom annonce la version ${version_bin:-introuvable}," \
+            "le PDF empaqueté $VERSION_PDF." >&2
+        exit 1
+    fi
+
+    mkdir -p "$dir"
+    cp "$bin" "$dir/$exe"
+    chmod +x "$dir/$exe"
+    cp "$DOC_PDF" "$dir/documentation.pdf"
+    cp "$WT/.env.example" "$WT/LICENSE.md" "$dir/"
+    if [ "$format" = zip ]; then
+        ( cd dist && zip -qr "$nom.zip" "$nom" )
+        ASSETS+=("$nom.zip")
+    else
+        ( cd dist && tar czf "$nom.tar.gz" "$nom" )
+        ASSETS+=("$nom.tar.gz")
+    fi
+    rm -rf "$dir"
+}
+
+make_archive llm-proxy-linux-x86_64   "$WT/target/release/llm-proxy"                 tar
+make_archive llm-proxy-windows-x86_64 "$WT/target/$WIN_TARGET/release/llm-proxy.exe" zip
 
 # Binaire ARM64 optionnel : inclus seulement s'il est présent et valide (voir
 # en-tête du script pour comment le produire). Un fichier absent n'est pas une
@@ -160,9 +225,7 @@ if [ -f "$ARM64_STAGING" ]; then
         exit 1
     fi
 
-    cp "$ARM64_STAGING" dist/llm-proxy-linux-aarch64
-    chmod +x dist/llm-proxy-linux-aarch64
-    ASSETS+=(llm-proxy-linux-aarch64)
+    make_archive llm-proxy-linux-aarch64 "$ARM64_STAGING" tar
     echo "-- Binaire ARM64 détecté et inclus ($ARM64_STAGING) --"
 else
     echo "-- Pas de binaire ARM64 en $ARM64_STAGING, release limitée à x86_64 + Windows --"
@@ -171,7 +234,7 @@ fi
 ( cd dist && sha256sum "${ASSETS[@]}" > SHA256SUMS )
 ASSETS+=(SHA256SUMS)
 echo "-- Artefacts --"; ls -lh dist/
-echo "-- Version embarquée --"; strings dist/llm-proxy-linux-x86_64 | grep -m1 'llm-proxy v' || true
+echo "-- Version embarquée --"; strings "$WT/target/release/llm-proxy" | grep -m1 'llm-proxy v' || true
 
 # --- Tag annoté sur le commit cible, poussé sur le remote ---
 if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
@@ -181,9 +244,9 @@ fi
 git push "$REMOTE" "$TAG"
 
 # --- Notes de release : section du CHANGELOG.md (au commit cible) + pied de page ---
-FOOTER="Binaires compilés localement (Rust stable) : llm-proxy-linux-x86_64 (Linux glibc x86_64), llm-proxy-windows-x86_64.exe (Windows x86_64, cross-compilé mingw-w64)"
-if [ -f dist/llm-proxy-linux-aarch64 ]; then
-    FOOTER="$FOOTER, llm-proxy-linux-aarch64 (Linux glibc ARM64, compilé nativement)"
+FOOTER="Archives compilées localement (Rust stable), chacune contenant l'exécutable, la documentation PDF, le .env.example et la licence : llm-proxy-linux-x86_64.tar.gz (Linux glibc x86_64), llm-proxy-windows-x86_64.zip (Windows x86_64, cross-compilé mingw-w64)"
+if [ -f dist/llm-proxy-linux-aarch64.tar.gz ]; then
+    FOOTER="$FOOTER, llm-proxy-linux-aarch64.tar.gz (Linux glibc ARM64, compilé nativement)"
 fi
 FOOTER="$FOOTER et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
 # Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main

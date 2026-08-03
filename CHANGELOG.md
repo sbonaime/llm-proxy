@@ -10,6 +10,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Bac à sable sur `/chat`, servi par le même `STATUS_ENABLED=true` que la page d'état. Il liste les modèles exposés, envoie le message à `/v1/chat/completions` et affiche la réponse sortie du pipeline de correction. Vérifier une installation ne demande donc plus d'écrire un JSON à la main, et la clé Albert reste côté proxy. Mêmes protections que la page d'état : interface locale seulement, hors du CORS permissif.
 
+### Modifié
+- La bannière de démarrage annonce la page d'état et le bac à sable avec leur URL complète, aux côtés des quatre endpoints d'API. Leur activation était signalée sans adresse. L'URL affichée est celle du bouclage, la seule que ces deux routes acceptent, même quand `PROXY_HOST` ouvre l'écoute sur le réseau.
+
 ## [0.6.0] - 2026-08-03
 
 ### Ajouté

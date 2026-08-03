@@ -124,6 +124,21 @@ async fn main() -> anyhow::Result<()> {
     info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
     info!("     GET  /v1/models             (découverte des modèles Albert)");
 
+    // Adresse en dur sur le bouclage, et non `addr` : ces deux pages refusent
+    // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.
+    // Afficher l'adresse d'écoute enverrait alors l'utilisateur sur une URL
+    // qui lui répondrait 403.
+    if config.status_enabled {
+        info!(
+            "     GET  http://127.0.0.1:{}/       (page d'état, interface locale)",
+            config.proxy_port
+        );
+        info!(
+            "     GET  http://127.0.0.1:{}/chat   (bac à sable, interface locale)",
+            config.proxy_port
+        );
+    }
+
     // L'extinction propre sur SIGINT/SIGTERM est indispensable à l'export
     // OTLP : sans elle, axum::serve ne retourne jamais et le tampon de spans
     // (jusqu'à 5 s de requêtes, les dernières avant l'arrêt) serait perdu à

@@ -98,7 +98,8 @@ pub(crate) fn build_router(state: AppState) -> Router {
     let mut routeur = Router::new().merge(api);
 
     if state.status_enabled {
-        info!("📈 Pages locales activées sur / et /chat (réservées à l'interface locale)");
+        // Pas de journalisation ici : `main` annonce ces deux routes avec leur
+        // URL complète, au moment où le port est connu.
         routeur = routeur.merge(routes_etat());
     }
 

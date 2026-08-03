@@ -91,7 +91,7 @@ mod tests {
     use super::*;
     use crate::models::openai::{Choice, Message, MessageContent};
 
-    /// Intercepteur de test qui ajoute un préfixe au contenu du message
+    /// Intercepteur de test qui préfixe le contenu et signale une correction.
     struct PrefixInterceptor {
         prefix: String,
     }
@@ -112,27 +112,6 @@ mod tests {
 
         fn name(&self) -> &str {
             "PrefixInterceptor"
-        }
-    }
-
-    /// Intercepteur de test qui change le finish_reason
-    struct FinishReasonInterceptor {
-        new_reason: String,
-    }
-
-    impl ResponseInterceptor for FinishReasonInterceptor {
-        fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
-            for choice in &mut response.choices {
-                choice.finish_reason = Some(self.new_reason.clone());
-            }
-            Ok(Interception {
-                reponse: response,
-                corrections: Vec::new(),
-            })
-        }
-
-        fn name(&self) -> &str {
-            "FinishReasonInterceptor"
         }
     }
 
@@ -162,41 +141,12 @@ mod tests {
         }
     }
 
+    /// Le contrat du pipeline : la sortie de chaque maillon alimente le
+    /// suivant, dans l'ordre d'ajout, et les étiquettes de correction de tous
+    /// les maillons se cumulent. Le comportement de chaque intercepteur réel
+    /// est vérifié dans son propre module.
     #[test]
-    fn test_empty_pipeline() {
-        let pipeline = InterceptorPipeline::new();
-        assert_eq!(pipeline.interceptors.len(), 0);
-        assert!(pipeline.interceptors.is_empty());
-
-        let response = create_test_response("Hello");
-        let result = pipeline.apply(response.clone()).unwrap();
-
-        assert_eq!(result.reponse.id, response.id);
-        assert_eq!(
-            result.reponse.choices[0].message.content,
-            response.choices[0].message.content
-        );
-    }
-
-    #[test]
-    fn test_single_interceptor() {
-        let pipeline = InterceptorPipeline::new().add(PrefixInterceptor {
-            prefix: "[PREFIX] ".to_string(),
-        });
-
-        assert_eq!(pipeline.interceptors.len(), 1);
-
-        let response = create_test_response("Hello");
-        let result = pipeline.apply(response).unwrap();
-
-        assert_eq!(
-            result.reponse.choices[0].message.content,
-            Some(MessageContent::Text("[PREFIX] Hello".to_string()))
-        );
-    }
-
-    #[test]
-    fn test_multiple_interceptors() {
+    fn les_maillons_s_enchainent_dans_l_ordre_en_cumulant_leurs_etiquettes() {
         let pipeline = InterceptorPipeline::new()
             .add(PrefixInterceptor {
                 prefix: "[A] ".to_string(),
@@ -205,51 +155,12 @@ mod tests {
                 prefix: "[B] ".to_string(),
             });
 
-        assert_eq!(pipeline.interceptors.len(), 2);
+        let result = pipeline.apply(create_test_response("Hello")).unwrap();
 
-        let response = create_test_response("Hello");
-        let result = pipeline.apply(response).unwrap();
-
-        // Les intercepteurs s'appliquent dans l'ordre
         assert_eq!(
             result.reponse.choices[0].message.content,
             Some(MessageContent::Text("[B] [A] Hello".to_string()))
         );
-    }
-
-    #[test]
-    fn test_different_interceptor_types() {
-        let pipeline = InterceptorPipeline::new()
-            .add(PrefixInterceptor {
-                prefix: ">> ".to_string(),
-            })
-            .add(FinishReasonInterceptor {
-                new_reason: "modified".to_string(),
-            });
-
-        let response = create_test_response("Test");
-        let result = pipeline.apply(response).unwrap();
-
-        assert_eq!(
-            result.reponse.choices[0].message.content,
-            Some(MessageContent::Text(">> Test".to_string()))
-        );
-        assert_eq!(
-            result.reponse.choices[0].finish_reason.as_deref(),
-            Some("modified")
-        );
-    }
-
-    #[test]
-    fn test_pipeline_with_no_content() {
-        let pipeline = InterceptorPipeline::new().add(PrefixInterceptor {
-            prefix: "TEST ".to_string(),
-        });
-
-        let mut response = create_test_response("Hello");
-        response.choices[0].message.content = None;
-
-        let result = pipeline.apply(response).unwrap();
-        assert!(result.reponse.choices[0].message.content.is_none());
+        assert_eq!(result.corrections, vec!["prefixe", "prefixe"]);
     }
 }

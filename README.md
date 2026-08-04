@@ -50,6 +50,7 @@ flowchart TD
     claude["Client Claude Code<br/>format Anthropic"]
     trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
     coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
+    pages["Pages locales<br/>/status, /chat"]
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
@@ -62,6 +63,7 @@ flowchart TD
     end
 
     coeur <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
+    coeur --> pages
 ```
 
 ## Le problème initial

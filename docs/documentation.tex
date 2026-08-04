@@ -78,7 +78,7 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Le proxy remplit trois fonctions complémentaires. Il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, et qu'un client ignore alors purement et simplement : l'outil n'est jamais exécuté. Il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et qui reviennent sinon en 400. Et il traduit le format Anthropic vers le format OpenAI, et inversement, pour prendre en charge Claude Code. Le détail de ces corrections est donné plus loin, dans \emph{Comprendre le proxy}.
 
-La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignent directement le cœur du proxy, les clients web compris via la couche CORS (\emph{Cross-Origin Resource Sharing}). Claude Code passe d'abord par la traduction. Dans les deux cas, la requête corrigée part vers Albert et la réponse revient par le même chemin.
+La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignent directement le cœur du proxy, les clients web compris via la couche CORS (\emph{Cross-Origin Resource Sharing}). Claude Code passe d'abord par la traduction. Dans les deux cas, la requête corrigée part vers Albert et la réponse revient par le même chemin. À gauche, les pages locales facultatives lisent l'activité du correcteur sans passer par Albert.
 
 \begin{figure}[ht]
 \centering
@@ -98,6 +98,7 @@ La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignen
   \node[comp] (trad) at (7.7,2.6) {Traducteur\\Anthropic $\leftrightarrow$ OpenAI};
   \node[comp] (coeur) at (3.5,1.0) {Correcteur\\OpenAI API $\leftrightarrow$ Albert API};
   \node[ext] (albert) at (3.5,-1.5) {Albert API (Etalab)\\modèles open-weight};
+  \node[client] (pages) at (-4.6,1.0) {Pages locales\\\texttt{/status}, \texttt{/chat}};
 
   \begin{scope}[on background layer]
     \node[draw, dashed, rounded corners=3pt, inner sep=11pt,
@@ -110,6 +111,7 @@ La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignen
   \draw[flow] (claude.south) -- (trad.north);
   \draw[flow] (trad.west) -- (coeur.north east);
   \draw[flow] (coeur.south) -- (albert.north);
+  \draw[->, thick, mBlue] (coeur.west) -- (pages.east);
 \end{tikzpicture}
 
 \caption{Flux des requêtes : le proxy corrige les tool calls et, pour Claude Code, traduit le format Anthropic vers et depuis OpenAI.}

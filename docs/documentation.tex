@@ -103,7 +103,7 @@ La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignen
     \node[draw, dashed, rounded corners=3pt, inner sep=11pt,
           fit={(cli.west |- trad.north) (claude.east |- coeur.south)}] (proxybox) {};
   \end{scope}
-  \node[anchor=south west, font=\footnotesize\bfseries] at ([xshift=4pt,yshift=3pt]proxybox.south west) {LLM PROXY};
+  \node[anchor=south west, font=\footnotesize\bfseries] at ([xshift=8pt,yshift=3pt]proxybox.south west) {LLM PROXY};
 
   \draw[flow] (cli.south) -- (coeur.north west);
   \draw[flow] (web.south) -- (coeur.north);
@@ -170,7 +170,7 @@ Au démarrage, une bannière affiche la version, l'empreinte git et la date de c
 Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|, que récapitule le tableau~\ref{tab:variables}.
 
 {\small
-\begin{xltabular}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\begin{xltabular}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}@{}}
 \caption{Variables d'environnement reconnues, avec leur valeur par défaut.}
 \label{tab:variables}\\
 \hline
@@ -184,7 +184,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ALBERT_API_KEY| & Clé d'API Albert (requise) & (aucun) \\
 \verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
-\verb|ALBERT_API_URL| & URL de base de l'API Albert & \code{.../etalab.gouv.fr/v1} \\
+\verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-medium| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
 \verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
@@ -194,18 +194,18 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
 \verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
-\verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \code{https://api.anthropic.com} \\
+\verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, réservées à l'interface locale & \verb|false| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
-\verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \code{...:4318/v1/traces} \\
+\verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
 \hline
 \end{xltabular}
 }
 
-\textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|. Deux adresses sont abrégées faute de place : celle d'Albert vaut \code{https://albert.api.etalab.gouv.fr/v1} et celle du collecteur OTLP \code{http://127.0.0.1:4318/v1/traces}.
+\textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|.
 
 La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier et refuse de démarrer, plutôt que d'échouer à la première requête. Les trois fonctions optionnelles sont désactivées par défaut, pour préserver le comportement historique : la résilience aux quotas (\autoref{sec:quotas}), le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}).
 

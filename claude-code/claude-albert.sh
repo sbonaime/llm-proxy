@@ -38,9 +38,15 @@ if [[ -n "$MODELE" ]]; then
   VARS_MODELE+=(ANTHROPIC_MODEL="anthropic-albert/${MODELE}")
 fi
 
+# WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic,
+# et Albert n'a rien d'équivalent : le proxy écarte l'outil de la requête. Exposé
+# quand même, il ne renvoie jamais rien, ce que le modèle prend pour une
+# recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
+# recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
+# Anthropic est activé, les modèles Claude sachant s'en servir.
 echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
   ANTHROPIC_AUTH_TOKEN="llm-proxy" \
   "${VARS_MODELE[@]}" \
-  claude "$@"
+  claude --disallowedTools WebSearch "$@"

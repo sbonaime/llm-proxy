@@ -51,4 +51,11 @@ if (-not [string]::IsNullOrWhiteSpace($Modele)) {
 
 $affiche = if ([string]::IsNullOrWhiteSpace($Modele)) { 'par défaut' } else { $Modele }
 Write-Host "Lancement de Claude Code (modèle $affiche) ..."
-& claude
+
+# WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic,
+# et Albert n'a rien d'équivalent : le proxy écarte l'outil de la requête. Exposé
+# quand même, il ne renvoie jamais rien, ce que le modèle prend pour une
+# recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
+# recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
+# Anthropic est activé, les modèles Claude sachant s'en servir.
+& claude --disallowedTools WebSearch

@@ -102,9 +102,9 @@ La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignen
 
   \begin{scope}[on background layer]
     \node[draw, dashed, rounded corners=3pt, inner sep=11pt,
-          fit={(cli.west |- trad.north) (claude.east |- coeur.south)}] (proxybox) {};
+          fit={(coeur.west |- trad.north) (claude.east |- coeur.south)}] (proxybox) {};
   \end{scope}
-  \node[anchor=south west, font=\footnotesize\bfseries] at ([xshift=8pt,yshift=3pt]proxybox.south west) {LLM PROXY};
+  \node[anchor=north west, font=\footnotesize\bfseries] at ([xshift=8pt,yshift=-3pt]proxybox.north west) {LLM PROXY};
 
   \draw[flow] (cli.south) -- (coeur.north west);
   \draw[flow] (web.south) -- (coeur.north);

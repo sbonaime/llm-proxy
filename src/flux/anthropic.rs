@@ -65,11 +65,19 @@ impl Emetteur for EmetteurAnthropic {
             }
             Evenement::Raisonnement { morceau, champ: _ } => {
                 let index = self.ouvrir_bloc(&mut flux, Bloc::Raisonnement);
-                ajouter_delta(&mut flux, index, json!({"type": "thinking_delta", "thinking": morceau}));
+                ajouter_delta(
+                    &mut flux,
+                    index,
+                    json!({"type": "thinking_delta", "thinking": morceau}),
+                );
             }
             Evenement::Texte(morceau) => {
                 let index = self.ouvrir_bloc(&mut flux, Bloc::Texte);
-                ajouter_delta(&mut flux, index, json!({"type": "text_delta", "text": morceau}));
+                ajouter_delta(
+                    &mut flux,
+                    index,
+                    json!({"type": "text_delta", "text": morceau}),
+                );
             }
             Evenement::Fin {
                 reponse,

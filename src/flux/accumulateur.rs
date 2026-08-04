@@ -223,7 +223,9 @@ mod tests {
     #[test]
     fn les_fragments_de_texte_sont_recolles_dans_l_ordre() {
         let mut acc = Accumulateur::default();
-        acc.absorber(chunk(serde_json::json!({"role": "assistant", "content": ""})));
+        acc.absorber(chunk(
+            serde_json::json!({"role": "assistant", "content": ""}),
+        ));
         acc.absorber(chunk(serde_json::json!({"content": "Bonjour"})));
         acc.absorber(chunk(serde_json::json!({"content": " les amis"})));
 
@@ -324,7 +326,9 @@ mod tests {
     fn le_raisonnement_garde_le_nom_de_champ_recu() {
         let mut acc = Accumulateur::default();
         acc.absorber(chunk(serde_json::json!({"reasoning": "Deux plus"})));
-        acc.absorber(chunk(serde_json::json!({"reasoning": " deux font quatre."})));
+        acc.absorber(chunk(
+            serde_json::json!({"reasoning": " deux font quatre."}),
+        ));
 
         let message = acc.en_reponse().choices[0].message.clone();
         assert_eq!(

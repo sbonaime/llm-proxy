@@ -11,8 +11,9 @@ use super::{anthropic::EmetteurAnthropic, openai::EmetteurOpenAi, relayer, Conte
 use crate::backend::albert_client::AlbertBackend;
 use crate::config::Config;
 use crate::interceptors::{
-    tool_call_args_repair::ToolCallArgsRepairInterceptor, tool_call_fixer::ToolCallFixerInterceptor,
-    tool_call_sanitizer::ToolCallSanitizerInterceptor, traits::InterceptorPipeline,
+    tool_call_args_repair::ToolCallArgsRepairInterceptor,
+    tool_call_fixer::ToolCallFixerInterceptor, tool_call_sanitizer::ToolCallSanitizerInterceptor,
+    traits::InterceptorPipeline,
 };
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
 use serde_json::Map;

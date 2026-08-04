@@ -96,7 +96,11 @@ pub(crate) struct Contexte {
 }
 
 /// Construit la réponse HTTP streamée à partir de la réponse d'Albert.
-pub(crate) fn relayer<E>(reponse_amont: reqwest::Response, emetteur: E, contexte: Contexte) -> Response
+pub(crate) fn relayer<E>(
+    reponse_amont: reqwest::Response,
+    emetteur: E,
+    contexte: Contexte,
+) -> Response
 where
     E: Emetteur + Send + 'static,
 {
@@ -194,8 +198,7 @@ impl<E: Emetteur> EtatFlux<E> {
         }
 
         if self.portillon_ouvert {
-            let verdict =
-                portillon::longueur_emissible(self.accumulateur.texte(), self.texte_emis);
+            let verdict = portillon::longueur_emissible(self.accumulateur.texte(), self.texte_emis);
             let limite = match verdict {
                 portillon::Verdict::Emettre(limite) => limite,
                 portillon::Verdict::Fermer(limite) => {
@@ -260,7 +263,10 @@ impl<E: Emetteur> EtatFlux<E> {
                 // client a déjà reçu du texte : mieux vaut clore proprement que
                 // couper net.
                 tracing::error!("Pipeline de correction en échec sur un flux : {:#}", erreur);
-                sortie.extend(self.emetteur.rendre(Evenement::Erreur(&format!("{:#}", erreur))));
+                sortie.extend(
+                    self.emetteur
+                        .rendre(Evenement::Erreur(&format!("{:#}", erreur))),
+                );
                 return sortie;
             }
         };

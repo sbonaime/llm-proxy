@@ -85,7 +85,10 @@ mod tests {
 
     #[test]
     fn un_texte_ordinaire_sort_en_entier() {
-        assert_eq!(longueur_emissible("Bonjour les amis", 0), Verdict::Emettre(16));
+        assert_eq!(
+            longueur_emissible("Bonjour les amis", 0),
+            Verdict::Emettre(16)
+        );
     }
 
     #[test]
@@ -119,7 +122,10 @@ mod tests {
             Verdict::Fermer(13)
         );
         assert_eq!(longueur_emissible("<function=lire", 0), Verdict::Fermer(0));
-        assert_eq!(longueur_emissible("[TOOL_CALLS]lire", 0), Verdict::Fermer(0));
+        assert_eq!(
+            longueur_emissible("[TOOL_CALLS]lire", 0),
+            Verdict::Fermer(0)
+        );
     }
 
     /// La recherche part de la position déjà émise, mais un marqueur qui

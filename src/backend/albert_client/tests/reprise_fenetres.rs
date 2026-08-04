@@ -149,7 +149,10 @@ async fn un_prechargement_reussi_n_arme_pas_de_reprise() {
     backend.warm_context_lengths().await;
 
     assert!(backend.fenetres.chargee());
-    assert_eq!(backend.fenetres.fenetre_de("openweight-code"), Some(393_216));
+    assert_eq!(
+        backend.fenetres.fenetre_de("openweight-code"),
+        Some(393_216)
+    );
 
     // Laisse passer plusieurs fois le délai de reprise : `expect(1)`, vérifié à
     // la fin du test, échouerait si une boucle avait malgré tout été armée.

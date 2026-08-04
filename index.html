@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-proxy, passerelle pour l'API Albert</title>
+<meta name="description" content="Passerelle HTTP locale entre vos outils de code et l'API Albert d'Etalab : traduction Anthropic vers OpenAI, réparation des appels d'outils, gestion des dépassements de quota.">
+<meta property="og:title" content="llm-proxy, passerelle pour l'API Albert">
+<meta property="og:description" content="Passerelle HTTP locale entre vos outils de code et l'API Albert d'Etalab.">
+<meta property="og:type" content="website">
+<!-- Favicon en SVG intégré : le préfixe de span du journal, ses deux points
+     bleus, et la pastille verte du pouls. Aucun fichier à servir. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2310131a'/%3E%3Ccircle cx='11' cy='11' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='11' cy='21' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='22' cy='16' r='3' fill='%235ec27a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="index.css">
+<script src="index.js" defer></script>
+</head>
+<body>
+<div class="page">
+
+  <div class="bandeau">
+    <span class="titre">llm-proxy</span>
+    <span class="meta">v0.6.1 (a36e6d89b, 2026-08-03) &middot; Rust &middot; AGPL &middot; https://albert.api.etalab.gouv.fr/v1</span>
+    <span class="pouls">&bull; disponible</span>
+  </div>
+
+  <p class="these">Tous vos outils de code, branchés sur <b>Albert</b></p>
+  <p class="chapeau">llm-proxy est une passerelle HTTP locale entre un client CLI et l'API Albert d'Etalab. Elle répare les appels d'outils, adapte les requêtes, gère les quotas et traduit le format Anthropic vers OpenAI.</p>
+
+  <div class="trace">
+
+    <section class="etape info">
+      <div class="ligne">
+        <span class="niv i">INFO</span>
+        <span class="prefixe"><b>proxy::http</b>: requête reçue</span>
+        <span class="horo">+0 ms</span>
+      </div>
+      <h2>Votre agent est câblé ?</h2>
+      <p>Le proxy écoute sur <code>127.0.0.1:8080</code> et lui expose les routes nécessaires vers Albert API.</p>
+    </section>
+
+    <section class="etape info">
+      <div class="ligne">
+        <span class="niv i">INFO</span>
+        <span class="prefixe"><b>proxy::traduction</b>: Anthropic vers OpenAI, 1 tour</span>
+        <span class="horo">+2 ms</span>
+      </div>
+      <h2>La requête doit changer de langue ?</h2>
+      <p>Anthropic ou OpenAI, le proxy les traduit automatiquement. La réponse fera le chemin inverse.</p>
+    </section>
+
+    <section class="etape warn">
+      <div class="ligne">
+        <span class="niv w">WARN</span>
+        <span class="prefixe"><b>proxy::retry</b>: 429 TPM, nouvelle tentative dans 6 s</span>
+        <span class="horo">+0.3 s</span>
+      </div>
+      <h2>Le quota est atteint ?</h2>
+<pre><span class="gris">Retry-After &lt;= 120 s</span>      attendre, puis réessayer
+<span class="gris">Retry-After &gt; 120 s</span>       rendre la main
+<span class="gris">per minute, per second</span>    6 s, 12 s, 24 s, 48 s
+<span class="gris">per hour, per day</span>         rendre la main, délai de garde</pre>
+      <p>Le proxy prend en charge la résilience aux quotas avec un backoff exponentiel et les délais de garde par modèle pour les dépassements de tokens par jour.</p>
+    </section>
+
+    <section class="etape warn">
+      <div class="ligne">
+        <span class="niv w">WARN</span>
+        <span class="prefixe"><b>proxy::pipeline</b>: &lt;tool_call&gt; XML détecté dans content</span>
+        <span class="horo">+7.5 s</span>
+      </div>
+      <h2>La réponse arrive en balises ?</h2>
+      
+<pre>"content": <span class="mauvais">"&lt;tool_call&gt;&lt;function=write_file&gt;..."</span>
+"tool_calls": <span class="mauvais">[]</span>          <span class="gris">// vide</span>
+"finish_reason": <span class="mauvais">"stop"</span>   <span class="gris">// devrait être tool_calls</span></pre>
+
+<p>Le proxy répare les <code>tool_calls</code> invalides.</p>
+    </section>
+
+    <section class="etape ok">
+      <div class="ligne">
+        <span class="niv o">INFO</span>
+        <span class="prefixe"><b>proxy::pipeline</b>: 1 appel d'outil reconstruit</span>
+        <span class="horo">+7.5 s</span>
+      </div>
+      <h2>Et le JSON ?</h2>
+      <p>Toutes les balises sont analysées, un identifiant est généré. La structure JSON est réparée et reconstruite.</p>
+<pre>"content": <span class="bon">null</span>
+"tool_calls": <span class="bon">[{ "id": "call_a3f9",
+  "function": { "name": "write_file", ... } }]</span>
+"finish_reason": <span class="bon">"tool_calls"</span></pre>
+    </section>
+
+    <section class="etape info">
+      <div class="ligne">
+        <span class="niv i">INFO</span>
+        <span class="prefixe"><b>proxy::http</b>: 200 en 7.62 s, dont 6 s d'attente quota</span>
+        <span class="horo">+7.62 s</span>
+      </div>
+      <h2>Dans l'autre sens</h2>
+      <p>Albert est plus strict que les spécifications, le proxy adapte chaque requête avant de la transmettre.</p>
+    </section>
+
+    <section class="etape">
+      <div class="ligne">
+        <span class="niv">&nbsp;</span>
+        <span class="prefixe"><b>proxy::routes</b>: ce que le proxy expose</span>
+      </div>
+      <h2>Sept routes</h2>
+      <div class="routes">
+        <header>servi <b>en permanence</b></header>
+        <div class="r"><span>/v1/chat/completions</span><span>clients compatibles OpenAI</span></div>
+        <div class="r"><span>/v1/messages</span><span>Claude Code, format Anthropic</span></div>
+        <div class="r"><span>/v1/messages/count_tokens</span><span>estimation du nombre de jetons</span></div>
+        <div class="r"><span>/v1/models</span><span>découverte des modèles Albert</span></div>
+        <header style="border-top:1px solid var(--trait)">servi si <b>STATUS_ENABLED=true</b>, interface locale seulement</header>
+        <div class="r opt"><span>/</span><span>page d'état, rafraîchie toutes les 5 s</span></div>
+        <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
+        <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
+      </div>
+    </section>
+
+  </div>
+
+  <section class="fin">
+    <h2>Deux minutes pour l'essayer</h2>
+    <p style="font-family:var(--prose);color:var(--attenue);max-width:62ch;line-height:1.7">Chaque archive contient l'exécutable et la documentation de la version. Il reste à poser votre clé Albert dans un fichier <code>.env</code>.</p>
+<pre>$ ./llm-proxy
+<span class="gris">INFO</span>  <span class="gris">proxy::http</span>: en écoute sur 127.0.0.1:8080
+<span class="gris">INFO</span>  <span class="gris">proxy::albert</span>: 9 modèles découverts</pre>
+    <div class="boutons">
+      <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger 0.6.1</a>
+      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Lire les sources</a>
+      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
+    </div>
+    <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous AGPL, <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>
+  </section>
+
+</div>
+</body>
+</html>

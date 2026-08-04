@@ -186,6 +186,9 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \code{.../etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
+\verb|ALBERT_FALLBACK_HAIKU|, \verb|_SONNET|, \verb|_OPUS|, \verb|_FABLE| & Modèle de repli propre à un palier & valeur de \verb|ALBERT_FALLBACK_MODEL| \\
+\verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
+\verb|REASONING_HAIKU|, \verb|_SONNET|, \verb|_OPUS|, \verb|_FABLE| & Politique du palier, ou \verb|herite| & \verb|herite| \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
 \verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|false| \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
@@ -203,6 +206,20 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 }
 
 La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier et refuse de démarrer, plutôt que d'échouer à la première requête. Les trois fonctions optionnelles sont désactivées par défaut, pour préserver le comportement historique : la résilience aux quotas (\autoref{sec:quotas}), le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}).
+
+\subsection{Les paliers}
+\label{sec:config:paliers}
+
+Claude Code n'envoie pas que sa boucle principale sur \verb|/v1/messages| : ses tâches de fond, titre de conversation, résumé, compactage de l'historique, partent en Haiku. Le proxy traite donc chaque palier séparément, Haiku, Sonnet, Opus et Fable, avec deux réglages par palier : vers quel modèle Albert il se replie, et quelle politique de raisonnement il applique. Un palier non renseigné reprend le réglage général.
+
+\subsection{Le raisonnement}
+\label{sec:config:raisonnement}
+
+\verb|REASONING_POLICY| décide de ce que le proxy demande à Albert : \verb|defaut| n'envoie rien et laisse le modèle faire à sa façon, \verb|client| suit le champ \verb|thinking| de la requête Claude Code, \verb|actif| et \verb|coupe| tranchent.
+
+Attention, \verb|actif| et \verb|coupe| posent \verb|chat_template_kwargs.thinking| dans la requête, que \verb|openweight-small| et \verb|openweight-medium| refusent par un 400, leur tokenizer Mistral ne connaissant pas ce champ. C'est la raison d'être du réglage par palier : \verb|herite| reprend la politique générale, une valeur explicite s'en écarte pour le seul palier concerné.
+
+Dans l'autre sens, le raisonnement renvoyé par Albert, champ \verb|reasoning| ou \verb|reasoning_content| selon le moteur, est relayé au client : bloc \verb|thinking| placé devant la réponse sur \verb|/v1/messages|, champ transmis tel quel sur \verb|/v1/chat/completions|. Celui des tours précédents n'est pas renvoyé à Albert, dont l'API ne prévoit aucun champ pour le recevoir ; c'est aussi la convention de l'API DeepSeek, qui écarte elle-même le raisonnement qu'on lui renvoie.
 
 %
 % Clients

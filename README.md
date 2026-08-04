@@ -66,7 +66,7 @@ flowchart TD
 
 ## Le problème initial
 
-L'API Albert d'Etalab (modèle `openweight-code`) se veut compatible OpenAI mais peut parfois renvoyer des tool calls dans un format XML non standard au lieu du JSON attendu :
+L'API Albert d'Etalab (modèle `openweight-code`) peut parfois renvoyer des tool calls dans un format XML non standard au lieu du JSON attendu :
 
 **Réponse Albert (incorrecte) :**
 ```json

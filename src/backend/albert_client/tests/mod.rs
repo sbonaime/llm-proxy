@@ -75,6 +75,7 @@ fn test_backend_creation() {
         albert_timeout_secs: 300,
         status_enabled: false,
         stream_enabled: true,
+        proxy_nom: String::new(),
     };
 
     let backend = AlbertBackend::new(config);

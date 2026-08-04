@@ -70,6 +70,9 @@ pub(crate) struct AppState {
     pub(crate) status_enabled: bool,
     /// Vrai si les réponses sont relayées au fil de l'eau (`STREAM_ENABLED`).
     pub(crate) stream_enabled: bool,
+    /// Nom de l'instance affiché par la page d'état (`PROXY_NOM`), vide si
+    /// aucun n'est configuré.
+    pub(crate) proxy_nom: String,
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.

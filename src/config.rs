@@ -85,6 +85,15 @@ pub struct Config {
     /// revenir à l'ancien chemin sans recompiler, si le relais se révélait
     /// fautif sur un modèle ou un client particulier.
     pub stream_enabled: bool,
+
+    /// Nom donné à cette instance, qui titre la page d'état et son onglet.
+    ///
+    /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
+    /// vus depuis leur propre machine, ils écoutent tous les deux sur la
+    /// boucle locale et portent sinon le même titre. Le nom titre la page
+    /// plutôt que de s'y ajouter, un onglet tronquant par la droite : c'est
+    /// `pi4` qu'il faut lire en premier, pas `llm-proxy - pi4`.
+    pub proxy_nom: String,
 }
 
 // Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
@@ -124,6 +133,7 @@ impl Config {
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
+            proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }
 

@@ -73,6 +73,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         albert_timeout_secs: 300,
         status_enabled: false,
         stream_enabled: true,
+        proxy_nom: String::new(),
     };
     AlbertBackend::new(config).expect("backend de test")
 }

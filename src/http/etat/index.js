@@ -312,6 +312,14 @@ function marquerTronques() {
 }
 
 function afficher(etat) {
+  // Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
+  // ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
+  // côte à côte portent le même titre et ne se distinguent pas.
+  if (etat.proxy.nom) {
+    document.title = etat.proxy.nom;
+    document.querySelector(".titre").textContent = etat.proxy.nom;
+  }
+
   document.getElementById("meta").textContent =
     "v" + etat.proxy.version + " (" + etat.proxy.commit + ", " + etat.proxy.compile_le + ")"
     + " · uptime " + duree(etat.fonctionne_depuis_secs)

@@ -129,6 +129,7 @@ mod tests {
             albert_timeout_secs: 300,
             status_enabled: false,
         stream_enabled: true,
+        proxy_nom: String::new(),
         }
     }
 

@@ -117,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
         passthrough_prefix: config.passthrough_prefix.to_lowercase(),
         paliers: config.paliers.clone(),
         status_enabled: config.status_enabled,
+        proxy_nom: config.proxy_nom.clone(),
         stream_enabled: config.stream_enabled,
     };
 

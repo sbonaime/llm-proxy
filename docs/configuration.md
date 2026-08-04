@@ -80,6 +80,7 @@ RUST_LOG=info
 | `ANTHROPIC_API_URL` | Racine de l'API Anthropic | `https://api.anthropic.com` |
 | `ANTHROPIC_VERSION` | Valeur par défaut de l'en-tête `anthropic-version` | `2023-06-01` |
 | `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, réservées à l'interface locale | `false` |
+| `PROXY_NOM` | Nom de l'instance, qui titre la page d'état | `llm-proxy` |
 | `OTLP_ENABLED` | Export des traces vers un collecteur OTLP | `false` |
 | `OTLP_ENDPOINT` | URL du collecteur OpenTelemetry | `http://127.0.0.1:4318/v1/traces` |
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |
@@ -189,6 +190,14 @@ relais se révélerait fautif sur un modèle ou un client donné.
 proxy en JSON, et `GET /`, qui sert une page HTML autonome lisant ce JSON toutes
 les cinq secondes. Sans cette variable, les deux routes répondent 404 et le
 proxy expose exactement ses quatre endpoints habituels.
+
+`PROXY_NOM` donne un nom à l'instance : il titre la page et son onglet. Deux
+proxys ouverts côte à côte dans le navigateur, par exemple celui du poste et
+celui d'une machine distante atteinte par tunnel SSH, écoutent tous deux sur la
+boucle locale vus depuis leur propre machine, et portent sinon exactement le
+même titre. Le nom remplace le titre au lieu de s'y ajouter, un onglet
+tronquant par la droite : `pi4` se lit, `llm-proxy - pi4` se lirait
+`llm-proxy -...`.
 
 La page reprend la forme du journal du proxy, en version agrégée : mêmes icônes,
 mêmes niveaux, et le préfixe de span (`quota{openweight-code-2}:`, `pipeline:`,

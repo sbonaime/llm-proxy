@@ -66,81 +66,25 @@ flowchart TD
     coeur <-.-> pages
 ```
 
-## Le problème initial
+## Ce que le proxy corrige
 
-L'API Albert d'Etalab (modèle `openweight-code`) peut parfois renvoyer des tool calls dans un format XML non standard au lieu du JSON attendu :
+**Des tool calls mal formés.** Albert renvoie parfois ses appels d'outils en XML ou en texte brut dans le champ `content`, au lieu du tableau `tool_calls` attendu. Le client les ignore alors purement et simplement : l'outil n'est jamais exécuté. Le proxy détecte ces formats, les parse et reconstruit une structure JSON conforme.
 
-**Réponse Albert (incorrecte) :**
-```json
-{
-  "choices": [{
-    "message": {
-      "role": "assistant",
-      "content": "<tool_call>\n<function=write_file>\n<parameter=filename>\ntoto.txt\n</parameter>\n<parameter=content>\ntoto\n</parameter>\n</function>\n</tool_call>",
-      "tool_calls": []
-    },
-    "finish_reason": "stop"
-  }]
-}
-```
+**Des requêtes refusées.** Albert valide plus strictement que la spécification OpenAI : un message `user` qui suit un résultat d'outil, des identifiants de tool call trop longs, un tableau `tools` vide. Autant de 400 sur des séquences que les clients agentiques produisent naturellement. Le proxy adapte chaque requête avant de la transmettre.
 
-**Format OpenAI attendu :**
-```json
-{
-  "choices": [{
-    "message": {
-      "role": "assistant",
-      "content": null,
-      "tool_calls": [{
-        "id": "call_xxx",
-        "type": "function",
-        "function": {
-          "name": "write_file",
-          "arguments": "{\"filename\":\"toto.txt\",\"content\":\"toto\"}"
-        }
-      }]
-    },
-    "finish_reason": "tool_calls"
-  }]
-}
-```
+**Des erreurs aplaties.** Les 429 et les 5xx d'Albert sont relayés avec leur vrai statut HTTP et leur en-tête `Retry-After`, pour que le client applique son propre backoff. Le proxy peut aussi les encaisser lui-même (`RETRY_ENABLED=true`).
 
-Ce proxy corrige automatiquement ce problème, rendant les outils Albert compatibles avec la plupart des CLI OpenAI (compatibilité API /chat/completions).
+Les réponses partent au fil de l'eau : texte et raisonnement en direct, appels d'outils retenus jusqu'à la fin, le pipeline de correction ayant besoin de la réponse complète.
 
-## Le second problème : des requêtes refusées
+Le détail de chaque correction, avec les formats reconnus et les cas mesurés, est dans la [documentation générale](docs/documentation.pdf) et les [notes techniques](docs/notes-techniques.md).
 
-Albert valide aussi les requêtes plus strictement que la spécification OpenAI. Exemple : un message `user` qui suit directement un résultat d'outil (`role: "tool"`) est refusé, alors que les clients en mode agent produisent naturellement cette séquence dès que l'utilisateur envoie une nouvelle instruction après un tour d'outil :
+## Page d'état
 
-```
-400 Bad Request: Unexpected role 'user' after role 'tool'
-```
-
-Même chose pour les identifiants de tool calls trop longs ou un champ `tool_calls` vide. Le proxy adapte donc chaque requête avant de la transmettre à Albert.
-
-## Solution
-
-Architecture modulaire en trois couches :
-1. **Serveur HTTP Axum** : Reçoit les requêtes des clients CLI
-2. **Pipeline d'intercepteurs** : Transforme les réponses (patron à base de traits)
-3. **Backends** (client HTTP `reqwest`) : Communiquent avec l'API Albert (par défaut) et, en passthrough, avec l'API Anthropic
-
-Le proxy détecte le XML, le parse, génère des identifiants uniques et reconstruit une structure JSON conforme. Les clients demandent en général une réponse streamée (SSE), et le proxy la relaie au fil de l'eau : texte et raisonnement partent en direct, les appels d'outils sont retenus jusqu'à la fin, le pipeline de correction ayant besoin de la réponse complète. `STREAM_ENABLED=false` rétablit l'ancien chemin, réponse entière puis conversion en SSE.
-
-Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : identifiants de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
-
-Enfin, les erreurs d'Albert (429 de rate-limit, 5xx) sont relayées au client avec leur vrai statut HTTP et l'en-tête `Retry-After`, plutôt qu'aplaties en 500 : le client peut ainsi appliquer son propre backoff. Quand le proxy a épuisé ses propres tentatives, il ajoute `x-should-retry: false` pour que le client ne relance pas une seconde boucle de reprise par-dessus la sienne.
-
-### Page d'état
-
-Le proxy peut servir une page d'état locale, activée par `STATUS_ENABLED=true` dans le `.env`. Elle reprend la forme de son journal, en version agrégée, et se rafraîchit toutes les cinq secondes.
+Activée par `STATUS_ENABLED=true`, elle reprend la forme du journal du proxy, en version agrégée, et se rafraîchit toutes les cinq secondes. `PROXY_NOM` la titre, de quoi distinguer deux proxys ouverts côte à côte.
 
 ![Page d'état du proxy : sept cartes montrant la saturation du quota par minute, la consommation par modèle, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
 
-Deux protections : ces routes n'acceptent que l'interface locale, et elles sont tenues à l'écart du CORS permissif du proxy, sans quoi une page ouverte dans votre navigateur pourrait les lire. La page est en lecture seule. Voir [la configuration](docs/configuration.md#page-détat).
-
-### Bac à sable
-
-Le même drapeau sert une page de conversation sur `/chat`. Elle liste les modèles que le proxy expose, envoie votre message à `/v1/chat/completions` et affiche la réponse telle qu'elle sort du pipeline de correction. C'est le moyen le plus court de vérifier une installation : rien à écrire en JSON, aucune clé à manipuler dans le navigateur puisque le proxy détient la sienne.
+Le même drapeau sert un bac à sable sur `/chat`, le moyen le plus court de vérifier une installation depuis le navigateur. Ces routes n'acceptent que l'interface locale. Voir [la configuration](docs/configuration.md#page-détat).
 
 ## Démarrage rapide
 
@@ -153,7 +97,7 @@ Archives Linux, Windows et ARM64 sur la page des [releases](https://codeberg.org
 Prérequis : Rust 1.70+ (`rustup` recommandé) et une clé API Albert (Etalab).
 
 ```bash
-git clone <votre-repo>
+git clone https://codeberg.org/jbousquie/llm-proxy.git
 cd llm-proxy
 cargo build --release
 ```
@@ -184,7 +128,7 @@ Le CLI devrait traiter correctement le tool call émis par le LLM. Voir aussi le
 
 ## Clients CLI
 
-Configuration des CLI :
+Une page par client, avec sa configuration et ses pièges :
 
 - [Claude Code](docs/clients/claude-code.md)
 - [Codex CLI](docs/clients/codex.md)
@@ -193,35 +137,12 @@ Configuration des CLI :
 - [OpenCode CLI](docs/clients/opencode.md)
 - [QwenCode CLI](docs/clients/qwencode.md)
 
-### Modèles disponibles
-
-Les clients compatibles OpenAI (Vibe, OpenCode, QwenCode...) déclarent eux-mêmes les modèles qu'ils exposent : par défaut, ils n'en verront qu'un seul. Pour pouvoir basculer avec la commande `/model`, déclarez les modèles de conversation sous leurs alias courts. Les fenêtres ci-dessous sont celles qu'Albert annonce, relevées le 30 juillet 2026 :
-
-| Alias | Modèle Albert | Usage | Fenêtre de contexte |
-|---|---|---|---|
-| `openweight-large` | gpt-oss-120b | raisonnement | 131072 |
-| `openweight-medium` | Mistral-Small-3.2-24B | généraliste, multimodal | 128000 |
-| `openweight-small` | Ministral-3-8B | léger et rapide | 262144 |
-| `openweight-code` | Qwen3-Coder-30B | code | 262144 |
-| `openweight-code-2` | DeepSeek-V4-Flash | code, raisonnement | 393216 |
-| `openweight-ocr` | LightOnOCR-2-1B | OCR multimodal | 16384 |
-
-Cette liste bouge : Albert ajoute et retire des modèles, et `openweight-code-2` reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, deux clients la découvrent d'eux-mêmes par `GET /v1/models` : Claude Code nativement (voir sa page), et OpenCode avec le plugin `opencode/albert-modeles.js` fourni ici. Pour Vibe et QwenCode, la déclaration reste manuelle.
-
-**Important** : la fenêtre de contexte déclarée côté client, dont le nom de clé varie d'un client à l'autre, doit correspondre à celle du modèle chez Albert. S'il est déclaré trop grand, le client ne compacte pas l'historique à temps et Albert rejette la requête avec un 400 ("the model's context length is only N tokens"). Les valeurs du tableau correspondent au champ `max_context_length` d'Albert ; le `/v1/models` du proxy le relaie, donc `curl -sS http://127.0.0.1:8080/v1/models` suffit à les revérifier. Pour interroger Albert directement (remplacez les variables par vos valeurs) :
-
-```bash
-curl -sS "$ALBERT_API_URL/models" -H "Authorization: Bearer $ALBERT_API_KEY" \
-  | python3 -c "import json,sys; [print(f'{(e.get(\"aliases\") or [e[\"id\"]])[0]:22} {e.get(\"max_context_length\")}') for e in json.load(sys.stdin)['data']]"
-```
+Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent, et n'en verront qu'un seul par défaut. `curl -sS http://127.0.0.1:8080/v1/models` donne la liste à jour, alias courts et fenêtres de contexte comprises. Attention à déclarer côté client la même fenêtre que celle annoncée par Albert : trop grande, le client ne compacte pas l'historique à temps et Albert refuse la requête.
 
 ## Documentation
 
-- [Documentation générale](docs/documentation.pdf) (PDF) : vue d'ensemble complète du proxy (endpoints, fonctionnement, architecture, clients). Source LaTeX : `docs/documentation.tex`.
-- [Configuration du proxy](docs/configuration.md) : variables du fichier `.env` (host, port, retry...).
-- [Tests](docs/tests.md) : tests curl, tests unitaires et d'intégration end-to-end.
-- [Architecture](docs/architecture.md) : schéma des couches, composants clés et modularité du pipeline.
-- [Notes techniques](docs/notes-techniques.md) : streaming SSE, correction de l'ordre des rôles, formats de tool calls XML supportés, exemples d'appel des endpoints, limitations connues.
+- [Documentation générale](docs/documentation.pdf) (PDF) : endpoints, fonctionnement, configuration, architecture, clients. Source LaTeX : `docs/documentation.tex`.
+- Le dépôt porte aussi des documents plus détaillés, que le PDF recense dans sa dernière section : configuration, notes techniques, tests, guides par client.
 
 ## Contribution
 

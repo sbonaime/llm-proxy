@@ -105,6 +105,7 @@ pub(super) async fn status_handler(
             "version": env!("CARGO_PKG_VERSION"),
             "commit": env!("GIT_SHA"),
             "compile_le": env!("BUILD_DATE"),
+            "nom": state.proxy_nom,
         }),
         backend: json!({
             "url": state.backend.url_backend(),
@@ -272,7 +273,7 @@ mod tests {
     /// Corps de `/status` de même forme que celui du handler, valeurs vides.
     fn corps_de_reference() -> CorpsStatus {
         CorpsStatus {
-            proxy: json!({ "version": "", "commit": "", "compile_le": "" }),
+            proxy: json!({ "version": "", "commit": "", "compile_le": "", "nom": "" }),
             backend: json!({ "url": "", "retry_actif": false }),
             throttle: Vec::new(),
             fenetres_contexte: Vec::new(),

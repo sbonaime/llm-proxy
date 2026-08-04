@@ -96,7 +96,7 @@ La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignen
   \node[client] (web) at (4.55,4.7) {Client Web OpenAI\\(CORS)};
   \node[client] (claude) at (7.6,4.7) {Client Anthropic\\Claude Code };
   \node[comp] (trad) at (7.6,2.6) {Traducteur\\Anthropic $\leftrightarrow$ OpenAI};
-  \node[comp] (coeur) at (3.5,1.0) {Correcteur\\OpenAI API $\leftrightarrow$ Albert API};
+  \node[comp] (coeur) at (3.5,1.0) {Correcteur\\Résilience aux quotas\\OpenAI API $\leftrightarrow$ Albert API};
   \node[ext] (albert) at (3.5,-1.5) {Albert API (Etalab)\\modèles openweight};
   \node[client] (pages) at (-3,1.0) {Supervision\\\texttt{/status}, \texttt{/chat}};
 
@@ -201,6 +201,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, réservées à l'interface locale & \verb|false| \\
+\verb|PROXY_NOM| & Nom de l'instance, qui titre la page d'état & \verb|llm-proxy| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\

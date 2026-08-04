@@ -205,7 +205,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \end{xltabular}
 }
 
-\textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|. L'adresse complète du collecteur OTLP est \code{http://127.0.0.1:4318/v1/traces}.
+\textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|. Deux adresses sont abrégées faute de place : celle d'Albert vaut \code{https://albert.api.etalab.gouv.fr/v1} et celle du collecteur OTLP \code{http://127.0.0.1:4318/v1/traces}.
 
 La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier et refuse de démarrer, plutôt que d'échouer à la première requête. Les trois fonctions optionnelles sont désactivées par défaut, pour préserver le comportement historique : la résilience aux quotas (\autoref{sec:quotas}), le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}).
 

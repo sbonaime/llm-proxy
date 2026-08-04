@@ -170,7 +170,7 @@ Au démarrage, une bannière affiche la version, l'empreinte git et la date de c
 Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|, que récapitule le tableau~\ref{tab:variables}.
 
 {\small
-\begin{xltabular}{\textwidth}{@{}lXl@{}}
+\begin{xltabular}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
 \caption{Variables d'environnement reconnues, avec leur valeur par défaut.}
 \label{tab:variables}\\
 \hline
@@ -185,10 +185,10 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \code{.../etalab.gouv.fr/v1} \\
-\verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
-\verb|ALBERT_FALLBACK_HAIKU|, \verb|_SONNET|, \verb|_OPUS|, \verb|_FABLE| & Modèle de repli propre à un palier & valeur de \verb|ALBERT_FALLBACK_MODEL| \\
+\verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-medium| \\
+\verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
 \verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
-\verb|REASONING_HAIKU|, \verb|_SONNET|, \verb|_OPUS|, \verb|_FABLE| & Politique du palier, ou \verb|herite| & \verb|herite| \\
+\verb|REASONING_|\textit{palier} & Politique du palier, ou \verb|herite| & \verb|herite| \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
 \verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|false| \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
@@ -199,11 +199,13 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, réservées à l'interface locale & \verb|false| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
-\verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \code{http://127.0.0.1:4318/v1/traces} \\
+\verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \code{...:4318/v1/traces} \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
 \hline
 \end{xltabular}
 }
+
+\textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|. L'adresse complète du collecteur OTLP est \code{http://127.0.0.1:4318/v1/traces}.
 
 La clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne peut pas s'authentifier et refuse de démarrer, plutôt que d'échouer à la première requête. Les trois fonctions optionnelles sont désactivées par défaut, pour préserver le comportement historique : la résilience aux quotas (\autoref{sec:quotas}), le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}).
 

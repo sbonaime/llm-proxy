@@ -124,7 +124,7 @@ impl PaliersRepli {
     /// lecture de l'environnement.
     pub fn from_env() -> Self {
         let defaut = Palier {
-            modele: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-large"),
+            modele: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-medium"),
             raisonnement: Raisonnement::depuis_env("REASONING_POLICY", Raisonnement::Defaut),
         };
 

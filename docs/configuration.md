@@ -13,7 +13,7 @@ ALBERT_API_URL=https://albert.api.etalab.gouv.fr/v1
 
 # Modèle Albert de repli quand un modèle Claude est demandé
 # alors que le passthrough Anthropic n'est pas actif.
-ALBERT_FALLBACK_MODEL=openweight-large
+ALBERT_FALLBACK_MODEL=openweight-medium
 
 # Repli par palier : un modèle non renseigné reprend ALBERT_FALLBACK_MODEL.
 ALBERT_FALLBACK_HAIKU=openweight-small
@@ -61,7 +61,7 @@ RUST_LOG=info
 | `PROXY_HOST` | Interface d'écoute du proxy | `127.0.0.1` |
 | `PROXY_PORT` | Port d'écoute du proxy | `8080` |
 | `ALBERT_API_URL` | URL de base de l'API Albert | `https://albert.api.etalab.gouv.fr/v1` |
-| `ALBERT_FALLBACK_MODEL` | Modèle Albert de repli si un modèle Claude est demandé sans passthrough | `openweight-large` |
+| `ALBERT_FALLBACK_MODEL` | Modèle Albert de repli si un modèle Claude est demandé sans passthrough | `openweight-medium` |
 | `ALBERT_FALLBACK_HAIKU` | Modèle de repli du palier Haiku | valeur de `ALBERT_FALLBACK_MODEL` |
 | `ALBERT_FALLBACK_SONNET` | Modèle de repli du palier Sonnet | valeur de `ALBERT_FALLBACK_MODEL` |
 | `ALBERT_FALLBACK_OPUS` | Modèle de repli du palier Opus | valeur de `ALBERT_FALLBACK_MODEL` |

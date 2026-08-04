@@ -47,10 +47,10 @@ Le cœur du proxy et sa correction des tool calls sont identiques pour le protoc
 flowchart TD
     cli["Client CLI OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes..."]
     web["Client Web OpenAI<br/>(CORS)"]
-    claude["Client Claude Code<br/>format Anthropic"]
+    claude["Client Anthropic<br/>Claude Code"]
     trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
     coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
-    pages["Pages locales<br/>/status, /chat"]
+    pages["Supervision locale<br/>/status, /chat"]
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
@@ -63,7 +63,7 @@ flowchart TD
     end
 
     coeur <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
-    coeur --> pages
+    coeur -.-> pages
 ```
 
 ## Le problème initial

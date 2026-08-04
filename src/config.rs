@@ -77,6 +77,14 @@ pub struct Config {
     /// comme les autres fonctions optionnelles. Ces routes sont réservées à
     /// l'interface locale et tenues à l'écart du CORS permissif du proxy.
     pub status_enabled: bool,
+
+    /// Relaie la réponse d'Albert au fil de l'eau quand le client demande un
+    /// flux, au lieu de l'attendre entière pour la découper ensuite.
+    ///
+    /// Défaut : true, c'est le comportement voulu. L'interrupteur existe pour
+    /// revenir à l'ancien chemin sans recompiler, si le relais se révélait
+    /// fautif sur un modèle ou un client particulier.
+    pub stream_enabled: bool,
 }
 
 // Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
@@ -115,6 +123,7 @@ impl Config {
             paliers: PaliersRepli::from_env(),
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
+            stream_enabled: parse_bool_env("STREAM_ENABLED", true),
         })
     }
 

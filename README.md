@@ -122,7 +122,7 @@ Architecture modulaire en trois couches :
 2. **Pipeline d'intercepteurs** : Transforme les réponses (patron à base de traits)
 3. **Backends** (client HTTP `reqwest`) : Communiquent avec l'API Albert (par défaut) et, en passthrough, avec l'API Anthropic
 
-Le proxy détecte le XML, le parse, génère des identifiants uniques et reconstruit une structure JSON conforme. En général les clients demandent une réponse streamée (SSE), mais le proxy force `stream: false` pour obtenir une réponse complète du LLM, afin de modifier la réponse, avant de la convertir à nouveau en SSE : l'échange est streamé comme attendu entre le client et le proxy, mais en un seul chunk entre le proxy et le LLM.
+Le proxy détecte le XML, le parse, génère des identifiants uniques et reconstruit une structure JSON conforme. Les clients demandent en général une réponse streamée (SSE), et le proxy la relaie au fil de l'eau : texte et raisonnement partent en direct, les appels d'outils sont retenus jusqu'à la fin, le pipeline de correction ayant besoin de la réponse complète. `STREAM_ENABLED=false` rétablit l'ancien chemin, réponse entière puis conversion en SSE.
 
 Dans l'autre sens, le proxy corrige le second problème en adaptant les requêtes : identifiants de tool calls raccourcis, suppression des `tool_calls` vides, insertion d'un tour assistant entre un résultat d'outil et un message `user`. Détails dans les [notes techniques](docs/notes-techniques.md).
 

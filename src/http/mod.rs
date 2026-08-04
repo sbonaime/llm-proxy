@@ -68,6 +68,8 @@ pub(crate) struct AppState {
     pub(crate) paliers: PaliersRepli,
     /// Vrai si la page d'état est servie (`STATUS_ENABLED`).
     pub(crate) status_enabled: bool,
+    /// Vrai si les réponses sont relayées au fil de l'eau (`STREAM_ENABLED`).
+    pub(crate) stream_enabled: bool,
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.

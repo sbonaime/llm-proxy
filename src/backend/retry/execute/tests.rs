@@ -41,7 +41,7 @@ async fn execute_with_retry_success_first_try() {
     )
     .await;
 
-    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(result.unwrap().text().await.unwrap(), "OK");
 }
 
 #[tokio::test(start_paused = true)]
@@ -76,7 +76,7 @@ async fn execute_with_retry_retry_then_success() {
     )
     .await;
 
-    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(result.unwrap().text().await.unwrap(), "OK");
     assert_eq!(server.received_requests().await.unwrap().len(), 2);
 }
 
@@ -208,7 +208,7 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
     )
     .await;
 
-    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(result.unwrap().text().await.unwrap(), "OK");
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
@@ -241,5 +241,5 @@ async fn execute_simple_success() {
     let client = Client::new();
     let result = execute_simple(&client, &url_for(&server), "tok", empty_body()).await;
 
-    assert_eq!(result.unwrap(), "OK");
+    assert_eq!(result.unwrap().text().await.unwrap(), "OK");
 }

@@ -72,6 +72,7 @@ RUST_LOG=info
 | `REASONING_OPUS` | Politique du palier Opus, ou `herite` | `herite` |
 | `REASONING_FABLE` | Politique du palier Fable, ou `herite` | `herite` |
 | `ALBERT_TIMEOUT_SECS` | Délai maximal d'un appel à Albert, en secondes | `300` |
+| `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
 | `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `false` |
 | `PASSTHROUGH_ENABLED` | Relais direct des requêtes `/v1/messages` vers l'API Anthropic | `false` |
 | `PASSTHROUGH_MODEL_PREFIX` | Préfixe de modèle qui déclenche le passthrough | `claude` |
@@ -96,10 +97,12 @@ par palier reprennent `ALBERT_FALLBACK_MODEL` quand elles sont absentes, et
 Albert. Le routage et les requêtes sortantes sont donc identiques tant qu'on ne
 touche à rien.
 
-Deux comportements changent en revanche sans qu'aucune variable n'intervienne :
+Trois comportements changent en revanche sans qu'aucune variable n'intervienne :
 le raisonnement renvoyé par un modèle qui en produit est désormais relayé au
-client, et les erreurs de `/v1/messages` portent leur vrai statut HTTP au lieu
-d'un 502 uniforme.
+client, les erreurs de `/v1/messages` portent leur vrai statut HTTP au lieu d'un
+502 uniforme, et la réponse d'Albert repart au fil de l'eau, `STREAM_ENABLED`
+valant `true` par défaut. Cette dernière est la seule variable dont le défaut
+n'est pas le comportement historique : `STREAM_ENABLED=false` le rétablit.
 
 Pour le passthrough Anthropic (routeur par modèle), voir la section correspondante sur
 [la page Claude Code](clients/claude-code.md#passthrough-anthropic-routeur-par-modèle).
@@ -162,6 +165,23 @@ OpenAI, sous le nom de champ reçu d'Albert. Le raisonnement des tours
 précédents n'est pas renvoyé à Albert : son API ne prévoit aucun champ pour le
 recevoir, et c'est aussi la convention de l'API DeepSeek, qui écarte elle-même
 le raisonnement qu'on lui renvoie.
+
+## Relais du flux
+
+`STREAM_ENABLED` vaut `true` par défaut : la réponse d'Albert repart vers le
+client au fil de l'eau. Le texte et le raisonnement partent en direct, les appels
+d'outils sont retenus jusqu'à la fin, le pipeline de correction ayant besoin de
+la réponse complète.
+
+Albert écrivant parfois ses appels d'outils en XML dans le texte, le relais
+retient les octets susceptibles d'en ouvrir un et coupe le flux de texte dès
+qu'un marqueur complet apparaît.
+
+Corrections, ligne de journal, compteurs et résilience aux 429 sont inchangés :
+les 429 se jouent sur les en-têtes, donc avant le premier octet envoyé au client.
+
+`STREAM_ENABLED=false` rétablit l'ancien chemin sans recompiler, au cas où le
+relais se révélerait fautif sur un modèle ou un client donné.
 
 ## Page d'état
 
@@ -283,6 +303,13 @@ Points de comportement à connaître :
 Le délai des appels à Albert se règle par `ALBERT_TIMEOUT_SECS`, en secondes,
 avec 300 par défaut. Il borne une tentative et non la boucle de réessais : un
 appel qui essuie des 429 peut donc dépasser ce délai au total.
+
+En flux, la même valeur ne borne plus l'appel entier mais les silences : un flux
+qui avance pendant dix minutes est légitime et n'est pas coupé, un flux resté
+muet pendant le délai imparti l'est. Les deux modes ont pour cela deux clients
+HTTP distincts, dont seul le délai de connexion est commun, fixé à 10 secondes :
+une machine injoignable doit être signalée en quelques secondes, alors qu'un
+modèle qui réfléchit a droit à des minutes.
 
 Deux mesures expliquent cette valeur. D'abord, le temps mis par Albert à lire
 un contexte croît beaucoup plus vite que sa taille : relevé le 30 juillet 2026,

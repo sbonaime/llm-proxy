@@ -1,0 +1,292 @@
+//! # Relais du flux d'Albert vers le client
+//!
+//! Le proxy demande la réponse à Albert en flux et la relaie au fil de l'eau,
+//! au lieu de l'attendre entière pour la découper ensuite ([`crate::streaming`]
+//! et [`crate::anthropic_streaming`], qui restent le chemin de repli quand
+//! `STREAM_ENABLED=false`).
+//!
+//! Le partage est le suivant : **le texte part en direct, les appels d'outils
+//! partent à la fin.** Un client n'affiche pas un appel d'outil au fil de l'eau,
+//! et les retenir permet de garder intact le pipeline de correction, qui
+//! travaille sur une réponse complète. C'est aussi ce qui rend le portillon
+//! nécessaire : Albert écrivant parfois ses appels d'outils dans le texte, il
+//! faut retenir les quelques octets qui pourraient en ouvrir un.
+//!
+//! ```text
+//! octets -> amont::DecodeurSse -> chunks -> accumulateur (réponse complète)
+//!                                        -> portillon    (ce qui peut sortir)
+//!                                        -> Emetteur     (protocole du client)
+//! fin du flux : pipeline.apply(réponse) -> Evenement::Fin -> journaliser()
+//! ```
+
+mod accumulateur;
+mod amont;
+pub(crate) mod anthropic;
+pub(crate) mod openai;
+mod portillon;
+
+#[cfg(test)]
+mod tests;
+
+use crate::backend::albert_client::AlbertBackend;
+use crate::interceptors::traits::InterceptorPipeline;
+use crate::models::openai::ChatCompletionResponse;
+use accumulateur::Accumulateur;
+use amont::DecodeurSse;
+use axum::http::{header, StatusCode};
+use axum::response::Response;
+use bytes::Bytes;
+use futures_util::StreamExt;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Instant;
+
+/// Sous quel nom Albert a renseigné le raisonnement.
+///
+/// Les deux existent selon le moteur ; relayer celui qui a été reçu évite
+/// qu'un client lisant les deux affiche le raisonnement en double.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ChampRaisonnement {
+    Reasoning,
+    ReasoningContent,
+}
+
+/// Ce que le flux produit, indépendamment du protocole du client.
+pub(crate) enum Evenement<'a> {
+    /// Première sortie du flux : l'identité de la réponse est connue.
+    Debut {
+        id: &'a str,
+        modele: &'a str,
+        created: u64,
+    },
+    /// Un morceau de raisonnement, jamais retenu (il ne peut pas porter
+    /// d'appel d'outil).
+    Raisonnement {
+        morceau: &'a str,
+        champ: ChampRaisonnement,
+    },
+    /// Un morceau de texte que le portillon a laissé passer.
+    Texte(&'a str),
+    /// Fin normale : la réponse assemblée puis corrigée par le pipeline, et le
+    /// nombre d'octets de texte déjà partis, pour que l'émetteur n'envoie que
+    /// ce qui manque.
+    Fin {
+        reponse: &'a ChatCompletionResponse,
+        texte_emis: usize,
+    },
+    /// Le flux s'est interrompu en cours de route.
+    Erreur(&'a str),
+}
+
+/// Traduit les événements du flux dans le protocole du client.
+pub(crate) trait Emetteur {
+    /// Rend les octets SSE correspondant à un événement (éventuellement aucun).
+    fn rendre(&mut self, evenement: Evenement<'_>) -> Vec<u8>;
+}
+
+/// Ce dont la clôture du flux a besoin pour faire ce que le chemin non streamé
+/// fait déjà : corriger les appels d'outils, journaliser, compter.
+pub(crate) struct Contexte {
+    pub backend: AlbertBackend,
+    pub pipeline: Arc<InterceptorPipeline>,
+    /// Modèle tel que le client l'a demandé, pour la ligne de journal.
+    pub modele_demande: String,
+    /// Instant d'envoi de la requête, pour mesurer la durée totale.
+    pub debut: Instant,
+}
+
+/// Construit la réponse HTTP streamée à partir de la réponse d'Albert.
+pub(crate) fn relayer<E>(reponse_amont: reqwest::Response, emetteur: E, contexte: Contexte) -> Response
+where
+    E: Emetteur + Send + 'static,
+{
+    let etat = EtatFlux {
+        corps: Box::pin(reponse_amont.bytes_stream()),
+        decodeur: DecodeurSse::default(),
+        accumulateur: Accumulateur::default(),
+        emetteur,
+        contexte,
+        ouvert: false,
+        portillon_ouvert: true,
+        texte_emis: 0,
+        raisonnement_emis: 0,
+        fini: false,
+    };
+
+    let flux = futures_util::stream::unfold(etat, |mut etat| async move {
+        loop {
+            if etat.fini {
+                return None;
+            }
+            match etat.corps.next().await {
+                Some(Ok(octets)) => {
+                    let sortie = etat.progresser(&octets);
+                    // Un paquet peut n'apporter que du texte retenu : dans ce
+                    // cas rien ne sort et on attend le suivant, plutôt que
+                    // d'émettre un morceau vide.
+                    if !sortie.is_empty() {
+                        return Some((Ok::<Bytes, std::convert::Infallible>(sortie.into()), etat));
+                    }
+                }
+                Some(Err(erreur)) => {
+                    let sortie = etat.interrompre(&erreur.to_string());
+                    return Some((Ok(sortie.into()), etat));
+                }
+                None => {
+                    let sortie = etat.clore();
+                    return Some((Ok(sortie.into()), etat));
+                }
+            }
+        }
+    });
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "text/event-stream")
+        .header(header::CACHE_CONTROL, "no-cache")
+        .header(header::CONNECTION, "keep-alive")
+        .body(axum::body::Body::from_stream(flux))
+        // Les en-têtes sont tous constants : la construction ne peut échouer.
+        .expect("réponse SSE toujours constructible")
+}
+
+/// État du relais, porté d'une itération à l'autre du flux.
+struct EtatFlux<E> {
+    corps: Pin<Box<dyn futures_util::Stream<Item = reqwest::Result<Bytes>> + Send>>,
+    decodeur: DecodeurSse,
+    accumulateur: Accumulateur,
+    emetteur: E,
+    contexte: Contexte,
+    /// Vrai dès que l'événement d'ouverture a été émis.
+    ouvert: bool,
+    /// Faux dès qu'un marqueur d'appel d'outil complet a été vu : plus aucun
+    /// texte ne sort, l'intercepteur décidera de son sort.
+    portillon_ouvert: bool,
+    texte_emis: usize,
+    raisonnement_emis: usize,
+    fini: bool,
+}
+
+impl<E: Emetteur> EtatFlux<E> {
+    /// Intègre un paquet d'octets et rend ce qui peut partir chez le client.
+    fn progresser(&mut self, octets: &[u8]) -> Vec<u8> {
+        let mut sortie = Vec::new();
+
+        for chunk in self.decodeur.absorber(octets) {
+            self.accumulateur.absorber(chunk);
+        }
+
+        // Le raisonnement précède la réponse, chez Albert comme chez Anthropic.
+        // Le morceau est copié avant d'émettre : l'émetteur emprunte l'état de
+        // façon exclusive, l'accumulateur ne peut pas rester emprunté pendant.
+        let nouveau_raisonnement = {
+            let (raisonnement, champ) = self.accumulateur.raisonnement();
+            (raisonnement.len() > self.raisonnement_emis)
+                .then(|| (raisonnement[self.raisonnement_emis..].to_string(), champ))
+        };
+        if let Some((morceau, champ)) = nouveau_raisonnement {
+            self.raisonnement_emis += morceau.len();
+            self.ouvrir(&mut sortie);
+            sortie.extend(self.emetteur.rendre(Evenement::Raisonnement {
+                morceau: &morceau,
+                champ,
+            }));
+        }
+
+        if self.portillon_ouvert {
+            let verdict =
+                portillon::longueur_emissible(self.accumulateur.texte(), self.texte_emis);
+            let limite = match verdict {
+                portillon::Verdict::Emettre(limite) => limite,
+                portillon::Verdict::Fermer(limite) => {
+                    tracing::debug!(
+                        "Appel d'outil détecté dans le texte : la suite du flux de texte est \
+                         retenue, l'intercepteur tranchera sur la réponse complète."
+                    );
+                    self.portillon_ouvert = false;
+                    limite
+                }
+            };
+
+            if limite > self.texte_emis {
+                let morceau = self.accumulateur.texte()[self.texte_emis..limite].to_string();
+                self.texte_emis = limite;
+                self.ouvrir(&mut sortie);
+                sortie.extend(self.emetteur.rendre(Evenement::Texte(&morceau)));
+            }
+        }
+
+        sortie
+    }
+
+    /// Émet l'événement d'ouverture si ce n'est pas déjà fait.
+    fn ouvrir(&mut self, sortie: &mut Vec<u8>) {
+        if self.ouvert {
+            return;
+        }
+        self.ouvert = true;
+        let (id, modele, created) = self.accumulateur.identite();
+        let (id, modele) = (id.to_string(), modele.to_string());
+        sortie.extend(self.emetteur.rendre(Evenement::Debut {
+            id: &id,
+            modele: &modele,
+            created,
+        }));
+    }
+
+    /// Clôt le flux : correction des appels d'outils, journalisation, dernier
+    /// événement. C'est ici que le chemin streamé rejoint le chemin complet.
+    fn clore(&mut self) -> Vec<u8> {
+        self.fini = true;
+        let duree = self.contexte.debut.elapsed();
+
+        // L'ouverture d'abord : une réponse qui n'est qu'un appel d'outil n'a
+        // fait sortir aucun texte, donc rien n'a encore ouvert le message. Et
+        // elle lit l'identité dans l'accumulateur, que la ligne suivante vide.
+        let mut sortie = Vec::new();
+        self.ouvrir(&mut sortie);
+
+        let assemblee = std::mem::take(&mut self.accumulateur).en_reponse();
+        let corrigee = match self.contexte.pipeline.apply(assemblee) {
+            Ok(interception) => {
+                self.contexte
+                    .backend
+                    .metriques()
+                    .enregistrer_corrections(&interception.corrections);
+                interception.reponse
+            }
+            Err(erreur) => {
+                // Le pipeline n'échoue que sur une réponse inexploitable. Le
+                // client a déjà reçu du texte : mieux vaut clore proprement que
+                // couper net.
+                tracing::error!("Pipeline de correction en échec sur un flux : {:#}", erreur);
+                sortie.extend(self.emetteur.rendre(Evenement::Erreur(&format!("{:#}", erreur))));
+                return sortie;
+            }
+        };
+
+        self.contexte
+            .backend
+            .journaliser(&self.contexte.modele_demande, &corrigee, duree);
+
+        sortie.extend(self.emetteur.rendre(Evenement::Fin {
+            reponse: &corrigee,
+            texte_emis: self.texte_emis,
+        }));
+        sortie
+    }
+
+    /// Interrompt le flux après une erreur de transport.
+    ///
+    /// Rien n'est rattrapable à ce stade : les octets déjà envoyés sont partis,
+    /// et la couche de reprise ne joue qu'avant le premier d'entre eux.
+    fn interrompre(&mut self, message: &str) -> Vec<u8> {
+        self.fini = true;
+        tracing::error!("Flux Albert interrompu : {}", message);
+        self.contexte
+            .backend
+            .metriques()
+            .enregistrer_erreur_client(StatusCode::BAD_GATEWAY.as_u16(), false);
+        self.emetteur.rendre(Evenement::Erreur(message))
+    }
+}

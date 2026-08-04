@@ -22,26 +22,47 @@ pub(super) struct CorpsPrepare {
     pub corrections: Vec<&'static str>,
 }
 
+/// Comment le proxy veut la réponse d'Albert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Une seule réponse, entière. Le pipeline de correction des appels
+    /// d'outils travaille dessus avant que le client ne voie quoi que ce soit.
+    Complet,
+    /// Un flux de deltas, relayé au client au fil de l'eau.
+    Flux,
+}
+
 /// Applique à la requête les adaptations exigées par Albert, puis la sérialise.
 ///
-/// Le flux est coupé ici : le proxy interroge Albert en une seule réponse, dont
-/// il a besoin entière pour corriger les appels d'outils avant de la reconvertir
-/// en SSE pour le client.
+/// Le mode gouverne le seul champ que le proxy impose : `stream`. La requête du
+/// client ne le décide pas, c'est le chemin choisi par le handler qui le décide,
+/// un client peut donc demander un flux que le proxy ira chercher d'un bloc.
 pub(super) fn preparer_corps(
     request: &mut ChatCompletionRequest,
     url: &str,
+    mode: Mode,
 ) -> Result<CorpsPrepare> {
     let mut corrections: Vec<&'static str> = Vec::new();
-    request.stream = Some(false);
+    request.stream = Some(mode == Mode::Flux);
 
     // `stream_options` n'a de sens qu'avec `stream: true`, et la spécification
     // OpenAI la refuse dans le cas contraire. Le champ traverse le proxy par le
-    // fourre-tout des champs inconnus, alors que le flux vers Albert vient
-    // d'être coupé juste au-dessus : on l'écarte par précaution, sans attendre
-    // de savoir si Albert la tolère, un client qui demande `include_usage`
-    // n'ayant de toute façon aucun flux à recevoir de ce côté.
-    if request.extra.remove("stream_options").is_some() {
-        tracing::debug!("stream_options retiré (le proxy interroge Albert en non-streamé)");
+    // fourre-tout des champs inconnus : en mode complet on l'écarte (un client
+    // qui demande `include_usage` n'a de toute façon aucun flux à recevoir de ce
+    // côté), en mode flux on impose le nôtre, l'usage étant ce qui alimente les
+    // métriques et le log de contexte.
+    match mode {
+        Mode::Complet => {
+            if request.extra.remove("stream_options").is_some() {
+                tracing::debug!("stream_options retiré (le proxy interroge Albert en non-streamé)");
+            }
+        }
+        Mode::Flux => {
+            request.extra.insert(
+                "stream_options".to_string(),
+                serde_json::json!({ "include_usage": true }),
+            );
+        }
     }
 
     if !request.extra.is_empty() {

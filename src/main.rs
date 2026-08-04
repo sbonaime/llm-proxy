@@ -14,6 +14,7 @@
 mod anthropic_streaming;
 mod backend;
 mod config;
+mod flux;
 mod http;
 mod interceptors;
 mod metriques;
@@ -95,6 +96,12 @@ async fn main() -> anyhow::Result<()> {
 
     // Passthrough Anthropic optionnel : présent seulement si activé et si une
     // clé Anthropic est configurée. Sinon, tout /v1/messages passe par Albert.
+    if config.stream_enabled {
+        info!("🌊 Relais du flux activé : les réponses partent au fil de l'eau");
+    } else {
+        info!("🧱 Relais du flux désactivé (STREAM_ENABLED=false) : réponses complètes");
+    }
+
     let passthrough = AnthropicBackend::new(&config)?;
     if passthrough.is_some() {
         info!(
@@ -110,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
         passthrough_prefix: config.passthrough_prefix.to_lowercase(),
         paliers: config.paliers.clone(),
         status_enabled: config.status_enabled,
+        stream_enabled: config.stream_enabled,
     };
 
     let app = http::build_router(state);

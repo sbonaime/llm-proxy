@@ -164,7 +164,10 @@ fn ajouter_fin_de_bloc(flux: &mut String, index: usize) {
 }
 
 /// Écrit un événement SSE : ligne `event:`, ligne `data:`, puis ligne vide.
-fn ajouter_evenement(flux: &mut String, nom: &str, donnees: &serde_json::Value) {
+///
+/// Partagée avec l'émetteur du chemin streamé ([`crate::flux::anthropic`]) :
+/// les deux produisent les mêmes événements, seul le moment diffère.
+pub(crate) fn ajouter_evenement(flux: &mut String, nom: &str, donnees: &serde_json::Value) {
     flux.push_str("event: ");
     flux.push_str(nom);
     flux.push('\n');

@@ -22,13 +22,26 @@ use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
-use preparation::preparer_corps;
+use preparation::{preparer_corps, Mode};
 use reqwest::Client;
 use std::time::{Duration, Instant};
+
+/// Délai de connexion des deux clients HTTP.
+///
+/// Séparé du délai de lecture : une machine injoignable doit être signalée en
+/// quelques secondes, alors qu'un modèle qui réfléchit a droit à des minutes.
+const CONNEXION_TIMEOUT_SECS: u64 = 10;
 
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
+    /// Client réservé aux appels streamés.
+    ///
+    /// Distinct du précédent pour une seule raison : son délai porte sur les
+    /// silences (`read_timeout`) et non sur l'appel entier. Un flux de dix
+    /// minutes est légitime et ne doit pas être coupé, un flux muet pendant le
+    /// délai imparti ne l'est pas et doit l'être.
+    client_flux: Client,
     config: Config,
     throttle: ThrottleState,
     /// Fenêtres de contexte des modèles, préchargées au démarrage et
@@ -50,8 +63,15 @@ impl AlbertBackend {
             .build()
             .context("Impossible de créer le client HTTP")?;
 
+        let client_flux = Client::builder()
+            .connect_timeout(Duration::from_secs(CONNEXION_TIMEOUT_SECS))
+            .read_timeout(Duration::from_secs(config.albert_timeout_secs))
+            .build()
+            .context("Impossible de créer le client HTTP de streaming")?;
+
         tracing::info!(
-            "⏱  Délai maximal d'un appel à Albert : {} s",
+            "⏱  Délai maximal d'un appel à Albert : {} s (en flux : {} s de silence)",
+            config.albert_timeout_secs,
             config.albert_timeout_secs
         );
 
@@ -63,6 +83,7 @@ impl AlbertBackend {
 
         Ok(Self {
             client,
+            client_flux,
             config,
             throttle: ThrottleState::new(),
             fenetres: TableFenetres::default(),
@@ -176,7 +197,7 @@ impl AlbertBackend {
         mut request: ChatCompletionRequest,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
-        let prepare = preparer_corps(&mut request, &url)?;
+        let prepare = preparer_corps(&mut request, &url, Mode::Complet)?;
 
         // Les corrections de requête sont comptées avant l'appel : elles ont
         // eu lieu, qu'Albert réponde ou non. La requête elle-même est comptée
@@ -186,14 +207,17 @@ impl AlbertBackend {
         self.metriques.enregistrer_requete_traitee();
         self.metriques.enregistrer_corrections(&prepare.corrections);
 
-        // Chronomètre l'appel pour le journaliser plus bas. Le proxy interroge
-        // Albert sans streaming, donc cette durée est aussi celle que le client
-        // passe à attendre son premier caractère.
+        // Chronomètre l'appel pour le journaliser plus bas. Sur ce chemin, la
+        // réponse est demandée d'un bloc : cette durée est donc aussi celle que
+        // le client passe à attendre son premier caractère.
         let debut_appel = Instant::now();
 
         let response_body = self
-            .appeler_albert(&url, prepare.corps, &request.model)
-            .await?;
+            .appeler_albert(&self.client, &url, prepare.corps, &request.model)
+            .await?
+            .text()
+            .await
+            .context("Impossible de lire le corps de la réponse")?;
 
         let duree_appel = debut_appel.elapsed();
 
@@ -219,14 +243,54 @@ impl AlbertBackend {
         Ok(completion_response)
     }
 
+    /// Demande la réponse à Albert en flux et rend la réponse HTTP, corps non
+    /// lu, à charge de l'appelant de le décoder ([`crate::flux`]).
+    ///
+    /// Les mêmes compteurs qu'en mode complet sont alimentés avant l'appel : une
+    /// requête streamée reste une requête traitée, et ses corrections ont eu
+    /// lieu qu'Albert réponde ou non. Ce qui suit la réponse (log de contexte,
+    /// jetons consommés) ne peut, lui, être connu qu'à la fin du flux : c'est
+    /// l'appelant qui rappellera [`AlbertBackend::journaliser`] à ce moment.
+    ///
+    /// Toute la résilience 429 s'applique ici comme ailleurs : elle se joue sur
+    /// les en-têtes de la réponse, donc avant le premier octet envoyé au client.
+    #[tracing::instrument(
+        name = "albert_send_stream",
+        skip_all,
+        fields(gen_ai.request.model = %request.model)
+    )]
+    pub async fn send_request_stream(
+        &self,
+        mut request: ChatCompletionRequest,
+    ) -> Result<reqwest::Response> {
+        let url = self.config.albert_completions_url();
+        let prepare = preparer_corps(&mut request, &url, Mode::Flux)?;
+
+        self.metriques.enregistrer_requete_traitee();
+        self.metriques.enregistrer_corrections(&prepare.corrections);
+
+        self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model)
+            .await
+    }
+
     /// Envoie le corps à Albert, avec ou sans la couche de résilience 429.
     ///
     /// `RETRY_ENABLED=false` reproduit le comportement historique : une seule
     /// tentative, l'erreur remontant telle quelle au client.
-    async fn appeler_albert(&self, url: &str, body: bytes::Bytes, modele: &str) -> Result<String> {
+    ///
+    /// Le client HTTP est passé en paramètre parce que les deux modes n'ont pas
+    /// le même réglage de délai : le mode complet borne l'appel entier, le mode
+    /// flux ne borne que les silences (voir [`AlbertBackend::new`]).
+    async fn appeler_albert(
+        &self,
+        client: &reqwest::Client,
+        url: &str,
+        body: bytes::Bytes,
+        modele: &str,
+    ) -> Result<reqwest::Response> {
         if self.config.retry_enabled {
             retry::execute_with_retry(
-                &self.client,
+                client,
                 url,
                 &self.config.albert_api_key,
                 body,
@@ -236,7 +300,7 @@ impl AlbertBackend {
             )
             .await
         } else {
-            retry::execute_simple(&self.client, url, &self.config.albert_api_key, body).await
+            retry::execute_simple(client, url, &self.config.albert_api_key, body).await
         }
     }
 
@@ -245,7 +309,17 @@ impl AlbertBackend {
     /// Une fenêtre introuvable alors qu'Albert vient manifestement de répondre
     /// signale un préchargement raté au démarrage : on relance le chargement en
     /// tâche de fond pour que le pourcentage revienne de lui-même.
-    fn journaliser(&self, modele_demande: &str, reponse: &ChatCompletionResponse, duree: Duration) {
+    ///
+    /// Publique parce que le chemin streamé ne connaît la réponse complète qu'à
+    /// la fin du flux : il assemble les deltas puis appelle cette méthode, pour
+    /// que les deux chemins produisent la même ligne de journal et les mêmes
+    /// compteurs.
+    pub fn journaliser(
+        &self,
+        modele_demande: &str,
+        reponse: &ChatCompletionResponse,
+        duree: Duration,
+    ) {
         let fenetre = self
             .fenetres
             .fenetre_de(modele_demande)

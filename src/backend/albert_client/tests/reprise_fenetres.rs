@@ -44,6 +44,7 @@ fn config_vers(uri: &str) -> Config {
         paliers: crate::paliers::PaliersRepli::from_env(),
         albert_timeout_secs: 300,
         status_enabled: false,
+        stream_enabled: true,
     }
 }
 

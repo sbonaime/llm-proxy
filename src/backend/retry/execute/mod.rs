@@ -12,7 +12,7 @@ use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use refus::{decalage_backoff, erreur_statut_amont, refus_par_cooldown, traiter_429};
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, Response, StatusCode};
 
 /// Longueur maximale (en caractères) du corps d'erreur amont repris dans le
 /// message d'erreur du proxy.
@@ -29,12 +29,15 @@ const APERCU_ERREUR_MAX_CHARS: usize = 400;
 /// Utilisé quand la résilience 429 est désactivée via `RETRY_ENABLED=false` :
 /// reproduit le comportement historique du proxy (un seul essai, l'erreur
 /// remonte directement au client).
+///
+/// Rend la réponse sans lire son corps : l'appelant décide de le rassembler
+/// d'un bloc (`.text()`) ou de le consommer en flux (`.bytes_stream()`).
 pub async fn execute_simple(
     client: &Client,
     url: &str,
     auth_token: &str,
     body: Bytes,
-) -> Result<String> {
+) -> Result<Response> {
     let response = client
         .post(url)
         .header("Content-Type", "application/json")
@@ -58,10 +61,7 @@ pub async fn execute_simple(
         );
     }
 
-    response
-        .text()
-        .await
-        .context("Impossible de lire le corps de la réponse")
+    Ok(response)
 }
 
 /// Envoie une requête HTTP à Albert avec gestion complète des 429.
@@ -77,8 +77,11 @@ pub async fn execute_simple(
 /// d'Albert étant appliqués par routeur, l'état de throttling d'un modèle ne
 /// doit pas gouverner l'accès aux autres.
 ///
-/// Renvoie le corps texte de la réponse en cas de succès, ou une erreur
-/// `anyhow` détaillée sinon.
+/// Renvoie la réponse HTTP en cas de succès, corps non lu, ou une erreur
+/// `anyhow` détaillée sinon. Laisser le corps intact est ce qui permet au
+/// chemin streamé de le consommer morceau par morceau : toute la résilience 429
+/// se joue sur les en-têtes, donc avant que le premier octet du corps ne parte
+/// vers le client.
 pub async fn execute_with_retry(
     client: &Client,
     url: &str,
@@ -87,7 +90,7 @@ pub async fn execute_with_retry(
     model: &str,
     throttle: &ThrottleState,
     metriques: &crate::metriques::Metriques,
-) -> Result<String> {
+) -> Result<Response> {
     if let Some(restant) = throttle.cooldown_remaining(model) {
         return Err(refus_par_cooldown(model, restant));
     }
@@ -127,10 +130,7 @@ pub async fn execute_with_retry(
             return Err(erreur_statut_amont(response).await);
         }
 
-        return response
-            .text()
-            .await
-            .context("Impossible de lire le corps de la réponse");
+        return Ok(response);
     }
 }
 

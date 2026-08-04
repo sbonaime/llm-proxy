@@ -7,7 +7,7 @@
 - **Endpoint Anthropic (`/v1/messages`)** :
   - Les `stop_sequences` envoyées par le client sont ignorées (la requête OpenAI du proxy ne porte pas de champ `stop`).
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
-  - Le streaming ré-émet la réponse complète en un seul bloc de contenu par `delta`, ce que Claude Code accepte.
+  - Les appels d'outils ne sont pas streamés au fil de l'eau : ils partent d'un bloc à la clôture du flux, le pipeline de correction ayant besoin de la réponse complète.
   - Le raisonnement des tours précédents n'est pas renvoyé à Albert, dont l'API ne prévoit aucun champ pour le recevoir. C'est la convention de l'API DeepSeek, qui écarte elle-même le raisonnement qu'on lui renvoie.
   - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
 
@@ -105,26 +105,43 @@ est faux en amont, et l'afficher tel quel laisserait croire à une réponse vide
 donc à un défaut du proxy. En session agentique, où la plupart des tours sont
 des appels d'outils, cette ligne revient souvent : ce n'est pas une anomalie.
 
-La seconde moitié de la ligne mesure l'attente. Le proxy interrogeant Albert
-sans streaming, la durée affichée est aussi celle que le client passe sans rien
-voir arriver : une réponse longue à produire se traduit par un silence de la
-même durée, puis tout le texte d'un coup. C'est la contrepartie de la mise en
-tampon nécessaire à la correction des tool calls, et c'est ce qu'il faut
-regarder avant de suspecter le proxy quand une réponse tarde. Le débit n'est
+La seconde moitié de la ligne mesure l'attente, du départ de la requête à la
+clôture du flux. Depuis le relais, ce n'est plus la durée que le client passe
+sans rien voir : le texte lui parvient à mesure qu'Albert le produit, et son
+attente réelle se limite au premier delta. La ligne reste en revanche ce qu'il
+faut regarder pour juger de la vitesse du modèle. Avec `STREAM_ENABLED=false`,
+les deux durées redeviennent la même : silence complet, puis tout le texte d'un
+coup. Le débit n'est
 affiché qu'au-delà d'une seconde d'appel, en dessous il mesurerait surtout la
 latence réseau. La durée inclut les éventuels réessais 429, dont les
 avertissements de la couche retry détaillent alors la cause.
 
 ## Support du streaming SSE
 
-Le proxy convertit les réponses complètes en format SSE (Server-Sent Events) pour les clients qui demandent `stream: true`. La conversion est effectuée après l'application du pipeline d'intercepteurs, garantissant que les tool calls corrigés sont correctement streamés au format OpenAI.
+Un client qui demande `stream: true` reçoit un flux SSE (Server-Sent Events). Le
+proxy demande à son tour le flux à Albert et le relaie au fil de l'eau
+(`src/flux/`) : le texte et le raisonnement partent en direct, les appels
+d'outils partent à la fin, le pipeline d'intercepteurs travaillant sur une
+réponse complète.
 
 **Processus de streaming :**
 1. Le client envoie une requête avec `stream: true`
-2. Le proxy force `stream: false` vers le backend pour obtenir une réponse complète
-3. Les intercepteurs corrigent la réponse (conversion XML vers JSON)
-4. La réponse corrigée est convertie en flux SSE
-5. Le flux est envoyé au client avec les en-têtes appropriés
+2. Le proxy demande le flux au backend et décode ses deltas au fil de l'eau
+3. Chaque delta est accumulé (pour reconstituer la réponse) et proposé au
+   portillon (pour décider ce qui peut déjà partir)
+4. À la fin du flux, les intercepteurs corrigent la réponse assemblée
+5. Ce que le client n'a pas encore reçu part alors : appels d'outils, fin de
+   texte retenue, `usage` et raison d'arrêt
+
+Le portillon existe parce qu'Albert écrit parfois ses appels d'outils en XML dans
+le texte. Il retient les octets susceptibles d'ouvrir un marqueur, les relâche
+quand la suite dément l'amorce, et ferme le flux de texte dès qu'un marqueur
+complet apparaît. Sans lui, un appel d'outil fuirait en texte brut avant que
+l'intercepteur ait pu le convertir.
+
+`STREAM_ENABLED=false` rétablit l'ancien chemin : réponse entière, corrigée, puis
+convertie en SSE par `src/streaming.rs` (OpenAI) et `src/anthropic_streaming.rs`
+(Anthropic). Ces deux modules servent aussi les réponses non streamées.
 
 Les deux conversions relaient le raisonnement du modèle quand Albert en renvoie
 un. Le flux Anthropic émet pour cela un bloc `thinking` complet, soit un
@@ -135,10 +152,12 @@ sous le nom reçu d'Albert (`reasoning` ou `reasoning_content`) plutôt que sous
 les deux, pour ne pas faire afficher le raisonnement en double à un client qui
 lirait les deux.
 
-**Conséquence à connaître avant de passer à un vrai streaming.** Le proxy reste
-muet jusqu'au retour du handler : axum n'émet les en-têtes qu'à ce moment, donc
-aucun octet ne part pendant l'attente du backend, retries 429 compris. Reste à
-savoir combien de temps le client accepte ce silence.
+**Ce que le client accepte comme silence.** Le proxy reste muet tant qu'Albert
+ne lui a rien envoyé : les en-têtes ne partent qu'avec le premier delta, donc
+aucun octet ne part pendant l'attente du backend, retries 429 compris. C'est ce
+qui permet au relais de garder intacte la résilience aux quotas, qui se joue sur
+les en-têtes de la réponse d'Albert et donc avant le premier octet envoyé au
+client. Reste à savoir combien de temps le client accepte ce silence.
 
 La mesure, faite contre un endpoint qui accepte la requête et ne répond jamais,
 donne pour Claude Code une coupure de chaque tentative aux alentours de **300
@@ -157,17 +176,17 @@ client pendant que le proxy attend encore, et cette requête supplémentaire
 reconsommerait précisément le quota que le backoff cherche à laisser se
 reconstituer.
 
-Une contrainte supplémentaire apparaîtra le jour où le proxy émettra son SSE
-progressivement, que ce soit par un octet précoce ou par un relais de bout en
-bout. Claude Code arme en effet un chien de garde d'inactivité sur le corps de
-la réponse, à 180 secondes par défaut, mais seulement une fois le flux commencé
-et le `content-type: text/event-stream` reçu. À partir du premier octet, tout
-silence de plus de 180 secondes coupe donc le flux, soit un délai plus court
-que celui qui s'applique aujourd'hui. C'est aussi la raison de ne pas
-céder à la tentation d'écrire un octet tôt pour "rassurer" le client : outre
-que cela engagerait le statut HTTP à 200 et ferait perdre la capacité de
-répondre 429 ou 502, cela armerait un chien de garde qui, aujourd'hui, ne
-tourne jamais.
+Une seconde contrainte s'ajoute depuis le relais. Claude Code arme un chien de
+garde d'inactivité à 180 secondes sur le corps de la réponse, mais seulement une
+fois le flux commencé. Il ne tournait jamais du temps de la réponse en tampon ;
+il tourne maintenant dès le premier delta relayé, et coupe donc plus tôt que les
+300 secondes qui valent avant. Un modèle qui produit du texte régulièrement n'en
+approche pas.
+
+D'où la règle de ne pas écrire un octet tôt pour "rassurer" le client pendant
+l'attente : cela engagerait le statut HTTP à 200, ferait perdre la capacité de
+répondre 429 ou 502, et armerait le chien de garde pendant la seule phase où le
+proxy n'a rien à envoyer. Le relais n'émet qu'à partir de ce qu'Albert lui donne.
 
 ## Statuts HTTP et `Retry-After` relayés au client
 

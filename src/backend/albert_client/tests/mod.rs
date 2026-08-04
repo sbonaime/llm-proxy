@@ -74,6 +74,7 @@ fn test_backend_creation() {
         paliers: crate::paliers::PaliersRepli::from_env(),
         albert_timeout_secs: 300,
         status_enabled: false,
+        stream_enabled: true,
     };
 
     let backend = AlbertBackend::new(config);

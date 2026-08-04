@@ -2,12 +2,13 @@
 
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::openai::ChatCompletionRequest;
-use crate::streaming;
+use crate::{flux, streaming};
 use axum::{
     extract::State,
     response::{IntoResponse, Response},
     Json,
 };
+use std::time::Instant;
 use tracing::info;
 
 /// Handler pour l'endpoint `/v1/chat/completions`
@@ -55,8 +56,24 @@ async fn traiter_completions(
         request.model = reel.to_string();
     }
 
-    // Forcer stream=false vers le backend pour obtenir une réponse complète
-    request.stream = Some(false);
+    // Chemin streamé : Albert est interrogé en flux et sa réponse relayée au
+    // fil de l'eau. Les erreurs d'avant le premier octet remontent par `?`.
+    if is_streaming && state.stream_enabled {
+        let modele_demande = request.model.clone();
+        let debut = Instant::now();
+        let reponse_amont = state.backend.send_request_stream(request).await?;
+        info!("🌊 Relais du flux SSE OpenAI");
+        return Ok(flux::relayer(
+            reponse_amont,
+            flux::openai::EmetteurOpenAi::default(),
+            flux::Contexte {
+                backend: state.backend.clone(),
+                pipeline: state.pipeline.clone(),
+                modele_demande,
+                debut,
+            },
+        ));
+    }
 
     let corrected_response = run_core(state, request).await?;
 

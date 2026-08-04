@@ -9,7 +9,7 @@ use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::backend::anthropic_client::AnthropicBackend;
 use crate::models::anthropic::MessagesRequest;
 use crate::paliers::Raisonnement;
-use crate::{anthropic_streaming, translate};
+use crate::{anthropic_streaming, flux, translate};
 use axum::{
     extract::State,
     http::{header, HeaderMap, StatusCode},
@@ -19,6 +19,7 @@ use axum::{
 use bytes::Bytes;
 use serde::Deserialize;
 use serde_json::json;
+use std::time::Instant;
 use tracing::{error, info};
 
 /// Structure minimale pour lire le seul champ `model` d'une requête sans la
@@ -168,6 +169,26 @@ async fn traiter_messages(
     let metriques = state.backend.metriques();
     metriques.enregistrer_traduction(&traduite.pertes);
     metriques.enregistrer_expansion(traduite.messages_entrants, traduite.messages_sortants);
+
+    // Chemin streamé : Albert est interrogé en flux et sa réponse relayée au
+    // fil de l'eau. Les erreurs d'avant le premier octet (429, cooldown, 5xx
+    // amont) remontent par `?` et gardent donc le format d'erreur Anthropic.
+    if is_streaming && state.stream_enabled {
+        let modele_demande = traduite.requete.model.clone();
+        let debut = Instant::now();
+        let reponse_amont = state.backend.send_request_stream(traduite.requete).await?;
+        info!("🌊 Relais du flux SSE Anthropic");
+        return Ok(flux::relayer(
+            reponse_amont,
+            flux::anthropic::EmetteurAnthropic::nouveau(metriques.clone()),
+            flux::Contexte {
+                backend: state.backend.clone(),
+                pipeline: state.pipeline.clone(),
+                modele_demande,
+                debut,
+            },
+        ));
+    }
 
     // Coeur commun (identique à l'endpoint OpenAI)
     let corrected_response = run_core(state, traduite.requete).await?;

@@ -188,7 +188,11 @@ fn texte_du_message(choix: &Choice) -> Option<String> {
 }
 
 /// Traduit les appels d'outils en deltas de streaming, numérotés dans l'ordre.
-fn deltas_outils(choix: &Choice) -> Option<Vec<ToolCallDelta>> {
+///
+/// Partagée avec l'émetteur du chemin streamé ([`crate::flux::openai`]) : les
+/// deux découpent les mêmes appels d'outils de la même façon, seul le moment
+/// diffère.
+pub(crate) fn deltas_outils(choix: &Choice) -> Option<Vec<ToolCallDelta>> {
     choix.message.tool_calls.as_ref().map(|appels| {
         appels
             .iter()

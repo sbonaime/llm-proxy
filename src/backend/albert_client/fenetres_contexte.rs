@@ -31,7 +31,17 @@ pub(crate) struct ModeleDeclare {
 /// Sans ce délai, un Albert durablement injoignable ferait interroger
 /// `/v1/models` à chaque requête de conversation, sans aucune chance de succès
 /// supplémentaire.
-const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
+#[cfg(not(test))]
+pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
+
+/// En test, la même cadence, ramenée à une durée observable.
+///
+/// Les tests de reprise interrogent un vrai serveur de mock : l'horloge virtuelle
+/// de tokio ne convient pas ici, car elle avance pendant l'attente réseau et
+/// déclenche le délai de garde de `list_models`. Raccourcir la cadence est le
+/// seul écart entre la boucle testée et celle qui tourne en production.
+#[cfg(test)]
+pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_millis(50);
 
 /// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
 /// `openweight-small`...). C'est sous ces noms que les clients sont configurés,
@@ -111,6 +121,15 @@ impl TableFenetres {
             return;
         };
 
+        // Une liste vide n'est pas une réponse : c'est ce que renvoie une
+        // passerelle qui répond 200 pendant qu'Albert redémarre. La verrouiller
+        // comme un chargement abouti figerait la table vide pour de bon, sans
+        // plus aucune reprise.
+        if modeles.is_empty() {
+            tracing::warn!("Albert déclare zéro modèle, table de contexte inchangée.");
+            return;
+        }
+
         etat.table.clear();
         etat.modeles.clear();
         for modele in modeles {
@@ -139,6 +158,17 @@ impl TableFenetres {
             "📊 Fenêtres de contexte chargées ({} entrée(s))",
             etat.table.len()
         );
+    }
+
+    /// Vrai dès qu'un chargement a abouti.
+    ///
+    /// Distinct de `reclamer_chargement`, qui refuse aussi une tentative encore
+    /// trop récente : seul cet accesseur dit si la table tient l'information.
+    pub(super) fn chargee(&self) -> bool {
+        match self.etat.lock() {
+            Ok(etat) => etat.chargee,
+            Err(_) => false,
+        }
     }
 
     /// Renvoie la fenêtre connue pour un modèle, identifiant ou alias.
@@ -249,6 +279,46 @@ mod tests {
         let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
         etat.chargee = true;
         assert!(!etat.reclamer(DELAI_TEST));
+    }
+
+    /// C'est `chargee` qui arrête la reprise périodique de fond : elle doit
+    /// rester fausse tant qu'aucun chargement n'a abouti, y compris après une
+    /// tentative infructueuse.
+    #[test]
+    fn chargee_ne_devient_vraie_qu_apres_un_remplissage() {
+        let table = TableFenetres::default();
+        assert!(!table.chargee());
+        assert!(table.reclamer_chargement());
+        assert!(!table.chargee());
+
+        // Un Albert qui redémarre derrière une passerelle peut répondre 200
+        // avec zéro modèle : ce n'est pas un chargement abouti.
+        table.remplir(Vec::new());
+        assert!(!table.chargee());
+
+        table.remplir(vec![ModelEntry {
+            id: "texte".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec![],
+            max_context_length: Some(1024),
+        }]);
+        assert!(table.chargee());
+    }
+
+    /// Une réponse vide ne doit pas non plus effacer une table déjà remplie :
+    /// mieux vaut le dernier bon instantané qu'aucune information.
+    #[test]
+    fn une_liste_vide_ne_vide_pas_la_table() {
+        let table = TableFenetres::default();
+        table.remplir(vec![ModelEntry {
+            id: "texte".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec![],
+            max_context_length: Some(1024),
+        }]);
+
+        table.remplir(Vec::new());
+        assert_eq!(table.fenetre_de("texte"), Some(1024));
     }
 
     #[test]

@@ -99,13 +99,37 @@ impl AlbertBackend {
     ///
     /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la
     /// table reste vide et les logs d'usage omettent simplement le pourcentage :
-    /// la fonction ne fait jamais échouer le démarrage. Une reprise sera tentée
-    /// plus tard, à la première requête de conversation, sans bloquer celle-ci
-    /// (voir [`AlbertBackend::relancer_chargement_fenetres`]).
+    /// la fonction ne fait jamais échouer le démarrage.
+    ///
+    /// L'échec arme une reprise périodique en tâche de fond, qui s'arrête au
+    /// premier succès. Sans elle, un Albert indisponible au démarrage laissait
+    /// la table vide indéfiniment : la seule autre reprise part du chemin d'une
+    /// requête de conversation *aboutie*, or tant qu'Albert est down aucune
+    /// requête n'aboutit, et le proxy devait être relancé à la main.
     pub async fn warm_context_lengths(&self) {
         if self.fenetres.reclamer_chargement() {
             self.charger_fenetres().await;
         }
+        if self.fenetres.chargee() {
+            return;
+        }
+
+        tracing::warn!(
+            "Fenêtres de contexte indisponibles au démarrage, reprise toutes les {} s.",
+            fenetres_contexte::DELAI_ENTRE_TENTATIVES.as_secs()
+        );
+        let backend = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(fenetres_contexte::DELAI_ENTRE_TENTATIVES).await;
+                if backend.fenetres.chargee() {
+                    return;
+                }
+                if backend.fenetres.reclamer_chargement() {
+                    backend.charger_fenetres().await;
+                }
+            }
+        });
     }
 
     /// Interroge `/v1/models` et remplace la table des fenêtres de contexte.

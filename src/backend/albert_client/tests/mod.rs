@@ -3,13 +3,16 @@
 //! - [`messages`] : adaptations de messages exigées par Albert (identifiants
 //!   raccourcis, repli des `system`, pontage des tours d'outil) ;
 //! - [`outils`] : normalisation du couple `tools` / `tool_choice`, vérifiée sur
-//!   le corps réellement envoyé.
+//!   le corps réellement envoyé ;
+//! - [`reprise_fenetres`] : reprise du chargement des fenêtres de contexte quand
+//!   Albert est indisponible au démarrage, face à un serveur de mock.
 //!
 //! Les tests de la table des fenêtres de contexte vivent dans
 //! [`super::fenetres_contexte`], ceux du log d'usage dans [`super::context_log`].
 
 mod messages;
 mod outils;
+mod reprise_fenetres;
 
 use super::*;
 use crate::models::openai::{Message, MessageContent};

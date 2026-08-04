@@ -122,7 +122,16 @@ pub struct Tool {
     #[serde(default)]
     pub description: Option<String>,
     /// Schéma JSON des paramètres (équivalent du `parameters` OpenAI).
-    pub input_schema: serde_json::Value,
+    ///
+    /// Optionnel, et cette absence porte du sens : un outil client en a
+    /// toujours un, un outil serveur Anthropic jamais. Ces derniers
+    /// (`web_search`, `bash`, `text_editor`, `code_execution`) ne sont pas
+    /// exécutés par le client mais par l'infrastructure d'Anthropic, qui
+    /// connaît leur signature ; le champ est alors omis. Exiger le schéma
+    /// faisait échouer la désérialisation de toute la requête, donc chaque
+    /// appel à WebSearch depuis Claude Code, sur un 400 terminal.
+    #[serde(default)]
+    pub input_schema: Option<serde_json::Value>,
 }
 
 /// Stratégie de choix d'outil demandée par le client.
@@ -137,6 +146,12 @@ pub enum ToolChoice {
     Tool { name: String },
     /// Le modèle ne doit appeler aucun outil.
     None,
+    /// Type non reconnu : traité comme `Auto`, plutôt que de faire échouer la
+    /// désérialisation de toute la requête. Même précaution que sur
+    /// [`Thinking`], et pour la même raison : un enum étiqueté sans variante de
+    /// repli transforme la moindre nouveauté du client en 400 terminal.
+    #[serde(other)]
+    Unknown,
 }
 
 // ============================================================================

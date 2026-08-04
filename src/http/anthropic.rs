@@ -20,7 +20,7 @@ use bytes::Bytes;
 use serde::Deserialize;
 use serde_json::json;
 use std::time::Instant;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 /// Structure minimale pour lire le seul champ `model` d'une requête sans la
 /// désérialiser entièrement (utile au routage avant de choisir le chemin).
@@ -119,10 +119,14 @@ async fn traiter_messages(
     let peek: ModelPeek = match serde_json::from_slice(&body) {
         Ok(peek) => peek,
         Err(e) => {
+            // Journalisé, car la ligne « Requête Anthropic reçue » n'est émise
+            // qu'après la désérialisation : sans ce warn, un refus de parsing ne
+            // laisse aucune trace côté proxy et n'est visible que du client.
+            warn!("⚠️  Requête /v1/messages refusée (champ model) : {}", e);
             return Ok(reponse_erreur(
                 VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
                 &format!("Requête invalide (champ model) : {}", e),
-            ))
+            ));
         }
     };
 
@@ -139,10 +143,11 @@ async fn traiter_messages(
     let mut anthropic_request: MessagesRequest = match serde_json::from_slice(&body) {
         Ok(requete) => requete,
         Err(e) => {
+            warn!("⚠️  Requête /v1/messages refusée : {}", e);
             return Ok(reponse_erreur(
                 VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
                 &format!("Requête invalide : {}", e),
-            ))
+            ));
         }
     };
 

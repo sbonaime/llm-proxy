@@ -223,7 +223,8 @@ proportion qui grimpe signale une régression du modèle.
 les deux formats. Ces renoncements sont assumés, faute d'équivalent d'un côté ou
 de l'autre, mais ils étaient muets y compris en `RUST_LOG=trace` :
 `stop_sequences_ignorees`, `bloc_non_modelise`, `raisonnement_non_rejoue`,
-`image_inexploitable`, `arguments_non_json`, `usage_absent`. La carte donne la
+`image_inexploitable`, `outil_serveur_ignore`, `arguments_non_json`,
+`usage_absent`. La carte donne la
 part des passes de traduction n'ayant rien laissé de côté, la distribution des
 `stop_reason` (une part notable de `max_tokens` signale des réponses tronquées,
 ce qui explique bien des enchaînements erratiques en session agentique), et

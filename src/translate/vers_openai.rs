@@ -7,6 +7,7 @@ use crate::models::openai as oai;
 use crate::paliers::Raisonnement;
 use anyhow::Result;
 use serde_json::{json, Map};
+use tracing::warn;
 
 /// Résultat d'une traduction de requête : la requête OpenAI, ce que la
 /// traduction a laissé de côté, et l'expansion du nombre de messages.
@@ -63,11 +64,25 @@ pub fn anthropic_to_openai(
         );
     }
 
+    // Les outils sont traduits avant la construction de la requête : le filtrage
+    // des outils serveur alimente les pertes, et son résultat décide du sort du
+    // tool_choice.
+    let outils = req
+        .tools
+        .and_then(|outils| traduire_outils(outils, &mut pertes));
+
+    // Un tool_choice sans aucun outil déclaré est un 400 côté backend, et c'est
+    // exactement ce que devient une requête dont le seul outil était web_search.
+    let choix_outil = match &outils {
+        Some(_) => req.tool_choice.map(traduire_choix_outil),
+        None => None,
+    };
+
     let requete = oai::ChatCompletionRequest {
         model: req.model,
         messages,
-        tools: req.tools.map(traduire_outils),
-        tool_choice: req.tool_choice.map(traduire_choix_outil),
+        tools: outils,
+        tool_choice: choix_outil,
         temperature: req.temperature,
         max_tokens: Some(req.max_tokens),
         // Le backend force de toute façon stream=false ; le handler gère le SSE.
@@ -293,24 +308,52 @@ fn image_openai(source: ant::ImageSource) -> Option<oai::ContentPart> {
 }
 
 /// Traduit la liste d'outils Anthropic vers le format OpenAI.
-fn traduire_outils(outils: Vec<ant::Tool>) -> Vec<oai::Tool> {
-    outils
+///
+/// Les outils dépourvus de schéma sont écartés : ce sont les outils serveur
+/// d'Anthropic, exécutés par son infrastructure et non par le client, dont
+/// Albert n'a pas d'équivalent. Les transmettre sans schéma n'aurait aucun sens
+/// pour le backend, et les déclarer quand même ferait croire au modèle qu'il
+/// peut chercher sur le web. Le renoncement est nommé plutôt que muet.
+///
+/// Renvoie `None` si rien ne subsiste : un tableau `tools` vide est refusé par
+/// certains backends, alors que le champ absent est toujours accepté.
+fn traduire_outils(
+    outils: Vec<ant::Tool>,
+    pertes: &mut Vec<&'static str>,
+) -> Option<Vec<oai::Tool>> {
+    let traduits: Vec<oai::Tool> = outils
         .into_iter()
-        .map(|outil| oai::Tool {
-            tool_type: "function".to_string(),
-            function: oai::FunctionDefinition {
-                name: outil.name,
-                description: outil.description.unwrap_or_default(),
-                parameters: outil.input_schema,
-            },
+        .filter_map(|outil| {
+            let Some(schema) = outil.input_schema else {
+                warn!(
+                    "🧰 Outil serveur « {} » écarté : sans schéma, il n'a pas d'équivalent Albert",
+                    outil.name
+                );
+                noter(pertes, "outil_serveur_ignore");
+                return None;
+            };
+            Some(oai::Tool {
+                tool_type: "function".to_string(),
+                function: oai::FunctionDefinition {
+                    name: outil.name,
+                    description: outil.description.unwrap_or_default(),
+                    parameters: schema,
+                },
+            })
         })
-        .collect()
+        .collect();
+
+    (!traduits.is_empty()).then_some(traduits)
 }
 
 /// Traduit la stratégie de choix d'outil vers le format OpenAI.
 fn traduire_choix_outil(choix: ant::ToolChoice) -> oai::ToolChoice {
     match choix {
-        ant::ToolChoice::Auto => oai::ToolChoice::String("auto".to_string()),
+        // Un type non reconnu rejoint le comportement par défaut d'Anthropic :
+        // le modèle décide librement.
+        ant::ToolChoice::Auto | ant::ToolChoice::Unknown => {
+            oai::ToolChoice::String("auto".to_string())
+        }
         // OpenAI nomme "required" l'obligation d'appeler un outil.
         ant::ToolChoice::Any => oai::ToolChoice::String("required".to_string()),
         ant::ToolChoice::None => oai::ToolChoice::String("none".to_string()),

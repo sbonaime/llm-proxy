@@ -10,6 +10,7 @@
   - Les appels d'outils ne sont pas streamés au fil de l'eau : ils partent d'un bloc à la clôture du flux, le pipeline de correction ayant besoin de la réponse complète.
   - Le raisonnement des tours précédents n'est pas renvoyé à Albert, dont l'API ne prévoit aucun champ pour le recevoir. C'est la convention de l'API DeepSeek, qui écarte elle-même le raisonnement qu'on lui renvoie.
   - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
+  - Les outils serveur d'Anthropic (`web_search`, `bash`, `text_editor`, `code_execution`) sont écartés de la requête, faute d'équivalent chez Albert : ils sont exécutés par l'infrastructure d'Anthropic et non par le client, donc envoyés sans schéma. Le renoncement est compté sous l'étiquette `outil_serveur_ignore`, et le `tool_choice` part avec eux s'il ne reste aucun outil. Concrètement, la recherche web de Claude Code ne cherche pas : le modèle répond de mémoire.
 
 ## Appeler les endpoints utilitaires
 

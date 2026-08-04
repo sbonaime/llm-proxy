@@ -360,7 +360,7 @@ Les champs du corps que le proxy ne nomme pas lui-même sont en revanche transmi
 \section{Le traducteur}
 \label{sec:traducteur}
 
-L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Deux limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, et \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact.
+L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Trois limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact, et les outils serveur d'Anthropic sont écartés de la requête (\autoref{sec:limites}).
 
 Le passthrough Anthropic, activé par \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| est relayée telle quelle vers l'API Anthropic réelle, les autres continuent vers Albert. Sans passthrough, un modèle Claude demandé par le client est redirigé vers \verb|ALBERT_FALLBACK_MODEL| plutôt que de bloquer la session.
 
@@ -548,6 +548,7 @@ Certaines de ces limites sont des choix, d'autres des contraintes venues d'Alber
 \begin{itemize}
 \item \textbf{Pas d'appel d'outil au fil de l'eau} : le texte et le raisonnement sont relayés à mesure, mais les appels d'outils attendent la clôture du flux, faute de quoi ils partiraient sans avoir été corrigés (\autoref{sec:transport}).
 \item \textbf{Pas de comptage exact des jetons} : \verb|count_tokens| estime, et les \verb|stop_sequences| du client ne sont pas transmises (\autoref{sec:traducteur}).
+\item \textbf{Pas d'outils serveur Anthropic} : la recherche web de Claude Code n'est pas exécutée par le client mais par l'infrastructure d'Anthropic, qui en connaît la signature ; l'outil arrive donc sans schéma, et Albert n'a rien d'équivalent à quoi le rattacher. Le proxy écarte ces outils de la requête et compte le renoncement plutôt que de les transmettre à vide (\autoref{sec:traducteur}). Le modèle répond alors de mémoire au lieu de chercher.
 \item \textbf{Aucune action sur la latence d'Albert}, qui domine tout le reste : le premier tour d'une session coûte de quelques secondes à plus d'une minute selon la taille du contexte et l'état du cache de préfixe d'Albert, les suivants tombant sous la seconde.
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.

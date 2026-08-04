@@ -76,9 +76,9 @@ Licence Ouverte 2.0 (Etalab)\\
 
 LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un client en ligne de commande et l'API Albert, le service d'IA générative de l'État français (DINUM, Etalab). Son rôle est de corriger à la volée les réponses et les requêtes pour rendre les modèles Albert compatibles avec les clients agentiques du marché, qu'ils parlent le protocole OpenAI ou le protocole Anthropic.
 
-Le proxy remplit trois fonctions complémentaires. Il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, XML ou texte brut selon le modèle, et qu'un client ignore alors purement et simplement : l'outil n'est jamais exécuté. Il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI, et qui reviennent sinon en 400. Et il traduit le format Anthropic vers le format OpenAI, et inversement, pour prendre en charge Claude Code. Le détail de ces corrections est donné plus loin, dans \emph{Comprendre le proxy}.
+Le proxy remplit quatre fonctions complémentaires. Il corrige les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard. Il adapte les requêtes qu'Albert valide plus strictement que la spécification OpenAI. Il traduit le format Anthropic vers le format OpenAI, et inversement, pour prendre en charge Claude Code. Il gère la résilience aux dépassements de quota. Le détail de ces fonctions est donné plus loin, dans \emph{Comprendre le proxy}.
 
-La figure~\ref{fig:flux} résume ce fonctionnement. Les clients OpenAI atteignent directement le cœur du proxy, les clients web compris via la couche CORS (\emph{Cross-Origin Resource Sharing}). Claude Code passe d'abord par la traduction. Dans les deux cas, la requête corrigée part vers Albert et la réponse revient par le même chemin. À gauche, la supervision facultative se branche sur le correcteur : la page d'état y lit des compteurs, le bac à sable envoie des requêtes qui testent les modèles.
+La figure~\ref{fig:flux} résume le fonctionnement : les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}).
 
 \begin{figure}[ht]
 \centering
@@ -287,8 +287,8 @@ La fenêtre déclarée côté client doit correspondre à celle du modèle chez 
 % Partie II : comprendre le proxy
 %
 
-\part*{Comprendre et contribuer}
-\addcontentsline{toc}{part}{Comprendre et contribuer}
+\part*{Comprendre le proxy}
+\addcontentsline{toc}{part}{Comprendre le proxy}
 
 \section{Le correcteur}
 \label{sec:corrections}

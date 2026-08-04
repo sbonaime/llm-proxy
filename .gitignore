@@ -11,3 +11,4 @@ docs/*.toc
 
 # Traces laissées par l'outil de capture d'écran des pages locales.
 .playwright-mcp/
+docs/*.synctex.gz

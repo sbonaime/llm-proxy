@@ -238,11 +238,11 @@ Dans l'autre sens, le raisonnement renvoyé par Albert, champ \verb|reasoning| o
 \section{Brancher un client}
 \label{sec:clients}
 
-Le proxy expose quatre endpoints, par défaut sur \verb|http://127.0.0.1:8080|, que récapitule le tableau~\ref{tab:endpoints}.
+Le proxy expose cinq endpoints, par défaut sur \verb|http://127.0.0.1:8080|, que récapitule le tableau~\ref{tab:endpoints}.
 
 \begin{center}
 \captionsetup{type=table}
-\caption{Les quatre endpoints du proxy et le protocole attendu sur chacun.}
+\caption{Les cinq endpoints du proxy et le protocole attendu sur chacun.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -253,12 +253,13 @@ Le proxy expose quatre endpoints, par défaut sur \verb|http://127.0.0.1:8080|, 
 \verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
 \verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
+\verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
 \verb|/|, \verb|/status| et \verb|/chat| & \emph{Facultatifs} : page d'état, son JSON et le bac à sable, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}). \\
 \hline
 \end{tabularx}
 \end{center}
 
-Les deux premiers convergent vers le même cœur : la correction des tool calls s'y applique de façon identique, seule la couche de traduction est propre à \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert ; le dépôt fournit un guide par client dans \verb|docs/clients/| pour Claude Code, Codex, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
+Les deux premiers convergent vers le même cœur : la correction des tool calls s'y applique de façon identique, seule la couche de traduction est propre à \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert ; le dépôt fournit un guide par client dans \verb|docs/clients/| pour Claude Code, Codex, Crush, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
 
 \subsection{Modèles disponibles}
 
@@ -283,7 +284,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \end{tabularx}
 \end{center}
 
-La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert : trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400. Cette liste bouge, Albert ajoutant et retirant des modèles, et \verb|openweight-code-2| reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, deux clients la découvrent par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) : Claude Code nativement, et OpenCode au moyen du greffon \verb|opencode/albert-modeles.js| fourni dans le dépôt.
+La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert : trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400. Cette liste bouge, Albert ajoutant et retirant des modèles, et \verb|openweight-code-2| reste en expérimentation jusqu'au 1er octobre 2026. Plutôt que de la recopier, trois clients la découvrent : Claude Code nativement par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) ; OpenCode au moyen du greffon \verb|opencode/albert-modeles.js| fourni dans le dépôt ; et Crush par \verb|GET /api/v1/models|, sa découverte ignorant ce champ sur l'endpoint OpenAI.
 
 %
 % Partie II : comprendre le proxy
@@ -440,14 +441,17 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. Elle ajoute deux routes : 
 Les cartes présentes dans la page d'état:
 
 \begin{itemize}
-\item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes ;
-\item consommation par modèle : latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
+\item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes, une ligne par modèle actif ;
+\item appels aboutis par modèle : latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
+\item les mêmes appels par client, reconnu à son \verb|User-Agent| : sans cette carte, deux agents visant le même modèle sont indiscernables ;
 \item corrections appliquées, par type ;
 \item pertes de traduction et motifs d'arrêt ;
 \item refus 429 et cooldowns ;
 \item requêtes par endpoint ;
 \item fenêtres de contexte connues.
 \end{itemize}
+
+Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus, pas dans celle des modèles. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé, sans quoi \verb|deepseek-v4-flash| et \verb|openweight-code-2| feraient deux lignes pour un seul modèle.
 
 Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
 
@@ -553,7 +557,7 @@ Certaines de ces limites sont des choix, d'autres des contraintes venues d'Alber
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
 \item \textbf{Un couplage à l'Albert du jour} : les adaptations de requête compensent des refus observés à une date donnée, et un champ inconnu étant désormais relayé fidèlement, une option que le modèle visé refuse fait échouer la requête là où elle passait avant, comme \verb|chat_template_kwargs| sur les modèles Mistral.
-\item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, identifiants préfixés et vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode (\autoref{sec:clients}).
+\item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, identifiants préfixés et vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode et la route \texttt{/api/v1/models} pour Crush (\autoref{sec:clients}).
 \end{itemize}
 
 %

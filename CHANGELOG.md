@@ -5,6 +5,28 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.7.0] - 2026-08-06
+
+### Ajouté
+- Relais du flux au fil de l'eau : le texte et le raisonnement d'Albert partent dès leur arrivée, les appels d'outils attendent la clôture, le pipeline de correction ayant besoin de la réponse complète. Un portillon retient les octets qui pourraient ouvrir un appel d'outil écrit en XML. `STREAM_ENABLED=false` rétablit l'ancien chemin.
+- `PROXY_NOM` titre la page d'état et son onglet, de quoi distinguer deux proxys ouverts côte à côte.
+- Carte `clients` sur la page d'état : les mêmes appels que la carte des modèles, rangés par client, reconnu à son `User-Agent` (`Charm-Crush/v0.88.0`, `claude-cli/...`). Sans elle, deux agents visant le même modèle sont indiscernables et la saturation du quota par minute ne se rattache à personne.
+- Endpoint `GET /api/v1/models`, la même liste dans la forme native de LM Studio : fenêtre de contexte et capacité vision par modèle. Crush ne lit pas ces champs sur `/v1/models`, sa découverte openai-compat n'y décodant que `id`, `object`, `created` et `owned_by` ; ses modèles arrivaient donc avec une fenêtre nulle, ce qui désactive sa compaction automatique en silence.
+- Guide client pour Crush dans `docs/clients/crush.md`.
+
+### Modifié
+- Repli par défaut porté de `openweight-large` à `openweight-medium`.
+- La carte du quota affiche une ligne par modèle actif au lieu du seul plus gourmand. Deux modèles sollicités ensemble n'en montraient qu'un, alors que le quota d'Albert se compte par modèle.
+- La carte des modèles s'intitule "appels aboutis" et ses lignes comptent des appels, pas des requêtes. Un appel n'est enregistré que si Albert a renvoyé un `usage` ; les 429 sont comptés ailleurs, et l'ancien libellé laissait croire au total des tentatives.
+
+### Corrigé
+- La table des fenêtres de contexte se remplissait une seule fois, au démarrage. Un proxy lancé pendant qu'Albert était indisponible restait sans fenêtres jusqu'au redémarrage manuel. Une reprise en tâche de fond réessaie toutes les 60 secondes et s'arrête au premier succès.
+- Les outils serveur d'Anthropic arrivent sans `input_schema` : la requête entière tombait en 400. Ils sont maintenant écartés un par un. `WebSearch` n'est plus exposé du tout, Albert ne pouvant pas l'exécuter.
+- Les appels étaient comptés sous le nom de modèle demandé par le client : `deepseek-v4-flash` et `openweight-code-2` faisaient deux lignes pour un seul modèle. Ils sont maintenant rangés sous le nom stable, résolu par la table des fenêtres de contexte.
+
+### Divers
+- Documentation PDF : paliers de repli et politique de raisonnement, absents depuis la 0.6.0 ; schéma de flux complété par les pages locales ; légendes et tableau des variables corrigés. Le README s'allège de ce que le PDF traite mieux.
+
 ## [0.6.1] - 2026-08-03
 
 ### Ajouté

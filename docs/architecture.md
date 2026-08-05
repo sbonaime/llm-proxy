@@ -57,13 +57,13 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `openai.rs` : endpoint `/v1/chat/completions`
   - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
-  - `models.rs` : endpoint `/v1/models`
+  - `models.rs` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
   - `erreurs.rs` : verdict commun aux deux endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
   - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/paliers.rs`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
 - **`src/metriques/`** : Compteurs d'activité lus par la page d'état
-  - `modeles.rs` : consommation par modèle, fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
+  - `modeles.rs` : appels aboutis par modèle et par client (reconnu à son `User-Agent`), fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
   - `compteurs.rs` : tables `nom -> occurrences` bornées (corrections, refus 429 par type de limite, erreurs par statut, requêtes par endpoint, pertes de traduction, motifs d'arrêt)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)

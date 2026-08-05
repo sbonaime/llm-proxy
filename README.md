@@ -17,6 +17,7 @@ Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.
 | `/v1/messages` | **Anthropic**, pour Claude Code (traduit automatiquement vers/depuis le format OpenAI) |
 | `/v1/messages/count_tokens` | **Anthropic**, estimation du nombre de tokens d'une requête |
 | `/v1/models` | **Découverte** des modèles Albert API disponibles |
+| `/api/v1/models` | **Découverte**, forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 
 Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
@@ -82,7 +83,7 @@ Le détail de chaque correction, avec les formats reconnus et les cas mesurés, 
 
 Activée par `STATUS_ENABLED=true`, elle reprend la forme du journal du proxy, en version agrégée, et se rafraîchit toutes les cinq secondes. `PROXY_NOM` la titre, de quoi distinguer deux proxys ouverts côte à côte.
 
-![Page d'état du proxy : sept cartes montrant la saturation du quota par minute, la consommation par modèle, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
+![Page d'état du proxy : huit cartes montrant la saturation du quota par minute, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
 
 Le même drapeau sert un bac à sable sur `/chat`, le moyen le plus court de vérifier une installation depuis le navigateur. Ces routes n'acceptent que l'interface locale. Voir [la configuration](docs/configuration.md#page-détat).
 
@@ -132,6 +133,7 @@ Une page par client, avec sa configuration et ses pièges :
 
 - [Claude Code](docs/clients/claude-code.md)
 - [Codex CLI](docs/clients/codex.md)
+- [Crush](docs/clients/crush.md)
 - [Hermes Agent](docs/clients/hermes-agent.md)
 - [Mistral Vibe CLI](docs/clients/mistral-vibe.md)
 - [OpenCode CLI](docs/clients/opencode.md)

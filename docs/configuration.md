@@ -204,12 +204,17 @@ mêmes niveaux, et le préfixe de span (`quota{openweight-code-2}:`, `pipeline:`
 `retry:`) en tête de chaque carte. Elle se rafraîchit seule toutes les cinq
 secondes en relisant `/status`, sans recharger la page.
 
-En tête, une carte de saturation isole le modèle le plus sollicité de la
-dernière minute, celui qui décide si la session va au mur : part du quota
-consommée, marge restante, et cette marge traduite en nombre d'appels de la
-taille de ceux qui viennent de passer. Suivent cinq cartes : consommation par
-modèle, corrections appliquées, refus et abandons, requêtes par endpoint,
-fenêtres de contexte connues.
+En tête, une carte de saturation donne une ligne par modèle actif dans la
+dernière minute, du plus gourmand au moins gourmand : part du quota consommée,
+marge restante, et cette marge traduite en nombre d'appels de la taille de ceux
+qui viennent de passer. Suivent six cartes : appels aboutis par modèle, les
+mêmes appels par client, corrections appliquées, refus et abandons, requêtes
+par endpoint, fenêtres de contexte connues.
+
+**Les appels par client** répondent à une question que la carte des modèles ne
+peut pas trancher : lequel de vos agents consomme le quota. Le client est
+reconnu à son `User-Agent`, réduit à son premier jeton (`Charm-Crush/v0.88.0`,
+`claude-cli/...`). Deux sessions sur le même modèle sont ainsi distinguées.
 
 **Les corrections appliquées** sont la carte la plus parlante pour ce projet,
 puisqu'elles mesurent sa raison d'être. Chaque type est compté séparément

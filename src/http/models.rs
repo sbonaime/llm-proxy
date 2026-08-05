@@ -41,43 +41,86 @@ const MODELES_ALBERT_REPLI: &[&str] = &[
 pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
     state.backend.metriques().enregistrer_endpoint("/v1/models");
 
-    // Alias court et fenêtre de contexte, quand Albert la déclare.
-    let alias_modeles: Vec<(String, Option<u32>)> = match state.backend.list_models().await {
-        Ok(modeles) => {
-            let mut vus = HashSet::new();
-            let mut liste = Vec::new();
-            for modele in modeles {
-                if !est_modele_conversationnel(&modele.model_type) {
-                    continue;
-                }
-                let alias = alias_prefere(&modele);
-                // Déduplique au cas où deux entrées partageraient un alias.
-                if vus.insert(alias.clone()) {
-                    liste.push((alias, modele.max_context_length));
-                }
-            }
-            liste
-        }
+    let data: Vec<serde_json::Value> = modeles_exposes(&state)
+        .await
+        .iter()
+        .map(|m| entree_modele(&m.alias, m.fenetre))
+        .collect();
+
+    info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
+    Json(json!({ "data": data, "has_more": false })).into_response()
+}
+
+/// Handler pour `GET /api/v1/models`, la forme native de LM Studio.
+///
+/// Crush ne lit pas `max_context_length` sur `/v1/models` : sa découverte
+/// openai-compat n'y décode que `id`, `object`, `created` et `owned_by`. Il la
+/// lit sur cette route, à condition d'être déclaré avec `--type lmstudio`.
+/// Sans elle, ses modèles arrivent avec une fenêtre nulle et il désactive sa
+/// compaction automatique, en silence.
+pub(super) async fn api_models_handler(State(state): State<AppState>) -> Response {
+    state
+        .backend
+        .metriques()
+        .enregistrer_endpoint("/api/v1/models");
+
+    let models: Vec<serde_json::Value> = modeles_exposes(&state)
+        .await
+        .iter()
+        .map(entree_lmstudio)
+        .collect();
+
+    info!("📚 /api/v1/models: {} modèle(s) exposé(s)", models.len());
+    Json(json!({ "models": models })).into_response()
+}
+
+/// Un modèle de conversation tel que les deux endpoints l'exposent.
+struct ModeleExpose {
+    alias: String,
+    fenetre: Option<u32>,
+    /// Vrai pour les modèles qui acceptent une image en entrée.
+    vision: bool,
+}
+
+/// Interroge Albert et retient ses modèles de conversation, sous leur alias
+/// court. En cas d'échec, rend la liste de repli, sans fenêtre connue.
+async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
+    let modeles = match state.backend.list_models().await {
+        Ok(modeles) => modeles,
         Err(e) => {
             tracing::warn!(
                 "Impossible de lister les modèles Albert ({:#}). \
                  Liste de repli utilisée.",
                 e
             );
-            MODELES_ALBERT_REPLI
+            return MODELES_ALBERT_REPLI
                 .iter()
-                .map(|s| (s.to_string(), None))
-                .collect()
+                .map(|s| ModeleExpose {
+                    alias: s.to_string(),
+                    fenetre: None,
+                    vision: false,
+                })
+                .collect();
         }
     };
 
-    let data: Vec<serde_json::Value> = alias_modeles
-        .iter()
-        .map(|(alias, fenetre)| entree_modele(alias, *fenetre))
-        .collect();
-
-    info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
-    Json(json!({ "data": data, "has_more": false })).into_response()
+    let mut vus = HashSet::new();
+    let mut liste = Vec::new();
+    for modele in modeles {
+        if !est_modele_conversationnel(&modele.model_type) {
+            continue;
+        }
+        let alias = alias_prefere(&modele);
+        // Déduplique au cas où deux entrées partageraient un alias.
+        if vus.insert(alias.clone()) {
+            liste.push(ModeleExpose {
+                alias,
+                fenetre: modele.max_context_length,
+                vision: modele.model_type == "image-text-to-text",
+            });
+        }
+    }
+    liste
 }
 
 /// Renvoie l'alias à afficher pour un modèle : le premier alias `openweight-*`
@@ -124,6 +167,25 @@ fn entree_modele(alias: &str, fenetre_contexte: Option<u32>) -> serde_json::Valu
     entree
 }
 
+/// Construit une entrée au format LM Studio.
+///
+/// La clé reprend l'identifiant servi par `/v1/models`, préfixe compris :
+/// l'enrichisseur de Crush apparie les deux listes sur cet identifiant exact,
+/// et une clé sans préfixe ne serait jamais reconnue.
+fn entree_lmstudio(modele: &ModeleExpose) -> serde_json::Value {
+    let mut entree = json!({
+        "key": format!("{}{}", ALIAS_MODELE_ALBERT, modele.alias),
+        "display_name": modele.alias,
+        "capabilities": { "vision": modele.vision },
+    });
+
+    if let Some(fenetre) = modele.fenetre {
+        entree["max_context_length"] = json!(fenetre);
+    }
+
+    entree
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +206,32 @@ mod tests {
             "la fenêtre inconnue doit être absente, pas nulle : {}",
             entree
         );
+    }
+
+    /// La clé doit porter le préfixe, sinon l'enrichisseur de Crush n'apparie
+    /// rien et la fenêtre reste nulle, ce qui coupe sa compaction.
+    #[test]
+    fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
+        let entree = entree_lmstudio(&ModeleExpose {
+            alias: "openweight-code-2".to_string(),
+            fenetre: Some(393_216),
+            vision: false,
+        });
+        assert_eq!(entree["key"], "anthropic-albert/openweight-code-2");
+        assert_eq!(entree["display_name"], "openweight-code-2");
+        assert_eq!(entree["max_context_length"], 393_216);
+        assert_eq!(entree["capabilities"]["vision"], false);
+    }
+
+    #[test]
+    fn entree_lmstudio_omet_la_fenetre_inconnue() {
+        let entree = entree_lmstudio(&ModeleExpose {
+            alias: "openweight-large".to_string(),
+            fenetre: None,
+            vision: true,
+        });
+        assert!(entree.get("max_context_length").is_none());
+        assert_eq!(entree["capabilities"]["vision"], true);
     }
 
     #[test]

@@ -16,7 +16,8 @@ const ICONE_CORRECTION = {
 
 const ICONE_ENDPOINT = {
   "/v1/messages": "📥", "/v1/chat/completions": "📥",
-  "/v1/messages/count_tokens": "🔢", "/v1/models": "📚"
+  "/v1/messages/count_tokens": "🔢", "/v1/models": "📚",
+  "/api/v1/models": "📚"
 };
 
 /* Poids optique de chaque glyphe, pour la classe CSS qui le corrige. Les
@@ -101,28 +102,44 @@ function afficherQuota(modeles) {
     return;
   }
 
-  const m = actifs.reduce(function (a, b) {
-    return b.jetons_entree_minute > a.jetons_entree_minute ? b : a;
-  });
-  const part = Math.round((m.jetons_entree_minute / QUOTA_MINUTE) * 100);
-  const marge = Math.max(0, QUOTA_MINUTE - m.jetons_entree_minute);
-  const taille = m.requetes_minute > 0
-    ? Math.round(m.jetons_entree_minute / m.requetes_minute)
-    : 0;
-  const niveau = part >= 85 ? "err" : part >= 60 ? "warn" : "info";
-  const etiquette = part >= 85 ? "ERROR" : part >= 60 ? "WARN" : "INFO";
+  // Une ligne par modèle actif : le quota d'Albert se compte par modèle, et
+  // n'en montrer qu'un masquait le second quand deux tournaient ensemble.
+  actifs.sort(function (a, b) { return b.jetons_entree_minute - a.jetons_entree_minute; });
 
-  entete.innerHTML = "<b>quota</b>{" + texte(m.modele) + "}: fenêtre glissante de 60 s";
+  entete.innerHTML = "<b>quota</b>"
+    + (actifs.length === 1 ? "{" + texte(actifs[0].modele) + "}" : "")
+    + ": fenêtre glissante de 60 s, jetons d'entrée / " + nombre(QUOTA_MINUTE);
 
-  corps.innerHTML =
-    ligne(niveau, etiquette, "jetons d'entrée / " + nombre(QUOTA_MINUTE),
-          '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>")
-    + '<span class="barre"><span class="' + chaleur(part)
-      + '" style="width:' + Math.min(100, part) + '%"></span></span>'
-    + ligne("info", "INFO", "consommé sur la minute", nombre(m.jetons_entree_minute),
-            nombre(m.requetes_minute) + " appel(s)")
-    + ligne("info", "INFO", "marge restante", nombre(marge),
-            taille > 0 ? "≈ " + Math.floor(marge / taille) + " appel(s) de cette taille" : null);
+  corps.innerHTML = actifs.map(function (m) {
+    const part = Math.round((m.jetons_entree_minute / QUOTA_MINUTE) * 100);
+    const marge = Math.max(0, QUOTA_MINUTE - m.jetons_entree_minute);
+    const taille = m.requetes_minute > 0
+      ? Math.round(m.jetons_entree_minute / m.requetes_minute)
+      : 0;
+    const niveau = part >= 85 ? "err" : part >= 60 ? "warn" : "info";
+    const etiquette = part >= 85 ? "ERROR" : part >= 60 ? "WARN" : "INFO";
+
+    // La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
+    // marge entamée : plus bas, elle allonge la ligne pour rien.
+    const details = [nombre(m.jetons_entree_minute) + " jetons",
+                     nombre(m.requetes_minute) + " appel(s)"];
+    if (part >= 60 && taille > 0) {
+      details.push("marge " + nombre(marge)
+                   + " ≈ " + Math.floor(marge / taille) + " appel(s)");
+    } else {
+      details.push("marge " + nombre(marge));
+    }
+
+    return ligne(niveau, etiquette, m.modele,
+                 '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
+                 details.join(" · "), m.modele)
+      + '<span class="barre"><span class="' + chaleur(part)
+        + '" style="width:' + Math.min(100, part) + '%"></span></span>';
+  }).join("");
+
+  // Verdict porté par le modèle le plus chargé, celui qui touchera le quota
+  // en premier.
+  const part = Math.round((actifs[0].jetons_entree_minute / QUOTA_MINUTE) * 100);
 
   if (part >= 85) {
     verdict.innerHTML = '<span class="niv err">🛑'
@@ -149,8 +166,29 @@ function afficherModeles(modeles) {
     if (m.pic_contexte_pct !== null) {
       complements.push("pic ctx " + m.pic_contexte_pct + " %");
     }
-    return ligne("ok", "📊", m.modele, nombre(m.requetes) + " req",
+    return ligne("ok", "📊", m.modele, nombre(m.requetes) + " appels",
                  complements.join(" · ") || null);
+  }).join("");
+}
+
+// Les mêmes appels rangés par client : deux agents sur un seul modèle sont
+// indiscernables sur la carte du dessus.
+function afficherClients(clients) {
+  const cible = document.getElementById("clients");
+  if (clients.length === 0) {
+    cible.innerHTML = vide("Aucun appel depuis le démarrage.");
+    return;
+  }
+  cible.innerHTML = clients.map(function (c) {
+    const complements = [];
+    if (c.jetons_entree_minute > 0) {
+      complements.push(nombre(c.jetons_entree_minute) + " jetons/min");
+    }
+    if (c.latence_p95_ms !== null) {
+      complements.push("p50 " + secondes(c.latence_p50_ms) + " · p95 " + secondes(c.latence_p95_ms));
+    }
+    return ligne("ok", "🔌", c.client, nombre(c.requetes) + " appels",
+                 complements.join(" · ") || null, c.client);
   }).join("");
 }
 
@@ -177,7 +215,7 @@ function afficherCorrections(etat) {
 
   const dominante = etat.corrections[0];
   const part = requetes > 0 ? Math.round((dominante.total / requetes) * 100) : 0;
-  note.textContent = "Sans « " + dominante.nom + " », environ " + part
+  note.textContent = 'Sans "' + dominante.nom + '", environ ' + part
     + " % des échanges auraient échoué. Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
 }
 
@@ -332,6 +370,7 @@ function afficher(etat) {
 
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
+  afficherClients(etat.clients);
   afficherCorrections(etat);
   afficherTraduction(etat);
   afficherRetry(etat);

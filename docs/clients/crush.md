@@ -101,7 +101,7 @@ Crush envoie environ 7900 jetons d'entrée avant même votre question : son prom
 de 21 Ko, les descriptions d'outils, et celles de tous les skills chargés.
 Écarter les skills sans rapport avec du code ramène ce plancher à 5613 jetons,
 soit 29 % de moins sur chaque appel, donc autant de temps de lecture en moins
-côté Albert.
+côté Albert. Exemples :
 
 ```bash
 option disable-skill audit-web

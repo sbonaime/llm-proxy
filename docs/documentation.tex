@@ -298,7 +298,7 @@ La fenêtre déclarée côté client doit correspondre à celle du modèle chez 
 \subsection{Les tool calls mal formés}
 \label{sec:corrections:toolcalls}
 
-L'API Albert se veut compatible OpenAI, mais certains modèles renvoient leur appel d'outil dans le champ \verb|content|, sous forme de texte, au lieu du tableau \verb|tool_calls| attendu. Le client ignore alors ce contenu et l'outil n'est jamais exécuté. Le proxy détecte trois variantes.
+Parfois, certains modèles de l'API Albert renvoient leur appel d'outil dans le champ \verb|content|, sous forme de texte, au lieu du tableau \verb|tool_calls| attendu. Le client ignore alors ce contenu et l'outil n'est jamais exécuté. Le proxy détecte trois variantes.
 
 Les deux premières sont au format XML. La première encapsule la fonction dans une balise \verb|<tool_call>| :
 

@@ -2,7 +2,7 @@
 
 _Passerelle pour l'API Albert : correction des tool calls et traduction de protocoles_
 
-llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousquié [ut-capitole] et Olivier Booklage [ac-bordeaux] pour l'API Albert (Etalab). Il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications CLI sur les modèles Albert.
+llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousquié [ut-capitole] et Olivier Booklage [ac-bordeaux] pour l'API Albert (Etalab). Il corrige les tool calls, répare les requêtes et traduit le format Anthropic pour le branchement d'applications et les agents CLI sur les modèles Albert.
 
 > [!NOTE]
 > Page de présentation du projet : <https://jbousquie.codeberg.page/llm-proxy/>
@@ -20,7 +20,7 @@ Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.
 
 Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
-Trois endpoints **facultatifs** s'y ajoutent, servis seulement si `STATUS_ENABLED=true` :
+Trois endpoints **facultatifs** s'y ajoutent, servis si la variable `STATUS_ENABLED=true` :
 
 | endpoint  | fonction  |
 |---------|---------|

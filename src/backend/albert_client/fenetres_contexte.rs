@@ -177,6 +177,21 @@ impl TableFenetres {
         etat.table.get(modele).copied()
     }
 
+    /// Renvoie le nom stable d'un modèle, quel que soit le nom demandé.
+    ///
+    /// Un client peut viser `deepseek-v4-flash` pendant qu'un autre vise
+    /// `openweight-code-2` : c'est le même modèle, et sans cette résolution les
+    /// compteurs en font deux lignes.
+    pub(super) fn nom_canonique(&self, modele: &str) -> Option<String> {
+        let etat = self.etat.lock().ok()?;
+        etat.modeles
+            .iter()
+            .find(|declare| {
+                declare.nom == modele || declare.autres_noms.iter().any(|nom| nom == modele)
+            })
+            .map(|declare| declare.nom.clone())
+    }
+
     /// Les modèles déclarés par Albert, un par entrée, de la plus grande
     /// fenêtre à la plus petite.
     ///
@@ -249,6 +264,37 @@ mod tests {
     fn une_reprise_est_autorisee_apres_le_delai() {
         let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
         assert!(etat.reclamer(DELAI_TEST));
+    }
+
+    /// Le cas vu sur la page d'état : `deepseek-v4-flash` et
+    /// `openweight-code-2` faisaient deux lignes pour un seul modèle.
+    #[test]
+    fn tous_les_noms_d_un_modele_ramenent_a_son_alias() {
+        let fenetres = TableFenetres::default();
+        fenetres.remplir(vec![crate::models::openai::ModelEntry {
+            id: "deepseek-ai/DeepSeek-V4-Flash".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec![
+                "openweight-code-2".to_string(),
+                "deepseek-v4-flash".to_string(),
+            ],
+            max_context_length: Some(393216),
+        }]);
+
+        for demande in [
+            "deepseek-v4-flash",
+            "deepseek-ai/DeepSeek-V4-Flash",
+            "openweight-code-2",
+        ] {
+            assert_eq!(
+                fenetres.nom_canonique(demande).as_deref(),
+                Some("openweight-code-2"),
+                "nom demandé : {demande}"
+            );
+        }
+
+        // Un modèle inconnu de la table n'est pas renommé d'office.
+        assert_eq!(fenetres.nom_canonique("modele-inconnu"), None);
     }
 
     #[test]

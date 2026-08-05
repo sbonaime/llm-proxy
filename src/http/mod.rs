@@ -165,6 +165,7 @@ fn routes_api() -> Router<AppState> {
             post(count_tokens::count_tokens_handler),
         )
         .route("/v1/models", get(models::models_handler))
+        .route("/api/v1/models", get(models::api_models_handler))
 }
 
 /// Les routes des pages locales, état et bac à sable, montées sans CORS et
@@ -184,8 +185,9 @@ fn routes_etat() -> Router<AppState> {
 async fn run_core(
     state: &AppState,
     request: ChatCompletionRequest,
+    client: &str,
 ) -> Result<ChatCompletionResponse, AppError> {
-    let response = state.backend.send_request(request).await?;
+    let response = state.backend.send_request(request, client).await?;
     info!("📤 Réponse reçue du backend");
 
     let interception = state.pipeline.apply(response)?;
@@ -198,6 +200,17 @@ async fn run_core(
         .enregistrer_corrections(&interception.corrections);
 
     Ok(interception.reponse)
+}
+
+/// Étiquette du client appelant, lue dans son `User-Agent`.
+///
+/// Rendue ici pour que les deux endpoints nomment un même client de la même
+/// façon dans les compteurs.
+pub(super) fn client_appelant(entetes: &axum::http::HeaderMap) -> String {
+    let user_agent = entetes
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|valeur| valeur.to_str().ok());
+    crate::metriques::client_depuis_user_agent(user_agent)
 }
 
 /// Compte une erreur renvoyée au client, sous son statut réel.

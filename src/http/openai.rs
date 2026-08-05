@@ -5,6 +5,7 @@ use crate::models::openai::ChatCompletionRequest;
 use crate::{flux, streaming};
 use axum::{
     extract::State,
+    http::HeaderMap,
     response::{IntoResponse, Response},
     Json,
 };
@@ -21,6 +22,7 @@ use tracing::info;
 /// 5. Sinon, retourne la réponse JSON corrigée
 pub(super) async fn chat_completions_handler(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(request): Json<ChatCompletionRequest>,
 ) -> Result<Response, AppError> {
     state
@@ -28,7 +30,8 @@ pub(super) async fn chat_completions_handler(
         .metriques()
         .enregistrer_endpoint("/v1/chat/completions");
 
-    let resultat = traiter_completions(&state, request).await;
+    let client = super::client_appelant(&headers);
+    let resultat = traiter_completions(&state, request, &client).await;
     if let Err(erreur) = &resultat {
         super::compter_erreur(&state, &erreur.0);
     }
@@ -39,6 +42,7 @@ pub(super) async fn chat_completions_handler(
 async fn traiter_completions(
     state: &AppState,
     mut request: ChatCompletionRequest,
+    client: &str,
 ) -> Result<Response, AppError> {
     let is_streaming = request.stream.unwrap_or(false);
 
@@ -70,12 +74,13 @@ async fn traiter_completions(
                 backend: state.backend.clone(),
                 pipeline: state.pipeline.clone(),
                 modele_demande,
+                client: client.to_string(),
                 debut,
             },
         ));
     }
 
-    let corrected_response = run_core(state, request).await?;
+    let corrected_response = run_core(state, request, client).await?;
 
     if is_streaming {
         info!("🌊 Conversion en format SSE OpenAI");

@@ -91,6 +91,8 @@ pub(crate) struct Contexte {
     pub pipeline: Arc<InterceptorPipeline>,
     /// Modèle tel que le client l'a demandé, pour la ligne de journal.
     pub modele_demande: String,
+    /// Client à l'origine de la requête, pour les compteurs par client.
+    pub client: String,
     /// Instant d'envoi de la requête, pour mesurer la durée totale.
     pub debut: Instant,
 }
@@ -271,9 +273,12 @@ impl<E: Emetteur> EtatFlux<E> {
             }
         };
 
-        self.contexte
-            .backend
-            .journaliser(&self.contexte.modele_demande, &corrigee, duree);
+        self.contexte.backend.journaliser(
+            &self.contexte.modele_demande,
+            &self.contexte.client,
+            &corrigee,
+            duree,
+        );
 
         sortie.extend(self.emetteur.rendre(Evenement::Fin {
             reponse: &corrigee,

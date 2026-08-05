@@ -113,6 +113,8 @@ async fn traiter_messages(
     headers: &HeaderMap,
     body: Bytes,
 ) -> Result<Response, AppError> {
+    let client = super::client_appelant(headers);
+
     // Lire le nom du modèle sans désérialiser toute la requête. Une erreur de
     // parsing est une faute du client : on renvoie un 400 terminal (et non le
     // 502 générique, que Claude Code retenterait en boucle).
@@ -190,13 +192,14 @@ async fn traiter_messages(
                 backend: state.backend.clone(),
                 pipeline: state.pipeline.clone(),
                 modele_demande,
+                client,
                 debut,
             },
         ));
     }
 
     // Coeur commun (identique à l'endpoint OpenAI)
-    let corrected_response = run_core(state, traduite.requete).await?;
+    let corrected_response = run_core(state, traduite.requete, &client).await?;
 
     // OpenAI -> Anthropic
     let retraduite = translate::openai_to_anthropic(corrected_response)?;

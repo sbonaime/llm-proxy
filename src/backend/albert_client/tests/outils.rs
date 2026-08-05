@@ -77,7 +77,7 @@ async fn corps_transmis(requete: ChatCompletionRequest) -> serde_json::Value {
     let backend = AlbertBackend::new(config_vers(&crate::utils::joindre_url(&server.uri(), "v1")))
         .expect("Impossible de créer le backend");
     backend
-        .send_request(requete)
+        .send_request(requete, "test/1.0")
         .await
         .expect("La requête vers le mock doit aboutir");
 

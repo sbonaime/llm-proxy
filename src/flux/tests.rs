@@ -124,6 +124,7 @@ async fn relayer_flux(flux: String, anthropic: bool) -> String {
         backend: backend.clone(),
         pipeline: pipeline(),
         modele_demande: "openweight-code".to_string(),
+        client: "test/1.0".to_string(),
         debut: Instant::now(),
     };
 

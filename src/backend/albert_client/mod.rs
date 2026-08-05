@@ -195,6 +195,7 @@ impl AlbertBackend {
     pub async fn send_request(
         &self,
         mut request: ChatCompletionRequest,
+        client: &str,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
         let prepare = preparer_corps(&mut request, &url, Mode::Complet)?;
@@ -238,7 +239,7 @@ impl AlbertBackend {
             completion_response.choices.len()
         );
 
-        self.journaliser(&request.model, &completion_response, duree_appel);
+        self.journaliser(&request.model, client, &completion_response, duree_appel);
 
         Ok(completion_response)
     }
@@ -317,6 +318,7 @@ impl AlbertBackend {
     pub fn journaliser(
         &self,
         modele_demande: &str,
+        client: &str,
         reponse: &ChatCompletionResponse,
         duree: Duration,
     ) {
@@ -329,12 +331,23 @@ impl AlbertBackend {
             self.relancer_chargement_fenetres();
         }
 
+        // Compté sous le nom stable du modèle, pas sous celui demandé : deux
+        // clients visant le même modèle par deux alias différents doivent
+        // alimenter une seule ligne. Table pas encore chargée, on garde le nom
+        // demandé.
+        let nom_compte = self
+            .fenetres
+            .nom_canonique(modele_demande)
+            .or_else(|| self.fenetres.nom_canonique(&reponse.model));
+        let nom_compte = nom_compte.as_deref().unwrap_or(modele_demande);
+
         // Les compteurs sont alimentés ici, au même endroit que la ligne de
         // journal : les deux décrivent le même appel et ne peuvent donc pas
         // raconter deux histoires différentes.
         if let Some(usage) = &reponse.usage {
             self.metriques.enregistrer_appel(AppelAlbert {
-                modele: modele_demande,
+                modele: nom_compte,
+                client,
                 jetons_entree: usage.prompt_tokens,
                 jetons_sortie: usage.completion_tokens,
                 duree,

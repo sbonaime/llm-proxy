@@ -19,6 +19,9 @@ pub(super) const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 /// Un appel abouti à Albert, tel que le backend le rapporte.
 pub struct AppelAlbert<'a> {
     pub modele: &'a str,
+    /// Client à l'origine de l'appel, normalisé depuis son `User-Agent`.
+    /// Sans lui, deux agents sur le même modèle sont indiscernables.
+    pub client: &'a str,
     pub jetons_entree: u32,
     pub jetons_sortie: u32,
     pub duree: Duration,
@@ -43,6 +46,8 @@ pub(super) struct StatsModele {
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct InstantaneModele {
     pub modele: String,
+    /// Appels aboutis, ceux dont Albert a renvoyé un `usage`. Un 429 n'est pas
+    /// compté ici mais dans `refus_429`.
     pub requetes: u64,
     pub jetons_entree: u64,
     pub jetons_sortie: u64,
@@ -56,6 +61,23 @@ pub struct InstantaneModele {
     /// d'appel réelle, plutôt qu'à une moyenne inventée.
     pub requetes_minute: u64,
     /// Latences médiane et au 95e centile sur cette même fenêtre.
+    pub latence_p50_ms: Option<u64>,
+    pub latence_p95_ms: Option<u64>,
+}
+
+/// Instantané d'un client, pour la page d'état.
+///
+/// Pas de pic de contexte ici : il se rapporte à la fenêtre d'un modèle, pas
+/// à celui qui l'appelle.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct InstantaneClient {
+    pub client: String,
+    pub requetes: u64,
+    pub jetons_entree: u64,
+    pub jetons_sortie: u64,
+    /// Jetons d'entrée consommés dans les soixante dernières secondes.
+    pub jetons_entree_minute: u64,
+    pub requetes_minute: u64,
     pub latence_p50_ms: Option<u64>,
     pub latence_p95_ms: Option<u64>,
 }
@@ -105,6 +127,22 @@ impl StatsModele {
         }
     }
 
+    /// Construit l'instantané d'un client. Mêmes mesures que pour un modèle,
+    /// seule la vue sérialisée diffère.
+    pub(super) fn instantane_client(&mut self, nom: &str, maintenant: Instant) -> InstantaneClient {
+        let vue = self.instantane(nom, maintenant);
+        InstantaneClient {
+            client: vue.modele,
+            requetes: vue.requetes,
+            jetons_entree: vue.jetons_entree,
+            jetons_sortie: vue.jetons_sortie,
+            jetons_entree_minute: vue.jetons_entree_minute,
+            requetes_minute: vue.requetes_minute,
+            latence_p50_ms: vue.latence_p50_ms,
+            latence_p95_ms: vue.latence_p95_ms,
+        }
+    }
+
     /// Retire de la file les appels sortis de la fenêtre d'une minute.
     ///
     /// Les entrées étant ajoutées dans l'ordre chronologique, il suffit de
@@ -139,6 +177,7 @@ mod tests {
     fn appel(modele: &str, entree: u32, duree_ms: u64, pct: Option<u32>) -> AppelAlbert<'_> {
         AppelAlbert {
             modele,
+            client: "test/1.0",
             jetons_entree: entree,
             jetons_sortie: 10,
             duree: Duration::from_millis(duree_ms),

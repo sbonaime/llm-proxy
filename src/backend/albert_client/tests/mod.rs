@@ -47,7 +47,7 @@ async fn test_real_request_to_albert() {
     };
 
     let response = backend
-        .send_request(request)
+        .send_request(request, "test/1.0")
         .await
         .expect("Erreur lors de la requête");
 

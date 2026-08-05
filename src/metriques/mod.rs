@@ -25,10 +25,38 @@ pub mod compteurs;
 pub mod modeles;
 
 use compteurs::{Compteurs, InstantaneCompteur};
-use modeles::{AppelAlbert, InstantaneModele, StatsModele};
+use modeles::{AppelAlbert, InstantaneClient, InstantaneModele, StatsModele};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// Longueur maximale retenue d'un `User-Agent`, en caractères.
+const LONGUEUR_CLIENT_MAX: usize = 60;
+
+/// Nombre maximal de clients distincts suivis. Le `User-Agent` vient de
+/// l'appelant : ce plafond évite que la table enfle sans fin.
+const CLIENTS_MAX: usize = 32;
+
+/// Étiquette des appels dont le client n'est pas identifiable.
+const CLIENT_INCONNU: &str = "inconnu";
+
+/// Étiquette collective au-delà de [`CLIENTS_MAX`] clients distincts.
+const CLIENT_AUTRES: &str = "autres";
+
+/// Normalise un `User-Agent` en étiquette de client.
+///
+/// Ne garde que le premier jeton, produit et version (`Charm-Crush/0.88.0`,
+/// `claude-cli/1.2.3`) : la suite décrit la plateforme et disperse les lignes.
+pub fn client_depuis_user_agent(user_agent: Option<&str>) -> String {
+    let Some(brut) = user_agent else {
+        return CLIENT_INCONNU.to_string();
+    };
+    let premier = brut.split_whitespace().next().unwrap_or("");
+    if premier.is_empty() {
+        return CLIENT_INCONNU.to_string();
+    }
+    premier.chars().take(LONGUEUR_CLIENT_MAX).collect()
+}
 
 /// Compteurs partagés par toutes les requêtes.
 #[derive(Clone)]
@@ -40,6 +68,8 @@ pub struct Metriques {
 #[derive(Default)]
 struct Etat {
     modeles: HashMap<String, StatsModele>,
+    /// Mêmes appels, rangés par client plutôt que par modèle.
+    clients: HashMap<String, StatsModele>,
     corrections: Compteurs,
     refus_429: Compteurs,
     erreurs_client: Compteurs,
@@ -72,6 +102,8 @@ struct Etat {
 pub struct Instantane {
     pub fonctionne_depuis_secs: u64,
     pub modeles: Vec<InstantaneModele>,
+    /// Mêmes appels, vus par client : qui consomme le quota par minute.
+    pub clients: Vec<InstantaneClient>,
     pub corrections: Vec<InstantaneCompteur>,
     /// Nombre de réponses d'Albert ayant demandé au moins une correction,
     /// rapporté au nombre de requêtes : c'est le taux qui se compare d'une
@@ -119,6 +151,19 @@ impl Metriques {
         self.modifier(|etat, maintenant| {
             etat.modeles
                 .entry(appel.modele.to_string())
+                .or_default()
+                .enregistrer(&appel, maintenant);
+
+            // Au-delà du plafond, les nouveaux venus sont regroupés plutôt
+            // qu'ignorés : leur consommation reste visible dans le total.
+            let cle =
+                if etat.clients.len() >= CLIENTS_MAX && !etat.clients.contains_key(appel.client) {
+                    CLIENT_AUTRES.to_string()
+                } else {
+                    appel.client.to_string()
+                };
+            etat.clients
+                .entry(cle)
                 .or_default()
                 .enregistrer(&appel, maintenant);
         });
@@ -213,6 +258,7 @@ impl Metriques {
             return Instantane {
                 fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
                 modeles: Vec::new(),
+                clients: Vec::new(),
                 corrections: Vec::new(),
                 corrections_total: 0,
                 requetes_traitees: 0,
@@ -236,9 +282,17 @@ impl Metriques {
             .collect();
         modeles.sort_by_key(|ligne| std::cmp::Reverse(ligne.requetes));
 
+        let mut clients: Vec<InstantaneClient> = etat
+            .clients
+            .iter_mut()
+            .map(|(nom, stats)| stats.instantane_client(nom, maintenant))
+            .collect();
+        clients.sort_by_key(|ligne| std::cmp::Reverse(ligne.jetons_entree_minute));
+
         Instantane {
             fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
             modeles,
+            clients,
             corrections: etat.corrections.instantane(),
             corrections_total: etat.corrections.total(),
             requetes_traitees: etat.requetes_traitees,
@@ -287,8 +341,13 @@ mod tests {
     use super::*;
 
     fn appel(modele: &str) -> AppelAlbert<'_> {
+        appel_de(modele, "test/1.0")
+    }
+
+    fn appel_de<'a>(modele: &'a str, client: &'a str) -> AppelAlbert<'a> {
         AppelAlbert {
             modele,
+            client,
             jetons_entree: 100,
             jetons_sortie: 10,
             duree: Duration::from_millis(200),
@@ -369,10 +428,54 @@ mod tests {
         assert_eq!(vue.erreurs_client[0].total, 2);
     }
 
+    /// Le cas qui motive la dimension client : deux agents sur un seul modèle.
+    #[test]
+    fn deux_clients_sur_le_meme_modele_restent_distincts() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_appel(appel_de("openweight-code-2", "Charm-Crush/0.88.0"));
+        for _ in 0..3 {
+            metriques.enregistrer_appel(appel_de("openweight-code-2", "claude-cli/1.2.3"));
+        }
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.modeles.len(), 1);
+        assert_eq!(vue.modeles[0].requetes, 4);
+        // Trié par consommation de la dernière minute : le plus gourmand devant.
+        assert_eq!(vue.clients[0].client, "claude-cli/1.2.3");
+        assert_eq!(vue.clients[0].requetes, 3);
+        assert_eq!(vue.clients[1].client, "Charm-Crush/0.88.0");
+        assert_eq!(vue.clients[1].requetes, 1);
+    }
+
+    #[test]
+    fn les_clients_surnumeraires_sont_regroupes() {
+        let metriques = Metriques::new();
+        for i in 0..CLIENTS_MAX + 5 {
+            metriques.enregistrer_appel(appel_de("m", &format!("client-{i}")));
+        }
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.clients.len(), CLIENTS_MAX + 1);
+        let autres = vue.clients.iter().find(|c| c.client == CLIENT_AUTRES);
+        assert_eq!(autres.map(|c| c.requetes), Some(5));
+    }
+
+    #[test]
+    fn le_user_agent_est_reduit_a_son_premier_jeton() {
+        assert_eq!(
+            client_depuis_user_agent(Some("Charm-Crush/0.88.0 (https://charm.land/crush)")),
+            "Charm-Crush/0.88.0"
+        );
+        assert_eq!(client_depuis_user_agent(None), CLIENT_INCONNU);
+        assert_eq!(client_depuis_user_agent(Some("   ")), CLIENT_INCONNU);
+        assert_eq!(client_depuis_user_agent(Some(&"x".repeat(200))).len(), 60);
+    }
+
     #[test]
     fn un_proxy_sans_trafic_a_un_instantane_vide() {
         let vue = Metriques::new().instantane();
         assert!(vue.modeles.is_empty());
+        assert!(vue.clients.is_empty());
         assert!(vue.corrections.is_empty());
         assert!(vue.refus_429.is_empty());
         assert!(vue.endpoints.is_empty());

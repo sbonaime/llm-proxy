@@ -26,21 +26,47 @@ pub fn joindre_url(base: &str, chemin: &str) -> String {
     )
 }
 
-/// Formate un corps de réponse pour l'inclusion dans un message d'erreur,
-/// en tronquant sur frontière de **caractère Unicode** plutôt que d'octet.
+/// Aperçu d'un corps d'erreur : une seule ligne, sans balises, tronqué sur
+/// frontière de caractère Unicode (`&body[..N]` panique au milieu d'un `é`).
 ///
-/// Le slicing par octets `&body[..N]` panique si l'octet `N` tombe au
-/// milieu d'un caractère UTF-8 multi-octets (situation très probable sur
-/// des réponses Albert en français : `é`, `è`, `à`, `ç`...). Cette fonction
-/// utilise `chars().take()` pour découper sur frontière de caractère, ce
-/// qui rend l'opération sûre quel que soit l'encodage du corps.
+/// Albert renvoie parfois une page d'erreur nginx dont les `\r` réécrivaient la
+/// ligne de journal, et dont le client n'affichait que `<html>`. Réduite, elle
+/// donne `502 Bad Gateway nginx/1.29.3` : le refus vient du frontal, pas du
+/// modèle.
 pub fn format_body_preview(body: &str, max_chars: usize) -> String {
-    let preview: String = body.chars().take(max_chars).collect();
-    if preview.len() < body.len() {
+    let texte = if body.trim_start().starts_with('<') {
+        sans_balises(body)
+    } else {
+        body.to_string()
+    };
+    // `split_whitespace` traite d'un coup les espaces, tabulations, `\r` et
+    // `\n`, y compris leurs répétitions.
+    let compact = texte.split_whitespace().collect::<Vec<_>>().join(" ");
+
+    let preview: String = compact.chars().take(max_chars).collect();
+    if preview.len() < compact.len() {
         format!("{}...", preview)
     } else {
         preview
     }
+}
+
+/// Retire les balises d'un fragment HTML, sans moteur d'expressions régulières.
+///
+/// Suffisant pour une page d'erreur de serveur, qui n'a ni script ni attribut
+/// contenant un chevron.
+fn sans_balises(html: &str) -> String {
+    let mut sortie = String::with_capacity(html.len());
+    let mut dans_balise = false;
+    for caractere in html.chars() {
+        match caractere {
+            '<' => dans_balise = true,
+            '>' => dans_balise = false,
+            _ if !dans_balise => sortie.push(caractere),
+            _ => {}
+        }
+    }
+    sortie
 }
 
 #[cfg(test)]
@@ -75,6 +101,34 @@ mod tests {
     fn format_body_preview_short_body_unchanged() {
         let preview = format_body_preview("hello", 200);
         assert_eq!(preview, "hello");
+    }
+
+    /// Page d'erreur nginx reçue d'Albert le 2026-08-06. Sans traitement, ses
+    /// `\r` réécrivaient la ligne de journal et le client n'affichait
+    /// que « <html> ».
+    #[test]
+    fn une_page_d_erreur_nginx_se_reduit_a_son_texte() {
+        let corps = "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n\
+                     <center><h1>502 Bad Gateway</h1></center>\r\n\
+                     <hr><center>nginx/1.29.3</center>\r\n</body>\r\n</html>\r\n";
+
+        let apercu = format_body_preview(corps, 400);
+
+        assert_eq!(apercu, "502 Bad Gateway 502 Bad Gateway nginx/1.29.3");
+        assert!(!apercu.contains('\r'), "un retour chariot casse la ligne");
+        assert!(!apercu.contains('<'), "balise laissée dans l'aperçu");
+    }
+
+    /// Un corps JSON n'est pas du HTML : il garde ses chevrons et ses accolades,
+    /// seuls ses blancs sont réduits.
+    #[test]
+    fn un_corps_json_garde_sa_forme() {
+        let corps = "{\n  \"detail\": \"246000 input tokens per minute exceeded.\"\n}";
+
+        assert_eq!(
+            format_body_preview(corps, 400),
+            "{ \"detail\": \"246000 input tokens per minute exceeded.\" }"
+        );
     }
 
     #[test]

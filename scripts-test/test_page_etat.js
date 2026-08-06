@@ -123,10 +123,24 @@ assert.match(cartes.modeles.innerHTML, /moins de 1 j\/s/);
 assert.doesNotMatch(cartes.modeles.innerHTML, /\b0 j\/s/);
 assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d'ordinaire/);
 
-// 11. Trop peu d'appels dans la minute pour parler d'irrégularité.
+// 11. Carte clients : un glyphe par nombre, aucun mot d'unité, et le kilojeton
+//     au-delà de dix mille pour ne pas ronger la ligne.
+afficherClients([
+  { client: "Charm-Crush/0.88.0", requetes: 412, corrections: 0, jetons_entree_minute: 1840 },
+  { client: "claude-cli/1.2.3", requetes: 308, corrections: 212, jetons_entree_minute: 52683 },
+]);
+assert.match(cartes.clients.innerHTML, /📥 412/);
+assert.match(cartes.clients.innerHTML, /🔧 212/);
+// `\s` et non une espace : toLocaleString sépare les milliers par une espace
+// fine insécable, invisible à la lecture du fichier.
+assert.match(cartes.clients.innerHTML, /1\s840 j\/min/);
+assert.match(cartes.clients.innerHTML, /53 kj\/min/);
+assert.doesNotMatch(cartes.clients.innerHTML, /correction|appels/);
+
+// 12. Trop peu d'appels dans la minute pour parler d'irrégularité.
 const rare = modele("openweight-rare", 30, 32, 4);
 rare.requetes_minute = 2;
 afficherModeles([rare]);
 assert.strictEqual(cartes["note-modeles"].textContent, "");
 
-console.log("page d'état : 11 états vérifiés");
+console.log("page d'état : 12 états vérifiés");

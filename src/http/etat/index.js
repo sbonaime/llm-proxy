@@ -93,6 +93,16 @@ function ligne(niveau, marque, cle, valeur, suffixe, titre) {
 
 function vide(message) { return '<p class="rien">' + texte(message) + "</p>"; }
 
+/* Consommation d'un client sur la minute. Au-delà de dix mille, le millier est
+   une précision inutile pour comparer deux agents, et « 52 683 » ronge la ligne :
+   on passe au kilojeton. Le quota, lui, garde ses chiffres exacts, une marge
+   restante s'y comptant à l'appel près. */
+function jetonsMinute(n) {
+  return n >= 10000
+    ? Math.round(n / 1000) + " kj/min"
+    : nombre(n) + " j/min";
+}
+
 function somme(compteurs) {
   return compteurs.reduce(function (total, c) { return total + c.total; }, 0);
 }
@@ -281,11 +291,17 @@ function afficherClients(clients) {
   cible.innerHTML = clients.map(function (c) {
     // Toujours affiché, même à zéro : c'est la ligne qui dit à un client ce que
     // le proxy lui apporte, et zéro est une réponse.
-    const complements = [nombre(c.corrections) + " correction(s)"];
+    // Le 🔧 tient lieu d'unité : c'est déjà la marque des corrections dans la
+    // carte pipeline, et l'en-tête de celle-ci les annonce. Écrit en toutes
+    // lettres, le mot prenait le tiers de la ligne.
+    const complements = ["🔧 " + nombre(c.corrections)];
     if (c.jetons_entree_minute > 0) {
-      complements.push(nombre(c.jetons_entree_minute) + " jetons/min");
+      complements.push(jetonsMinute(c.jetons_entree_minute));
     }
-    return ligne("ok", "🔌", c.client, nombre(c.requetes),
+    // Chaque nombre porte son glyphe, faute de quoi trois entiers se suivent
+    // sans que rien ne dise lequel compte quoi. 📥 est déjà la requête reçue
+    // dans la carte http, 🔧 la correction dans la carte pipeline.
+    return ligne("ok", "🔌", c.client, "📥 " + nombre(c.requetes),
                  complements.join(" · ") || null, c.client);
   }).join("");
 }

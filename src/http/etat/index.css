@@ -50,13 +50,26 @@ body {
 }
 .bascule:hover { color: var(--texte); }
 
-.grille { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+/* 390 px de plancher, et non 340 : à 340 un écran de 1900 px fabrique cinq
+   colonnes de 358 px, trop étroites pour la ligne la plus chargée, dont le
+   complément se coupait. À 390 le même écran donne quatre colonnes de 450 px,
+   et un portable de 1280 px garde ses trois colonnes, ce que 420 lui retirait. */
+.grille { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr)); }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
 .flux > header {
   padding: 0.45rem 0.75rem;
   background: var(--creux);
   border-bottom: 1px solid var(--trait);
   font-size: 0.85em;
+}
+/* Pli de fin de liste : discret comme une ligne de repos, le triangle natif
+   annonçant seul qu'il reste quelque chose dessous. */
+.corps summary {
+  cursor: pointer;
+  color: var(--attenue);
+  font-style: italic;
+  font-size: 0.85em;
+  padding: 0.18rem 0;
 }
 .flux > .corps { padding: 0.6rem 0.75rem; overflow-x: auto; }
 

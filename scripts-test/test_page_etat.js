@@ -137,10 +137,62 @@ assert.match(cartes.clients.innerHTML, /1\s840 j\/min/);
 assert.match(cartes.clients.innerHTML, /53 kj\/min/);
 assert.doesNotMatch(cartes.clients.innerHTML, /correction|appels/);
 
-// 12. Trop peu d'appels dans la minute pour parler d'irrégularité.
+// --- Cartes qui quittent la grille faute d'avoir quelque chose à dire ------
+
+// 12. Sans traduction ni refus 429, les deux cartes disparaissent.
+afficherTraduction({ ...base, passes_traduction: 0 });
+afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
+assert.strictEqual(cartes["carte-traduction"].hidden, true);
+assert.strictEqual(cartes["carte-retry"].hidden, true);
+
+// 13. Un seul 429 la fait revenir : son apparition est le signal.
+afficherRetry({
+  ...base, throttle: [], reprises_coupees: 0,
+  refus_429: [{ nom: "TPM", total: 1, derniere_il_y_a_secs: 3 }],
+});
+assert.strictEqual(cartes["carte-retry"].hidden, false);
+assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
+
+// 14. Une reprise coupée compte aussi, même sans 429 listé.
+afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
+assert.strictEqual(cartes["carte-retry"].hidden, false);
+
+// 15. La traduction revient dès la première passe.
+afficherTraduction({
+  ...base, passes_traduction: 2, fidelite_pct: 100,
+  expansion_messages_pct: null, stop_reasons: [], pertes_traduction: [],
+});
+assert.strictEqual(cartes["carte-traduction"].hidden, false);
+
+// 16. Un modèle qui a essuyé des 429 sans jamais abandonner n'a pas de ligne
+//     de throttle : elle affichait « jamais · dernier abandon », une bonne
+//     nouvelle écrite comme un avertissement.
+afficherRetry({
+  ...base, reprises_coupees: 0,
+  refus_429: [{ nom: "TPM", total: 4, derniere_il_y_a_secs: 63 }],
+  throttle: [{
+    modele: "openweight-code-2", cooldown_restant_secs: null,
+    dernier_429_il_y_a_secs: 63, dernier_abandon_il_y_a_secs: null,
+  }],
+});
+assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
+assert.doesNotMatch(cartes.retry.innerHTML, /dernier abandon/);
+
+// 17. Un cooldown armé, lui, se voit toujours.
+afficherRetry({
+  ...base, reprises_coupees: 0, refus_429: [],
+  throttle: [{
+    modele: "openweight-code-2", cooldown_restant_secs: 42,
+    dernier_429_il_y_a_secs: 5, dernier_abandon_il_y_a_secs: 5,
+  }],
+});
+assert.match(cartes.retry.innerHTML, /🛑/);
+assert.strictEqual(cartes["carte-retry"].hidden, false);
+
+// 18. Trop peu d'appels dans la minute pour parler d'irrégularité.
 const rare = modele("openweight-rare", 30, 32, 4);
 rare.requetes_minute = 2;
 afficherModeles([rare]);
 assert.strictEqual(cartes["note-modeles"].textContent, "");
 
-console.log("page d'état : 12 états vérifiés");
+console.log("page d'état : 18 états vérifiés");

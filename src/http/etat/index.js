@@ -252,7 +252,7 @@ function afficherModeles(modeles) {
     }
     // Un pic à zéro n'apprend rien et prend la place du nom du modèle.
     if (m.pic_contexte_pct) {
-      complements.push("pic ctx " + m.pic_contexte_pct + " %");
+      complements.push("ctx " + m.pic_contexte_pct + " %");
     }
     // La valeur ne répète pas « appels » : l'en-tête de la carte le dit, et ces
     // deux mots par ligne se prenaient sur le nom du modèle.
@@ -357,6 +357,12 @@ function afficherRetry(etat) {
     if (t.cooldown_restant_secs !== null) {
       return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), "de cooldown");
     }
+    // Ni cooldown armé ni abandon : la ligne affichait « jamais · dernier
+    // abandon », soit une bonne nouvelle écrite comme un avertissement. Le
+    // compteur de 429 au-dessus dit déjà ce qu'il y a à savoir.
+    if (t.dernier_abandon_il_y_a_secs === null) {
+      return "";
+    }
     return ligne("warn", "⚠️", t.modele,
                  anciennete(t.dernier_abandon_il_y_a_secs), "dernier abandon");
   }).join("");
@@ -367,6 +373,14 @@ function afficherRetry(etat) {
     return ligne("err", "❌", e.nom + " renvoyé au client", nombre(e.total),
                  anciennete(e.derniere_il_y_a_secs));
   }).join("");
+
+  // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
+  // un cooldown ou une erreur rendue la font revenir d'elle-même.
+  const carte = document.getElementById("carte-retry");
+  carte.hidden = html === "" && etat.reprises_coupees === 0;
+  if (carte.hidden) {
+    return;
+  }
 
   cible.innerHTML = html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client.");
   note.textContent = etat.reprises_coupees === 0
@@ -382,10 +396,13 @@ function afficherRetry(etat) {
 function afficherTraduction(etat) {
   const cible = document.getElementById("traduction");
   const note = document.getElementById("note-traduction");
+  const carte = document.getElementById("carte-traduction");
 
-  if (etat.passes_traduction === 0) {
-    cible.innerHTML = vide("Aucune traduction : le trafic n'est pas passé par /v1/messages.");
-    note.textContent = "";
+  // La carte quitte la grille tant qu'elle n'a rien à dire : sur un proxy qui
+  // ne sert que /v1/chat/completions, elle occupait une place à répéter qu'il
+  // ne s'était rien passé. Son apparition devient elle-même un signal.
+  carte.hidden = etat.passes_traduction === 0;
+  if (carte.hidden) {
     return;
   }
 
@@ -438,20 +455,38 @@ function afficherEndpoints(endpoints) {
       }).join("");
 }
 
+/* Modèles montrés d'emblée, les fenêtres les plus larges. La coupure porte sur
+   la largeur, seule mesure dont la page dispose, mais elle tombe aujourd'hui
+   pile entre les cinq modèles de conversation d'Albert et le reste, embeddings,
+   OCR et reranking, qui n'entre dans aucun dialogue. Cinq et non quatre, sans
+   quoi `openweight-medium`, le repli par défaut du proxy, passait sous le pli. */
+const FENETRES_VISIBLES = 5;
+
 function afficherFenetres(fenetres) {
   const cible = document.getElementById("fenetres");
-  cible.innerHTML = fenetres.length === 0
-    ? vide("Table non chargée : Albert était injoignable au démarrage.")
-    : fenetres.map(function (f) {
-        // La ligne ne porte que le nom et la fenêtre. Tout le reste attend au
-        // survol : les noms de modèles partagent onze caractères de préfixe,
-        // et le moindre complément les faisait tronquer en « openweight-co… »,
-        // où plus rien ne distingue deux modèles.
-        const bulle = f.autres_noms.length > 0
-          ? "Ce modèle répond aussi à :\n" + f.autres_noms.join("\n")
-          : null;
-        return ligne("ok", "📊", f.modele, nombre(f.fenetre), null, bulle);
-      }).join("");
+  if (fenetres.length === 0) {
+    cible.innerHTML = vide("Table non chargée : Albert était injoignable au démarrage.");
+    return;
+  }
+
+  // La ligne ne porte que le nom et la fenêtre. Tout le reste attend au survol :
+  // les noms de modèles partagent onze caractères de préfixe, et le moindre
+  // complément les faisait tronquer en « openweight-co… », où plus rien ne
+  // distingue deux modèles.
+  function ligneFenetre(f) {
+    const bulle = f.autres_noms.length > 0
+      ? "Ce modèle répond aussi à :\n" + f.autres_noms.join("\n")
+      : null;
+    return ligne("ok", "📊", f.modele, nombre(f.fenetre), null, bulle);
+  }
+
+  // La liste arrive déjà triée par fenêtre décroissante.
+  const reste = fenetres.slice(FENETRES_VISIBLES);
+  cible.innerHTML = fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
+    + (reste.length === 0
+        ? ""
+        : "<details><summary>… " + reste.length + " modèles plus étroits</summary>"
+          + reste.map(ligneFenetre).join("") + "</details>");
 }
 
 /* Répond à « je branche mon agent en direct et tout va bien » : la carte mesure
@@ -498,13 +533,13 @@ function afficherBilan(etat) {
 
   cible.innerHTML =
     ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),
-          "requêtes qu'Albert aurait refusées en 400")
-    + ligne(redresses > 0 ? "warn" : "info", "🔧", "réponses redressées", nombre(redresses),
-            "inexploitables telles quelles par un agent")
+          "requêtes refusées en 400")
+    + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
+            "sorties inexploitables")
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
     + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
-            nombre(etat.passes_traduction), "passes Anthropic vers OpenAI");
+            nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI");
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
                              requetes, etat.fonctionne_depuis_secs);

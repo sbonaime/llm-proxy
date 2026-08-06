@@ -149,14 +149,19 @@ echo "    version imprimée dans le PDF : $VERSION_PDF"
 rm -rf dist && mkdir -p dist
 ASSETS=()
 
-# Fabrique dist/<nom>.tar.gz (ou .zip) contenant un dossier <nom>/ avec
-# l'exécutable et la documentation. Le dossier évite l'archive qui se déverse
-# dans le répertoire courant à l'extraction.
-#   $1 = nom de base de l'archive
+# Fabrique dist/<nom>_v<version>.tar.gz (ou .zip) contenant un dossier du même
+# nom avec l'exécutable et la documentation. Le dossier évite l'archive qui se
+# déverse dans le répertoire courant à l'extraction.
+#
+# La version est dans le nom : une archive téléchargée il y a trois mois et
+# retrouvée dans un dossier de téléchargements ne dit sinon rien de ce qu'elle
+# contient, et deux versions successives portent le même nom de fichier.
+#   $1 = nom de base de l'archive, sans la version
 #   $2 = chemin de l'exécutable à empaqueter
 #   $3 = format, "tar" (Linux) ou "zip" (Windows)
 make_archive() {
-    local nom="$1" bin="$2" format="$3" dir="dist/$1" exe=llm-proxy version_bin
+    local nom="$1_v$VERSION" bin="$2" format="$3" exe=llm-proxy version_bin
+    local dir="dist/$nom"
     [ "$format" = zip ] && exe=llm-proxy.exe
 
     # L'exécutable et le PDF empaquetés ensemble doivent annoncer la même
@@ -244,9 +249,9 @@ fi
 git push "$REMOTE" "$TAG"
 
 # --- Notes de release : section du CHANGELOG.md (au commit cible) + pied de page ---
-FOOTER="Archives compilées localement (Rust stable), chacune contenant l'exécutable, la documentation PDF, le .env.example et la licence : llm-proxy-linux-x86_64.tar.gz (Linux glibc x86_64), llm-proxy-windows-x86_64.zip (Windows x86_64, cross-compilé mingw-w64)"
-if [ -f dist/llm-proxy-linux-aarch64.tar.gz ]; then
-    FOOTER="$FOOTER, llm-proxy-linux-aarch64.tar.gz (Linux glibc ARM64, compilé nativement)"
+FOOTER="Archives compilées localement (Rust stable), chacune contenant l'exécutable, la documentation PDF, le .env.example et la licence : llm-proxy-linux-x86_64_v$VERSION.tar.gz (Linux glibc x86_64), llm-proxy-windows-x86_64_v$VERSION.zip (Windows x86_64, cross-compilé mingw-w64)"
+if [ -f "dist/llm-proxy-linux-aarch64_v$VERSION.tar.gz" ]; then
+    FOOTER="$FOOTER, llm-proxy-linux-aarch64_v$VERSION.tar.gz (Linux glibc ARM64, compilé nativement)"
 fi
 FOOTER="$FOOTER et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
 # Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main

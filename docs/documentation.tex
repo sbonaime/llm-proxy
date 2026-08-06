@@ -445,10 +445,10 @@ Les cartes présentes dans la page d'état:
 \item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
 \item les mêmes appels par client, reconnu à son \verb|User-Agent|, et les corrections qu'il a demandées : sans cette carte, deux agents visant le même modèle sont indiscernables ;
 \item corrections appliquées, par type ;
-\item pertes de traduction et motifs d'arrêt ;
-\item refus 429 et cooldowns ;
+\item pertes de traduction et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
+\item refus 429 et cooldowns, carte absente tant qu'Albert n'a rien refusé ;
 \item requêtes par endpoint ;
-\item fenêtres de contexte connues ;
+\item fenêtres de contexte connues, carte repliée par défaut, sa table ne changeant pas de la session ;
 \item bilan : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé.
 \end{itemize}
 

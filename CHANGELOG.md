@@ -15,6 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `scripts-test/test_page_etat.js` vérifie hors navigateur les deux endroits où la page juge au lieu de compter : le verdict du bilan et le signalement d'un modèle lent.
 
 ### Modifié
+- La page d'état tient en six cartes au lieu de neuf en régime normal. `models` se replie, sa table ne bougeant pas de la session. `translate` et `retry` quittent la grille tant qu'aucune traduction ni aucun 429 n'a eu lieu : leur apparition devient elle-même un signal.
 - Les deux palettes de la page d'état tiennent dans une seule déclaration, par `light-dark()`. Les contrôles de formulaire et les ascenseurs suivent le thème.
 - La carte `pipeline` n'affirme plus qu'un échange aurait échoué sans correction. L'échec n'est certain que pour les corrections qu'Albert sanctionne d'un 400 ; les autres seraient reparties vers le client, gênantes seulement s'il appelle des outils.
 

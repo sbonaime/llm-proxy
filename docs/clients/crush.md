@@ -125,23 +125,6 @@ racine. Pour un run scripté, autorisez les outils dans un `crushrc` de projet :
 permissions allow view ls write edit
 ```
 
-## Cesser d'être interrogé à chaque fichier
-
-Trois portées, du plus large au plus prudent :
-
-- `/yolo` tapé dans la session bascule le mode séance tenante, sans relancer ni
-  modifier de fichier. C'est la voie courte quand la validation à chaque écriture
-  devient pesante en cours de travail ;
-- `crush --yolo` fait de même au lancement, pour toute la session ;
-- `permissions allow view ls grep write edit` dans le `crushrc` du projet autorise
-  la lecture et l'écriture de fichiers en laissant `bash` sous contrôle. C'est la
-  ligne de partage utile : un fichier mal modifié se rattrape par git, une
-  commande shell pas toujours.
-
-Un `crushrc` de projet n'est lu que si Crush est lancé depuis la racine de ce
-projet. Lancé d'ailleurs, il ignore ce fichier, et ses recherches de fichiers
-partent du répertoire courant, qui peut être bien plus vaste que prévu.
-
 ## Vérifier
 
 ```bash

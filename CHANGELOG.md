@@ -5,6 +5,24 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.7.1] - 2026-08-06
+
+### Ajouté
+- Bouton de bascule clair/sombre sur la page d'état et sur le bac à sable. Le choix est mémorisé et vaut pour les deux pages ; sans choix, elles suivent le système.
+- Carte `bilan` : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Quatre lignes pour quatre raisons distinctes, dont une seule s'éteindra si le harnais d'Albert s'améliore. À zéro partout, la carte écrit que le direct aurait fait aussi bien.
+- Corrections ventilées par client, en face de ses appels : un agent à zéro sur des centaines d'appels n'a rien eu à faire réparer. La carte des clients perd en échange ses latences, qui recopiaient celles de la carte des modèles : ce sont les mêmes appels, et la lenteur vient du modèle, pas de l'agent.
+- Débit de sortie par modèle, en jetons par seconde, noté `j/s` sur la ligne. 🐢 quand il tombe sous la moitié de l'ordinaire du modèle, 〰️ quand la moyenne tient mais que l'appel le plus lent débite trois fois moins. La carte nomme le modèle et rappelle que l'attente vient d'Albert. Seuil propre à chaque modèle, jamais absolu. Les appels d'outils, sans jetons de sortie, sont exclus du calcul.
+- `scripts-test/test_page_etat.js` vérifie hors navigateur les deux endroits où la page juge au lieu de compter : le verdict du bilan et le signalement d'un modèle lent.
+
+### Modifié
+- Les deux palettes de la page d'état tiennent dans une seule déclaration, par `light-dark()`. Les contrôles de formulaire et les ascenseurs suivent le thème.
+- La carte `pipeline` n'affirme plus qu'un échange aurait échoué sans correction. L'échec n'est certain que pour les corrections qu'Albert sanctionne d'un 400 ; les autres seraient reparties vers le client, gênantes seulement s'il appelle des outils.
+
+### Corrigé
+- Un modèle sous un jeton par seconde affichait "0 j/s", la division étant entière, comme s'il ne répondait plus. Il affiche "moins de 1 j/s".
+- Les noms de modèles tombaient à "openweight-co…", où plus rien ne les distingue. Le plancher du libellé passe à 11 em, les lignes rendent la place que prenaient l'unité "appels", déjà dans le titre de la carte, et un pic de contexte à 0 %.
+- Le commentaire de `corrections_total` annonçait un nombre de réponses corrigées, là où le compteur additionne les interventions, plusieurs par requête le cas échéant.
+
 ## [0.7.0] - 2026-08-06
 
 ### Ajouté

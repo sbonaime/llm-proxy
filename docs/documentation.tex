@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Passerelle pour l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert}
-\newcommand{\version}{v0.7.0}
+\newcommand{\version}{v0.7.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -442,18 +442,25 @@ Les cartes présentes dans la page d'état:
 
 \begin{itemize}
 \item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes, une ligne par modèle actif ;
-\item appels aboutis par modèle : latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
-\item les mêmes appels par client, reconnu à son \verb|User-Agent| : sans cette carte, deux agents visant le même modèle sont indiscernables ;
+\item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
+\item les mêmes appels par client, reconnu à son \verb|User-Agent|, et les corrections qu'il a demandées : sans cette carte, deux agents visant le même modèle sont indiscernables ;
 \item corrections appliquées, par type ;
 \item pertes de traduction et motifs d'arrêt ;
 \item refus 429 et cooldowns ;
 \item requêtes par endpoint ;
-\item fenêtres de contexte connues.
+\item fenêtres de contexte connues ;
+\item bilan : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé.
 \end{itemize}
+
+Un bouton bascule la page entre thème clair et sombre ; le choix est mémorisé et vaut aussi pour le bac à sable. Sans choix, les deux pages suivent le réglage du système.
+
+Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle. Une ligne ondulée signale l'irrégularité : la moyenne tient, mais l'appel le plus lent débite trois fois moins, ce qu'une session agentique subit réponse après réponse. La carte nomme le modèle et rappelle que l'attente vient d'Albert. Le seuil est propre à chaque modèle, jamais absolu : 5 jetons par seconde ne veut pas dire la même chose pour un modèle qui en fait 47 d'ordinaire. Les appels d'outils, qu'Albert renvoie sans jetons de sortie, sont exclus du calcul.
 
 Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus, pas dans celle des modèles. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé, sans quoi \verb|deepseek-v4-flash| et \verb|openweight-code-2| feraient deux lignes pour un seul modèle.
 
-Les compteurs repartent de zéro à chaque démarrage ; l'historique relève de l'export OTLP (\autoref{sec:journal:otlp}).
+La carte \emph{bilan} répond à l'utilisateur dont l'agent parle à Albert en direct sans rien casser. Elle sépare deux niveaux de certitude. Les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long, portent sur des requêtes qui auraient échoué. Les autres seraient reparties sans erreur HTTP, gênantes pour un agent à outils, sans effet pour les autres. Les confondre créditerait le proxy d'échecs qui n'ont peut-être pas eu lieu. Quand tout est à zéro, la carte écrit que le direct aurait fait aussi bien. La carte des clients donne la même mesure agent par agent.
+
+Les compteurs repartent de zéro à chaque démarrage : la page photographie, elle ne trace pas. Une tendance sur plusieurs mois relève de l'export OTLP (\autoref{sec:journal:otlp}), auquel les corrections et les refus 429 se rattachent déjà.
 
 Trois contraintes de sécurité. Les routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| appliqué aux endpoints de l'API, faute de quoi une page tierce ouverte dans le navigateur pourrait les lire. Et elles sont en lecture seule : aucune action sur le proxy. Le HTML, le style et le script sont embarqués dans le binaire et ne chargent aucune ressource externe.
 

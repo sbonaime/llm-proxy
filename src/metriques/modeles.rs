@@ -52,12 +52,9 @@ pub(super) struct StatsModele {
     jetons_sortie_mesures: u64,
     duree_mesuree_ms: u64,
     appels_mesures: u64,
-    /// Corrections appliquées aux échanges de ce client.
-    ///
-    /// N'a de sens que dans la vue par client. La même structure sert aux
-    /// modèles, où le champ reste à zéro : les corrections sont observées à la
-    /// préparation de la requête et à la sortie du pipeline, deux endroits qui
-    /// connaissent l'appelant mais pas toujours le modèle finalement retenu.
+    /// Corrections appliquées aux échanges de ce client. Reste à zéro dans la
+    /// vue par modèle, qui partage cette structure : les corrections sont
+    /// observées là où l'appelant est connu, pas le modèle retenu.
     corrections: u64,
 }
 

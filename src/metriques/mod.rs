@@ -60,11 +60,9 @@ pub fn client_depuis_user_agent(user_agent: Option<&str>) -> String {
 
 /// Clé sous laquelle ranger un client, plafond compris.
 ///
-/// Au-delà de [`CLIENTS_MAX`] clients distincts, les nouveaux venus sont
-/// regroupés sous [`CLIENT_AUTRES`] plutôt qu'ignorés : leur activité reste
-/// visible dans le total. Les appels et les corrections passent par ici tous
-/// les deux, sans quoi un client au-delà du plafond aurait une ligne pour ses
-/// corrections et pas pour ses appels.
+/// Au-delà de [`CLIENTS_MAX`], les nouveaux venus sont regroupés sous
+/// [`CLIENT_AUTRES`] plutôt qu'ignorés. Appels et corrections passent par ici
+/// tous les deux, pour être rangés sous la même clé.
 fn cle_client(clients: &HashMap<String, StatsModele>, client: &str) -> String {
     if clients.len() >= CLIENTS_MAX && !clients.contains_key(client) {
         CLIENT_AUTRES.to_string()

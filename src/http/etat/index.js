@@ -14,6 +14,25 @@ const ICONE_CORRECTION = {
   arguments_json_irreparables: "⚠️"
 };
 
+/* Corrections dont l'absence fait échouer la requête : Albert la refuse en 400.
+   Les autres seraient reparties vers le client sans erreur HTTP, gênantes pour
+   lui seulement s'il appelle des outils. Les confondre créditerait le proxy
+   d'échecs qui n'auraient peut-être pas eu lieu.
+
+   Une étiquette absente de cette liste compte comme simple redressement : une
+   correction ajoutée plus tard revendiquera trop peu plutôt que trop. */
+const REJET_ALBERT = [
+  "outils_vides_retires",       // 400 "`tools` must not be an empty array"
+  "tool_choice_orphelin_retire", // 400 "When using `tool_choice`, `tools` must be set"
+  "tour_assistant_insere",      // 400 "Unexpected role 'user' after role 'tool'"
+  "system_replie",              // 400 "Unexpected role 'system' after role 'assistant'"
+  "tool_calls_vides_retires",   // `tool_calls: []`, refusé par Albert
+  "identifiants_raccourcis"     // identifiant de tool call au-delà de la limite Albert
+];
+
+/* Le proxy a échoué lui aussi : ne compte d'aucun côté. */
+const ECHEC_PROXY = ["arguments_json_irreparables"];
+
 const ICONE_ENDPOINT = {
   "/v1/messages": "📥", "/v1/chat/completions": "📥",
   "/v1/messages/count_tokens": "🔢", "/v1/models": "📚",
@@ -23,8 +42,9 @@ const ICONE_ENDPOINT = {
 /* Poids optique de chaque glyphe, pour la classe CSS qui le corrige. Les
    absents sont de poids moyen, qui sert de référence. */
 const POIDS = {
-  "🛑": "plein", "❌": "plein",
-  "🔧": "fin", "🧹": "fin", "🩹": "fin", "✂️": "fin", "🗑️": "fin"
+  "🛑": "plein", "❌": "plein", "🛟": "plein",
+  "🔧": "fin", "🧹": "fin", "🩹": "fin", "✂️": "fin", "🗑️": "fin", "🔀": "fin",
+  "〰️": "fin"
 };
 
 function texte(valeur) {
@@ -72,6 +92,10 @@ function ligne(niveau, marque, cle, valeur, suffixe, titre) {
 }
 
 function vide(message) { return '<p class="rien">' + texte(message) + "</p>"; }
+
+function somme(compteurs) {
+  return compteurs.reduce(function (total, c) { return total + c.total; }, 0);
+}
 
 function chaleur(part) {
   if (part >= 85) { return "chaud"; }
@@ -152,27 +176,102 @@ function afficherQuota(modeles) {
   }
 }
 
+/* Deux façons d'être pénible, deux signes.
+
+   Ralenti (🐢) : le débit de la minute passe sous la moitié de l'ordinaire du
+   modèle. Seuil relatif, jamais absolu : 5 jetons/s ne veut pas dire la même
+   chose pour un modèle qui en fait 47 d'habitude.
+
+   Irrégulier (〰️) : la moyenne tient, mais l'appel le plus lent débite trois
+   fois moins. Une session agentique attend chaque réponse, pas la moyenne. */
+function ralenti(m) {
+  return m.debit_minute !== null && m.debit_habituel !== null
+    && m.debit_minute * 2 < m.debit_habituel;
+}
+
+/* Abrégé sur la ligne, où la place manque ; en toutes lettres dans la note, qui
+   est une phrase. Pas « tps » : en français on y lit « temps », juste à côté des
+   latences p50 et p95, qui en sont.
+
+   Le débit est calculé en entier : sous un jeton par seconde il tombe à zéro,
+   ce qui se lisait « 0 jetons/s », comme si le modèle ne répondait plus. */
+function debitTexte(n) {
+  return n === 0 ? "moins de 1 j/s" : n + " j/s";
+}
+
+function debitPhrase(n) {
+  return n === 0 ? "moins de 1 jeton/s" : n + " jetons/s";
+}
+
+function irregulier(m) {
+  return !ralenti(m) && m.debit_creux !== null && m.debit_minute !== null
+    && m.requetes_minute >= 3 && m.debit_creux * 3 <= m.debit_minute;
+}
+
 function afficherModeles(modeles) {
   const cible = document.getElementById("modeles");
+  const note = document.getElementById("note-modeles");
   if (modeles.length === 0) {
     cible.innerHTML = vide("Aucun appel depuis le démarrage.");
+    note.textContent = "";
     return;
   }
   cible.innerHTML = modeles.map(function (m) {
     const complements = [];
-    if (m.latence_p95_ms !== null) {
-      complements.push("p50 " + secondes(m.latence_p50_ms) + " · p95 " + secondes(m.latence_p95_ms));
+    // Le débit avant les latences : c'est lui qui distingue une réponse lente
+    // d'une réponse longue, et la lenteur d'Albert se lit là en premier.
+    // La ligne porte le chiffre, la note sous la carte porte la comparaison :
+    // « au lieu de N » y répétait ce que la note dit déjà, et poussait le nom
+    // du modèle sous son plancher lisible.
+    if (m.debit_minute !== null) {
+      const chiffre = debitTexte(m.debit_minute);
+      if (ralenti(m)) {
+        complements.push('<span class="saturation chaud">' + chiffre + "</span>");
+      } else if (irregulier(m)) {
+        complements.push(chiffre + ', <span class="saturation tiede">creux '
+                         + debitTexte(m.debit_creux) + "</span>");
+      } else {
+        complements.push(chiffre);
+      }
     }
-    if (m.pic_contexte_pct !== null) {
+    // Le p95 seul : depuis que le débit est là, la médiane dit la même chose que
+    // lui, alors que le pire cas est ce qu'une session agentique subit vraiment.
+    // Les deux centiles restent dans /status.
+    if (m.latence_p95_ms !== null) {
+      complements.push("p95 " + secondes(m.latence_p95_ms));
+    }
+    // Un pic à zéro n'apprend rien et prend la place du nom du modèle.
+    if (m.pic_contexte_pct) {
       complements.push("pic ctx " + m.pic_contexte_pct + " %");
     }
-    return ligne("ok", "📊", m.modele, nombre(m.requetes) + " appels",
+    // La valeur ne répète pas « appels » : l'en-tête de la carte le dit, et ces
+    // deux mots par ligne se prenaient sur le nom du modèle.
+    const alerte = ralenti(m) || irregulier(m);
+    return ligne(alerte ? "warn" : "ok", ralenti(m) ? "🐢" : irregulier(m) ? "〰️" : "📊",
+                 m.modele, nombre(m.requetes),
                  complements.join(" · ") || null);
   }).join("");
+
+  const ennuis = modeles.filter(function (m) { return ralenti(m) || irregulier(m); });
+  note.textContent = ennuis.length === 0
+    ? ""
+    : ennuis.map(function (m) {
+        return ralenti(m)
+          ? m.modele + " débite " + debitPhrase(m.debit_minute) + " contre "
+            + m.debit_habituel + " d'ordinaire"
+          : m.modele + " est irrégulier, jusqu'à " + debitPhrase(m.debit_creux) + " sur un appel";
+      }).join(", ") + ". Cela vient d'Albert : le proxy relaie au fil de l'eau, "
+      + "il n'ajoute rien à cette attente.";
 }
 
-// Les mêmes appels rangés par client : deux agents sur un seul modèle sont
-// indiscernables sur la carte du dessus.
+/* Les mêmes appels rangés par client : deux agents sur un seul modèle sont
+   indiscernables sur la carte du dessus.
+
+   Pas de latences ici, bien qu'elles soient mesurées : ce sont les mêmes appels
+   que la carte des modèles, donc les mêmes chiffres tant qu'un seul modèle
+   tourne. Et la lenteur vient du modèle, pas de l'agent qui l'appelle. Cette
+   carte ne garde que ce qu'elle est seule à savoir, la part du quota et les
+   corrections demandées. */
 function afficherClients(clients) {
   const cible = document.getElementById("clients");
   if (clients.length === 0) {
@@ -180,14 +279,13 @@ function afficherClients(clients) {
     return;
   }
   cible.innerHTML = clients.map(function (c) {
-    const complements = [];
+    // Toujours affiché, même à zéro : c'est la ligne qui dit à un client ce que
+    // le proxy lui apporte, et zéro est une réponse.
+    const complements = [nombre(c.corrections) + " correction(s)"];
     if (c.jetons_entree_minute > 0) {
       complements.push(nombre(c.jetons_entree_minute) + " jetons/min");
     }
-    if (c.latence_p95_ms !== null) {
-      complements.push("p50 " + secondes(c.latence_p50_ms) + " · p95 " + secondes(c.latence_p95_ms));
-    }
-    return ligne("ok", "🔌", c.client, nombre(c.requetes) + " appels",
+    return ligne("ok", "🔌", c.client, nombre(c.requetes),
                  complements.join(" · ") || null, c.client);
   }).join("");
 }
@@ -213,10 +311,18 @@ function afficherCorrections(etat) {
                  [taux, anciennete(c.derniere_il_y_a_secs)].filter(Boolean).join(" · "));
   }).join("");
 
+  // L'échec n'est affirmé que pour les corrections qu'Albert sanctionne d'un
+  // 400. Pour les autres, la requête serait passée et la réponse repartie vers
+  // le client : elle n'aurait échoué que chez un client exploitant les outils,
+  // ce que la page ne sait pas.
   const dominante = etat.corrections[0];
   const part = requetes > 0 ? Math.round((dominante.total / requetes) * 100) : 0;
-  note.textContent = 'Sans "' + dominante.nom + '", environ ' + part
-    + " % des échanges auraient échoué. Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
+  note.textContent = 'Sans "' + dominante.nom + '", '
+    + (REJET_ALBERT.indexOf(dominante.nom) >= 0
+        ? "Albert aurait refusé environ " + part + " % des requêtes en 400."
+        : "environ " + part + " % des échanges seraient repartis vers le client en "
+          + "l'état, exploitables ou non selon l'usage qu'il fait des outils.")
+    + " Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
 }
 
 function afficherRetry(etat) {
@@ -332,6 +438,93 @@ function afficherFenetres(fenetres) {
       }).join("");
 }
 
+/* Répond à « je branche mon agent en direct et tout va bien » : la carte mesure
+   ce que ce direct aurait coûté sur le trafic écoulé.
+
+   Quatre lignes, quatre raisons distinctes, dont une seule s'éteint si Albert
+   s'améliore. Un chiffre unique dirait « utile » sans dire pourquoi. Et quand
+   les quatre sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
+   reste du temps. */
+function afficherBilan(etat) {
+  const cible = document.getElementById("bilan");
+  const note = document.getElementById("note-bilan");
+  const requetes = etat.requetes_traitees;
+
+  if (requetes === 0) {
+    cible.innerHTML = vide("Aucune requête traitée : rien à comparer au branchement direct.");
+    note.textContent = "";
+    return;
+  }
+
+  // Deux comptes, deux niveaux de certitude (voir REJET_ALBERT). Des
+  // interventions, et non des requêtes : une même requête peut en demander
+  // plusieurs, à l'aller comme au retour.
+  const rejets = somme(etat.corrections.filter(function (c) {
+    return REJET_ALBERT.indexOf(c.nom) >= 0;
+  }));
+  const redresses = somme(etat.corrections.filter(function (c) {
+    return REJET_ALBERT.indexOf(c.nom) < 0 && ECHEC_PROXY.indexOf(c.nom) < 0;
+  }));
+
+  // Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
+  // de passer. Ceux que le proxy a fini par rendre au client sont ses échecs,
+  // ils se retranchent de ce qu'il a encaissé pour de bon.
+  const refus = somme(etat.refus_429);
+  const rendus = etat.erreurs_client.reduce(function (total, e) {
+    return e.nom === "429" ? total + e.total : total;
+  }, 0);
+  const encaisses = Math.max(0, refus - rendus);
+
+  const detail429 = refus === 0
+    ? "aucun refus essuyé"
+    : "sur " + nombre(refus) + " essuyé(s)"
+      + (rendus > 0 ? ", " + nombre(rendus) + " rendu(s) au client" : "");
+
+  cible.innerHTML =
+    ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),
+          "requêtes qu'Albert aurait refusées en 400")
+    + ligne(redresses > 0 ? "warn" : "info", "🔧", "réponses redressées", nombre(redresses),
+            "inexploitables telles quelles par un agent")
+    + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
+            detail429)
+    + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
+            nombre(etat.passes_traduction), "passes Anthropic vers OpenAI");
+
+  note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
+                             requetes, etat.fonctionne_depuis_secs);
+}
+
+/* La phrase que l'on lit une fois par mois, quand la question devient « faut-il
+   encore ce proxy ». Au conditionnel passé, seule forme qui réponde à quelqu'un
+   pour qui tout marche déjà. */
+function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
+  // Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
+  // client Anthropic ne trouve aucun endpoint en face.
+  const certains = [];
+  if (rejets > 0) { certains.push(nombre(rejets) + " requêtes refusées en 400"); }
+  if (encaisses > 0) { certains.push(nombre(encaisses) + " refus 429 pour le client"); }
+  // Des passes, pas des échanges : une requête aboutie en produit deux.
+  if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
+
+  const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
+  if (certains.length === 0 && redresses === 0) {
+    return entete + "un branchement direct aurait fait aussi bien.";
+  }
+
+  const phrases = [];
+  if (certains.length > 0) { phrases.push(certains.join(", ") + "."); }
+  // Celles-là seraient reparties sans erreur HTTP : l'échec dépend de l'usage
+  // que le client fait des outils, ce que la page ne sait pas.
+  if (redresses > 0) {
+    phrases.push(nombre(redresses) + " réponses bancales, gênantes pour un client à outils.");
+  }
+  phrases.push(rejets + redresses > 0
+    ? "Seules les corrections s'éteindront si Albert s'améliore."
+    : "Rien à corriger : tout tient aux quotas et aux formats.");
+
+  return entete + "en direct : " + phrases.join(" ");
+}
+
 /* Pose une infobulle sur les seuls libellés que le CSS a coupés.
    La troncature dépend de la largeur de la carte : le calcul est donc refait
    à chaque relevé et à chaque redimensionnement, et l'attribut est retiré dès
@@ -376,6 +569,7 @@ function afficher(etat) {
   afficherRetry(etat);
   afficherEndpoints(etat.endpoints);
   afficherFenetres(etat.fenetres_contexte);
+  afficherBilan(etat);
   marquerTronques();
 }
 

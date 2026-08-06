@@ -183,7 +183,10 @@ async fn traiter_messages(
     if is_streaming && state.stream_enabled {
         let modele_demande = traduite.requete.model.clone();
         let debut = Instant::now();
-        let reponse_amont = state.backend.send_request_stream(traduite.requete).await?;
+        let reponse_amont = state
+            .backend
+            .send_request_stream(traduite.requete, &client)
+            .await?;
         info!("🌊 Relais du flux SSE Anthropic");
         return Ok(flux::relayer(
             reponse_amont,

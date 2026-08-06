@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>llm-proxy</title>
 <style>/*STYLE*/</style>
+<script>/*BASCULE*/</script>
 </head>
 <body>
 
@@ -13,6 +14,7 @@
   <span class="meta" id="meta">connexion...</span>
   <a class="meta" href="/chat">bac à sable</a>
   <span class="pouls" id="pouls">●</span>
+  <button class="bascule" id="bascule" type="button" title="Thème clair ou sombre" aria-label="Thème clair ou sombre">◐</button>
 </div>
 
 <div class="grille">
@@ -25,10 +27,11 @@
   <section class="flux">
     <header class="prefixe"><b>albert_send</b>: appels aboutis, par modèle</header>
     <div class="corps" id="modeles"></div>
+    <p class="commentaire" id="note-modeles"></p>
   </section>
 
   <section class="flux">
-    <header class="prefixe"><b>clients</b>: les mêmes appels, par agent</header>
+    <header class="prefixe"><b>clients</b>: appels et corrections, par agent</header>
     <div class="corps" id="clients"></div>
   </section>
 
@@ -60,6 +63,12 @@
     <div class="corps" id="fenetres"></div>
     <p class="commentaire">Albert déclare deux ou trois noms pour un même
     modèle. Survolez-en un pour voir les autres.</p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe"><b>bilan</b>: ce qu'un branchement direct aurait coûté</header>
+    <div class="corps" id="bilan"></div>
+    <p class="commentaire" id="note-bilan"></p>
   </section>
 </div>
 

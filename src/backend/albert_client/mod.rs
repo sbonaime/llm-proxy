@@ -206,7 +206,8 @@ impl AlbertBackend {
         // aboutis, tenu par modèle, laissait le taux dépasser 100 % dès qu'une
         // requête corrigée n'aboutissait pas.
         self.metriques.enregistrer_requete_traitee();
-        self.metriques.enregistrer_corrections(&prepare.corrections);
+        self.metriques
+            .enregistrer_corrections(client, &prepare.corrections);
 
         // Chronomètre l'appel pour le journaliser plus bas. Sur ce chemin, la
         // réponse est demandée d'un bloc : cette durée est donc aussi celle que
@@ -263,12 +264,14 @@ impl AlbertBackend {
     pub async fn send_request_stream(
         &self,
         mut request: ChatCompletionRequest,
+        client: &str,
     ) -> Result<reqwest::Response> {
         let url = self.config.albert_completions_url();
         let prepare = preparer_corps(&mut request, &url, Mode::Flux)?;
 
         self.metriques.enregistrer_requete_traitee();
-        self.metriques.enregistrer_corrections(&prepare.corrections);
+        self.metriques
+            .enregistrer_corrections(client, &prepare.corrections);
 
         self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model)
             .await

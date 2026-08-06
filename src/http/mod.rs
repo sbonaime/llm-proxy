@@ -197,7 +197,7 @@ async fn run_core(
     state
         .backend
         .metriques()
-        .enregistrer_corrections(&interception.corrections);
+        .enregistrer_corrections(client, &interception.corrections);
 
     Ok(interception.reponse)
 }

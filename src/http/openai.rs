@@ -65,7 +65,7 @@ async fn traiter_completions(
     if is_streaming && state.stream_enabled {
         let modele_demande = request.model.clone();
         let debut = Instant::now();
-        let reponse_amont = state.backend.send_request_stream(request).await?;
+        let reponse_amont = state.backend.send_request_stream(request, client).await?;
         info!("🌊 Relais du flux SSE OpenAI");
         return Ok(flux::relayer(
             reponse_amont,

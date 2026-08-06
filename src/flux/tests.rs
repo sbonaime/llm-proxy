@@ -116,7 +116,7 @@ async fn relayer_flux(flux: String, anthropic: bool) -> String {
     let backend = backend_servant(&serveur, flux).await;
 
     let reponse_amont = backend
-        .send_request_stream(requete())
+        .send_request_stream(requete(), "test")
         .await
         .expect("Albert répond");
 

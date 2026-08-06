@@ -16,6 +16,10 @@ use std::time::{Duration, Instant};
 /// Largeur de la fenêtre glissante, calée sur celle des quotas d'Albert.
 pub(super) const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 
+/// Appels mesurés avant de publier un débit de référence. En deçà, un modèle
+/// interrogé deux fois passerait pour ralenti à la moindre réponse laborieuse.
+const APPELS_MIN_REFERENCE: u64 = 5;
+
 /// Un appel abouti à Albert, tel que le backend le rapporte.
 pub struct AppelAlbert<'a> {
     pub modele: &'a str,
@@ -38,8 +42,23 @@ pub(super) struct StatsModele {
     derniere_duree_ms: u64,
     /// Plus forte occupation de la fenêtre de contexte observée.
     pic_contexte_pct: Option<u32>,
-    /// Appels de la dernière minute : instant, jetons d'entrée, durée.
-    recents: VecDeque<(Instant, u32, u64)>,
+    /// Appels de la dernière minute : instant, jetons d'entrée, durée, jetons
+    /// de sortie.
+    recents: VecDeque<(Instant, u32, u64, u32)>,
+    /// Jetons de sortie et durée cumulés, sur les seuls appels qui en ont
+    /// produit. Servent de référence au débit du moment : un modèle qui ralentit
+    /// se voit en le comparant à son propre ordinaire, pas à un seuil inventé,
+    /// les modèles n'ayant pas du tout la même vitesse nominale.
+    jetons_sortie_mesures: u64,
+    duree_mesuree_ms: u64,
+    appels_mesures: u64,
+    /// Corrections appliquées aux échanges de ce client.
+    ///
+    /// N'a de sens que dans la vue par client. La même structure sert aux
+    /// modèles, où le champ reste à zéro : les corrections sont observées à la
+    /// préparation de la requête et à la sortie du pipeline, deux endroits qui
+    /// connaissent l'appelant mais pas toujours le modèle finalement retenu.
+    corrections: u64,
 }
 
 /// Instantané d'un modèle, destiné à la sérialisation par la page d'état.
@@ -63,6 +82,16 @@ pub struct InstantaneModele {
     /// Latences médiane et au 95e centile sur cette même fenêtre.
     pub latence_p50_ms: Option<u64>,
     pub latence_p95_ms: Option<u64>,
+    /// Jetons de sortie par seconde sur la dernière minute, et sur toute la vie
+    /// du processus. Comparer les deux signale un modèle qui ralentit, là où la
+    /// latence seule confond une réponse lente et une réponse longue.
+    pub debit_minute: Option<u64>,
+    pub debit_habituel: Option<u64>,
+    /// Débit de l'appel le plus lent de la minute. Loin sous la moyenne, il
+    /// signale un modèle irrégulier : le débit d'ensemble reste bon alors que
+    /// certaines réponses traînent, ce qu'une session agentique subit de plein
+    /// fouet sans que la moyenne le montre.
+    pub debit_creux: Option<u64>,
 }
 
 /// Instantané d'un client, pour la page d'état.
@@ -73,6 +102,10 @@ pub struct InstantaneModele {
 pub struct InstantaneClient {
     pub client: String,
     pub requetes: u64,
+    /// Corrections appliquées aux échanges de ce client. Un client à zéro sur
+    /// beaucoup d'appels n'a rien eu à faire réparer : c'est une réponse en soi
+    /// à qui demande ce que le proxy lui apporte.
+    pub corrections: u64,
     pub jetons_entree: u64,
     pub jetons_sortie: u64,
     /// Jetons d'entrée consommés dans les soixante dernières secondes.
@@ -94,10 +127,19 @@ impl StatsModele {
             self.pic_contexte_pct = Some(self.pic_contexte_pct.unwrap_or(0).max(pct));
         }
 
+        // Un appel d'outil revient sans jeton de sortie compté par Albert : le
+        // retenir écraserait le débit, la durée s'ajoutant sans les jetons.
+        if appel.jetons_sortie > 0 {
+            self.jetons_sortie_mesures += appel.jetons_sortie as u64;
+            self.duree_mesuree_ms += appel.duree.as_millis() as u64;
+            self.appels_mesures += 1;
+        }
+
         self.recents.push_back((
             maintenant,
             appel.jetons_entree,
             appel.duree.as_millis() as u64,
+            appel.jetons_sortie,
         ));
         self.purger(maintenant);
     }
@@ -110,30 +152,56 @@ impl StatsModele {
     pub(super) fn instantane(&mut self, nom: &str, maintenant: Instant) -> InstantaneModele {
         self.purger(maintenant);
 
-        let mut durees: Vec<u64> = self.recents.iter().map(|(_, _, ms)| *ms).collect();
+        let mut durees: Vec<u64> = self.recents.iter().map(|(_, _, ms, _)| *ms).collect();
         durees.sort_unstable();
 
+        let (jetons_recents, duree_recente) = self
+            .recents
+            .iter()
+            .filter(|(_, _, _, sortie)| *sortie > 0)
+            .fold((0u64, 0u64), |(j, d), (_, _, ms, sortie)| {
+                (j + *sortie as u64, d + *ms)
+            });
+
         InstantaneModele {
+            debit_minute: debit(jetons_recents, duree_recente),
+            debit_creux: self
+                .recents
+                .iter()
+                .filter_map(|(_, _, ms, sortie)| debit(*sortie as u64, *ms))
+                .min(),
+            debit_habituel: if self.appels_mesures >= APPELS_MIN_REFERENCE {
+                debit(self.jetons_sortie_mesures, self.duree_mesuree_ms)
+            } else {
+                None
+            },
             modele: nom.to_string(),
             requetes: self.requetes,
             jetons_entree: self.jetons_entree,
             jetons_sortie: self.jetons_sortie,
             derniere_duree_ms: self.derniere_duree_ms,
             pic_contexte_pct: self.pic_contexte_pct,
-            jetons_entree_minute: self.recents.iter().map(|(_, n, _)| *n as u64).sum(),
+            jetons_entree_minute: self.recents.iter().map(|(_, n, _, _)| *n as u64).sum(),
             requetes_minute: self.recents.len() as u64,
             latence_p50_ms: centile(&durees, 50),
             latence_p95_ms: centile(&durees, 95),
         }
     }
 
+    /// Note des corrections appliquées à un échange de ce client.
+    pub(super) fn enregistrer_corrections(&mut self, combien: u64) {
+        self.corrections += combien;
+    }
+
     /// Construit l'instantané d'un client. Mêmes mesures que pour un modèle,
-    /// seule la vue sérialisée diffère.
+    /// plus les corrections, que seule cette vue porte.
     pub(super) fn instantane_client(&mut self, nom: &str, maintenant: Instant) -> InstantaneClient {
+        let corrections = self.corrections;
         let vue = self.instantane(nom, maintenant);
         InstantaneClient {
             client: vue.modele,
             requetes: vue.requetes,
+            corrections,
             jetons_entree: vue.jetons_entree,
             jetons_sortie: vue.jetons_sortie,
             jetons_entree_minute: vue.jetons_entree_minute,
@@ -148,13 +216,24 @@ impl StatsModele {
     /// Les entrées étant ajoutées dans l'ordre chronologique, il suffit de
     /// retirer en tête tant que la plus ancienne est trop vieille.
     fn purger(&mut self, maintenant: Instant) {
-        while let Some((instant, _, _)) = self.recents.front() {
+        while let Some((instant, _, _, _)) = self.recents.front() {
             if maintenant.duration_since(*instant) < FENETRE_QUOTA {
                 return;
             }
             self.recents.pop_front();
         }
     }
+}
+
+/// Jetons de sortie par seconde, ou `None` faute de mesure exploitable.
+///
+/// Le plancher d'une seconde reprend celui du journal (`DUREE_MIN_DEBIT`) : en
+/// deçà, l'arrondi de la durée fabrique des débits fantaisistes.
+fn debit(jetons: u64, duree_ms: u64) -> Option<u64> {
+    if jetons == 0 || duree_ms < 1000 {
+        return None;
+    }
+    Some(jetons * 1000 / duree_ms)
 }
 
 /// Centile d'une série déjà triée, ou `None` si elle est vide.
@@ -183,6 +262,71 @@ mod tests {
             duree: Duration::from_millis(duree_ms),
             occupation_contexte_pct: pct,
         }
+    }
+
+    /// Un appel d'outil revient sans jeton de sortie. Compté dans le débit, sa
+    /// durée s'ajouterait sans ses jetons : le modèle paraîtrait ralenti alors
+    /// qu'il a répondu vite.
+    #[test]
+    fn les_appels_sans_jeton_de_sortie_ne_faussent_pas_le_debit() {
+        let mut stats = StatsModele::default();
+        let maintenant = Instant::now();
+
+        // Cinq réponses à 20 jetons/s, puis un appel d'outil de dix secondes.
+        for _ in 0..5 {
+            let mut a = appel("m", 100, 2000, None);
+            a.jetons_sortie = 40;
+            stats.enregistrer(&a, maintenant);
+        }
+        let mut outil = appel("m", 100, 10_000, None);
+        outil.jetons_sortie = 0;
+        stats.enregistrer(&outil, maintenant);
+
+        let vue = stats.instantane("m", maintenant);
+        assert_eq!(vue.debit_minute, Some(20));
+        assert_eq!(vue.debit_habituel, Some(20));
+        // L'appel d'outil n'a pas de débit : il ne peut pas être le creux.
+        assert_eq!(vue.debit_creux, Some(20));
+    }
+
+    /// Le creux repère l'irrégularité que la moyenne masque : quatre réponses
+    /// rapides et une qui traîne donnent un débit d'ensemble encore flatteur.
+    #[test]
+    fn le_creux_retient_l_appel_le_plus_lent() {
+        let mut stats = StatsModele::default();
+        let maintenant = Instant::now();
+
+        for _ in 0..4 {
+            let mut rapide = appel("m", 100, 1000, None);
+            rapide.jetons_sortie = 40;
+            stats.enregistrer(&rapide, maintenant);
+        }
+        let mut trainard = appel("m", 100, 10_000, None);
+        trainard.jetons_sortie = 20;
+        stats.enregistrer(&trainard, maintenant);
+
+        let vue = stats.instantane("m", maintenant);
+        assert_eq!(vue.debit_creux, Some(2));
+        assert!(
+            vue.debit_minute.unwrap() > 10,
+            "la moyenne masque le trainard"
+        );
+    }
+
+    /// Sous le seuil de référence, aucun ordinaire n'est publié : la page ne
+    /// peut pas crier au ralentissement sur deux appels.
+    #[test]
+    fn le_debit_habituel_attend_assez_d_appels() {
+        let mut stats = StatsModele::default();
+        let maintenant = Instant::now();
+
+        let mut a = appel("m", 100, 2000, None);
+        a.jetons_sortie = 40;
+        stats.enregistrer(&a, maintenant);
+
+        let vue = stats.instantane("m", maintenant);
+        assert_eq!(vue.debit_minute, Some(20));
+        assert_eq!(vue.debit_habituel, None);
     }
 
     #[test]

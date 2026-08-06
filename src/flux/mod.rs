@@ -257,7 +257,7 @@ impl<E: Emetteur> EtatFlux<E> {
                 self.contexte
                     .backend
                     .metriques()
-                    .enregistrer_corrections(&interception.corrections);
+                    .enregistrer_corrections(&self.contexte.client, &interception.corrections);
                 interception.reponse
             }
             Err(erreur) => {

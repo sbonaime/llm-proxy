@@ -38,16 +38,19 @@ use axum::{
 use serde_json::json;
 use std::net::SocketAddr;
 
-/// Page d'état, en trois fichiers embarqués dans le binaire.
+/// Page d'état, en fichiers séparés embarqués dans le binaire.
 ///
-/// Le style et le script vivent à part pour rester lisibles et vérifiables par
+/// Le style et les scripts vivent à part pour rester lisibles et vérifiables par
 /// leurs outils habituels (`node --check index.js` fonctionne directement), mais
 /// ils sont réunis au moment de servir : le proxy se déploie en copiant un seul
 /// exécutable, il ne doit dépendre d'aucun répertoire de ressources, et la page
-/// ne fait ainsi qu'une requête au lieu de trois.
+/// ne fait ainsi qu'une requête au lieu de quatre.
 const SQUELETTE: &str = include_str!("index.html");
 const STYLE: &str = include_str!("index.css");
 const SCRIPT: &str = include_str!("index.js");
+
+/// Bascule de thème, commune aux deux pages et chargée dans leur en-tête.
+const BASCULE: &str = include_str!("bascule.js");
 
 /// Bac à sable, page autonome qui reprend le style de la page d'état.
 ///
@@ -55,16 +58,18 @@ const SCRIPT: &str = include_str!("index.js");
 /// contrairement à celui de la page d'état.
 const CHAT: &str = include_str!("chat.html");
 
-/// Assemble la page à partir de ses trois fichiers.
+/// Assemble la page à partir de ses fichiers.
 fn page_assemblee() -> String {
     SQUELETTE
         .replace("/*STYLE*/", STYLE)
+        .replace("/*BASCULE*/", BASCULE)
         .replace("/*SCRIPT*/", SCRIPT)
 }
 
-/// Assemble le bac à sable, qui n'emprunte que le style.
+/// Assemble le bac à sable, qui n'emprunte que le style et la bascule.
 fn chat_assemblee() -> String {
     CHAT.replace("/*STYLE*/", STYLE)
+        .replace("/*BASCULE*/", BASCULE)
 }
 
 /// Renvoie la réponse de refus si le pair n'est pas sur l'interface locale, et
@@ -335,6 +340,10 @@ mod tests {
             !page.contains("/*SCRIPT*/"),
             "marqueur de script non remplacé"
         );
+        assert!(
+            !page.contains("/*BASCULE*/"),
+            "marqueur de bascule non remplacé"
+        );
         // Un fragment propre à chaque fichier, pour constater sa présence.
         assert!(page.contains("--fond:"), "le style n'a pas été inséré");
         assert!(
@@ -348,7 +357,20 @@ mod tests {
             !chat.contains("/*STYLE*/"),
             "marqueur de style non remplacé"
         );
+        assert!(
+            !chat.contains("/*BASCULE*/"),
+            "marqueur de bascule non remplacé"
+        );
         assert!(chat.contains("--fond:"), "le style n'a pas été inséré");
+        // Le bouton de bascule et son écouteur voyagent ensemble : l'un sans
+        // l'autre laisse un bouton mort, servi avec un 200 comme le reste.
+        for page in [page_assemblee(), chat_assemblee()] {
+            assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");
+            assert!(
+                page.contains("colorScheme"),
+                "la bascule n'a pas été insérée"
+            );
+        }
     }
 
     /// Le bac à sable n'appelle que des endpoints réellement montés : une route

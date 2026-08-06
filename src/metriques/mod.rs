@@ -58,6 +58,21 @@ pub fn client_depuis_user_agent(user_agent: Option<&str>) -> String {
     premier.chars().take(LONGUEUR_CLIENT_MAX).collect()
 }
 
+/// Clé sous laquelle ranger un client, plafond compris.
+///
+/// Au-delà de [`CLIENTS_MAX`] clients distincts, les nouveaux venus sont
+/// regroupés sous [`CLIENT_AUTRES`] plutôt qu'ignorés : leur activité reste
+/// visible dans le total. Les appels et les corrections passent par ici tous
+/// les deux, sans quoi un client au-delà du plafond aurait une ligne pour ses
+/// corrections et pas pour ses appels.
+fn cle_client(clients: &HashMap<String, StatsModele>, client: &str) -> String {
+    if clients.len() >= CLIENTS_MAX && !clients.contains_key(client) {
+        CLIENT_AUTRES.to_string()
+    } else {
+        client.to_string()
+    }
+}
+
 /// Compteurs partagés par toutes les requêtes.
 #[derive(Clone)]
 pub struct Metriques {
@@ -105,9 +120,10 @@ pub struct Instantane {
     /// Mêmes appels, vus par client : qui consomme le quota par minute.
     pub clients: Vec<InstantaneClient>,
     pub corrections: Vec<InstantaneCompteur>,
-    /// Nombre de réponses d'Albert ayant demandé au moins une correction,
-    /// rapporté au nombre de requêtes : c'est le taux qui se compare d'une
-    /// semaine à l'autre, là où un total brut ne dit rien.
+    /// Corrections appliquées, toutes étiquettes confondues. Des interventions,
+    /// pas des requêtes réparées : une requête en demande parfois plusieurs, à
+    /// l'aller comme au retour. Le taux rapporté aux requêtes traitées peut donc
+    /// dépasser 100 %.
     pub corrections_total: u64,
     /// Requêtes passées par les corrections, dénominateur de leur taux.
     pub requetes_traitees: u64,
@@ -154,14 +170,7 @@ impl Metriques {
                 .or_default()
                 .enregistrer(&appel, maintenant);
 
-            // Au-delà du plafond, les nouveaux venus sont regroupés plutôt
-            // qu'ignorés : leur consommation reste visible dans le total.
-            let cle =
-                if etat.clients.len() >= CLIENTS_MAX && !etat.clients.contains_key(appel.client) {
-                    CLIENT_AUTRES.to_string()
-                } else {
-                    appel.client.to_string()
-                };
+            let cle = cle_client(&etat.clients, appel.client);
             etat.clients
                 .entry(cle)
                 .or_default()
@@ -174,7 +183,11 @@ impl Metriques {
     /// Les étiquettes sont des chaînes statiques nommant le type de correction,
     /// pas le nombre d'éléments corrigés : ce qui intéresse est la proportion
     /// d'échanges ayant demandé une réparation.
-    pub fn enregistrer_corrections(&self, etiquettes: &[&'static str]) {
+    ///
+    /// Le client est retenu en plus du type : un agent qui n'appelle pas
+    /// d'outils traverse le pipeline sans rien déclencher, et la page doit
+    /// pouvoir le dire à qui branche le sien en direct sans incident.
+    pub fn enregistrer_corrections(&self, client: &str, etiquettes: &[&'static str]) {
         if etiquettes.is_empty() {
             return;
         }
@@ -182,6 +195,11 @@ impl Metriques {
             for etiquette in etiquettes {
                 etat.corrections.incrementer(etiquette);
             }
+            let cle = cle_client(&etat.clients, client);
+            etat.clients
+                .entry(cle)
+                .or_default()
+                .enregistrer_corrections(etiquettes.len() as u64);
         });
     }
 
@@ -372,8 +390,8 @@ mod tests {
     #[test]
     fn les_corrections_sont_comptees_par_type() {
         let metriques = Metriques::new();
-        metriques.enregistrer_corrections(&["tool_calls_xml", "arguments_json_repares"]);
-        metriques.enregistrer_corrections(&["tool_calls_xml"]);
+        metriques.enregistrer_corrections("test", &["tool_calls_xml", "arguments_json_repares"]);
+        metriques.enregistrer_corrections("test", &["tool_calls_xml"]);
 
         let vue = metriques.instantane();
         assert_eq!(vue.corrections_total, 3);
@@ -381,12 +399,50 @@ mod tests {
         assert_eq!(vue.corrections[0].total, 2);
     }
 
+    /// Deux clients sur le même modèle n'ont pas les mêmes besoins : celui qui
+    /// n'appelle pas d'outils traverse le pipeline sans rien déclencher. Sans
+    /// cette ventilation, la page attribue à tous ce qu'un seul a demandé.
+    #[test]
+    fn les_corrections_sont_ventilees_par_client() {
+        let metriques = Metriques::new();
+
+        metriques.enregistrer_appel(appel_de("openweight-code-2", "claude-cli/1.2"));
+        metriques.enregistrer_appel(appel_de("openweight-code-2", "Charm-Crush/0.88"));
+        metriques.enregistrer_corrections("claude-cli/1.2", &["tool_calls_xml", "system_replie"]);
+
+        let vue = metriques.instantane();
+        let corrections = |nom: &str| {
+            vue.clients
+                .iter()
+                .find(|c| c.client == nom)
+                .expect("client présent")
+                .corrections
+        };
+
+        assert_eq!(corrections("claude-cli/1.2"), 2);
+        assert_eq!(corrections("Charm-Crush/0.88"), 0);
+    }
+
+    /// Un client qui n'a jamais abouti garde ses corrections : elles se
+    /// perdaient si seule la table des appels aboutis créait les lignes.
+    #[test]
+    fn un_client_sans_appel_abouti_garde_ses_corrections() {
+        let metriques = Metriques::new();
+        metriques.enregistrer_corrections("Charm-Crush/0.88", &["outils_vides_retires"]);
+
+        let vue = metriques.instantane();
+        assert_eq!(vue.clients.len(), 1);
+        assert_eq!(vue.clients[0].client, "Charm-Crush/0.88");
+        assert_eq!(vue.clients[0].corrections, 1);
+        assert_eq!(vue.clients[0].requetes, 0);
+    }
+
     /// Une liste vide est le cas courant : la majorité des réponses n'a besoin
     /// d'aucune correction, et n'a donc pas à créer d'entrée.
     #[test]
     fn aucune_correction_ne_cree_aucune_ligne() {
         let metriques = Metriques::new();
-        metriques.enregistrer_corrections(&[]);
+        metriques.enregistrer_corrections("test", &[]);
 
         let vue = metriques.instantane();
         assert!(vue.corrections.is_empty());
@@ -404,7 +460,7 @@ mod tests {
         // aboutit chez Albert.
         for _ in 0..2 {
             metriques.enregistrer_requete_traitee();
-            metriques.enregistrer_corrections(&["identifiants_raccourcis"]);
+            metriques.enregistrer_corrections("test", &["identifiants_raccourcis"]);
         }
         metriques.enregistrer_appel(appel("openweight-code-2"));
 

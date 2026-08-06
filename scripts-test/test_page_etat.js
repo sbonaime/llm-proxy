@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Vérifie hors navigateur les deux endroits où la page d'état porte un jugement
+// plutôt qu'un chiffre : le verdict du bilan, et le signalement d'un modèle
+// ralenti. L'un sert à décider de garder le proxy, l'autre à ne pas lui imputer
+// une lenteur d'Albert. Tous deux doivent rester justes, y compris quand la
+// réponse honnête est « le direct aurait suffi ».
+//
+// Aucune dépendance : `node scripts-test/test_page_etat.js`. Le script de la
+// page est chargé tel quel, avec un DOM réduit à ce qu'il touche.
+
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const source = fs.readFileSync(
+  path.join(__dirname, "..", "src", "http", "etat", "index.js"),
+  "utf8"
+);
+
+const cartes = {};
+globalThis.document = {
+  getElementById: (id) => (cartes[id] = cartes[id] || { innerHTML: "", textContent: "" }),
+  querySelector: () => ({ textContent: "" }),
+  querySelectorAll: () => [],
+};
+globalThis.window = { addEventListener() {} };
+globalThis.setInterval = () => 0;
+// Le premier relevé part au chargement du script : il est neutralisé ici, la
+// vérification appelant elle-même la fonction d'affichage.
+globalThis.fetch = () => ({ then: () => ({ then: () => ({ catch() {} }) }) });
+
+eval(source);
+
+const base = {
+  requetes_traitees: 0,
+  corrections: [],
+  refus_429: [],
+  erreurs_client: [],
+  passes_traduction: 0,
+  fonctionne_depuis_secs: 3600,
+};
+
+// 1. Aucun trafic : rien à comparer, et la carte ne fabrique pas de verdict.
+afficherBilan(base);
+assert.match(cartes.bilan.innerHTML, /rien à comparer/);
+assert.strictEqual(cartes["note-bilan"].textContent, "");
+
+// 2. Trafic propre : le direct aurait fait aussi bien, et la carte le dit.
+afficherBilan({ ...base, requetes_traitees: 500 });
+assert.match(cartes["note-bilan"].textContent, /aurait fait aussi bien/);
+
+// 3. Tous les axes actifs. Les 429 rendus au client sont des échecs du proxy :
+//    ils se retranchent de ce qu'il revendique avoir encaissé.
+afficherBilan({
+  ...base,
+  requetes_traitees: 200,
+  passes_traduction: 400,
+  corrections: [
+    { nom: "system_replie", total: 15 },          // rejet Albert : échec certain
+    { nom: "tool_calls_xml", total: 9 },          // redressement : échec probable
+    { nom: "arguments_json_irreparables", total: 4 }, // échec du proxy lui-même
+  ],
+  refus_429: [{ nom: "TPM", total: 30, derniere_il_y_a_secs: 5 }],
+  erreurs_client: [{ nom: "429", total: 2 }, { nom: "500", total: 9 }],
+});
+const note = cartes["note-bilan"].textContent;
+assert.match(note, /15 requêtes refusées en 400/);
+assert.match(note, /28 refus 429 pour le client/); // 30 essuyés moins 2 rendus
+assert.match(note, /400 passes/);
+assert.match(note, /9 réponses bancales/);
+// Les quatre échecs du proxy ne se comptent d'aucun côté.
+assert.doesNotMatch(note, /\b13 réponses|\b19 requêtes/);
+assert.match(cartes.bilan.innerHTML, /sur 30 essuyé\(s\), 2 rendu\(s\) au client/);
+
+// 4. Albert devenu conforme : les corrections s'éteignent, les raisons
+//    structurelles subsistent. C'est l'état que le harnais d'Albert vise.
+afficherBilan({ ...base, requetes_traitees: 200, passes_traduction: 400 });
+assert.match(cartes["note-bilan"].textContent, /Rien à corriger/);
+assert.doesNotMatch(cartes["note-bilan"].textContent, /refusées en 400/);
+
+// --- Signalement des modèles ralentis ------------------------------------
+
+const modele = (nom, minute, habituel, creux) => ({
+  modele: nom, requetes: 12, requetes_minute: 6,
+  latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
+  debit_minute: minute, debit_habituel: habituel,
+  debit_creux: creux === undefined ? minute : creux,
+});
+
+// 5. Débit effondré face à l'ordinaire du modèle : signalé, et nommé.
+afficherModeles([modele("openweight-code-2", 2, 22), modele("openweight-medium", 45, 47)]);
+assert.match(cartes["note-modeles"].textContent, /openweight-code-2 débite 2 jetons\/s contre 22/);
+// La comparaison reste dans la note, pas sur la ligne, qui n'a pas la place.
+assert.doesNotMatch(cartes.modeles.innerHTML, /au lieu de/);
+assert.doesNotMatch(cartes["note-modeles"].textContent, /openweight-medium/);
+assert.match(cartes.modeles.innerHTML, /🐢/);
+
+// 6. Un modèle lent par nature n'est pas un modèle ralenti : la comparaison
+//    porte sur son propre ordinaire, jamais sur un seuil absolu.
+afficherModeles([modele("openweight-lent", 3, 4)]);
+assert.strictEqual(cartes["note-modeles"].textContent, "");
+
+// 7. Sans ordinaire connu (trop peu d'appels), aucun verdict.
+afficherModeles([modele("openweight-neuf", 2, null)]);
+assert.strictEqual(cartes["note-modeles"].textContent, "");
+
+// 8. Moyenne flatteuse, creux profond : irrégulier, pas ralenti. C'est le cas
+//    que la moyenne seule laissait passer.
+afficherModeles([modele("openweight-code-2", 30, 32, 4)]);
+assert.match(cartes["note-modeles"].textContent, /irrégulier, jusqu'à 4 jetons\/s/);
+assert.match(cartes.modeles.innerHTML, /〰️/);
+assert.doesNotMatch(cartes.modeles.innerHTML, /🐢/);
+
+// 9. Ralenti et creux à la fois : un seul signe, le plus grave.
+afficherModeles([modele("openweight-code-2", 2, 40, 1)]);
+assert.match(cartes.modeles.innerHTML, /🐢/);
+assert.doesNotMatch(cartes.modeles.innerHTML, /〰️/);
+
+// 10. Sous un jeton par seconde, la division entière donne zéro : l'afficher
+//     tel quel laissait croire à un modèle muet.
+afficherModeles([modele("openweight-code-2", 0, 5, 0)]);
+assert.match(cartes.modeles.innerHTML, /moins de 1 j\/s/);
+assert.doesNotMatch(cartes.modeles.innerHTML, /\b0 j\/s/);
+assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d'ordinaire/);
+
+// 11. Trop peu d'appels dans la minute pour parler d'irrégularité.
+const rare = modele("openweight-rare", 30, 32, 4);
+rare.requetes_minute = 2;
+afficherModeles([rare]);
+assert.strictEqual(cartes["note-modeles"].textContent, "");
+
+console.log("page d'état : 11 états vérifiés");

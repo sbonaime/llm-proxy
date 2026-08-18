@@ -21,6 +21,10 @@
   --erreur: light-dark(#c02626, #ff6b6b);
 }
 * { box-sizing: border-box; }
+/* Les liens ont le même aspect sur les deux pages : la règle vit ici, dans la
+   feuille commune, et non dans le style propre au bac à sable. */
+a { color: var(--info); }
+.bandeau a { font-size: 0.85em; }
 body {
   margin: 0;
   padding: clamp(0.75rem, 2vw, 1.5rem);
@@ -28,6 +32,22 @@ body {
   color: var(--texte);
   font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+  /* Réserve la hauteur du pied fixe, sous lequel le contenu passerait sinon.
+     ponytail: valeur fixe, à revoir si le pied gagne une troisième ligne. */
+  padding-bottom: 3.5rem;
+}
+
+/* Barre fixe en bas de la fenêtre : elle prend toute la largeur et porte donc
+   sa propre marge intérieure, celle du corps ne s'appliquant pas à un élément
+   sorti du flux. */
+.pied {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  padding: 0.4rem clamp(0.75rem, 2vw, 1.5rem);
+  display: flex; flex-wrap: wrap; gap: 0.35rem 1rem;
+  background: var(--fond);
+  color: var(--attenue); font-size: 0.85em;
+  border-top: 1px solid var(--trait);
 }
 
 /* Signature : le préfixe de span, repris tel quel des lignes de journal. */

@@ -26,7 +26,6 @@ select, button {
 }
 button { cursor: pointer; }
 button[disabled] { opacity: 0.5; cursor: progress; }
-a { color: var(--info); }
 /* Une seule colonne, bandeau compris, et des lignes de réponse lisibles :
    au-delà d'une soixantaine de caractères, l'oeil retrouve mal le début de la
    suivante. La page d'état, elle, garde ses cartes sur toute la largeur. */
@@ -168,5 +167,7 @@ document.getElementById("vider").addEventListener("click", () => {
 chargerModeles();
 question.focus();
 </script>
+
+<!--PIED-->
 </body>
 </html>

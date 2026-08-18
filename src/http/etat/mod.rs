@@ -52,6 +52,24 @@ const SCRIPT: &str = include_str!("index.js");
 /// Bascule de thème, commune aux deux pages et chargée dans leur en-tête.
 const BASCULE: &str = include_str!("bascule.js");
 
+/// Pied commun aux deux pages : version, auteurs, dépôt.
+///
+/// Assemblé à la compilation plutôt que rendu par le script : le bac à sable
+/// n'interroge pas `/status` et n'aurait donc pas la version.
+const PIED: &str = concat!(
+    "<footer class=\"pied\">",
+    "<span><a href=\"https://codeberg.org/jbousquie/llm-proxy\" target=\"_blank\" rel=\"noopener\">llm-proxy</a> v",
+    env!("CARGO_PKG_VERSION"),
+    "</span>",
+    "<span>compilé le ",
+    env!("BUILD_DATE"),
+    " (",
+    env!("GIT_SHA"),
+    ")</span>",
+    "<span>Jérôme Bousquié (ut-capitole), Olivier Booklage (ac-bordeaux)</span>",
+    "</footer>"
+);
+
 /// Bac à sable, page autonome qui reprend le style de la page d'état.
 ///
 /// Son script tient en quelques dizaines de lignes et reste dans le fichier,
@@ -64,12 +82,14 @@ fn page_assemblee() -> String {
         .replace("/*STYLE*/", STYLE)
         .replace("/*BASCULE*/", BASCULE)
         .replace("/*SCRIPT*/", SCRIPT)
+        .replace("<!--PIED-->", PIED)
 }
 
 /// Assemble le bac à sable, qui n'emprunte que le style et la bascule.
 fn chat_assemblee() -> String {
     CHAT.replace("/*STYLE*/", STYLE)
         .replace("/*BASCULE*/", BASCULE)
+        .replace("<!--PIED-->", PIED)
 }
 
 /// Renvoie la réponse de refus si le pair n'est pas sur l'interface locale, et
@@ -365,6 +385,11 @@ mod tests {
         // Le bouton de bascule et son écouteur voyagent ensemble : l'un sans
         // l'autre laisse un bouton mort, servi avec un 200 comme le reste.
         for page in [page_assemblee(), chat_assemblee()] {
+            assert!(
+                !page.contains("<!--PIED-->"),
+                "marqueur de pied non remplacé"
+            );
+            assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
             assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");
             assert!(
                 page.contains("colorScheme"),

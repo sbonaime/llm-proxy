@@ -603,8 +603,7 @@ function afficher(etat) {
   }
 
   document.getElementById("meta").textContent =
-    "v" + etat.proxy.version + " (" + etat.proxy.commit + ", " + etat.proxy.compile_le + ")"
-    + " · uptime " + duree(etat.fonctionne_depuis_secs)
+    "uptime " + duree(etat.fonctionne_depuis_secs)
     + " · " + etat.backend.url
     + " · reprise 429 " + (etat.backend.retry_actif ? "active" : "inactive");
 

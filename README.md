@@ -9,17 +9,18 @@ llm-proxy est un proxy local HTTP modulaire écrit en Rust par Jérôme Bousqui�
 >
 > La documentation complète est disponible au téléchargement : [docs/documentation.pdf](docs/documentation.pdf)
 
-Le proxy expose quatre endpoints (points d'entrée), par défaut sur http://127.0.0.1:8080 :
+Le proxy expose six endpoints (points d'entrée), par défaut sur http://127.0.0.1:8080 :
 
 | endpoint  | fonction  |
 |---------|---------|
 | `/v1/chat/completions` | **OpenAI**, pour les clients CLI compatibles OpenAI (Vibe, OpenCode, QwenCode...) |
+| `/v1/responses` | **OpenAI**, API Responses, pour les clients qui ne parlent que ce protocole (DBeaver 26 et suivants) |
 | `/v1/messages` | **Anthropic**, pour Claude Code (traduit automatiquement vers/depuis le format OpenAI) |
 | `/v1/messages/count_tokens` | **Anthropic**, estimation du nombre de tokens d'une requête |
 | `/v1/models` | **Découverte** des modèles Albert API disponibles |
 | `/api/v1/models` | **Découverte**, forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 
-Pour les deux premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
+Pour les trois premiers, la correction des tool calls mal formés d'Albert s'applique de la même façon.
 
 Trois endpoints **facultatifs** s'y ajoutent, servis si la variable `STATUS_ENABLED=true` :
 
@@ -134,6 +135,7 @@ Une page par client, avec sa configuration et ses pièges :
 - [Claude Code](docs/clients/claude-code.md)
 - [Codex CLI](docs/clients/codex.md)
 - [Crush](docs/clients/crush.md)
+- [DBeaver](docs/clients/dbeaver.md)
 - [Hermes Agent](docs/clients/hermes-agent.md)
 - [Mistral Vibe CLI](docs/clients/mistral-vibe.md)
 - [OpenCode CLI](docs/clients/opencode.md)

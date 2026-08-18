@@ -54,6 +54,20 @@ curl -X POST http://127.0.0.1:8080/v1/chat/completions \
   }'
 ```
 
+### Exemple sur l'API Responses
+```bash
+curl -X POST http://127.0.0.1:8080/v1/responses \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openweight-medium",
+    "input": "Capitale de la France, un mot.",
+    "stream": false
+  }'
+```
+
+Ajoutez `"stream": true` pour obtenir la suite d'événements SSE, qui se termine
+sur `response.completed` et sans marqueur `[DONE]`.
+
 ## Tests unitaires
 ```bash
 cargo test
@@ -61,7 +75,7 @@ cargo test
 
 Les tests vivent auprès du code qu'ils vérifient, dans un module `tests` du
 fichier concerné, ou dans un répertoire `tests/` quand le sujet se subdivise.
-La suite compte un peu plus de deux cents tests et couvre :
+La suite compte plus de trois cents tests et couvre :
 
 - la sérialisation et la désérialisation des structures OpenAI et Anthropic,
   y compris les écarts d'Albert à la spécification (`src/models/tests/`) ;
@@ -71,6 +85,8 @@ La suite compte un peu plus de deux cents tests et couvre :
   (`src/interceptors/`) ;
 - la traduction Anthropic vers et depuis OpenAI, un fichier par sens
   (`src/translate/tests/`) ;
+- la traduction Responses vers et depuis OpenAI et son émetteur SSE
+  (`src/translate/responses.rs`, `src/flux/responses.rs`) ;
 - la résilience aux 429 : classification, backoff, cooldown par modèle
   (`src/backend/retry/`) ;
 - les adaptations de requête exigées par Albert et le journal d'usage du

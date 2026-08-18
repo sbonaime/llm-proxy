@@ -1,14 +1,14 @@
 # Architecture
 
 ```
-Client CLI OpenAI, Client Web (CORS)       Claude Code (Anthropic)
-    ↓ POST /v1/chat/completions                 ↓ POST /v1/messages
-    │ (stream: true ou false)                   │
-    │                              ┌────────────────────────────┐
-    │                              │ translate/ (Anthropic→OpenAI)│
-    │                              └────────────────────────────┘
-    │                                           │
-    └─────────────────┬─────────────────────────┘
+Client CLI OpenAI, Client Web (CORS)   DBeaver      Claude Code (Anthropic)
+    ↓ POST /v1/chat/completions      ↓ POST /v1/responses   ↓ POST /v1/messages
+    │ (stream: true ou false)           │                   │
+    │                    ┌──────────────────────┐ ┌────────────────────────────┐
+    │                    │ translate/responses/ │ │ translate/ (Anthropic→OpenAI)│
+    │                    └──────────────────────┘ └────────────────────────────┘
+    │                                   │                   │
+    └───────────────────┬───────────────┴───────────────────┘
                       ↓ ChatCompletionRequest
 ┌──────────────────────────────────────┐
 │   http/ : routeur Axum + endpoints   │
@@ -55,6 +55,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 - **`src/http/`** : Couche HTTP
   - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), cœur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
   - `openai.rs` : endpoint `/v1/chat/completions`
+  - `responses.rs` : endpoint `/v1/responses` (API Responses d'OpenAI, ajouté pour DBeaver)
   - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `models.rs` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
@@ -67,7 +68,9 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `compteurs.rs` : tables `nom -> occurrences` bornées (corrections, refus 429 par type de limite, erreurs par statut, requêtes par endpoint, pertes de traduction, motifs d'arrêt)
 - **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
+- **`src/models/responses.rs`** : Structures de requête de l'API Responses (endpoint `/v1/responses`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
+- **`src/translate/responses.rs`** : Traduction Responses <-> OpenAI (requête et réponse)
 - **`src/anthropic_streaming.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
 - **`src/utils/`** : Utilitaires sans dépendance externe
   - `xml_tool_call/` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)

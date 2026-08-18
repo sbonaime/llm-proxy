@@ -1,4 +1,4 @@
-//! # Traduction Anthropic <-> OpenAI
+//! # Traduction entre protocoles clients et OpenAI
 //!
 //! Ce module convertit une requête Anthropic (`/v1/messages`) en requête
 //! OpenAI (`/v1/chat/completions`), et reconvertit la réponse OpenAI en
@@ -18,6 +18,10 @@
 //! - [`vers_openai`] : requête entrante Anthropic -> OpenAI ;
 //! - [`vers_anthropic`] : réponse sortante OpenAI -> Anthropic ;
 //! - [`extraction`] : utilitaires d'extraction de texte partagés.
+//!
+//! [`responses`] fait le même travail pour l'API Responses d'OpenAI, dans les
+//! deux sens et dans un seul fichier : la conversion y est bien plus directe,
+//! les deux formats venant du même éditeur.
 
 //! ## Pertes de traduction
 //!
@@ -28,6 +32,7 @@
 //! d'étiquettes statiques que la page d'état agrège.
 
 mod extraction;
+pub mod responses;
 mod vers_anthropic;
 mod vers_openai;
 

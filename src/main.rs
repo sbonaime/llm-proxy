@@ -7,6 +7,7 @@
 //! jusqu'à réception de SIGINT ou SIGTERM. Toute la logique des endpoints vit
 //! dans le module `http` :
 //! - `/v1/chat/completions` (format OpenAI) ;
+//! - `/v1/responses` (API Responses d'OpenAI) ;
 //! - `/v1/messages` (format Anthropic / Claude Code), avec passthrough optionnel ;
 //! - `/v1/messages/count_tokens` ;
 //! - `/v1/models` (découverte des modèles Albert).
@@ -129,6 +130,7 @@ async fn main() -> anyhow::Result<()> {
     info!("🚀 Serveur démarré sur http://{}", addr);
     info!("   Routes disponibles:");
     info!("     POST /v1/chat/completions   (format OpenAI)");
+    info!("     POST /v1/responses          (API Responses d'OpenAI)");
     info!("     POST /v1/messages           (format Anthropic / Claude Code)");
     info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
     info!("     GET  /v1/models             (découverte des modèles Albert)");

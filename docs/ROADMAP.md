@@ -12,6 +12,7 @@
 - [x] Le préfixe `anthropic-albert/` exposé par `/v1/models` est conservé : Claude Code ignore, dans son sélecteur `/model`, tout identifiant qui ne commence pas par `claude` ou `anthropic`. Le renommer aurait cassé la découverte automatique des modèles Albert côté Claude Code.
 - [x] `/v1/chat/completions` retire désormais ce préfixe au même titre que `/v1/messages`. Un client OpenAI qui réutilise tel quel l'identifiant renvoyé par `/v1/models` fonctionne donc sans avoir à le retirer lui-même.
 - [x] Documentation de la configuration Hermes Agent ajoutée, voir `docs/clients/hermes-agent.md`.
+- [ ] Le préfixe fait disparaître les modèles de la liste déroulante de DBeaver, qui ne retient que les identifiants commençant par `gpt-` ou par `o`. Le contournement documenté est la saisie manuelle du modèle. Exposer aussi les alias nus sur `/v1/models` doublerait chaque entrée pour tous les clients afin de contenter celui-ci : **à trancher** si un deuxième client se heurte à la même heuristique.
 
 ## Dette technique
 

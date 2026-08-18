@@ -7,6 +7,7 @@
 //! - `openai` : `/v1/chat/completions` (format OpenAI) ;
 //! - `anthropic` : `/v1/messages` (format Anthropic / Claude Code) ;
 //! - `count_tokens` : `/v1/messages/count_tokens` ;
+//! - `responses` : `/v1/responses` (API Responses d'OpenAI) ;
 //! - `models` : `/v1/models` (découverte des modèles Albert).
 
 pub mod anthropic;
@@ -15,6 +16,7 @@ mod erreurs;
 mod etat;
 pub mod models;
 pub mod openai;
+pub mod responses;
 
 use crate::backend::albert_client::AlbertBackend;
 use crate::backend::anthropic_client::AnthropicBackend;
@@ -159,6 +161,7 @@ fn routes_api() -> Router<AppState> {
             "/v1/chat/completions",
             post(openai::chat_completions_handler),
         )
+        .route("/v1/responses", post(responses::responses_handler))
         .route("/v1/messages", post(anthropic::messages_handler))
         .route(
             "/v1/messages/count_tokens",

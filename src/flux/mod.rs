@@ -24,6 +24,7 @@ mod amont;
 pub(crate) mod anthropic;
 pub(crate) mod openai;
 mod portillon;
+pub(crate) mod responses;
 
 #[cfg(test)]
 mod tests;

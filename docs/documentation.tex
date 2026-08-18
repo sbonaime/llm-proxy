@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Passerelle pour l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Passerelle pour l'API Albert}
-\newcommand{\version}{v0.7.1}
+\newcommand{\version}{v0.8.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -242,7 +242,7 @@ Le proxy expose cinq endpoints, par défaut sur \verb|http://127.0.0.1:8080|, qu
 
 \begin{center}
 \captionsetup{type=table}
-\caption{Les cinq endpoints du proxy et le protocole attendu sur chacun.}
+\caption{Les six endpoints du proxy et le protocole attendu sur chacun.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -250,6 +250,7 @@ Le proxy expose cinq endpoints, par défaut sur \verb|http://127.0.0.1:8080|, qu
 \textbf{Endpoint} & \textbf{Fonction} \\
 \hline
 \verb|/v1/chat/completions| & Protocole OpenAI, pour les clients compatibles (Vibe, OpenCode, QwenCode). \\
+\verb|/v1/responses| & API Responses d'OpenAI, pour les clients qui ne parlent que ce protocole (DBeaver 26 et suivants) ; traduite vers et depuis \verb|chat/completions|. \\
 \verb|/v1/messages| & Protocole Anthropic, pour Claude Code ; traduit vers et depuis le format OpenAI. \\
 \verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
@@ -259,7 +260,7 @@ Le proxy expose cinq endpoints, par défaut sur \verb|http://127.0.0.1:8080|, qu
 \end{tabularx}
 \end{center}
 
-Les deux premiers convergent vers le même cœur : la correction des tool calls s'y applique de façon identique, seule la couche de traduction est propre à \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert ; le dépôt fournit un guide par client dans \verb|docs/clients/| pour Claude Code, Codex, Crush, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
+Les trois premiers convergent vers le même cœur : la correction des tool calls s'y applique de façon identique, seules les couches de traduction sont propres à \verb|/v1/responses| et \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy à la place de l'API Albert ; le dépôt fournit un guide par client dans \verb|docs/clients/| pour Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
 
 \subsection{Modèles disponibles}
 
@@ -363,6 +364,8 @@ Les champs du corps que le proxy ne nomme pas lui-même sont en revanche transmi
 
 L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Trois limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact, et les outils serveur d'Anthropic sont écartés de la requête (\autoref{sec:limites}).
 
+L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, celle que parle l'assistant IA de DBeaver depuis sa version 26. La conversion est bien plus directe que la précédente, les deux formats venant du même éditeur : \code{src/translate/responses.rs} la porte dans les deux sens. Deux écarts avec la spécification sont assumés pour ce client. DBeaver sérialise ses objets sans convention de nommage et envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : les deux graphies sont acceptées à l'entrée, les deux sont émises à la sortie. Et les appels d'outils sont placés avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément pour décider s'il a affaire à un appel d'outil.
+
 Le passthrough Anthropic, activé par \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| est relayée telle quelle vers l'API Anthropic réelle, les autres continuent vers Albert. Sans passthrough, un modèle Claude demandé par le client est redirigé vers \verb|ALBERT_FALLBACK_MODEL| plutôt que de bloquer la session.
 
 \section{Le transport}
@@ -379,7 +382,9 @@ Albert écrivant parfois ses appels d'outils en XML dans le texte, un portillon 
 
 Le premier octet ne part qu'avec le premier delta d'Albert. Les erreurs et les réessais 429 se jouent donc avant, sur les en-têtes, et gardent la faculté de répondre autre chose qu'un 200.
 
-\verb|STREAM_ENABLED=false| rétablit l'ancien chemin : réponse demandée entière, corrigée, puis convertie en SSE par \code{src/streaming.rs} (OpenAI) et \code{src/anthropic_streaming.rs} (Anthropic). Le délai avant le premier caractère y vaut la durée de génération complète.
+Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai.rs}, \code{src/flux/anthropic.rs} et \code{src/flux/responses.rs}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON et échouerait dessus.
+
+\verb|STREAM_ENABLED=false| rétablit l'ancien chemin : réponse demandée entière, corrigée, puis convertie en SSE par \code{src/streaming.rs} (OpenAI), \code{src/anthropic_streaming.rs} (Anthropic) et \code{src/flux/responses.rs} (Responses). Le délai avant le premier caractère y vaut la durée de génération complète.
 
 \section{La résilience aux quotas}
 \label{sec:quotas}
@@ -498,10 +503,10 @@ Le proxy s'organise en trois couches :
 
 \begin{itemize}
 \item \code{src/main.rs} : amorçage seulement, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
-\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
+\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
-\item \code{src/models/} : les structures de données OpenAI et Anthropic.
-\item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens.
+\item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
+\item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens, et \code{responses.rs} pour l'API Responses.
 \item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole).
 \item \code{src/streaming.rs} et \code{src/anthropic_streaming.rs} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.

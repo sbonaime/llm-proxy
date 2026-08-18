@@ -5,9 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [0.7.1] - 2026-08-06
+## [0.8.0] - 2026-08-18
 
 ### Ajouté
+- Endpoint `/v1/responses`, l'API Responses d'OpenAI, traduite vers et depuis `chat/completions` de part et d'autre du cœur commun. Les deux modes sont servis, flux et réponse d'un bloc, appels d'outils compris. Ajouté pour DBeaver, dont le moteur "openai" ne parle plus que ce protocole depuis sa version 26 et répondait jusque-là `HTTP 404` sur chaque question.
+- Guide client pour DBeaver dans `docs/clients/dbeaver.md`, dont le modèle à saisir sans le préfixe `anthropic-albert/`. Le configurateur de DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent converser, et son heuristique n'accepte que les identifiants commençant par `gpt-` ou par `o` : préfixés, les six modèles du proxy disparaissent de la liste déroulante.
 - Bouton de bascule clair/sombre sur la page d'état et sur le bac à sable. Le choix est mémorisé et vaut pour les deux pages ; sans choix, elles suivent le système.
 - Carte `bilan` : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Quatre lignes pour quatre raisons distinctes, dont une seule s'éteindra si le harnais d'Albert s'améliore. À zéro partout, la carte écrit que le direct aurait fait aussi bien.
 - Corrections ventilées par client, en face de ses appels : un agent à zéro sur des centaines d'appels n'a rien eu à faire réparer. La carte des clients perd en échange ses latences, qui recopiaient celles de la carte des modèles : ce sont les mêmes appels, et la lenteur vient du modèle, pas de l'agent.

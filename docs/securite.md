@@ -19,7 +19,8 @@ porter.
 - **Protocole :** HTTP en clair. Le proxy ne termine aucun TLS : l'ouvrir
   au-delà de la boucle locale suppose un reverse proxy TLS devant lui
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
-  `POST /v1/messages`, `POST /v1/messages/count_tokens`, `GET /v1/models`
+  `POST /v1/messages`, `POST /v1/messages/count_tokens`, `GET /v1/models`,
+  `GET /api/v1/models`
 - **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413
 - **Délai de lecture du corps :** borné, contre les requêtes lentes de type
   slow loris. La réponse, elle, n'est pas bornée, un flux SSE devant pouvoir
@@ -52,7 +53,8 @@ port est servie avec la clé Albert de l'exploitant, quel que soit l'en-tête
 
 ### Pages locales
 
-La page d'état (`/`) et le bac à sable (`/chat`) ne sont montés que si
+La page d'état (`/`), son JSON (`/status`) et le bac à sable (`/chat`) ne sont
+montés que si
 `STATUS_ENABLED=true`, désactivé par défaut. Même montés, ils **refusent tout
 pair qui n'est pas sur l'interface locale** (403), y compris quand `PROXY_HOST`
 ouvre l'écoute sur le réseau. Leurs ressources (style, scripts) sont embarquées

@@ -556,6 +556,53 @@ La numérotation des versions suit le versionnage sémantique, et \code{CHANGELO
 
 \newpage
 
+\section{La sécurité}
+\label{sec:securite}
+
+Le référentiel suivi est le guide de développement sécurisé de l'ANSSI. La fiche complète est dans \verb|docs/securite.md| ; cette section en reprend la substance.
+
+\subsection{Surface d'attaque}
+
+Le proxy écoute par défaut sur \verb|127.0.0.1:8080|, en HTTP : il ne termine aucun TLS, et l'ouvrir au-delà de la boucle locale suppose un reverse proxy devant lui. Le corps d'une requête est borné à 2~Mo, au-delà desquels elle reçoit un 413, et sa lecture est minutée contre les connexions lentes maintenues ouvertes. La réponse, elle, n'est pas bornée, un flux SSE devant pouvoir durer.
+
+Vers l'extérieur, trois destinations et pas une de plus : l'API Albert en HTTPS par rustls, certificats vérifiés contre le magasin du système, la clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL ; l'API Anthropic si le passthrough est activé, clé en en-tête \verb|x-api-key| ; un collecteur OTLP si \verb|OTLP_ENABLED=true|, désactivé par défaut. Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique.
+
+Le proxy n'écrit aucun fichier : ni historique, ni cache, ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
+
+\subsection{Le proxy n'authentifie pas ses clients}
+
+C'est le point de vigilance principal. Toute requête qui atteint le port est servie avec la clé Albert de l'exploitant, quel que soit l'en-tête \verb|Authorization| que le client envoie. L'écoute par défaut sur la boucle locale limite l'usage aux processus de la machine ; \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau accessible et demande donc un contrôle d'accès en amont, que le proxy n'offre pas.
+
+Les pages locales relèvent d'un régime plus strict : montées seulement si \verb|STATUS_ENABLED=true|, elles refusent par un 403 tout pair qui n'est pas sur l'interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}). Le CORS permissif ne couvre que les routes de l'API, pas les leurs : une page web tierce ouverte dans le navigateur ne peut pas lire l'état du proxy.
+
+\subsection{Modèle de menaces}
+
+\begin{center}
+\label{tab:menaces}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\hline
+\textbf{Menace} & \textbf{Mesure} \\
+\hline
+Usage de la clé par un tiers & Écoute sur la boucle locale par défaut. Au-delà, le contrôle d'accès relève de l'infrastructure d'accueil. \\
+Lecture de l'état par une page tierce & Pages locales désactivées par défaut, réservées à l'interface locale, exclues du CORS permissif. \\
+Interception réseau vers Albert & HTTPS avec vérification des certificats, clé en en-tête et jamais journalisée. \\
+Requête entrante volumineuse & Corps borné à 2~Mo, réponse 413 au-delà. \\
+Connexion lente maintenue ouverte & Délai de lecture du corps, arrêt gracieux avec délai de grâce. \\
+Backend qui ne répond pas & Délai d'attente sur les appels Albert, 300 secondes par défaut (\autoref{sec:quotas}). \\
+Abus de quota et 429 en cascade & Classification par nature, lecture du \verb|Retry-After|, backoff, cooldown par modèle (\autoref{sec:quotas}). \\
+Réponse Albert malformée & Analyse structurelle avant exploitation, erreur lisible plutôt que panique. \\
+Compromission par une dépendance & Dix-neuf dépendances directes, toutes largement utilisées dans l'écosystème Rust. Aucune dépendance JavaScript distante. \\
+\hline
+\end{tabularx}
+\end{center}
+
+\subsection{Pratiques et RGPD}
+
+Le code ne contient aucun bloc \verb|unsafe| ni aucune évaluation de chaîne, côté serveur comme dans les pages locales, où les réponses de modèle sont insérées par \verb|textContent| et jamais interprétées comme du balisage. Les ressources des pages sont embarquées dans le binaire, aucune n'est chargée depuis un CDN. La suite de tests couvre 345 cas (\autoref{sec:dev}).
+
+Côté données personnelles : aucun appel réseau en dehors des destinations ci-dessus, une API souveraine hébergée en France, pas de compte, pas de cookie, pas de collecte, et aucune conservation des échanges.
+
 \section{Ce que le proxy ne fait pas}
 \label{sec:limites}
 
@@ -615,6 +662,7 @@ Certaines de ces limites sont des choix, d'autres des contraintes venues d'Alber
 \item \verb|docs/architecture.md| : schéma des couches et carte des modules.
 \item \verb|docs/configuration.md| : variables d'environnement, délais et télémétrie.
 \item \verb|docs/notes-techniques.md| : streaming, ordre des rôles, journaux, limites connues.
+\item \verb|docs/securite.md| : fiche de sécurité, surface d'attaque et modèle de menaces.
 \item \verb|docs/tests.md| : tests curl, unitaires et de bout en bout.
 \item \verb|docs/clients/| : un guide de configuration par client CLI.
 \end{itemize}

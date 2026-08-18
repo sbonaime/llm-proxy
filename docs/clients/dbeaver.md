@@ -13,7 +13,7 @@ renseigner :
 |-------|--------|
 | API token | n'importe quoi de non vide, le proxy ne le vérifie pas |
 | Model | `openweight-large`, saisi à la main |
-| Context window size | `131072`, la fenêtre du modèle choisi |
+| Context window size | `131072`, la fenêtre d'`openweight-large` |
 | API base URL | `http://127.0.0.1:8080/v1/` |
 | Temperature | `0.0` |
 
@@ -39,9 +39,11 @@ Saisir le nom du modèle à la main contourne le filtre. Les alias
 sera refusé par la même heuristique.
 
 `openweight-large` donne les meilleurs résultats sur les questions qui
-appellent des outils. `openweight-medium` invente des fonctions inexistantes,
-comme `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid
-function call(s)`.
+appellent des outils. Posez `131072` dans `Context window size` en même temps
+que vous le choisissez : les deux champs vont ensemble, et la section suivante
+dit pourquoi. `openweight-medium` invente des fonctions inexistantes, comme
+`db_executeStatement`, que DBeaver rejette en boucle avec `Invalid function
+call(s)`.
 
 ## La fenêtre de contexte
 

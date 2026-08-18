@@ -78,7 +78,7 @@ impl AlbertBackend {
         if config.retry_enabled {
             tracing::info!("🛡  Résilience 429 activée (RETRY_ENABLED=true)");
         } else {
-            tracing::info!("🚫 Résilience 429 désactivée (RETRY_ENABLED=false ou non défini)");
+            tracing::info!("🚫 Résilience 429 désactivée (RETRY_ENABLED=false)");
         }
 
         Ok(Self {

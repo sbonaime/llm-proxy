@@ -74,7 +74,7 @@ flowchart TD
 
 **Des requêtes refusées.** Albert valide plus strictement que la spécification OpenAI : un message `user` qui suit un résultat d'outil, des identifiants de tool call trop longs, un tableau `tools` vide. Autant de 400 sur des séquences que les clients agentiques produisent naturellement. Le proxy adapte chaque requête avant de la transmettre.
 
-**Des erreurs aplaties.** Les 429 et les 5xx d'Albert sont relayés avec leur vrai statut HTTP et leur en-tête `Retry-After`, pour que le client applique son propre backoff. Le proxy peut aussi les encaisser lui-même (`RETRY_ENABLED=true`).
+**Des erreurs aplaties.** Les 429 et les 5xx d'Albert sont relayés avec leur vrai statut HTTP et leur en-tête `Retry-After`, pour que le client applique son propre backoff. Le proxy les encaisse aussi lui-même, par défaut, et ne les relaie qu'une fois ses réessais épuisés (`RETRY_ENABLED=false` pour les remonter aussitôt).
 
 Les réponses partent au fil de l'eau : texte et raisonnement en direct, appels d'outils retenus jusqu'à la fin, le pipeline de correction ayant besoin de la réponse complète.
 

@@ -195,7 +195,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
 \verb|REASONING_|\textit{palier} & Politique du palier, ou \verb|herite| & \verb|herite| \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
-\verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|false| \\
+\verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|true| \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
 \verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
@@ -389,7 +389,7 @@ Chaque protocole client a son émetteur, qui traduit les mêmes événements int
 \section{La résilience aux quotas}
 \label{sec:quotas}
 
-Activée par \verb|RETRY_ENABLED=true|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Sans cette option, une seule tentative est faite et l'erreur est transmise telle quelle.
+Active par défaut, désactivable par \verb|RETRY_ENABLED=false|, la couche \code{src/backend/retry/} encaisse les réponses 429 d'Albert plutôt que de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, et réessaie avec un backoff exponentiel de 6, 12, 24 puis 48 secondes. La dernière marche existe pour couvrir la fenêtre de jetons par minute d'Albert, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Désactivée, une seule tentative est faite et l'erreur est transmise telle quelle.
 
 Pour les quotas longs, journaliers, le proxy place le modèle en cooldown jusqu'au prochain minuit UTC et refuse localement les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle, car Albert applique ses quotas par routeur : un modèle dont la limite journalière est épuisée ne dit rien de la disponibilité des autres, et le cas est devenu courant depuis qu'Albert supprime ces limites modèle par modèle.
 

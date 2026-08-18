@@ -22,7 +22,7 @@ Client CLI OpenAI, Client Web (CORS)   DBeaver      Claude Code (Anthropic)
 │   - sanitize_message (ID raccourcis) │
 │   - bridge_tool_to_user (ordre rôles)│
 └──────────────────────────────────────┘
-    ↓ envoi via retry/ (si RETRY_ENABLED=true)
+    ↓ envoi via retry/ (sauf RETRY_ENABLED=false)
 ┌──────────────────────────────────────┐
 │ retry::execute_with_retry            │
 │   - classify : RPM / RPD / TPD       │
@@ -85,7 +85,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `context_log.rs` : log d'usage du contexte et du coût de la génération
   - `fenetres_contexte.rs` : table des fenêtres de contexte des modèles
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
-- **`src/backend/retry/`** : Résilience face aux 429 (opt-in via `RETRY_ENABLED`)
+- **`src/backend/retry/`** : Résilience face aux 429 (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
   - `classify/` : classification des 429 (RPM, RPD, TPD) et calcul du backoff
   - `throttle/` : cooldown par modèle pour les quotas longs (RPD/TPD)

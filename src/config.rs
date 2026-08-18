@@ -25,9 +25,9 @@ pub struct Config {
     pub albert_api_url: String,
     pub albert_api_key: String,
     /// Active la gestion des erreurs 429 (retry, backoff adaptatif, cooldown).
-    /// Défaut : false (comportement historique : une seule tentative, erreur
-    /// remontée directement au client). Mettre `RETRY_ENABLED=true` pour
-    /// activer la résilience.
+    /// Défaut : true. Mettre `RETRY_ENABLED=false` pour revenir au
+    /// comportement historique, une seule tentative et l'erreur remontée
+    /// directement au client.
     pub retry_enabled: bool,
 
     /// Active le passthrough vers l'API Anthropic réelle sur `/v1/messages`.
@@ -120,7 +120,7 @@ impl Config {
             albert_api_url: env_ou_defaut("ALBERT_API_URL", "https://albert.api.etalab.gouv.fr/v1"),
             albert_api_key: env::var("ALBERT_API_KEY")
                 .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,
-            retry_enabled: parse_bool_env("RETRY_ENABLED", false),
+            retry_enabled: parse_bool_env("RETRY_ENABLED", true),
             passthrough_enabled: parse_bool_env("PASSTHROUGH_ENABLED", false),
             anthropic_api_url: env_ou_defaut("ANTHROPIC_API_URL", "https://api.anthropic.com"),
             // Une clé vide vaut clé absente : le passthrough restera désactivé.

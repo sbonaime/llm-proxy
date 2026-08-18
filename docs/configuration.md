@@ -32,8 +32,8 @@ REASONING_FABLE=herite
 
 # Résilience face aux 429 (rate-limit) : retry avec backoff
 # adaptatif et cooldown sur les quotas longs (RPD/TPD).
-# Défaut si absent : false (une seule tentative, erreur remontée au client).
-RETRY_ENABLED=false
+# Défaut si absent : true.
+RETRY_ENABLED=true
 
 # Passthrough Anthropic : les modèles dont le nom commence par le préfixe
 # sont relayés tels quels vers l'API Anthropic, les autres passent par Albert.
@@ -73,7 +73,7 @@ RUST_LOG=info
 | `REASONING_FABLE` | Politique du palier Fable, ou `herite` | `herite` |
 | `ALBERT_TIMEOUT_SECS` | Délai maximal d'un appel à Albert, en secondes | `300` |
 | `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
-| `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `false` |
+| `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `true` |
 | `PASSTHROUGH_ENABLED` | Relais direct des requêtes `/v1/messages` vers l'API Anthropic | `false` |
 | `PASSTHROUGH_MODEL_PREFIX` | Préfixe de modèle qui déclenche le passthrough | `claude` |
 | `ANTHROPIC_API_KEY` | Clé d'API Anthropic (en-tête `x-api-key`), requise si le passthrough est actif | (aucun) |

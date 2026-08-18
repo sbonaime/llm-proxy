@@ -146,6 +146,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 ## Documentation
 
 - [Documentation générale](docs/documentation.pdf) (PDF) : endpoints, fonctionnement, configuration, architecture, clients. Source LaTeX : `docs/documentation.tex`.
+- [Fiche de sécurité](docs/securite.md) : surface d'attaque, modèle de menaces, RGPD.
 - Le dépôt porte aussi des documents plus détaillés, que le PDF recense dans sa dernière section : configuration, notes techniques, tests, guides par client.
 
 ## Contribution

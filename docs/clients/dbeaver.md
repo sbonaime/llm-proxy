@@ -12,14 +12,17 @@ renseigner :
 | Champ | Valeur |
 |-------|--------|
 | API token | n'importe quoi de non vide, le proxy ne le vérifie pas |
-| Model | `openweight-medium`, saisi à la main |
+| Model | `openweight-large`, saisi à la main |
+| Context window size | `131072`, la fenêtre du modèle choisi |
 | API base URL | `http://127.0.0.1:8080/v1/` |
 | Temperature | `0.0` |
 
 Le mode flux est actif par défaut. Il se désactive dans `AI` >
 `Configuration`, sans conséquence : le proxy sert les deux.
 
-## Le modèle se saisit sans préfixe
+Deux champs se remplissent à la main, chacun pour sa raison.
+
+## Le modèle, sans le préfixe
 
 Le bouton à droite du champ `Model` recharge la liste depuis `/v1/models`,
 mais elle revient toujours vide, avec le message "The engine returned no
@@ -34,6 +37,36 @@ la réponse du proxy est correcte.
 Saisir le nom du modèle à la main contourne le filtre. Les alias
 `openweight-*` conviennent, leur nom commençant par `o` ; `deepseek-v4-flash`
 sera refusé par la même heuristique.
+
+`openweight-large` donne les meilleurs résultats sur les questions qui
+appellent des outils. `openweight-medium` invente des fonctions inexistantes,
+comme `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid
+function call(s)`.
+
+## La fenêtre de contexte
+
+Laissé vide, le champ `Context window size` vaut 16 384 jetons, le défaut de
+DBeaver. Une question qui enchaîne les `Get table details` dépasse ce seuil en
+quelques appels : DBeaver tronque la conversation, le modèle oublie ce qu'il a
+déjà demandé et redemande la même chose indéfiniment, en signalant à chaque
+tour que le contexte a été tronqué.
+
+DBeaver ne peut pas découvrir la vraie fenêtre : sa structure de modèle ne lit
+que `id`, `object`, `created` et `ownedBy`, et ignore le `max_context_length`
+que le proxy expose pourtant sur `/v1/models`. À renseigner soi-même :
+
+| Modèle | Fenêtre |
+|--------|---------|
+| `openweight-code` | 262144 |
+| `openweight-small` | 262144 |
+| `openweight-large` | 131072 |
+| `openweight-medium` | 128000 |
+
+Les valeurs du jour se relèvent avec :
+
+```bash
+curl -s http://127.0.0.1:8080/v1/models | python3 -m json.tool
+```
 
 ## Versions de DBeaver antérieures à 26
 
@@ -50,7 +83,7 @@ la route :
 curl -s -o /dev/null -w "%{http_code}\n" -X POST \
   http://127.0.0.1:8080/v1/responses \
   -H "Content-Type: application/json" \
-  -d '{"model":"openweight-medium","input":"bonjour"}'
+  -d '{"model":"openweight-large","input":"bonjour"}'
 ```
 
 Le journal de DBeaver se lit dans

@@ -2,7 +2,9 @@
 
 **Date de mise à jour :** 2026-08-18
 **Version :** 0.8.0
-**Référentiel :** Guide ANSSI de développement sécurisé
+**Référentiel :** recommandations de l'ANSSI, guide ANSSI-PA-102
+"Recommandations de sécurité pour un système d'IA générative" (29 avril 2024).
+Auto-évaluation, sans revue externe ni audit.
 
 llm-proxy est un exécutable Rust unique qui tourne sur le poste ou le serveur
 de l'utilisateur. Il reçoit des requêtes au format OpenAI ou Anthropic, les
@@ -112,6 +114,40 @@ puisse pas lire l'état du proxy.
 - Pas de compte, pas de cookie, pas de collecte
 - Aucune conservation des échanges, ni en mémoire au-delà de la requête, ni sur
   disque
+
+## Auto-évaluation ANSSI-PA-102
+
+[Le guide](https://messervices.cyber.gouv.fr/documents-guides/Recommandations_de_s%C3%A9curit%C3%A9_pour_un_syst%C3%A8me_d_IA_g%C3%A9n%C3%A9rative.pdf)
+vise un système d'IA générative complet, de l'entraînement à
+l'exploitation. Le proxy n'est qu'une passerelle placée devant un système tiers,
+l'API Albert : il n'entraîne, n'héberge et ne sert aucun modèle. Le tableau ne
+retient donc que les recommandations sur lesquelles il a prise, ou qu'il déplace
+vers quelqu'un d'autre.
+
+| Reco | Statut | Ce qu'il en est |
+|------|--------|-----------------|
+| R3 Confiance dans les bibliothèques externes | Partielle | Dix-neuf dépendances directes, toutes courantes, versions figées par `Cargo.lock` versionné. Aucun audit automatisé de vulnérabilités, faute d'intégration continue. |
+| R5 Principes DevSecOps | Partielle | Suite de tests exécutée à chaque étape, revue par paires sur un dépôt partagé. Pas de chaîne d'intégration continue, donc pas de contrôle automatique avant fusion. |
+| R7 Confidentialité des données dès la conception | Couverte | Rien n'est conservé : ni fichier, ni cache, ni journal sur disque. Les échanges vivent en mémoire le temps de la requête. |
+| R8 Besoin d'en connaître | Couverte | Le proxy ne lit pas le contenu des échanges, il adapte des enveloppes. La clé reste chez lui et n'est jamais renvoyée au client. |
+| R9 Pas d'usage automatisé pour des actions critiques | Côté client | Le proxy sert des agents qui exécutent des commandes. La décision d'exécuter appartient au client et à son mode d'approbation, pas au proxy. |
+| R10 Accès à privilèges maîtrisés | Partielle | Clé unique dans un `.env` ou dans les variables du service. Aucun rôle, aucune distinction d'appelant : le proxy n'authentifie pas ses clients. |
+| R13 Passerelle sécurisée si exposition Internet | Hors périmètre assumé | Le proxy est conçu pour la boucle locale, sans TLS ni contrôle d'accès. L'exposer suppose une passerelle en amont, qu'il ne fournit pas. |
+| R20 Intégrité des fichiers du système | Partielle | Exécutable unique sans ressource externe, archives de version accompagnées d'un `SHA256SUMS`. Pas de signature cryptographique. |
+| R22 Chaîne de déploiement sécurisée | Partielle | Publication scriptée depuis une version taguée, empreintes publiées. Compilation sur poste de développement, non reproductible. |
+| R23 Audit de sécurité avant production | Non couverte | Aucune revue externe. Ce document en tient lieu, à ses limites près. |
+| R24 Tests fonctionnels avant production | Couverte | 345 tests, plus des tests de bout en bout par client documentés dans `docs/tests.md`. |
+| R25 Filtrage des entrées et des sorties | Non couverte | Le proxy borne la taille (2 Mo) et valide la structure JSON, mais ne filtre aucun contenu : ni les requêtes, ni les réponses du modèle. Ce n'est pas son rôle. |
+| R26 Interactions maîtrisées avec les applications métier | Partielle | Deux backends seulement, Albert et le passthrough Anthropic, tous deux déclarés en configuration. Aucune destination découverte à l'exécution. |
+| R27 Limiter les actions automatiques sur entrées non maîtrisées | Côté client, à connaître | Le proxy répare les appels d'outils malformés du modèle, donc il rend exécutable ce qui ne l'était pas. Le garde-fou reste entièrement chez le client. |
+| R29 Journalisation des traitements | Partielle | Chaque requête est tracée, avec compteurs et corrections appliquées, et exportable en OTLP. Rien n'est écrit sur disque par le proxy lui-même : la conservation revient à systemd ou au collecteur. |
+| R30 à R32 Contrôle du code généré par IA | Côté utilisateur | Le proxy sert des agents de développement : ces trois recommandations visent précisément ses utilisateurs, pas lui. |
+| R33 Durcissement des services grand public | Hors périmètre | Outil de poste de travail, jamais destiné à un service exposé au public. |
+| R34 Pas d'IA générative publique sur données sensibles | Favorisée | Le backend par défaut est Albert, API souveraine hébergée en France. |
+
+Les recommandations R1, R2, R4, R6, R11, R12, R14 à R19, R21, R28 et R35 portent
+sur l'entraînement, l'hébergement et l'exploitation d'un système d'IA. Le proxy
+n'en assure aucun : elles relèvent d'Albert et de l'infrastructure d'accueil.
 
 Pour signaler une vulnérabilité, ouvrez un ticket sur la forge :
 <https://codeberg.org/jbousquie/llm-proxy/issues>

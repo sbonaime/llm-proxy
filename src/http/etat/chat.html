@@ -108,11 +108,17 @@ function afficher(qui, texte, classe) {
 }
 
 // Remplit le sélecteur avec les modèles que le proxy expose vraiment.
+//
+// Sauf ceux d'OCR : ils transcrivent une image et, sur du texte seul, recopient
+// la question au lieu d'y répondre. Le filtre porte sur le nom, seul indice
+// disponible ici, /v1/models ne distinguant pas l'OCR d'un modèle multimodal
+// de conversation.
 async function chargerModeles() {
   try {
     const reponse = await fetch("/v1/models");
     const { data } = await reponse.json();
-    modele.replaceChildren(...data.map((m) => new Option(m.display_name || m.id, m.id)));
+    const conversation = data.filter((m) => !/-ocr$/.test(m.display_name || m.id));
+    modele.replaceChildren(...conversation.map((m) => new Option(m.display_name || m.id, m.id)));
   } catch (erreur) {
     modele.replaceChildren(new Option("modèles indisponibles", ""));
     afficher("proxy", "Impossible de lister les modèles : " + erreur.message, "echec");

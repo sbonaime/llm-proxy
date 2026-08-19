@@ -13,6 +13,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Bandeau de navigation commun aux trois pages locales, avec la page ouverte marquée : `status`, `bac à sable`, `log`.
 
 ### Modifié
+- Le bac à sable ne propose plus les modèles d'OCR : ils transcrivent une image et, sur du texte seul, recopient la question au lieu d'y répondre. Ils restent exposés sur `/v1/models`, où un client qui envoie une image peut les viser.
 - Le bandeau des pages locales a la même géométrie sur les trois : gouttière d'ascenseur réservée, largeur de la fenêtre partout, seule la colonne de lecture du bac à sable garde ses 60 rem. Passer d'une page à l'autre ne fait plus sauter le cadre.
 - Les deux commandes du bac à sable, envoyer et vider, passent au bout de la zone de saisie, empilées, en flèche puis en corbeille. Le sélecteur de modèle reste seul dans l'en-tête. Vider rend la page à son état d'arrivée, message d'exemple compris : une nouvelle vérification se lance d'une seule touche.
 - Carte `models` de la page d'état : chaque modèle déplie ses autres noms au lieu de les cacher dans une infobulle, qui se dérobait au moindre déplacement du curseur et ne laissait rien copier.

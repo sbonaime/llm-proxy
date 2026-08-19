@@ -7,6 +7,7 @@
 //! chaque entrée porte aussi la fenêtre de contexte annoncée par Albert.
 
 use super::{AppState, ALIAS_MODELE_ALBERT};
+use crate::backend::albert_client::ModeleDeclare;
 use crate::models::openai::ModelEntry;
 use axum::{
     extract::State,
@@ -16,18 +17,6 @@ use axum::{
 use serde_json::json;
 use std::collections::HashSet;
 use tracing::info;
-
-/// Liste de repli des alias de modèles Albert pour `GET /v1/models`.
-///
-/// `/v1/models` interroge Albert et lit le champ `aliases` de chaque modèle.
-/// Cette liste ne sert que si cet appel échoue, pour continuer d'exposer les
-/// noms courts usuels au sélecteur `/model` de Claude Code.
-const MODELES_ALBERT_REPLI: &[&str] = &[
-    "openweight-large",
-    "openweight-medium",
-    "openweight-small",
-    "openweight-code",
-];
 
 /// Handler pour `GET /v1/models`.
 ///
@@ -83,24 +72,34 @@ struct ModeleExpose {
 }
 
 /// Interroge Albert et retient ses modèles de conversation, sous leur alias
-/// court. En cas d'échec, rend la liste de repli, sans fenêtre connue.
+/// court. En cas d'échec, rend le dernier état connu, sinon rien.
 async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
     let modeles = match state.backend.list_models().await {
         Ok(modeles) => modeles,
         Err(e) => {
+            // Repli sur le dernier chargement réussi : de vrais modèles, avec
+            // leurs fenêtres. Couvre le hoquet réseau passager.
+            let connus = state.backend.instantane_fenetres();
+            if !connus.is_empty() {
+                tracing::warn!(
+                    "Impossible de lister les modèles Albert ({:#}). \
+                     Dernier état connu servi ({} modèle(s)).",
+                    e,
+                    connus.len()
+                );
+                return repli_depuis_table(connus);
+            }
+
+            // Rien en cache : ne rien annoncer. Une liste inventée ferait
+            // démarrer une session qui échouera au premier message, alors
+            // qu'Albert est le seul backend. Mieux vaut que le client refuse
+            // tout de suite.
             tracing::warn!(
-                "Impossible de lister les modèles Albert ({:#}). \
-                 Liste de repli utilisée.",
+                "Impossible de lister les modèles Albert ({:#}), \
+                 et aucun chargement n'a abouti. Aucun modèle annoncé.",
                 e
             );
-            return MODELES_ALBERT_REPLI
-                .iter()
-                .map(|s| ModeleExpose {
-                    alias: s.to_string(),
-                    fenetre: None,
-                    vision: false,
-                })
-                .collect();
+            return Vec::new();
         }
     };
 
@@ -121,6 +120,22 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
         }
     }
     liste
+}
+
+/// Convertit le dernier état connu de la table des fenêtres en modèles exposés.
+///
+/// La table ne retient pas la modalité : `vision` est annoncé à faux. Un client
+/// qui envoie quand même une image se fera refuser par Albert, ce qui vaut
+/// mieux qu'une capacité annoncée puis démentie.
+fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
+    connus
+        .into_iter()
+        .map(|declare| ModeleExpose {
+            alias: declare.nom,
+            fenetre: Some(declare.fenetre),
+            vision: false,
+        })
+        .collect()
 }
 
 /// Renvoie l'alias à afficher pour un modèle : le premier alias `openweight-*`
@@ -232,6 +247,39 @@ mod tests {
         });
         assert!(entree.get("max_context_length").is_none());
         assert_eq!(entree["capabilities"]["vision"], true);
+    }
+
+    /// Le repli doit porter les fenêtres du dernier chargement réussi. Sans
+    /// elles, un client qui découvre pendant une coupure enregistre des
+    /// fenêtres nulles et coupe sa compaction.
+    #[test]
+    fn repli_depuis_table_conserve_les_fenetres() {
+        let connus = vec![
+            ModeleDeclare {
+                nom: "openweight-code".to_string(),
+                autres_noms: vec!["openai/gpt-oss-120b".to_string()],
+                fenetre: 262_144,
+            },
+            ModeleDeclare {
+                nom: "openweight-small".to_string(),
+                autres_noms: Vec::new(),
+                fenetre: 128_000,
+            },
+        ];
+
+        let exposes = repli_depuis_table(connus);
+
+        assert_eq!(exposes.len(), 2);
+        assert_eq!(exposes[0].alias, "openweight-code");
+        assert_eq!(exposes[0].fenetre, Some(262_144));
+        assert_eq!(exposes[1].fenetre, Some(128_000));
+    }
+
+    /// Table vide : rien à servir. Inventer des noms ferait démarrer une
+    /// session qui échouerait au premier message.
+    #[test]
+    fn repli_depuis_table_vide_n_invente_rien() {
+        assert!(repli_depuis_table(Vec::new()).is_empty());
     }
 
     #[test]

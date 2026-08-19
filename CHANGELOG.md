@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.8.1] - 2026-08-19
 
 ### Ajouté
 - Bouton *màj* dans le bandeau : il demande à Codeberg si une version plus récente est publiée, et affiche un lien vers sa page de publication le cas échéant. L'appel part au clic puis après confirmation, jamais au démarrage ni sur minuterie : le bouton annonce d'abord que la forge verra l'adresse IP de la machine, et la question revient à chaque vérification. Il est anonyme, sans jeton ni identifiant, et la comparaison se fait dans le proxy. C'est une quatrième destination sortante, documentée dans la fiche de sécurité. Le proxy ne se met pas à jour lui-même.

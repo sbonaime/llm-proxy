@@ -376,11 +376,11 @@ mod tests {
         let metriques = Metriques::new();
         metriques.enregistrer_appel(appel("openweight-small"));
         for _ in 0..3 {
-            metriques.enregistrer_appel(appel("openweight-code-2"));
+            metriques.enregistrer_appel(appel("openweight-code"));
         }
 
         let vue = metriques.instantane();
-        assert_eq!(vue.modeles[0].modele, "openweight-code-2");
+        assert_eq!(vue.modeles[0].modele, "openweight-code");
         assert_eq!(vue.modeles[0].requetes, 3);
         assert_eq!(vue.modeles[1].modele, "openweight-small");
     }
@@ -404,8 +404,8 @@ mod tests {
     fn les_corrections_sont_ventilees_par_client() {
         let metriques = Metriques::new();
 
-        metriques.enregistrer_appel(appel_de("openweight-code-2", "claude-cli/1.2"));
-        metriques.enregistrer_appel(appel_de("openweight-code-2", "Charm-Crush/0.88"));
+        metriques.enregistrer_appel(appel_de("openweight-code", "claude-cli/1.2"));
+        metriques.enregistrer_appel(appel_de("openweight-code", "Charm-Crush/0.88"));
         metriques.enregistrer_corrections("claude-cli/1.2", &["tool_calls_xml", "system_replie"]);
 
         let vue = metriques.instantane();
@@ -460,7 +460,7 @@ mod tests {
             metriques.enregistrer_requete_traitee();
             metriques.enregistrer_corrections("test", &["identifiants_raccourcis"]);
         }
-        metriques.enregistrer_appel(appel("openweight-code-2"));
+        metriques.enregistrer_appel(appel("openweight-code"));
 
         let vue = metriques.instantane();
         assert_eq!(vue.requetes_traitees, 2);
@@ -486,9 +486,9 @@ mod tests {
     #[test]
     fn deux_clients_sur_le_meme_modele_restent_distincts() {
         let metriques = Metriques::new();
-        metriques.enregistrer_appel(appel_de("openweight-code-2", "Charm-Crush/0.88.0"));
+        metriques.enregistrer_appel(appel_de("openweight-code", "Charm-Crush/0.88.0"));
         for _ in 0..3 {
-            metriques.enregistrer_appel(appel_de("openweight-code-2", "claude-cli/1.2.3"));
+            metriques.enregistrer_appel(appel_de("openweight-code", "claude-cli/1.2.3"));
         }
 
         let vue = metriques.instantane();

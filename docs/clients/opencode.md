@@ -30,7 +30,7 @@ La clé `apiKey` reste vide : c'est le proxy qui détient la clé Albert. Le mod
 
 ## Découvrir les modèles automatiquement
 
-OpenCode ne découvre pas les modèles d'un provider `openai-compatible` : il n'affiche dans `/model` que ceux déclarés dans `opencode.json`. Chaque modèle qu'Albert ajoute (`openweight-code-2`, `openweight-ocr`...) reste donc invisible jusqu'à ce qu'on pense à l'inscrire dans le fichier.
+OpenCode ne découvre pas les modèles d'un provider `openai-compatible` : il n'affiche dans `/model` que ceux déclarés dans `opencode.json`. Chaque modèle qu'Albert ajoute (`openweight-ocr`, `deepseek-v4-flash`...) reste donc invisible jusqu'à ce qu'on pense à l'inscrire dans le fichier.
 
 Le plugin `opencode/albert-modeles.js` de ce dépôt s'en charge. Copiez-le dans le dossier des plugins d'OpenCode :
 
@@ -49,14 +49,14 @@ Ce qui est écrit à la main l'emporte, mais champ par champ : une entrée parti
 
 ```json
 "models": {
-  "openweight-code-2": { "reasoning": true },
+  "deepseek-v4-flash": { "reasoning": true },
   "openweight-large": { "reasoning": true }
 }
 ```
 
 Ce drapeau est ce qui fait apparaître le réglage d'effort dans OpenCode. Il faut le déclarer soi-même parce qu'Albert n'annonce aucune capacité de ce genre : son `/v1/models` ne donne que l'identifiant, les alias, le type, la date, le propriétaire, la fenêtre de contexte et les coûts. Le proxy relaie ce qu'il reçoit et n'a donc rien à en déduire.
 
-Attention en revanche à ne pas le déclarer partout. Sondés le 30 juillet 2026, `openweight-code-2` et `openweight-large` acceptent l'option de raisonnement et renvoient un champ `reasoning`, tandis que `openweight-medium` et `openweight-small` la refusent par un 400 explicite, `chat_template is not supported for Mistral tokenizers`. Comme le proxy transmet les champs qu'il ne connaît pas, ce refus parvient tel quel au client : une requête vers un modèle Mistral portant cette option échoue, là où l'ancien proxy l'aurait ignorée en silence.
+Attention en revanche à ne pas le déclarer partout. Sondés le 19 août 2026, `openweight-code`, `deepseek-v4-flash` et `openweight-large` acceptent l'option de raisonnement et renvoient un champ `reasoning`, tandis que `openweight-medium` et `openweight-small` la refusent par un 400 explicite, `chat_template is not supported for Mistral tokenizers`. Comme le proxy transmet les champs qu'il ne connaît pas, ce refus parvient tel quel au client : une requête vers un modèle Mistral portant cette option échoue, là où l'ancien proxy l'aurait ignorée en silence.
 
 Si le proxy est arrêté, la découverte est abandonnée au bout de deux secondes et seuls les modèles déclarés apparaissent : OpenCode démarre dans tous les cas.
 
@@ -69,7 +69,7 @@ Le plugin est lu au démarrage, comme la configuration : relancez OpenCode aprè
 
 L'équipe Albert publie une [configuration OpenCode](https://guides.ia.numerique.gouv.fr/albert-api/guides/ide) qui vise directement l'API, sans passer par le proxy. Elle déclare un seul modèle, `deepseek-v4-flash`, et lui passe l'option `chat_template_kwargs.thinking`.
 
-Trois détails à corriger en la recopiant sous Linux. La clé y figure sous la forme `${API_KEY}`, qui n'est pas une syntaxe de substitution d'OpenCode : elle serait envoyée littéralement et l'API répondrait 401. Les formes reconnues sont `{env:ALBERT_API_KEY}` et `{file:~/chemin/vers/la/cle}`. La clé `shell` pointe vers Git Bash et ne concerne que Windows. Enfin la fenêtre déclarée, 131 072 jetons, est inférieure aux 393 216 qu'Albert annonce pour ce modèle : la garder fait compacter plus tôt, ce qui est le sens prudent, l'inverse exposant à un rejet.
+Trois détails à corriger en la recopiant sous Linux. La clé y figure sous la forme `${API_KEY}`, qui n'est pas une syntaxe de substitution d'OpenCode : elle serait envoyée littéralement et l'API répondrait 401. Les formes reconnues sont `{env:ALBERT_API_KEY}` et `{file:~/chemin/vers/la/cle}`. La clé `shell` pointe vers Git Bash et ne concerne que Windows. Enfin la fenêtre déclarée, 131 072 jetons, est inférieure aux 524 288 qu'Albert annonce pour ce modèle : la garder fait compacter plus tôt, ce qui est le sens prudent, l'inverse exposant à un rejet.
 
 Une différence à connaître si vous comparez les deux montages : cette configuration porte la clé d'API dans le fichier de configuration d'OpenCode, là où le proxy la garde dans son propre `.env`.
 
@@ -78,7 +78,7 @@ Les options de modèle, elles, traversent le proxy : les champs du corps de requ
 ```bash
 curl -s http://127.0.0.1:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"openweight-code-2","messages":[{"role":"user","content":"Combien font 2+2 ?"}],
+  -d '{"model":"deepseek-v4-flash","messages":[{"role":"user","content":"Combien font 2+2 ?"}],
        "max_tokens":300,"chat_template_kwargs":{"thinking":true}}'
 ```
 

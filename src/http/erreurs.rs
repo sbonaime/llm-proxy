@@ -1,6 +1,6 @@
 //! # Du diagnostic interne aux en-têtes de la réponse d'erreur
 //!
-//! Rassemble ce que les deux endpoints doivent décider de la même façon quand
+//! Rassemble ce que tous les endpoints doivent décider de la même façon quand
 //! une requête échoue : quel statut renvoyer, quel `Retry-After` relayer, et
 //! s'il faut demander au client de ne pas relancer lui-même.
 //!

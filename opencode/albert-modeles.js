@@ -4,7 +4,7 @@
  *
  * OpenCode ne découvre pas les modèles d'un provider "openai-compatible" : il
  * n'affiche dans /model que ceux déclarés à la main dans opencode.json. Chaque
- * nouveau modèle Albert (openweight-code-2, openweight-ocr...) devait donc être
+ * nouveau modèle Albert (openweight-ocr, openweight-code...) devait donc être
  * ajouté au fichier pour devenir visible.
  *
  * Ce plugin interroge GET /v1/models du proxy au démarrage et complète la

@@ -21,7 +21,10 @@
   --erreur: light-dark(#c02626, #ff6b6b);
 }
 * { box-sizing: border-box; }
-/* Les liens ont le même aspect sur les deux pages : la règle vit ici, dans la
+/* Gouttière réservée, qu'une page défile ou non : sinon le bandeau saute
+   d'une douzaine de pixels en passant de l'une à l'autre. */
+html { scrollbar-gutter: stable; }
+/* Les liens ont le même aspect sur les trois pages : la règle vit ici, dans la
    feuille commune, et non dans le style propre au bac à sable. */
 a { color: var(--info); }
 .bandeau a { font-size: 0.85em; }
@@ -60,9 +63,33 @@ body {
   background: var(--creux); border-left: 3px solid var(--info);
 }
 .bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
-.bandeau .meta { color: var(--attenue); font-size: 0.85em; }
-.pouls { margin-left: auto; color: var(--ok); font-size: 0.85em; white-space: nowrap; }
+/* À gauche l'identité et les commandes, à droite l'état : c'est cette marge
+   automatique qui sépare les deux groupes. */
+.bandeau .meta { margin-left: auto; color: var(--attenue); font-size: 0.85em; }
+.pouls { color: var(--ok); font-size: 0.85em; white-space: nowrap; }
 .pouls.perdu { color: var(--erreur); }
+/* Les trois pages locales, même forme que le bouton de bascule : ce sont des
+   commandes, pas des liens de texte. */
+.nav { display: flex; gap: 0.35rem; }
+.bandeau .onglet {
+  padding: 0 0.5rem; line-height: 1.6; font-size: 0.85em;
+  color: var(--attenue); text-decoration: none;
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+.bandeau .onglet:hover { color: var(--texte); }
+/* Onglet à l'oeil, bouton pour le navigateur : sans ça il hériterait de sa
+   police et de son fond. */
+.bandeau button.onglet { font: inherit; font-size: 0.85em; background: none; cursor: pointer; }
+.bandeau button.onglet[disabled] { cursor: progress; }
+/* Une version plus récente appelle une action, elle se signale. */
+.bandeau a.onglet.maj { color: var(--warn); border-color: var(--warn); }
+/* La question posée avant de contacter la forge, à la place du bouton. */
+.demande-maj { display: flex; gap: 0.35rem; align-items: baseline; }
+.demande-maj .avertissement { color: var(--warn); font-size: 0.85em; }
+.bandeau .onglet.actif {
+  color: var(--info); border-color: var(--info); font-weight: 700;
+}
+
 .bascule {
   padding: 0 0.4rem; font: inherit; line-height: 1.4; cursor: pointer;
   background: none; color: var(--attenue);
@@ -91,6 +118,34 @@ body {
   font-size: 0.85em;
   padding: 0.18rem 0;
 }
+/* Le pli d'un modèle porte une ligne ordinaire et doit lui ressembler. Le
+   triangle natif se pose au-dessus d'un contenu en flex : on le remplace. */
+.corps details.modele > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  color: inherit;
+  font-style: normal;
+  font-size: 1em;
+  list-style: none;
+}
+.corps details.modele > summary::-webkit-details-marker { display: none; }
+.corps details.modele > summary::before {
+  content: "▸";
+  color: var(--attenue);
+  font-size: 0.8em;
+  flex: none;
+}
+.corps details.modele[open] > summary::before { content: "▾"; }
+.corps details.modele > summary > .ligne { flex: 1 1 auto; min-width: 0; }
+/* Les autres noms, alignés sous le libellé du modèle. */
+.corps .alias {
+  padding-left: 2.5rem;
+  color: var(--attenue);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
 .flux > .corps { padding: 0.6rem 0.75rem; overflow-x: auto; }
 
 .ligne { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.18rem 0; white-space: nowrap; }
@@ -124,7 +179,7 @@ body {
    plancher lisible, la valeur jamais. Sans ce plancher, un nom de modèle se
    réduisait à « o… », alors que c'est la seule information de la ligne qui ne
    se déduise pas du contexte. */
-/* 11em, la longueur des noms de modèles d'Albert : `openweight-code-2` et ses
+/* 11em, la longueur des noms de modèles d'Albert : `openweight-medium` et ses
    voisins tombaient à « openweight-co… », où plus rien ne les distingue. */
 .ligne .cle { flex: 1 1 auto; min-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 .ligne .val { flex: none; font-weight: 700; }

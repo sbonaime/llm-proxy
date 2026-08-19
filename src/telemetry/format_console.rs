@@ -256,9 +256,9 @@ mod tests {
     /// partir ensemble, sinon le sélecteur resterait collé au message.
     #[test]
     fn une_icone_a_selecteur_de_variante_reste_entiere() {
-        let (icone, reste) = separer_icone("⚠️ Albert 429 [TPM] sur openweight-code-2");
+        let (icone, reste) = separer_icone("⚠️ Albert 429 [TPM] sur openweight-code");
         assert_eq!(icone, Some("⚠\u{fe0f}"));
-        assert_eq!(reste, "Albert 429 [TPM] sur openweight-code-2");
+        assert_eq!(reste, "Albert 429 [TPM] sur openweight-code");
     }
 
     #[test]

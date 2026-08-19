@@ -14,8 +14,8 @@
 //! la fenêtre TPM d'Albert est la plus tendue.
 //!
 //! La politique de raisonnement est attachée au palier et non au proxy entier,
-//! parce que tous les modèles Albert ne l'acceptent pas : relevé le 30 juillet
-//! 2026, `openweight-code-2` et `openweight-large` acceptent l'option, tandis
+//! parce que tous les modèles Albert ne l'acceptent pas : relevé le 19 août
+//! 2026, `openweight-code` et `openweight-large` acceptent l'option, tandis
 //! que `openweight-medium` et `openweight-small` la refusent par un 400
 //! `chat_template is not supported for Mistral tokenizers`. Router Haiku vers
 //! un modèle Mistral tout en forçant le raisonnement globalement ferait donc
@@ -163,7 +163,7 @@ impl PaliersRepli {
 
     /// Palier par défaut, appliqué aux modèles Albert demandés nommément.
     ///
-    /// Un client qui vise directement `openweight-code-2` garde son modèle : on
+    /// Un client qui vise directement `openweight-code` garde son modèle : on
     /// ne lui emprunte que la politique de raisonnement racine.
     pub fn defaut(&self) -> &Palier {
         &self.defaut
@@ -197,7 +197,7 @@ mod tests {
         PaliersRepli {
             defaut: palier("openweight-large", Raisonnement::Defaut),
             fable: palier("openweight-small", Raisonnement::Coupe),
-            opus: palier("openweight-code-2", Raisonnement::Actif),
+            opus: palier("openweight-medium", Raisonnement::Actif),
             sonnet: palier("openweight-code", Raisonnement::Client),
             haiku: palier("openweight-small", Raisonnement::Coupe),
         }
@@ -216,7 +216,7 @@ mod tests {
         );
         assert_eq!(
             paliers.palier_pour("claude-opus-5[1m]").modele,
-            "openweight-code-2"
+            "openweight-medium"
         );
     }
 

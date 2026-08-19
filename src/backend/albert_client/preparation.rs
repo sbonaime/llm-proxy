@@ -132,7 +132,7 @@ pub(super) fn preparer_corps(
 ///   à outil unique. Le cinquième, `openweight-large`, y résiste mais échoue à
 ///   son tour sur une demande ouverte du genre "crée un programme qui...",
 ///   c'est-à-dire exactement ce qu'un utilisateur de Claude Code écrit. Le
-///   symptôme varie : `openweight-code-2` s'arrête après une phrase d'annonce,
+///   symptôme varie : `deepseek-v4-flash` s'arrête après une phrase d'annonce,
 ///   les autres rédigent une longue réponse texte à la place de l'appel. Le
 ///   mécanisme exact n'est pas déterminé et les mesures ne sont pas stables
 ///   dans le temps, d'où l'absence de chiffres ici ; le constat, lui, se

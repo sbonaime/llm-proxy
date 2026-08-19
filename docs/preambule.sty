@@ -85,6 +85,13 @@
 %
 \usepackage{sectsty}
 \sectionfont{\fontsize{16}{19}\selectfont\bfseries}
+% Chaque section commence en haut d'une page, sauf celle qui suit un \part :
+% elle reste sur la page du titre de partie, qui serait sinon presque vide.
+\usepackage{etoolbox}
+\newif\ifapresPart
+\apresPartfalse
+\pretocmd{\part}{\apresParttrue}{}{\PackageWarning{preambule}{pretocmd part echoue}}
+\pretocmd{\section}{\ifapresPart\apresPartfalse\else\clearpage\fi}{}{\PackageWarning{preambule}{pretocmd section echoue}}
 \subsectionfont{\fontsize{13}{16}\selectfont\bfseries}
 \subsubsectionfont{\fontsize{11}{13}\selectfont\bfseries}
 

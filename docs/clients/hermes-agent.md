@@ -23,7 +23,7 @@ providers:
     api_key: "none"
 ```
 
-Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous les modèles qu'Albert expose au moment de l'appel, `openweight-ocr` et `openweight-code-2` compris, sans rien avoir à déclarer.
+Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous les modèles qu'Albert expose au moment de l'appel, `openweight-ocr` et `deepseek-v4-flash` compris, sans rien avoir à déclarer.
 
 Les identifiants arrivent sous leur forme préfixée `anthropic-albert/<alias>`, celle que `/v1/models` sert pour la découverte de Claude Code. Le proxy retire ce préfixe à la réception, donc ils fonctionnent tels quels ; c'est pourquoi `model.main` et `model.default` les reprennent sous cette forme ci-dessus.
 
@@ -31,7 +31,7 @@ Pour figer la liste au lieu de la découvrir, ajoutez un champ `models` sous le 
 
 ## Liste déclarée à la main
 
-Si vous préférez ne montrer que certains modèles, déclarez-les sous leurs alias courts. La liste complète et les fenêtres de contexte sont dans le [README](../../README.md#modèles-disponibles).
+Si vous préférez ne montrer que certains modèles, déclarez-les sous leurs alias courts. La liste complète et les fenêtres de contexte sont dans la [documentation générale](../documentation.pdf).
 
 ```yaml
 model:

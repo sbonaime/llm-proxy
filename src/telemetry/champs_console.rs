@@ -8,7 +8,7 @@
 //! ligne, d'où des préfixes de 133 caractères avant le moindre message :
 //!
 //! ```text
-//! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code-2}: 6 message(s)...
+//! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code}: 6 message(s)...
 //! ```
 //!
 //! Or les trois attributs du span `http` disent la même chose : `otel.name`
@@ -17,7 +17,7 @@
 //! donc l'export OTLP reste complet ; seul l'affichage change :
 //!
 //! ```text
-//! http{POST /v1/messages}:albert_send{openweight-code-2}: 6 message(s)...
+//! http{POST /v1/messages}:albert_send{openweight-code}: 6 message(s)...
 //! ```
 //!
 //! La place de l'icône, elle, est l'affaire de [`super::format_console`] : elle
@@ -257,7 +257,7 @@ mod tests {
             );
             let _entree = span.enter();
             let span_albert =
-                tracing::info_span!("albert_send", "gen_ai.request.model" = "openweight-code-2");
+                tracing::info_span!("albert_send", "gen_ai.request.model" = "openweight-code");
             let _entree_albert = span_albert.enter();
             tracing::info!("6 message(s) système fusionné(s)");
         });
@@ -269,7 +269,7 @@ mod tests {
     fn le_prefixe_ne_garde_que_les_champs_retenus() {
         let ligne = ligne_de_log();
         assert!(
-            ligne.contains("http{POST /v1/messages}:albert_send{openweight-code-2}:"),
+            ligne.contains("http{POST /v1/messages}:albert_send{openweight-code}:"),
             "préfixe inattendu : {}",
             ligne
         );

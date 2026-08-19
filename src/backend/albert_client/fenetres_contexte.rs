@@ -179,9 +179,9 @@ impl TableFenetres {
 
     /// Renvoie le nom stable d'un modèle, quel que soit le nom demandé.
     ///
-    /// Un client peut viser `deepseek-v4-flash` pendant qu'un autre vise
-    /// `openweight-code-2` : c'est le même modèle, et sans cette résolution les
-    /// compteurs en font deux lignes.
+    /// Un client peut viser `qwen3-coder-30b-A3b-instruct` pendant qu'un autre
+    /// vise `openweight-code` : c'est le même modèle, et sans cette résolution
+    /// les compteurs en font deux lignes.
     pub(super) fn nom_canonique(&self, modele: &str) -> Option<String> {
         let etat = self.etat.lock().ok()?;
         etat.modeles
@@ -266,29 +266,29 @@ mod tests {
         assert!(etat.reclamer(DELAI_TEST));
     }
 
-    /// Le cas vu sur la page d'état : `deepseek-v4-flash` et
-    /// `openweight-code-2` faisaient deux lignes pour un seul modèle.
+    /// Le cas vu sur la page d'état : deux noms d'un même modèle faisaient
+    /// deux lignes dans les compteurs.
     #[test]
     fn tous_les_noms_d_un_modele_ramenent_a_son_alias() {
         let fenetres = TableFenetres::default();
         fenetres.remplir(vec![crate::models::openai::ModelEntry {
-            id: "deepseek-ai/DeepSeek-V4-Flash".to_string(),
+            id: "qwen3-coder-30b-A3b-instruct".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec![
-                "openweight-code-2".to_string(),
-                "deepseek-v4-flash".to_string(),
+                "openweight-code".to_string(),
+                "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
             ],
             max_context_length: Some(393216),
         }]);
 
         for demande in [
-            "deepseek-v4-flash",
-            "deepseek-ai/DeepSeek-V4-Flash",
-            "openweight-code-2",
+            "qwen3-coder-30b-A3b-instruct",
+            "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+            "openweight-code",
         ] {
             assert_eq!(
                 fenetres.nom_canonique(demande).as_deref(),
-                Some("openweight-code-2"),
+                Some("openweight-code"),
                 "nom demandé : {demande}"
             );
         }
@@ -300,11 +300,11 @@ mod tests {
     #[test]
     fn l_alias_openweight_prime_sur_les_autres_noms() {
         let noms = vec![
-            "deepseek-v4-flash".to_string(),
-            "openweight-code-2".to_string(),
-            "deepseek-ai/DeepSeek-V4-Flash".to_string(),
+            "qwen3-coder-30b-A3b-instruct".to_string(),
+            "openweight-code".to_string(),
+            "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
         ];
-        assert_eq!(noms[choisir_nom(&noms)], "openweight-code-2");
+        assert_eq!(noms[choisir_nom(&noms)], "openweight-code");
     }
 
     /// Sans alias `openweight-*`, le nom le plus court reste le plus lisible :
@@ -371,14 +371,17 @@ mod tests {
     fn les_alias_et_l_identifiant_donnent_la_meme_fenetre() {
         let table = TableFenetres::default();
         table.remplir(vec![ModelEntry {
-            id: "deepseek-v4-flash".to_string(),
+            id: "qwen3-coder-30b-A3b-instruct".to_string(),
             model_type: "text-generation".to_string(),
-            aliases: vec!["openweight-code-2".to_string()],
+            aliases: vec!["openweight-code".to_string()],
             max_context_length: Some(393_216),
         }]);
 
-        assert_eq!(table.fenetre_de("deepseek-v4-flash"), Some(393_216));
-        assert_eq!(table.fenetre_de("openweight-code-2"), Some(393_216));
+        assert_eq!(
+            table.fenetre_de("qwen3-coder-30b-A3b-instruct"),
+            Some(393_216)
+        );
+        assert_eq!(table.fenetre_de("openweight-code"), Some(393_216));
         assert_eq!(table.fenetre_de("inconnu"), None);
     }
 

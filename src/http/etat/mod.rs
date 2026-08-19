@@ -9,6 +9,12 @@
 //! au proxy depuis le navigateur, sans écrire de JSON ni exposer la clé Albert,
 //! pour vérifier une installation en quelques secondes.
 //!
+//! Une quatrième, `GET /log`, montre les dernières lignes du journal, qu'elle
+//! lit sur `GET /journal`. Elle vaut là où le journal du service n'est pas
+//! consultable : la tâche planifiée Windows n'écrit sa sortie nulle part, et
+//! une machine sans terminal sous la main n'offre pas `journalctl`. Le tampon
+//! et sa borne de niveau vivent dans `telemetry::journal_web`.
+//!
 //! ## Deux protections, pour deux menaces distinctes
 //!
 //! La première est la **garde sur le bouclage** : la route refuse tout pair
@@ -30,7 +36,7 @@
 
 use super::AppState;
 use axum::{
-    extract::{ConnectInfo, State},
+    extract::{ConnectInfo, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -49,10 +55,11 @@ const SQUELETTE: &str = include_str!("index.html");
 const STYLE: &str = include_str!("index.css");
 const SCRIPT: &str = include_str!("index.js");
 
-/// Bascule de thème, commune aux deux pages et chargée dans leur en-tête.
-const BASCULE: &str = include_str!("bascule.js");
+/// Commandes du bandeau (bascule de thème, vérification de version), communes
+/// aux trois pages et chargées dans leur en-tête.
+const BANDEAU: &str = include_str!("bandeau.js");
 
-/// Pied commun aux deux pages : version, auteurs, dépôt.
+/// Pied commun aux trois pages : version, auteurs, dépôt.
 ///
 /// Assemblé à la compilation plutôt que rendu par le script : le bac à sable
 /// n'interroge pas `/status` et n'aurait donc pas la version.
@@ -76,19 +83,61 @@ const PIED: &str = concat!(
 /// contrairement à celui de la page d'état.
 const CHAT: &str = include_str!("chat.html");
 
+/// Journal en direct, page autonome elle aussi.
+const LOG: &str = include_str!("log.html");
+
+/// Les pages locales, dans l'ordre du bandeau. Une seule source pour les
+/// trois : un onglet ajouté ici paraît sur toutes.
+const PAGES: [(&str, &str); 3] = [("/", "status"), ("/log", "log"), ("/chat", "bac à sable")];
+
+/// Bandeau de navigation. La page ouverte est marquée et n'est pas un lien
+/// vers elle-même.
+fn nav(chemin_actif: &str) -> String {
+    let onglets: String = PAGES
+        .iter()
+        .map(|(chemin, libelle)| {
+            if *chemin == chemin_actif {
+                format!(
+                    "<span class=\"onglet actif\" aria-current=\"page\">{}</span>",
+                    libelle
+                )
+            } else {
+                format!("<a class=\"onglet\" href=\"{}\">{}</a>", chemin, libelle)
+            }
+        })
+        .collect();
+    // Le bouton de vérification ferme la rangée : pas une page, mais une
+    // commande du même bandeau.
+    format!(
+        "<nav class=\"nav\">{}<button class=\"onglet\" id=\"maj\" type=\"button\" \
+         title=\"Demander à Codeberg si une version plus récente est publiée\">màj ?</button></nav>",
+        onglets
+    )
+}
+
 /// Assemble la page à partir de ses fichiers.
 fn page_assemblee() -> String {
     SQUELETTE
         .replace("/*STYLE*/", STYLE)
-        .replace("/*BASCULE*/", BASCULE)
+        .replace("/*BANDEAU*/", BANDEAU)
         .replace("/*SCRIPT*/", SCRIPT)
+        .replace("<!--NAV-->", &nav("/"))
         .replace("<!--PIED-->", PIED)
 }
 
 /// Assemble le bac à sable, qui n'emprunte que le style et la bascule.
 fn chat_assemblee() -> String {
     CHAT.replace("/*STYLE*/", STYLE)
-        .replace("/*BASCULE*/", BASCULE)
+        .replace("/*BANDEAU*/", BANDEAU)
+        .replace("<!--NAV-->", &nav("/chat"))
+        .replace("<!--PIED-->", PIED)
+}
+
+/// Assemble la page du journal, sur le même modèle que le bac à sable.
+fn log_assemblee() -> String {
+    LOG.replace("/*STYLE*/", STYLE)
+        .replace("/*BANDEAU*/", BANDEAU)
+        .replace("<!--NAV-->", &nav("/log"))
         .replace("<!--PIED-->", PIED)
 }
 
@@ -98,7 +147,7 @@ fn chat_assemblee() -> String {
 /// La comparaison porte sur l'adresse du pair, pas sur celle d'écoute : un
 /// proxy exposé par `PROXY_HOST=0.0.0.0` continue donc de réserver ces routes
 /// à la machine elle-même.
-fn refus_hors_bouclage(pair: SocketAddr) -> Option<Response> {
+pub(super) fn refus_hors_bouclage(pair: SocketAddr) -> Option<Response> {
     if pair.ip().is_loopback() {
         return None;
     }
@@ -173,6 +222,36 @@ pub(super) async fn page_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> 
 /// écrire un JSON à la main pour vérifier une installation.
 pub(super) async fn chat_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> Response {
     servir_page(pair, chat_assemblee())
+}
+
+/// Handler de `GET /log` : la page du journal.
+pub(super) async fn log_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> Response {
+    servir_page(pair, log_assemblee())
+}
+
+/// Handler de `GET /journal` : les dernières lignes, en JSON.
+///
+/// `apres` est le rang de la dernière ligne reçue, pour ne redemander que la
+/// suite ; sans lui, le tampon entier.
+///
+/// Ne journalise rien, volontairement : une ligne par relevé se verrait
+/// elle-même au relevé suivant.
+pub(super) async fn journal_handler(
+    ConnectInfo(pair): ConnectInfo<SocketAddr>,
+    Query(filtre): Query<FiltreJournal>,
+) -> Response {
+    if let Some(refus) = refus_hors_bouclage(pair) {
+        return refus;
+    }
+
+    let lignes = crate::telemetry::journal_web::journal().depuis(filtre.apres);
+    Json(json!({ "lignes": lignes })).into_response()
+}
+
+/// Paramètres de `GET /journal`.
+#[derive(serde::Deserialize)]
+pub(super) struct FiltreJournal {
+    apres: Option<u64>,
 }
 
 /// Sert une page embarquée, sous la même garde que le reste du module.
@@ -261,7 +340,7 @@ mod tests {
             "fetch(\"http",
         ];
 
-        for page in [page_assemblee(), chat_assemblee()] {
+        for page in [page_assemblee(), chat_assemblee(), log_assemblee()] {
             assert!(page.contains("<html"));
             for motif in CHARGEMENTS_EXTERNES {
                 assert!(
@@ -361,8 +440,8 @@ mod tests {
             "marqueur de script non remplacé"
         );
         assert!(
-            !page.contains("/*BASCULE*/"),
-            "marqueur de bascule non remplacé"
+            !page.contains("/*BANDEAU*/"),
+            "marqueur des commandes du bandeau non remplacé"
         );
         // Un fragment propre à chaque fichier, pour constater sa présence.
         assert!(page.contains("--fond:"), "le style n'a pas été inséré");
@@ -372,19 +451,18 @@ mod tests {
         );
         assert!(page.len() > SQUELETTE.len());
 
-        let chat = chat_assemblee();
-        assert!(
-            !chat.contains("/*STYLE*/"),
-            "marqueur de style non remplacé"
-        );
-        assert!(
-            !chat.contains("/*BASCULE*/"),
-            "marqueur de bascule non remplacé"
-        );
-        assert!(chat.contains("--fond:"), "le style n'a pas été inséré");
         // Le bouton de bascule et son écouteur voyagent ensemble : l'un sans
         // l'autre laisse un bouton mort, servi avec un 200 comme le reste.
-        for page in [page_assemblee(), chat_assemblee()] {
+        for page in [page_assemblee(), chat_assemblee(), log_assemblee()] {
+            assert!(
+                !page.contains("/*STYLE*/"),
+                "marqueur de style non remplacé"
+            );
+            assert!(
+                !page.contains("/*BANDEAU*/"),
+                "marqueur des commandes du bandeau non remplacé"
+            );
+            assert!(page.contains("--fond:"), "le style n'a pas été inséré");
             assert!(
                 !page.contains("<!--PIED-->"),
                 "marqueur de pied non remplacé"
@@ -392,8 +470,50 @@ mod tests {
             assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
             assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");
             assert!(
+                page.contains("id=\"maj\""),
+                "bouton de vérification de version absent"
+            );
+            assert!(
                 page.contains("colorScheme"),
                 "la bascule n'a pas été insérée"
+            );
+            assert!(
+                !page.contains("<!--NAV-->"),
+                "marqueur de navigation non remplacé"
+            );
+        }
+    }
+
+    /// Le bandeau des trois pages : chacune porte les trois onglets, et se
+    /// marque elle-même. Un onglet manquant enfermerait l'utilisateur sur la
+    /// page ouverte, sans rien d'autre qu'un 200 pour le signaler.
+    #[test]
+    fn chaque_page_porte_les_trois_onglets_et_se_marque() {
+        for (chemin, page) in [
+            ("/", page_assemblee()),
+            ("/chat", chat_assemblee()),
+            ("/log", log_assemblee()),
+        ] {
+            for (_, libelle) in PAGES {
+                assert!(
+                    page.contains(libelle),
+                    "onglet « {} » absent de la page {}",
+                    libelle,
+                    chemin
+                );
+            }
+
+            let actif = nav(chemin);
+            assert!(
+                page.contains(&actif),
+                "la page {} ne se marque pas comme ouverte",
+                chemin
+            );
+            assert_eq!(
+                page.matches("onglet actif").count(),
+                1,
+                "la page {} marque plusieurs onglets",
+                chemin
             );
         }
     }
@@ -419,5 +539,30 @@ mod tests {
                 route
             );
         }
+    }
+
+    /// Même vérification pour la page du journal et pour les onglets : tout
+    /// chemin cité par le bandeau ou par le script doit être monté.
+    #[test]
+    fn les_pages_locales_ne_citent_que_des_routes_montees() {
+        const ROUTES_DECLAREES: &str = include_str!("../mod.rs");
+
+        assert!(
+            LOG.contains("\"/journal\""),
+            "la page du journal ne lit plus /journal"
+        );
+
+        for (chemin, _) in PAGES {
+            let cite = format!("\"{}\"", chemin);
+            assert!(
+                ROUTES_DECLAREES.contains(&cite),
+                "le bandeau pointe vers {}, que le routeur ne monte pas",
+                chemin
+            );
+        }
+        assert!(
+            ROUTES_DECLAREES.contains("\"/journal\""),
+            "la page du journal appelle /journal, que le routeur ne monte pas"
+        );
     }
 }

@@ -192,9 +192,9 @@ mod tests {
 
     #[test]
     fn entree_modele_expose_la_fenetre_de_contexte() {
-        let entree = entree_modele("openweight-code-2", Some(393_216));
-        assert_eq!(entree["id"], "anthropic-albert/openweight-code-2");
-        assert_eq!(entree["display_name"], "openweight-code-2");
+        let entree = entree_modele("openweight-code", Some(393_216));
+        assert_eq!(entree["id"], "anthropic-albert/openweight-code");
+        assert_eq!(entree["display_name"], "openweight-code");
         assert_eq!(entree["max_context_length"], 393_216);
     }
 
@@ -213,12 +213,12 @@ mod tests {
     #[test]
     fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
         let entree = entree_lmstudio(&ModeleExpose {
-            alias: "openweight-code-2".to_string(),
+            alias: "openweight-code".to_string(),
             fenetre: Some(393_216),
             vision: false,
         });
-        assert_eq!(entree["key"], "anthropic-albert/openweight-code-2");
-        assert_eq!(entree["display_name"], "openweight-code-2");
+        assert_eq!(entree["key"], "anthropic-albert/openweight-code");
+        assert_eq!(entree["display_name"], "openweight-code");
         assert_eq!(entree["max_context_length"], 393_216);
         assert_eq!(entree["capabilities"]["vision"], false);
     }
@@ -241,11 +241,11 @@ mod tests {
             model_type: "text-generation".to_string(),
             aliases: vec![
                 "deepseek-v4-flash".to_string(),
-                "openweight-code-2".to_string(),
+                "openweight-code".to_string(),
             ],
             max_context_length: Some(393_216),
         };
-        assert_eq!(alias_prefere(&modele), "openweight-code-2");
+        assert_eq!(alias_prefere(&modele), "openweight-code");
     }
 
     #[test]

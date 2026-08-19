@@ -14,6 +14,7 @@ pub mod anthropic;
 pub mod count_tokens;
 mod erreurs;
 mod etat;
+mod maj;
 pub mod models;
 pub mod openai;
 pub mod responses;
@@ -178,9 +179,12 @@ fn routes_etat() -> Router<AppState> {
         .route("/", get(etat::page_handler))
         .route("/status", get(etat::status_handler))
         .route("/chat", get(etat::chat_handler))
+        .route("/log", get(etat::log_handler))
+        .route("/journal", get(etat::journal_handler))
+        .route("/maj", get(maj::maj_handler))
 }
 
-/// Coeur commun aux deux endpoints : envoi de la requête au backend puis
+/// Coeur commun aux trois endpoints de conversation : envoi de la requête au backend puis
 /// application du pipeline de correction des tool calls.
 ///
 /// Ne manipule que le format OpenAI. Le handler Anthropic s'en sert après
@@ -207,7 +211,7 @@ async fn run_core(
 
 /// Étiquette du client appelant, lue dans son `User-Agent`.
 ///
-/// Rendue ici pour que les deux endpoints nomment un même client de la même
+/// Rendue ici pour que les trois endpoints nomment un même client de la même
 /// façon dans les compteurs.
 pub(super) fn client_appelant(entetes: &axum::http::HeaderMap) -> String {
     let user_agent = entetes

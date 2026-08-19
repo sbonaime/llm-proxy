@@ -59,7 +59,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `models.rs` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
-  - `erreurs.rs` : verdict commun aux deux endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
+  - `erreurs.rs` : verdict commun à tous les endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
   - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
 - **`src/paliers.rs`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun

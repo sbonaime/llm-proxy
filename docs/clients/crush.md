@@ -39,17 +39,17 @@ présente.
 provider add albert --name "Albert (llm-proxy)" --type openai-compat \
     --base-url "http://127.0.0.1:8080/v1" --api-key "none"
 
-model add albert/openweight-code-2 --name "Albert Code 2" \
-    --context-window 393216 --default-max-tokens 32768
+model add albert/deepseek-v4-flash --name "Albert DeepSeek" \
+    --context-window 524288 --default-max-tokens 32768
 
 model add albert/openweight-small --name "Albert Small" \
     --context-window 262144 --default-max-tokens 8192
 
-model large albert/openweight-code-2
+model large albert/deepseek-v4-flash
 model small albert/openweight-small
 ```
 
-Les fenêtres viennent du [README](../../README.md#modèles-disponibles) ou de
+Les fenêtres viennent de la [documentation générale](../documentation.pdf) ou de
 `curl -sS http://127.0.0.1:8080/v1/models`. Toute erreur ou tout oubli se paie,
 voir la section suivante.
 
@@ -128,7 +128,7 @@ permissions allow view ls write edit
 ## Vérifier
 
 ```bash
-crush run -q -m albert/openweight-code-2 "dis OK"
+crush run -q -m albert/deepseek-v4-flash "dis OK"
 ```
 
 La page d'état du proxy nomme ensuite ce client `Charm-Crush/<version>` dans sa

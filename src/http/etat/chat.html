@@ -25,22 +25,26 @@ select, button {
   border: 1px solid var(--trait); border-radius: 3px;
 }
 button { cursor: pointer; }
+/* Envoyer puis vider, empilés au bout de la saisie. Taille fixe : deux
+   glyphes de chasses différentes donneraient deux boutons différents. */
+.commandes { display: flex; flex-direction: column; gap: 0.35rem; }
+#envoyer, #vider { flex: none; width: 2.6rem; line-height: 1.4; text-align: center; }
 button[disabled] { opacity: 0.5; cursor: progress; }
-/* Une seule colonne, bandeau compris, et des lignes de réponse lisibles :
-   au-delà d'une soixantaine de caractères, l'oeil retrouve mal le début de la
-   suivante. La page d'état, elle, garde ses cartes sur toute la largeur. */
-.bandeau, .notice, .grille { max-width: 60rem; }
+/* Colonne de lecture : au-delà d'une soixantaine de caractères, l'oeil
+   retrouve mal le début de la ligne suivante. Le bandeau et le pied gardent la
+   largeur de la fenêtre, comme sur les deux autres pages. */
+.notice, .grille { max-width: 60rem; }
 .notice { margin-bottom: 0.75rem; }
 .notice p { margin: 0; }
 </style>
-<script>/*BASCULE*/</script>
+<script>/*BANDEAU*/</script>
 </head>
 <body>
 
 <div class="bandeau">
   <span class="titre">llm-proxy</span>
+  <!--NAV-->
   <span class="meta">bac à sable : une requête au proxy, la réponse telle qu'il la renvoie</span>
-  <span class="pouls"><a href="/">état du proxy</a></span>
   <button class="bascule" id="bascule" type="button" title="Thème clair ou sombre" aria-label="Thème clair ou sombre">◐</button>
 </div>
 
@@ -62,8 +66,7 @@ button[disabled] { opacity: 0.5; cursor: progress; }
 
 <div class="grille">
   <section class="flux">
-    <header class="prefixe"><b>chat</b>: <select id="modele"><option>chargement...</option></select>
-      <button id="vider" type="button">nouvelle conversation</button></header>
+    <header class="prefixe"><b>chat</b>: <select id="modele"><option>chargement...</option></select></header>
     <div class="corps">
       <div class="echange" id="echange"></div>
       <p class="rien" id="vide">Un message est déjà écrit : Entrée suffit à vérifier la chaîne complète, du navigateur à Albert.</p>
@@ -71,7 +74,10 @@ button[disabled] { opacity: 0.5; cursor: progress; }
     <div class="commentaire">
       <div class="saisie">
         <textarea id="question" placeholder="Votre message. Entrée pour envoyer, Maj+Entrée pour un retour à la ligne.">Explique en trois phrases ce qu'est un proxy d'API, comme à un collègue qui n'est pas informaticien.</textarea>
-        <button id="envoyer" type="button">envoyer</button>
+        <div class="commandes">
+          <button id="envoyer" type="button" title="Envoyer (Entrée)" aria-label="Envoyer">➤</button>
+          <button id="vider" type="button" title="Nouvelle conversation : vider l'historique" aria-label="Nouvelle conversation">🗑</button>
+        </div>
       </div>
     </div>
   </section>
@@ -161,6 +167,9 @@ document.getElementById("vider").addEventListener("click", () => {
   historique.length = 0;
   echange.replaceChildren();
   vide.hidden = false;
+  // `defaultValue` : le texte écrit dans le HTML. Vider rend la page à son
+  // état d'arrivée, message d'exemple compris.
+  question.value = question.defaultValue;
   question.focus();
 });
 

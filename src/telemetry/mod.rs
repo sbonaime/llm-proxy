@@ -23,6 +23,7 @@
 
 pub(super) mod champs_console;
 mod format_console;
+pub mod journal_web;
 
 use crate::config::{env_ou_defaut, parse_bool_env};
 use champs_console::ChampsConsole;
@@ -75,6 +76,17 @@ pub fn initialiser() -> Option<SdkTracerProvider> {
         .event_format(FormatConsole::default())
         .with_filter(filtre_console);
 
+    // Couche du tampon web : mêmes formatteurs que la console, sans couleurs
+    // et sans filtre `RUST_LOG`. Le niveau est figé à `info` : au-delà, le
+    // proxy journalise les corps de requête et de réponse, que la page `/log`
+    // n'a pas à publier. Voir `journal_web`.
+    let tampon_web = tracing_subscriber::fmt::layer()
+        .fmt_fields(ChampsConsole)
+        .event_format(FormatConsole::default())
+        .with_ansi(false)
+        .with_writer(journal_web::EcrivainJournal)
+        .with_filter(EnvFilter::new("info"));
+
     // Couche OTLP optionnelle. `Layer` est implémenté pour `Option<L>` :
     // un seul assemblage du subscriber couvre les deux cas.
     let (couche_otlp, provider, erreur_otlp) = construire_couche_otlp();
@@ -83,6 +95,7 @@ pub fn initialiser() -> Option<SdkTracerProvider> {
     // ignoré au lieu de paniquer.
     tracing_subscriber::registry()
         .with(couche_otlp)
+        .with(tampon_web)
         .with(console)
         .try_init()
         .ok();

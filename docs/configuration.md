@@ -17,7 +17,7 @@ ALBERT_FALLBACK_MODEL=openweight-medium
 
 # Repli par palier : un modèle non renseigné reprend ALBERT_FALLBACK_MODEL.
 ALBERT_FALLBACK_HAIKU=openweight-small
-ALBERT_FALLBACK_SONNET=openweight-code-2
+ALBERT_FALLBACK_SONNET=openweight-code
 ALBERT_FALLBACK_OPUS=openweight-large
 ALBERT_FALLBACK_FABLE=openweight-large
 
@@ -79,7 +79,7 @@ RUST_LOG=info
 | `ANTHROPIC_API_KEY` | Clé d'API Anthropic (en-tête `x-api-key`), requise si le passthrough est actif | (aucun) |
 | `ANTHROPIC_API_URL` | Racine de l'API Anthropic | `https://api.anthropic.com` |
 | `ANTHROPIC_VERSION` | Valeur par défaut de l'en-tête `anthropic-version` | `2023-06-01` |
-| `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, réservées à l'interface locale | `false` |
+| `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, journal sur `/log` et `/journal`, réservées à l'interface locale | `false` |
 | `PROXY_NOM` | Nom de l'instance, qui titre la page d'état | `llm-proxy` |
 | `OTLP_ENABLED` | Export des traces vers un collecteur OTLP | `false` |
 | `OTLP_ENDPOINT` | URL du collecteur OpenTelemetry | `http://127.0.0.1:4318/v1/traces` |
@@ -144,7 +144,7 @@ raisonnement, et les quatre variables `REASONING_*` par palier la précisent.
 
 Techniquement, `actif` et `coupe` posent `chat_template_kwargs.thinking` dans la
 requête envoyée à Albert, alors que `defaut` n'ajoute rien du tout. Cette
-distinction compte : relevé le 30 juillet 2026, `openweight-code-2` et
+distinction compte : relevé le 19 août 2026, `openweight-code` et
 `openweight-large` acceptent ce champ, tandis que `openweight-medium` et
 `openweight-small` le refusent par un 400 `chat_template is not supported for
 Mistral tokenizers`. C'est pourquoi la politique se règle par palier, et pourquoi
@@ -186,10 +186,15 @@ relais se révélerait fautif sur un modèle ou un client donné.
 
 ## Page d'état
 
-`STATUS_ENABLED=true` ajoute deux routes : `GET /status`, qui renvoie l'état du
-proxy en JSON, et `GET /`, qui sert une page HTML autonome lisant ce JSON toutes
-les cinq secondes. Sans cette variable, les deux routes répondent 404 et le
-proxy expose exactement ses quatre endpoints habituels.
+`STATUS_ENABLED=true` ajoute six routes, toutes réservées à l'interface
+locale : `GET /status`, l'état du proxy en JSON ; `GET /`, une page HTML
+autonome qui relit ce JSON toutes les cinq secondes ; `GET /chat`, le bac à
+sable ; `GET /log`, le journal en direct, et `GET /journal`, ses lignes en JSON. Une
+sixième, `GET /maj`, demande à Codeberg si une version plus récente est publiée,
+et seulement quand on clique sur le bouton du bandeau. Ce bandeau, commun aux
+trois pages, passe de l'une à l'autre. Sans cette variable,
+ces routes répondent 404 et le proxy expose exactement ses six endpoints
+habituels.
 
 `PROXY_NOM` donne un nom à l'instance : il titre la page et son onglet. Deux
 proxys ouverts côte à côte dans le navigateur, par exemple celui du poste et
@@ -200,7 +205,7 @@ tronquant par la droite : `pi4` se lit, `llm-proxy - pi4` se lirait
 `llm-proxy -...`.
 
 La page reprend la forme du journal du proxy, en version agrégée : mêmes icônes,
-mêmes niveaux, et le préfixe de span (`quota{openweight-code-2}:`, `pipeline:`,
+mêmes niveaux, et le préfixe de span (`quota{openweight-code}:`, `pipeline:`,
 `retry:`) en tête de chaque carte. Elle se rafraîchit seule toutes les cinq
 secondes en relisant `/status`, sans recharger la page.
 

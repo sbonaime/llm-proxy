@@ -290,7 +290,7 @@ mod tests {
             id: "test-raisonnement".to_string(),
             object: "chat.completion".to_string(),
             created: 1234567890,
-            model: "openweight-code-2".to_string(),
+            model: "openweight-code".to_string(),
             choices: vec![Choice {
                 index: 0,
                 message,

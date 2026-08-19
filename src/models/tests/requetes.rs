@@ -6,7 +6,7 @@ use crate::models::openai::*;
 fn corps_requete(champs_supplementaires: &str) -> String {
     format!(
         r#"{{
-            "model": "openweight-code-2",
+            "model": "openweight-code",
             "messages": [{{"role": "user", "content": "salut"}}],
             "max_tokens": 50
             {}
@@ -30,7 +30,7 @@ fn les_champs_inconnus_traversent_la_requete() {
     assert_eq!(renvoye["top_p"], 0.9);
     assert_eq!(renvoye["chat_template_kwargs"]["thinking"], true);
     // Les champs nommés restent à leur place.
-    assert_eq!(renvoye["model"], "openweight-code-2");
+    assert_eq!(renvoye["model"], "openweight-code");
     assert_eq!(renvoye["max_tokens"], 50);
 }
 

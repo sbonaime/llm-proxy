@@ -52,7 +52,7 @@ flowchart TD
     claude["Client Anthropic<br/>Claude Code"]
     trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
     coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
-    pages["Supervision<br/>/status, /chat"]
+    pages["Supervision<br/>/status, /log, /chat"]
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
@@ -86,7 +86,7 @@ Activée par `STATUS_ENABLED=true`, elle reprend la forme du journal du proxy, e
 
 ![Page d'état du proxy : huit cartes montrant la saturation du quota par minute, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
 
-Le même drapeau sert un bac à sable sur `/chat`, le moyen le plus court de vérifier une installation depuis le navigateur. Ces routes n'acceptent que l'interface locale. Voir [la configuration](docs/configuration.md#page-détat).
+Le même drapeau sert deux autres pages : un bac à sable sur `/chat`, le moyen le plus court de vérifier une installation depuis le navigateur, et le journal en direct sur `/log`, pour lire les dernières lignes du proxy là où le journal du service n'est pas consultable. Un bandeau commun aux trois pages passe de l'une à l'autre. Ces routes n'acceptent que l'interface locale. Voir [la configuration](docs/configuration.md#page-détat).
 
 ## Démarrage rapide
 

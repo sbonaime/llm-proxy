@@ -17,9 +17,27 @@ const source = fs.readFileSync(
   "utf8"
 );
 
+// Une carte factice. `innerHTML` relit les plis à chaque écriture, comme le
+// ferait le navigateur : c'est la seule mécanique du DOM dont la page dépende
+// vraiment, le report des plis ouverts d'un relevé au suivant.
+function carteFactice() {
+  const el = { textContent: "", _html: "", _plis: [] };
+  Object.defineProperty(el, "innerHTML", {
+    get: () => el._html,
+    set(html) {
+      el._html = html;
+      el._plis = [...html.matchAll(/<details[^>]*data-cle="([^"]+)"/g)]
+        .map((m) => ({ open: false, dataset: { cle: m[1] } }));
+    },
+  });
+  el.querySelectorAll = (selecteur) =>
+    selecteur === "details[open]" ? el._plis.filter((p) => p.open) : el._plis;
+  return el;
+}
+
 const cartes = {};
 globalThis.document = {
-  getElementById: (id) => (cartes[id] = cartes[id] || { innerHTML: "", textContent: "" }),
+  getElementById: (id) => (cartes[id] = cartes[id] || carteFactice()),
   querySelector: () => ({ textContent: "" }),
   querySelectorAll: () => [],
 };
@@ -88,8 +106,8 @@ const modele = (nom, minute, habituel, creux) => ({
 });
 
 // 5. Débit effondré face à l'ordinaire du modèle : signalé, et nommé.
-afficherModeles([modele("openweight-code-2", 2, 22), modele("openweight-medium", 45, 47)]);
-assert.match(cartes["note-modeles"].textContent, /openweight-code-2 débite 2 jetons\/s contre 22/);
+afficherModeles([modele("openweight-code", 2, 22), modele("openweight-medium", 45, 47)]);
+assert.match(cartes["note-modeles"].textContent, /openweight-code débite 2 jetons\/s contre 22/);
 // La comparaison reste dans la note, pas sur la ligne, qui n'a pas la place.
 assert.doesNotMatch(cartes.modeles.innerHTML, /au lieu de/);
 assert.doesNotMatch(cartes["note-modeles"].textContent, /openweight-medium/);
@@ -106,19 +124,19 @@ assert.strictEqual(cartes["note-modeles"].textContent, "");
 
 // 8. Moyenne flatteuse, creux profond : irrégulier, pas ralenti. C'est le cas
 //    que la moyenne seule laissait passer.
-afficherModeles([modele("openweight-code-2", 30, 32, 4)]);
+afficherModeles([modele("openweight-code", 30, 32, 4)]);
 assert.match(cartes["note-modeles"].textContent, /irrégulier, jusqu'à 4 jetons\/s/);
 assert.match(cartes.modeles.innerHTML, /〰️/);
 assert.doesNotMatch(cartes.modeles.innerHTML, /🐢/);
 
 // 9. Ralenti et creux à la fois : un seul signe, le plus grave.
-afficherModeles([modele("openweight-code-2", 2, 40, 1)]);
+afficherModeles([modele("openweight-code", 2, 40, 1)]);
 assert.match(cartes.modeles.innerHTML, /🐢/);
 assert.doesNotMatch(cartes.modeles.innerHTML, /〰️/);
 
 // 10. Sous un jeton par seconde, la division entière donne zéro : l'afficher
 //     tel quel laissait croire à un modèle muet.
-afficherModeles([modele("openweight-code-2", 0, 5, 0)]);
+afficherModeles([modele("openweight-code", 0, 5, 0)]);
 assert.match(cartes.modeles.innerHTML, /moins de 1 j\/s/);
 assert.doesNotMatch(cartes.modeles.innerHTML, /\b0 j\/s/);
 assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d'ordinaire/);
@@ -171,7 +189,7 @@ afficherRetry({
   ...base, reprises_coupees: 0,
   refus_429: [{ nom: "TPM", total: 4, derniere_il_y_a_secs: 63 }],
   throttle: [{
-    modele: "openweight-code-2", cooldown_restant_secs: null,
+    modele: "openweight-code", cooldown_restant_secs: null,
     dernier_429_il_y_a_secs: 63, dernier_abandon_il_y_a_secs: null,
   }],
 });
@@ -182,7 +200,7 @@ assert.doesNotMatch(cartes.retry.innerHTML, /dernier abandon/);
 afficherRetry({
   ...base, reprises_coupees: 0, refus_429: [],
   throttle: [{
-    modele: "openweight-code-2", cooldown_restant_secs: 42,
+    modele: "openweight-code", cooldown_restant_secs: 42,
     dernier_429_il_y_a_secs: 5, dernier_abandon_il_y_a_secs: 5,
   }],
 });
@@ -195,4 +213,35 @@ rare.requetes_minute = 2;
 afficherModeles([rare]);
 assert.strictEqual(cartes["note-modeles"].textContent, "");
 
-console.log("page d'état : 18 états vérifiés");
+// 19. Chaque modèle déplie ses autres noms, et le pli ouvert par l'utilisateur
+//     survit au relevé suivant, qui réécrit pourtant la carte entière.
+const fenetres = [
+  { modele: "openweight-code", fenetre: 262144,
+    autres_noms: ["Qwen/Qwen3-Coder-30B-A3B-Instruct", "qwen3-coder-30b-A3b-instruct"] },
+  { modele: "openweight-large", fenetre: 131072, autres_noms: ["openai/gpt-oss-120b"] },
+  { modele: "openweight-medium", fenetre: 128000, autres_noms: ["mistral-small"] },
+  { modele: "openweight-small", fenetre: 262144, autres_noms: ["ministral-3-8b"] },
+  { modele: "openweight-ocr", fenetre: 16384, autres_noms: ["lightonocr-2-1b"] },
+  { modele: "openweight-embeddings", fenetre: 8192, autres_noms: ["bge-m3"] },
+  { modele: "sans-autre-nom", fenetre: 4096, autres_noms: [] },
+];
+
+afficherFenetres(fenetres);
+assert.match(cartes.fenetres.innerHTML, /data-cle="openweight-code"/);
+assert.match(cartes.fenetres.innerHTML, /Qwen\/Qwen3-Coder-30B-A3B-Instruct/);
+// Un modèle sans autre nom n'ouvre pas un pli vide.
+assert.doesNotMatch(cartes.fenetres.innerHTML, /data-cle="sans-autre-nom"/);
+// Au-delà des cinq premiers, le reste est lui-même dans un pli.
+assert.match(cartes.fenetres.innerHTML, /data-cle="reste"/);
+
+const pli = (cle) => cartes.fenetres.querySelectorAll("details")
+  .find((p) => p.dataset.cle === cle);
+pli("openweight-code").open = true;
+pli("reste").open = true;
+
+afficherFenetres(fenetres);
+assert.strictEqual(pli("openweight-code").open, true, "le pli du modèle s'est refermé");
+assert.strictEqual(pli("reste").open, true, "le pli de fin de liste s'est refermé");
+assert.strictEqual(pli("openweight-large").open, false, "un pli fermé s'est ouvert seul");
+
+console.log("page d'état : 19 états vérifiés");

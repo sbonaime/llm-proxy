@@ -97,7 +97,7 @@ Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :
 
 ```
-INFO 📊 http{POST /v1/chat/completions}:albert_send{openweight-code-2}: Contexte openweight-code-2 : 11 / 393216 tokens (0%) -- réponse en 1.4 s (appel d'outil, jetons de sortie non comptés par Albert)
+INFO 📊 http{POST /v1/chat/completions}:albert_send{deepseek-v4-flash}: Contexte deepseek-v4-flash : 11 / 524288 tokens (0%) -- réponse en 1.4 s (appel d'outil, jetons de sortie non comptés par Albert)
 ```
 
 Albert renvoie en effet `completion_tokens: 0` sur ces réponses, vérifié le
@@ -223,7 +223,7 @@ une requête qu'il n'arrive pas à désérialiser.
 client ouverte : le proxy n'a pas de verdict à imposer dans ces cas.
 
 Ces trois informations (statut, `Retry-After`, consigne de reprise) sont
-calculées au même endroit pour les deux endpoints, dans `src/http/erreurs.rs`.
+calculées au même endroit pour tous les endpoints, dans `src/http/erreurs.rs`.
 `/v1/messages` en tire en plus le nom d'erreur de la nomenclature Anthropic
 (`rate_limit_error` pour un 429, `invalid_request_error` pour un 400...), là où
 toute erreur était auparavant présentée comme un `api_error` en 502.
@@ -259,7 +259,7 @@ Le champ resté seul est retiré.
 un comportement bien pire parce que silencieux : quatre des cinq modèles de
 conversation d'Albert répondent par du texte là où ils auraient dû appeler un
 outil, même sur une consigne impérative triviale à outil unique.
-`openweight-code-2` s'arrête après une phrase d'annonce, les autres rédigent
+`deepseek-v4-flash` s'arrête après une phrase d'annonce, les autres rédigent
 une longue réponse à la place de l'appel. Vu de Claude Code, l'agent commente
 au lieu d'agir, et rien dans les journaux ne signale d'anomalie. Le proxy
 explicite donc la valeur `"auto"` dès qu'il transmet des outils.
@@ -289,7 +289,8 @@ Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
 minimal à chaque
 frontière de ce type. Son contenu est une simple espace `" "` : Albert refuse
 aussi un `content` vide, et l'espace reste invisible pour le modèle. Cette
-passe s'applique aux deux endpoints, car ils convergent vers le même envoi.
+passe s'applique aux trois endpoints de conversation, car ils convergent
+vers le même envoi.
 
 ## Formats de tool calls XML supportés
 

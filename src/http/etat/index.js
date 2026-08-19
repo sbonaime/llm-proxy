@@ -455,6 +455,20 @@ function afficherEndpoints(endpoints) {
       }).join("");
 }
 
+/* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
+   réécrit la carte entière toutes les cinq secondes. Les plis sont repérés par
+   `data-cle` et non par leur position, qui suit le tri des fenêtres. */
+function rendreEnGardantLesPlis(cible, html) {
+  const ouverts = new Set();
+  cible.querySelectorAll("details[open]").forEach(function (pli) {
+    ouverts.add(pli.dataset.cle);
+  });
+  cible.innerHTML = html;
+  cible.querySelectorAll("details").forEach(function (pli) {
+    pli.open = ouverts.has(pli.dataset.cle);
+  });
+}
+
 /* Modèles montrés d'emblée, les fenêtres les plus larges. La coupure porte sur
    la largeur, seule mesure dont la page dispose, mais elle tombe aujourd'hui
    pile entre les cinq modèles de conversation d'Albert et le reste, embeddings,
@@ -469,24 +483,29 @@ function afficherFenetres(fenetres) {
     return;
   }
 
-  // La ligne ne porte que le nom et la fenêtre. Tout le reste attend au survol :
-  // les noms de modèles partagent onze caractères de préfixe, et le moindre
-  // complément les faisait tronquer en « openweight-co… », où plus rien ne
-  // distingue deux modèles.
+  // Seulement le nom et la fenêtre en en-tête : les noms partagent onze
+  // caractères de préfixe et se tronquaient en « openweight-co… ». Les autres
+  // noms vont dans le pli, l'infobulle précédente se dérobant au curseur et ne
+  // laissant rien copier.
   function ligneFenetre(f) {
-    const bulle = f.autres_noms.length > 0
-      ? "Ce modèle répond aussi à :\n" + f.autres_noms.join("\n")
-      : null;
-    return ligne("ok", "📊", f.modele, nombre(f.fenetre), null, bulle);
+    const entete = ligne("ok", "📊", f.modele, nombre(f.fenetre));
+    if (f.autres_noms.length === 0) { return entete; }
+    return '<details class="modele" data-cle="' + texte(f.modele) + '">'
+      + "<summary>" + entete + "</summary>"
+      + f.autres_noms.map(function (nom) {
+          return '<div class="alias">' + texte(nom) + "</div>";
+        }).join("")
+      + "</details>";
   }
 
   // La liste arrive déjà triée par fenêtre décroissante.
   const reste = fenetres.slice(FENETRES_VISIBLES);
-  cible.innerHTML = fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
+  rendreEnGardantLesPlis(cible,
+    fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
     + (reste.length === 0
         ? ""
-        : "<details><summary>… " + reste.length + " modèles plus étroits</summary>"
-          + reste.map(ligneFenetre).join("") + "</details>");
+        : '<details data-cle="reste"><summary>… ' + reste.length + " modèles plus étroits</summary>"
+          + reste.map(ligneFenetre).join("") + "</details>"));
 }
 
 /* Répond à « je branche mon agent en direct et tout va bien » : la carte mesure

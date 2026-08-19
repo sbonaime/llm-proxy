@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>llm-proxy - journal</title>
+<style>/*STYLE*/
+/* Ajouts propres au journal : le reste vient du style de la page d'état. */
+/* La fenêtre défile elle-même : l'en-tête et le pied restent en vue. */
+#lignes { max-height: 72vh; overflow: auto; }
+/* Plus petit que le corps de la page : une ligne porte horodatage, niveau,
+   préfixe de span et message, et doit tenir sur une ligne d'écran. */
+.log {
+  padding: 0.05rem 0;
+  font-size: 0.8em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* Le niveau est déjà écrit dans la ligne, la couleur le rend repérable. */
+.log.warn { color: var(--warn); }
+.log.err { color: var(--erreur); }
+.log.debut { color: var(--info); }
+</style>
+<script>/*BANDEAU*/</script>
+</head>
+<body>
+
+<div class="bandeau">
+  <span class="titre">llm-proxy</span>
+  <!--NAV-->
+  <span class="meta" id="meta">journal en direct, niveau info</span>
+  <span class="pouls" id="pouls">●</span>
+  <button class="bascule" id="bascule" type="button" title="Thème clair ou sombre" aria-label="Thème clair ou sombre">◐</button>
+</div>
+
+<div class="grille">
+  <section class="flux">
+    <header class="prefixe"><b>journal</b>: dernières lignes du proxy</header>
+    <div class="corps" id="lignes"><p class="rien">connexion...</p></div>
+    <p class="commentaire">Les dernières lignes, gardées en mémoire, niveau
+    <code>info</code>. Le détail (<code>debug</code>, <code>trace</code>) reste
+    dans le terminal ou dans <code>journalctl --user -u llm-proxy</code>.</p>
+  </section>
+</div>
+
+<!--PIED-->
+
+<script>
+const cible = document.getElementById("lignes");
+const pouls = document.getElementById("pouls");
+let dernierRang = null;
+
+/* Sert seulement à colorer : une ligne non reconnue garde la couleur du
+   texte. */
+function classe(texte) {
+  if (/\bERROR\b/.test(texte)) return "log err";
+  if (/\bWARN\b/.test(texte)) return "log warn";
+  if (/\bTRACE\b|\bDEBUG\b/.test(texte)) return "log debut";
+  return "log";
+}
+
+function ajouter(lignes) {
+  // On ne suit le flux que si on est déjà en bas.
+  const colle = cible.scrollTop + cible.clientHeight >= cible.scrollHeight - 20;
+
+  const fragment = document.createDocumentFragment();
+  lignes.forEach(function (l) {
+    const div = document.createElement("div");
+    div.className = classe(l.texte);
+    div.textContent = l.texte;
+    fragment.appendChild(div);
+  });
+  cible.appendChild(fragment);
+
+  // Borné comme celui du proxy : un onglet ouvert la journée garderait tout.
+  while (cible.children.length > 1000) { cible.removeChild(cible.firstChild); }
+  if (colle) { cible.scrollTop = cible.scrollHeight; }
+}
+
+function relever() {
+  const suite = dernierRang === null ? "" : "?apres=" + dernierRang;
+  fetch("/journal" + suite)
+    .then(function (r) { return r.json(); })
+    .then(function (donnees) {
+      pouls.className = "pouls";
+      pouls.textContent = "● relevé à l'instant";
+      if (donnees.lignes.length === 0) { return; }
+      // Premier relevé : le message d'attente s'en va.
+      if (dernierRang === null) { cible.textContent = ""; }
+      dernierRang = donnees.lignes[donnees.lignes.length - 1].rang;
+      ajouter(donnees.lignes);
+    })
+    .catch(function () {
+      pouls.className = "pouls perdu";
+      pouls.textContent = "● proxy injoignable";
+    });
+}
+
+relever();
+setInterval(relever, 2000);
+</script>
+</body>
+</html>

@@ -185,6 +185,17 @@ pub(super) async fn status_handler(
             "url": state.backend.url_backend(),
             "retry_actif": state.backend.retry_actif(),
         }),
+        // Réglages en vigueur, tels que la configuration les a fixés au
+        // démarrage. Aucune clé ici, ni entière ni tronquée : la route est
+        // locale, mais une capture d'écran voyage.
+        config: json!({
+            "flux": state.stream_enabled,
+            "prefixe_modeles": state.anthropic_modeles_prefixe,
+            "passthrough": state.passthrough.is_some(),
+            "repli_defaut": state.paliers.defaut().modele,
+            "raisonnement": state.paliers.defaut().raisonnement.to_string(),
+            "timeout_secs": state.backend.timeout_secs(),
+        }),
         throttle: state.backend.instantane_throttle(),
         fenetres_contexte: fenetres_en_json(&state),
         activite: state.backend.metriques().instantane(),
@@ -204,6 +215,7 @@ pub(super) async fn status_handler(
 struct CorpsStatus {
     proxy: serde_json::Value,
     backend: serde_json::Value,
+    config: serde_json::Value,
     throttle: Vec<crate::backend::retry::InstantaneThrottle>,
     fenetres_contexte: Vec<serde_json::Value>,
     #[serde(flatten)]
@@ -379,6 +391,14 @@ mod tests {
         CorpsStatus {
             proxy: json!({ "version": "", "commit": "", "compile_le": "", "nom": "" }),
             backend: json!({ "url": "", "retry_actif": false }),
+            config: json!({
+                "flux": false,
+                "prefixe_modeles": false,
+                "passthrough": false,
+                "repli_defaut": "",
+                "raisonnement": "",
+                "timeout_secs": 0,
+            }),
             throttle: Vec::new(),
             fenetres_contexte: Vec::new(),
             activite: crate::metriques::Metriques::new().instantane(),

@@ -10,6 +10,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - `ANTHROPIC_MODELES_PREFIXE` : le préfixe `anthropic-albert/` sur les identifiants de `/v1/models` et `/api/v1/models` devient désactivable. Il n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par `claude` ou `anthropic` ; ailleurs, c'est du bruit. Défaut : `true`, le comportement actuel. Les deux formes restent acceptées en entrée, avant comme après bascule. La ligne de démarrage de `GET /v1/models` dit lequel des deux états est actif.
 
+- Carte `config` sur la page d'état : relais du flux, préfixe des identifiants de modèles, reprise 429, passthrough, repli par défaut et sa politique de raisonnement, délai maximal d'un appel. Six lignes, celles qui changent le comportement visible. Aucune clé n'y figure et `/status` n'en sert aucune, la route étant locale mais une capture d'écran voyageant.
+
 ### Modifié
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
 - Tableau des variables d'environnement trié par ordre alphabétique, dans `docs/configuration.md` et dans la documentation PDF.

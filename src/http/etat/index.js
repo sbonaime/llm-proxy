@@ -455,6 +455,22 @@ function afficherEndpoints(endpoints) {
       }).join("");
 }
 
+/* Les réglages du proxy, fixés au démarrage. Six lignes, celles qui changent
+   le comportement visible ; le reste est dans le .env, que la page n'a pas à
+   réciter. Aucune clé n'arrive ici, /status n'en sert aucune. */
+function afficherConfig(config, backend) {
+  const oui = function (actif) { return actif ? "oui" : "non"; };
+  document.getElementById("config").innerHTML = [
+    ligne("info", "🌊", "relais du flux", oui(config.flux)),
+    ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)),
+    ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif)),
+    ligne("info", "↪️", "passthrough", oui(config.passthrough)),
+    ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
+          "raisonnement " + texte(config.raisonnement)),
+    ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
+  ].join("");
+}
+
 /* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
    réécrit la carte entière toutes les cinq secondes. Les plis sont repérés par
    `data-cle` et non par leur position, qui suit le tri des fenêtres. */
@@ -642,6 +658,7 @@ function afficher(etat) {
   afficherRetry(etat);
   afficherEndpoints(etat.endpoints);
   afficherFenetres(etat.fenetres_contexte);
+  afficherConfig(etat.config, etat.backend);
   afficherBilan(etat);
   marquerTronques();
 }

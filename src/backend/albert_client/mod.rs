@@ -120,6 +120,11 @@ impl AlbertBackend {
         self.config.retry_enabled
     }
 
+    /// Délai maximal d'un appel à Albert, en secondes.
+    pub fn timeout_secs(&self) -> u64 {
+        self.config.albert_timeout_secs
+    }
+
     /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
     ///
     /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la

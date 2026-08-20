@@ -196,6 +196,8 @@ pub(super) async fn status_handler(
             "raisonnement": state.paliers.defaut().raisonnement.to_string(),
             "timeout_secs": state.backend.timeout_secs(),
         }),
+        // Dénominateur des jauges de quota. Vide, la page garde son repère.
+        tpm_limites: json!(state.backend.tpm_limites()),
         throttle: state.backend.instantane_throttle(),
         fenetres_contexte: fenetres_en_json(&state),
         activite: state.backend.metriques().instantane(),
@@ -216,6 +218,7 @@ struct CorpsStatus {
     proxy: serde_json::Value,
     backend: serde_json::Value,
     config: serde_json::Value,
+    tpm_limites: serde_json::Value,
     throttle: Vec<crate::backend::retry::InstantaneThrottle>,
     fenetres_contexte: Vec<serde_json::Value>,
     #[serde(flatten)]
@@ -399,6 +402,7 @@ mod tests {
                 "raisonnement": "",
                 "timeout_secs": 0,
             }),
+            tpm_limites: json!({}),
             throttle: Vec::new(),
             fenetres_contexte: Vec::new(),
             activite: crate::metriques::Metriques::new().instantane(),
@@ -466,7 +470,7 @@ mod tests {
         // Un fragment propre à chaque fichier, pour constater sa présence.
         assert!(page.contains("--fond:"), "le style n'a pas été inséré");
         assert!(
-            page.contains("QUOTA_MINUTE"),
+            page.contains("QUOTA_DEFAUT"),
             "le script n'a pas été inséré"
         );
         assert!(page.len() > SQUELETTE.len());

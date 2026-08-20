@@ -131,6 +131,11 @@ impl AlbertBackend {
         self.config.albert_timeout_secs
     }
 
+    /// Plafonds de jetons par minute configurés, pour la page d'état.
+    pub fn tpm_limites(&self) -> &std::collections::HashMap<String, u64> {
+        &self.config.tpm_limites
+    }
+
     /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
     ///
     /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la

@@ -405,6 +405,8 @@ Active par défaut, coupée par \verb|RETRY_ENABLED=false|, la couche \code{src/
 
 Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain minuit UTC et refuse lui-même les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle : Albert applique ses quotas par routeur.
 
+\verb|TPM_LIMITES| ajoute un contrôle avant l'envoi : fenêtre d'une minute pleine, la requête attend que la place se libère, vingt secondes au plus. Le proxy lit \verb|/v1/me/info| au démarrage et prévient si la table ne colle plus au compte. Elle sert aussi de dénominateur aux jauges de la page d'état.
+
 \verb|ALBERT_TIMEOUT_SECS| borne une tentative, pas la boucle de réessais. Les 300 secondes par défaut tiennent à deux constats : le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille, 71 secondes mesurées pour un prompt inédit de 28 100 jetons contre 6 pour 12 400 ; et Claude Code abandonne vers 300 secondes puis réémet sa requête, qui reconsomme le quota.
 
 \section{La journalisation}

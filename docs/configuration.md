@@ -291,11 +291,11 @@ décrivent la vie du processus courant, pas un historique. Ce qui a un axe des
 temps relève de l'export OTLP et de son collecteur.
 
 La colonne qui justifie la page est celle des jetons d'entrée des soixante
-dernières secondes. Les quotas d'Albert comptent par minute, 246 000 sur
-`DeepSeek-V4-Flash`, et rien ne permettait jusqu'ici de voir la saturation venir
-autrement qu'en la subissant sur un 429. La jauge rapporte la valeur à ce
-repère, qui reste indicatif puisque les autres modèles ont leurs propres
-limites.
+dernières secondes. Les quotas d'Albert comptent par minute, et rien ne
+permettait jusqu'ici de voir la saturation venir autrement qu'en la subissant
+sur un 429. La jauge rapporte la valeur au plafond du modèle, celui que
+`TPM_LIMITES` déclare. Sans cette table, elle retombe sur un repère unique de
+246 000 jetons, indicatif puisque les modèles ont chacun leur limite.
 
 ### Deux protections, aucune ne remplaçant l'autre
 

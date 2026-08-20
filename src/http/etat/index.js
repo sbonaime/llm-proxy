@@ -1,7 +1,11 @@
-// Quota par minute annoncé pour DeepSeek-V4-Flash, retenu comme repère.
-// Les autres modèles ont leurs propres limites : la jauge ne vaut donc que
-// comme ordre de grandeur, ce que le commentaire de la carte rappelle.
-const QUOTA_MINUTE = 246000;
+// Repli quand TPM_LIMITES n'est pas renseigné : le plafond le plus répandu
+// chez Albert. La table du proxy prime, modèle par modèle.
+const QUOTA_DEFAUT = 246000;
+let LIMITES = {};
+
+function plafond(modele) {
+  return LIMITES[modele] || QUOTA_DEFAUT;
+}
 
 /* Icônes reprises du journal du proxy : une ligne de la page se reconnaît à la
    même chose qu'une ligne de `journalctl`. */
@@ -127,11 +131,11 @@ function afficherQuota(modeles) {
     // l'état normal entre deux sessions.
     entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
     corps.innerHTML =
-      ligne("ok", "INFO", "jetons d'entrée / " + nombre(QUOTA_MINUTE),
+      ligne("ok", "INFO", "jetons d'entrée / " + nombre(QUOTA_DEFAUT),
             '<span class="saturation">0 %</span>')
       + '<span class="barre"><span style="width:0%"></span></span>'
       + ligne("info", "INFO", "consommé sur la minute", "0", "aucun appel")
-      + ligne("info", "INFO", "marge restante", nombre(QUOTA_MINUTE));
+      + ligne("info", "INFO", "marge restante", nombre(QUOTA_DEFAUT));
     verdict.textContent = "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
     return;
   }
@@ -140,13 +144,20 @@ function afficherQuota(modeles) {
   // n'en montrer qu'un masquait le second quand deux tournaient ensemble.
   actifs.sort(function (a, b) { return b.jetons_entree_minute - a.jetons_entree_minute; });
 
+  // Plafond dans l'en-tête s'il vaut pour tous, sinon dans chaque ligne.
+  const communs = actifs.every(function (m) {
+    return plafond(m.modele) === plafond(actifs[0].modele);
+  });
+
   entete.innerHTML = "<b>quota</b>"
     + (actifs.length === 1 ? "{" + texte(actifs[0].modele) + "}" : "")
-    + ": fenêtre glissante de 60 s, jetons d'entrée / " + nombre(QUOTA_MINUTE);
+    + ": fenêtre glissante de 60 s, jetons d'entrée"
+    + (communs ? " / " + nombre(plafond(actifs[0].modele)) : "");
 
   corps.innerHTML = actifs.map(function (m) {
-    const part = Math.round((m.jetons_entree_minute / QUOTA_MINUTE) * 100);
-    const marge = Math.max(0, QUOTA_MINUTE - m.jetons_entree_minute);
+    const limite = plafond(m.modele);
+    const part = Math.round((m.jetons_entree_minute / limite) * 100);
+    const marge = Math.max(0, limite - m.jetons_entree_minute);
     const taille = m.requetes_minute > 0
       ? Math.round(m.jetons_entree_minute / m.requetes_minute)
       : 0;
@@ -155,7 +166,8 @@ function afficherQuota(modeles) {
 
     // La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
     // marge entamée : plus bas, elle allonge la ligne pour rien.
-    const details = [nombre(m.jetons_entree_minute) + " jetons",
+    const details = [nombre(m.jetons_entree_minute) + " jetons"
+                       + (communs ? "" : " / " + nombre(limite)),
                      nombre(m.requetes_minute) + " appel(s)"];
     if (part >= 60 && taille > 0) {
       details.push("marge " + nombre(marge)
@@ -173,7 +185,7 @@ function afficherQuota(modeles) {
 
   // Verdict porté par le modèle le plus chargé, celui qui touchera le quota
   // en premier.
-  const part = Math.round((actifs[0].jetons_entree_minute / QUOTA_MINUTE) * 100);
+  const part = Math.round((actifs[0].jetons_entree_minute / plafond(actifs[0].modele)) * 100);
 
   if (part >= 85) {
     verdict.innerHTML = '<span class="niv err">🛑'
@@ -182,7 +194,9 @@ function afficherQuota(modeles) {
     verdict.innerHTML = '<span class="niv warn">⚠️'
       + "</span> Au rythme actuel, la marge se referme avant la fin de la minute.";
   } else {
-    verdict.innerHTML = "Repère indicatif : 246 000 jetons par minute sur DeepSeek-V4-Flash. Les autres modèles ont leurs propres limites.";
+    verdict.innerHTML = Object.keys(LIMITES).length > 0
+      ? "Plafonds relevés sur le compte Albert, un par modèle."
+      : "Repère indicatif : 246 000 jetons par minute sur DeepSeek-V4-Flash. Les autres modèles ont leurs propres limites.";
   }
 }
 
@@ -650,6 +664,7 @@ function afficher(etat) {
   pouls.className = "pouls";
   pouls.textContent = "● relevé à l'instant";
 
+  LIMITES = etat.tpm_limites || {};
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);

@@ -128,6 +128,7 @@ mod tests {
             paliers: crate::paliers::PaliersRepli::from_env(),
             albert_timeout_secs: 300,
             status_enabled: false,
+            anthropic_modeles_prefixe: true,
             stream_enabled: true,
             proxy_nom: String::new(),
         }

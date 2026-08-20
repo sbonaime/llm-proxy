@@ -5,6 +5,10 @@
 //! (`display_name`). Et les clients OpenAI qui savent lire cet endpoint, comme
 //! OpenCode par le plugin `opencode/albert-modeles.js` du dépôt, pour lesquels
 //! chaque entrée porte aussi la fenêtre de contexte annoncée par Albert.
+//!
+//! Albert sert ses identifiants nus ; le préfixe est ajouté ici et retiré à la
+//! réception, donc les deux formes marchent. `ANTHROPIC_MODELES_PREFIXE=false`
+//! l'enlève de la liste annoncée.
 
 use super::{AppState, ALIAS_MODELE_ALBERT};
 use crate::backend::albert_client::ModeleDeclare;
@@ -30,10 +34,11 @@ use tracing::info;
 pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
     state.backend.metriques().enregistrer_endpoint("/v1/models");
 
+    let prefixe = prefixe(&state);
     let data: Vec<serde_json::Value> = modeles_exposes(&state)
         .await
         .iter()
-        .map(|m| entree_modele(&m.alias, m.fenetre))
+        .map(|m| entree_modele(prefixe, &m.alias, m.fenetre))
         .collect();
 
     info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
@@ -53,14 +58,24 @@ pub(super) async fn api_models_handler(State(state): State<AppState>) -> Respons
         .metriques()
         .enregistrer_endpoint("/api/v1/models");
 
+    let prefixe = prefixe(&state);
     let models: Vec<serde_json::Value> = modeles_exposes(&state)
         .await
         .iter()
-        .map(entree_lmstudio)
+        .map(|m| entree_lmstudio(prefixe, m))
         .collect();
 
     info!("📚 /api/v1/models: {} modèle(s) exposé(s)", models.len());
     Json(json!({ "models": models })).into_response()
+}
+
+/// Préfixe à poser devant les alias, vide s'il est désactivé.
+fn prefixe(state: &AppState) -> &'static str {
+    if state.anthropic_modeles_prefixe {
+        ALIAS_MODELE_ALBERT
+    } else {
+        ""
+    }
 }
 
 /// Un modèle de conversation tel que les deux endpoints l'exposent.
@@ -166,10 +181,10 @@ fn est_modele_conversationnel(type_modele: &str) -> bool {
 /// mais un client qui découvre les modèles par cet endpoint en a besoin :
 /// sans elle, il ne peut pas gérer le remplissage du contexte. C'est le cas du
 /// plugin de découverte d'OpenCode (voir `docs/clients/opencode.md`).
-fn entree_modele(alias: &str, fenetre_contexte: Option<u32>) -> serde_json::Value {
+fn entree_modele(prefixe: &str, alias: &str, fenetre_contexte: Option<u32>) -> serde_json::Value {
     let mut entree = json!({
         "type": "model",
-        "id": format!("{}{}", ALIAS_MODELE_ALBERT, alias),
+        "id": format!("{}{}", prefixe, alias),
         "display_name": alias,
     });
 
@@ -187,9 +202,9 @@ fn entree_modele(alias: &str, fenetre_contexte: Option<u32>) -> serde_json::Valu
 /// La clé reprend l'identifiant servi par `/v1/models`, préfixe compris :
 /// l'enrichisseur de Crush apparie les deux listes sur cet identifiant exact,
 /// et une clé sans préfixe ne serait jamais reconnue.
-fn entree_lmstudio(modele: &ModeleExpose) -> serde_json::Value {
+fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     let mut entree = json!({
-        "key": format!("{}{}", ALIAS_MODELE_ALBERT, modele.alias),
+        "key": format!("{}{}", prefixe, modele.alias),
         "display_name": modele.alias,
         "capabilities": { "vision": modele.vision },
     });
@@ -207,7 +222,7 @@ mod tests {
 
     #[test]
     fn entree_modele_expose_la_fenetre_de_contexte() {
-        let entree = entree_modele("openweight-code", Some(393_216));
+        let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", Some(393_216));
         assert_eq!(entree["id"], "anthropic-albert/openweight-code");
         assert_eq!(entree["display_name"], "openweight-code");
         assert_eq!(entree["max_context_length"], 393_216);
@@ -215,7 +230,7 @@ mod tests {
 
     #[test]
     fn entree_modele_omet_la_fenetre_inconnue() {
-        let entree = entree_modele("openweight-large", None);
+        let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", None);
         assert!(
             entree.get("max_context_length").is_none(),
             "la fenêtre inconnue doit être absente, pas nulle : {}",
@@ -227,11 +242,14 @@ mod tests {
     /// rien et la fenêtre reste nulle, ce qui coupe sa compaction.
     #[test]
     fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
-        let entree = entree_lmstudio(&ModeleExpose {
-            alias: "openweight-code".to_string(),
-            fenetre: Some(393_216),
-            vision: false,
-        });
+        let entree = entree_lmstudio(
+            ALIAS_MODELE_ALBERT,
+            &ModeleExpose {
+                alias: "openweight-code".to_string(),
+                fenetre: Some(393_216),
+                vision: false,
+            },
+        );
         assert_eq!(entree["key"], "anthropic-albert/openweight-code");
         assert_eq!(entree["display_name"], "openweight-code");
         assert_eq!(entree["max_context_length"], 393_216);
@@ -240,13 +258,31 @@ mod tests {
 
     #[test]
     fn entree_lmstudio_omet_la_fenetre_inconnue() {
-        let entree = entree_lmstudio(&ModeleExpose {
-            alias: "openweight-large".to_string(),
-            fenetre: None,
-            vision: true,
-        });
+        let entree = entree_lmstudio(
+            ALIAS_MODELE_ALBERT,
+            &ModeleExpose {
+                alias: "openweight-large".to_string(),
+                fenetre: None,
+                vision: true,
+            },
+        );
         assert!(entree.get("max_context_length").is_none());
         assert_eq!(entree["capabilities"]["vision"], true);
+    }
+
+    /// Préfixe coupé : les deux endpoints servent les alias Albert nus.
+    #[test]
+    fn sans_prefixe_les_identifiants_sont_les_alias_albert() {
+        let modele = ModeleExpose {
+            alias: "openweight-code".to_string(),
+            fenetre: Some(393_216),
+            vision: false,
+        };
+        assert_eq!(
+            entree_modele("", &modele.alias, modele.fenetre)["id"],
+            "openweight-code"
+        );
+        assert_eq!(entree_lmstudio("", &modele)["key"], "openweight-code");
     }
 
     /// Le repli doit porter les fenêtres du dernier chargement réussi. Sans

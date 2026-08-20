@@ -86,6 +86,10 @@ pub struct Config {
     /// fautif sur un modèle ou un client particulier.
     pub stream_enabled: bool,
 
+    /// Préfixe `anthropic-albert/` sur les identifiants de `/v1/models` et
+    /// `/api/v1/models`. Défaut : true, sans quoi Claude Code n'en voit aucun.
+    pub anthropic_modeles_prefixe: bool,
+
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
     /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
@@ -133,6 +137,7 @@ impl Config {
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
+            anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }

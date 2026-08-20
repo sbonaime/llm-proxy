@@ -184,26 +184,27 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \hline
 \endhead
 \verb|ALBERT_API_KEY| & Clé d'API Albert (requise) & (aucun) \\
-\verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
-\verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-medium| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
-\verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
-\verb|REASONING_|\textit{palier} & Politique du palier, ou \verb|herite| & \verb|herite| \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
-\verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|true| \\
-\verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
-\verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
+\verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models| & \verb|true| \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
-\verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
-\verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
-\verb|PROXY_NOM| & Nom de l'instance, qui titre la page d'état & \verb|llm-proxy| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
+\verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
+\verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
+\verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
+\verb|PROXY_NOM| & Nom de l'instance, qui titre la page d'état & \verb|llm-proxy| \\
+\verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
+\verb|REASONING_|\textit{palier} & Politique du palier, ou \verb|herite| & \verb|herite| \\
+\verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
+\verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 & \verb|true| \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
+\verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
+\verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
 \hline
 \end{xltabular}
 }
@@ -365,7 +366,7 @@ Albert valide les requêtes plus strictement que la spécification OpenAI, et un
 \item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même. \item \textbf{Outils sans stratégie} : aucune erreur ici, ce qui rend le cas plus difficile à voir. Privé de \verb|tool_choice|, un modèle répond souvent par du texte au lieu d'appeler l'outil. Le constat se revérifie en quelques minutes sur les modèles d'Albert, mais il ne se chiffre pas : le mécanisme n'est pas déterminé et les mesures varient d'un jour à l'autre. Le proxy écrit donc \verb|"auto"|, la valeur que la spécification OpenAI donne déjà par défaut en présence d'outils. La requête garde son sens et le modèle reste libre de ne pas appeler d'outil.
 \end{itemize}
 
-Ces corrections s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutiliserait cet identifiant tel quel, Hermes Agent par exemple, verrait sa requête rejetée par Albert.
+Ces corrections s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutiliserait cet identifiant tel quel, Hermes Agent par exemple, verrait sa requête rejetée par Albert. Ce préfixe n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par \verb|claude| ou \verb|anthropic|. \verb|ANTHROPIC_MODELES_PREFIXE=false| sert les alias Albert nus, pour un parc sans Claude Code.
 
 Les champs que le proxy ne nomme pas traversent tels quels. Il ne déclare que ceux sur lesquels il agit et perdait autrefois les autres à la réémission : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
 

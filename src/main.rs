@@ -120,6 +120,7 @@ async fn main() -> anyhow::Result<()> {
         status_enabled: config.status_enabled,
         proxy_nom: config.proxy_nom.clone(),
         stream_enabled: config.stream_enabled,
+        anthropic_modeles_prefixe: config.anthropic_modeles_prefixe,
     };
 
     let app = http::build_router(state);
@@ -133,7 +134,17 @@ async fn main() -> anyhow::Result<()> {
     info!("     POST /v1/responses          (API Responses d'OpenAI)");
     info!("     POST /v1/messages           (format Anthropic / Claude Code)");
     info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
-    info!("     GET  /v1/models             (découverte des modèles Albert)");
+    // Annoncé dans les deux cas : le préfixe décide si Claude Code voit les
+    // modèles ou non.
+    let prefixe = if config.anthropic_modeles_prefixe {
+        "avec"
+    } else {
+        "sans"
+    };
+    info!(
+        "     GET  /v1/models             (découverte des modèles Albert, {} préfixe anthropic)",
+        prefixe
+    );
 
     // Adresse en dur sur le bouclage, et non `addr` : ces pages refusent
     // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.

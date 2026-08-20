@@ -5,6 +5,15 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- `ANTHROPIC_MODELES_PREFIXE` : le préfixe `anthropic-albert/` sur les identifiants de `/v1/models` et `/api/v1/models` devient désactivable. Il n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par `claude` ou `anthropic` ; ailleurs, c'est du bruit. Défaut : `true`, le comportement actuel. Les deux formes restent acceptées en entrée, avant comme après bascule. La ligne de démarrage de `GET /v1/models` dit lequel des deux états est actif.
+
+### Modifié
+- La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
+- Tableau des variables d'environnement trié par ordre alphabétique, dans `docs/configuration.md` et dans la documentation PDF.
+
 ## [0.8.1] - 2026-08-19
 
 ### Ajouté

@@ -73,6 +73,8 @@ pub(crate) struct AppState {
     pub(crate) status_enabled: bool,
     /// Vrai si les réponses sont relayées au fil de l'eau (`STREAM_ENABLED`).
     pub(crate) stream_enabled: bool,
+    /// Vrai si `/v1/models` préfixe ses identifiants (`ANTHROPIC_MODELES_PREFIXE`).
+    pub(crate) anthropic_modeles_prefixe: bool,
     /// Nom de l'instance affiché par la page d'état (`PROXY_NOM`), vide si
     /// aucun n'est configuré.
     pub(crate) proxy_nom: String,

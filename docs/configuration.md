@@ -58,32 +58,33 @@ RUST_LOG=info
 | Variable | Rôle | Défaut |
 |---|---|---|
 | `ALBERT_API_KEY` | Clé d'API Albert, requise | (aucun) |
-| `PROXY_HOST` | Interface d'écoute du proxy | `127.0.0.1` |
-| `PROXY_PORT` | Port d'écoute du proxy | `8080` |
 | `ALBERT_API_URL` | URL de base de l'API Albert | `https://albert.api.etalab.gouv.fr/v1` |
-| `ALBERT_FALLBACK_MODEL` | Modèle Albert de repli si un modèle Claude est demandé sans passthrough | `openweight-medium` |
-| `ALBERT_FALLBACK_HAIKU` | Modèle de repli du palier Haiku | valeur de `ALBERT_FALLBACK_MODEL` |
-| `ALBERT_FALLBACK_SONNET` | Modèle de repli du palier Sonnet | valeur de `ALBERT_FALLBACK_MODEL` |
-| `ALBERT_FALLBACK_OPUS` | Modèle de repli du palier Opus | valeur de `ALBERT_FALLBACK_MODEL` |
 | `ALBERT_FALLBACK_FABLE` | Modèle de repli du palier Fable | valeur de `ALBERT_FALLBACK_MODEL` |
-| `REASONING_POLICY` | Raisonnement demandé à Albert : `defaut`, `client`, `actif`, `coupe` | `defaut` |
-| `REASONING_HAIKU` | Politique du palier Haiku, ou `herite` | `herite` |
-| `REASONING_SONNET` | Politique du palier Sonnet, ou `herite` | `herite` |
-| `REASONING_OPUS` | Politique du palier Opus, ou `herite` | `herite` |
-| `REASONING_FABLE` | Politique du palier Fable, ou `herite` | `herite` |
+| `ALBERT_FALLBACK_HAIKU` | Modèle de repli du palier Haiku | valeur de `ALBERT_FALLBACK_MODEL` |
+| `ALBERT_FALLBACK_MODEL` | Modèle Albert de repli si un modèle Claude est demandé sans passthrough | `openweight-medium` |
+| `ALBERT_FALLBACK_OPUS` | Modèle de repli du palier Opus | valeur de `ALBERT_FALLBACK_MODEL` |
+| `ALBERT_FALLBACK_SONNET` | Modèle de repli du palier Sonnet | valeur de `ALBERT_FALLBACK_MODEL` |
 | `ALBERT_TIMEOUT_SECS` | Délai maximal d'un appel à Albert, en secondes | `300` |
-| `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
-| `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `true` |
-| `PASSTHROUGH_ENABLED` | Relais direct des requêtes `/v1/messages` vers l'API Anthropic | `false` |
-| `PASSTHROUGH_MODEL_PREFIX` | Préfixe de modèle qui déclenche le passthrough | `claude` |
 | `ANTHROPIC_API_KEY` | Clé d'API Anthropic (en-tête `x-api-key`), requise si le passthrough est actif | (aucun) |
 | `ANTHROPIC_API_URL` | Racine de l'API Anthropic | `https://api.anthropic.com` |
+| `ANTHROPIC_MODELES_PREFIXE` | Préfixe `anthropic-albert/` sur les identifiants servis par `/v1/models` | `true` |
 | `ANTHROPIC_VERSION` | Valeur par défaut de l'en-tête `anthropic-version` | `2023-06-01` |
-| `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, journal sur `/log` et `/journal`, réservées à l'interface locale | `false` |
-| `PROXY_NOM` | Nom de l'instance, qui titre la page d'état | `llm-proxy` |
 | `OTLP_ENABLED` | Export des traces vers un collecteur OTLP | `false` |
 | `OTLP_ENDPOINT` | URL du collecteur OpenTelemetry | `http://127.0.0.1:4318/v1/traces` |
+| `PASSTHROUGH_ENABLED` | Relais direct des requêtes `/v1/messages` vers l'API Anthropic | `false` |
+| `PASSTHROUGH_MODEL_PREFIX` | Préfixe de modèle qui déclenche le passthrough | `claude` |
+| `PROXY_HOST` | Interface d'écoute du proxy | `127.0.0.1` |
+| `PROXY_NOM` | Nom de l'instance, qui titre la page d'état | `llm-proxy` |
+| `PROXY_PORT` | Port d'écoute du proxy | `8080` |
+| `REASONING_FABLE` | Politique du palier Fable, ou `herite` | `herite` |
+| `REASONING_HAIKU` | Politique du palier Haiku, ou `herite` | `herite` |
+| `REASONING_OPUS` | Politique du palier Opus, ou `herite` | `herite` |
+| `REASONING_POLICY` | Raisonnement demandé à Albert : `defaut`, `client`, `actif`, `coupe` | `defaut` |
+| `REASONING_SONNET` | Politique du palier Sonnet, ou `herite` | `herite` |
+| `RETRY_ENABLED` | Réessais avec backoff sur les 429 | `true` |
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |
+| `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, journal sur `/log` et `/journal`, réservées à l'interface locale | `false` |
+| `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
 
 Seule la clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne
 peut pas s'authentifier. Les autres variables conviennent telles quelles à un
@@ -183,6 +184,27 @@ les 429 se jouent sur les en-têtes, donc avant le premier octet envoyé au clie
 
 `STREAM_ENABLED=false` rétablit l'ancien chemin sans recompiler, au cas où le
 relais se révélerait fautif sur un modèle ou un client donné.
+
+## Préfixe des identifiants de modèles
+
+Albert sert ses modèles sous des noms nus, `openweight-code`. `/v1/models` et
+`/api/v1/models` les annoncent préfixés, `anthropic-albert/openweight-code`,
+avec le nom court dans `display_name`.
+
+C'est une exigence de Claude Code : sa découverte de modèles
+(`CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`) n'accepte que les
+identifiants commençant par `claude` ou `anthropic`. Sans le préfixe, son
+sélecteur `/model` reste vide.
+
+Le préfixe est retiré à la réception, sur les trois routes de conversation. Un
+client peut donc envoyer l'une ou l'autre forme.
+
+`ANTHROPIC_MODELES_PREFIXE=false` sert les alias nus, pour un parc sans Claude
+Code. Les identifiants préfixés restent acceptés : une configuration client
+existante continue de marcher.
+
+Rien à voir avec `PASSTHROUGH_MODEL_PREFIX`, qui déclenche le relais vers
+l'API Anthropic.
 
 ## Page d'état
 

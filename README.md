@@ -1,6 +1,6 @@
 # LLM Proxy
 
-_Compatibilité entre les harnais agentiques et l'API Albert
+_Compatibilité entre les harnais agentiques et l'API Albert_
 
 llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client
 en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert

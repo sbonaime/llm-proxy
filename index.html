@@ -19,7 +19,7 @@
 
   <div class="bandeau">
     <span class="titre">llm-proxy</span>
-    <span class="meta">Rust &middot; AGPL &middot; https://albert.api.etalab.gouv.fr/v1</span>
+    <span class="meta">Rust &middot; Licence Ouverte 2.0 &middot; https://albert.api.etalab.gouv.fr/v1</span>
     <span class="pouls">&bull; disponible</span>
   </div>
 
@@ -106,17 +106,21 @@
         <span class="niv">&nbsp;</span>
         <span class="prefixe"><b>proxy::routes</b>: ce que le proxy expose</span>
       </div>
-      <h2>Sept routes</h2>
+      <h2>Six routes, plus les pages locales</h2>
       <div class="routes">
         <header>servi <b>en permanence</b></header>
         <div class="r"><span>/v1/chat/completions</span><span>clients compatibles OpenAI</span></div>
+        <div class="r"><span>/v1/responses</span><span>API Responses d'OpenAI, pour DBeaver</span></div>
         <div class="r"><span>/v1/messages</span><span>Claude Code, format Anthropic</span></div>
         <div class="r"><span>/v1/messages/count_tokens</span><span>estimation du nombre de jetons</span></div>
-        <div class="r"><span>/v1/models</span><span>découverte des modèles Albert</span></div>
+        <div class="r"><span>/v1/models</span><span>modèles de conversation d'Albert</span></div>
+        <div class="r"><span>/api/v1/models</span><span>la même liste, forme LM Studio</span></div>
         <header style="border-top:1px solid var(--trait)">servi si <b>STATUS_ENABLED=true</b>, interface locale seulement</header>
         <div class="r opt"><span>/</span><span>page d'état, rafraîchie toutes les 5 s</span></div>
         <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
         <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
+        <div class="r opt"><span>/log</span><span>le journal en direct, et /journal en JSON</span></div>
+        <div class="r opt"><span>/maj</span><span>y a-t-il une version plus récente ?</span></div>
       </div>
     </section>
 
@@ -127,13 +131,13 @@
     <p style="font-family:var(--prose);color:var(--attenue);max-width:62ch;line-height:1.7">Chaque archive contient l'exécutable et la documentation de la version. Il reste à poser votre clé Albert dans un fichier <code>.env</code>.</p>
 <pre>$ ./llm-proxy
 <span class="gris">INFO</span>  <span class="gris">proxy::http</span>: en écoute sur 127.0.0.1:8080
-<span class="gris">INFO</span>  <span class="gris">proxy::albert</span>: 9 modèles découverts</pre>
+<span class="gris">INFO</span>  <span class="gris">proxy::albert</span>: 6 modèles de conversation découverts</pre>
     <div class="boutons">
       <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
       <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Lire les sources</a>
       <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
     </div>
-    <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous AGPL, <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>
+    <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous Licence Ouverte 2.0 (Etalab), <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>
   </section>
 
 </div>

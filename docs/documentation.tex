@@ -264,7 +264,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 
 \begin{center}
 \captionsetup{type=table}
-\caption{Noms des modèles de conversation d'Albert et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
+\caption{Noms des modèles exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
 \label{tab:modeles}
 \small
 \begin{tabularx}{\textwidth}{@{}lXll@{}}
@@ -276,10 +276,12 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \verb|openweight-small| & Ministral-3-8B & léger et rapide & 262144 \\
 \verb|openweight-code| & Qwen3-Coder-30B & code & 262144 \\
 \verb|deepseek-v4-flash| & DeepSeek-V4-Flash & code, raisonnement & 524288 \\
-\verb|openweight-ocr| & LightOnOCR-2-1B & OCR multimodal & 16384 \\
+\verb|openweight-ocr| & LightOnOCR-2-1B & OCR, pas de conversation & 16384 \\
 \hline
 \end{tabularx}
 \end{center}
+
+\verb|openweight-ocr| transcrit une image et n'est pas un modèle de conversation : sur du texte seul, il recopie l'entrée. Albert le déclare pourtant du même type que ses modèles multimodaux, que le proxy ne peut donc pas en distinguer.
 
 Les cinq premiers portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'identifiant Albert, que le proxy expose faute de mieux.
 

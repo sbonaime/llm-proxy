@@ -124,6 +124,20 @@
       </div>
     </section>
 
+    <section class="etape info">
+      <div class="ligne">
+        <span class="niv i">INFO</span>
+        <span class="prefixe"><b>proxy::status</b>: page d'état servie sur /</span>
+        <span class="horo">toutes les 5 s</span>
+      </div>
+      <h2>Ce que le proxy a vu passer</h2>
+      <p>La page d'état montre les modèles disponibles, leur débit et leur fenêtre de contexte, la saturation du quota par minute, les appels aboutis par modèle et par client, les corrections appliquées et les refus 429. Elle n'accepte que l'interface locale.</p>
+      <figure class="capture">
+        <img src="page-etat.png" loading="lazy" width="1572" height="999"
+             alt="Page d'état du proxy : huit cartes montrant la saturation du quota par minute, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues">
+      </figure>
+    </section>
+
   </div>
 
   <section class="fin">
@@ -134,7 +148,7 @@
 <span class="gris">INFO</span>  <span class="gris">proxy::albert</span>: 6 modèles de conversation découverts</pre>
     <div class="boutons">
       <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
-      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Lire les sources</a>
+      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Code source</a>
       <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
     </div>
     <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous Licence Ouverte 2.0 (Etalab), <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>

@@ -106,6 +106,13 @@ code { font-family: var(--code); color: var(--texte); }
 .routes .r span:last-child { color: var(--attenue); }
 .routes .r.opt span:first-child { color: var(--warn); }
 
+/* ---------- La capture de la page d'état ---------- */
+.capture { margin: 1.2rem 0 0; }
+.capture img {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+
 /* ---------- Fin ---------- */
 .fin { padding: 3.5rem 0 0; }
 .fin h2 { font-family: var(--prose); font-weight: 500; font-size: 1.4rem; margin: 0 0 0.6rem; }

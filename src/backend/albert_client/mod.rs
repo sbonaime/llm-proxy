@@ -36,6 +36,12 @@ use std::time::{Duration, Instant};
 /// quelques secondes, alors qu'un modèle qui réfléchit a droit à des minutes.
 const CONNEXION_TIMEOUT_SECS: u64 = 10;
 
+/// Attente maximale avant l'envoi quand la fenêtre TPM est pleine.
+///
+/// Au-delà, la requête part quand même : la saturation vient alors d'ailleurs
+/// (un autre client sur la même clé) et attendre plus ne garantit rien.
+const ATTENTE_TPM_MAX: Duration = Duration::from_secs(20);
+
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
@@ -301,6 +307,8 @@ impl AlbertBackend {
         body: bytes::Bytes,
         modele: &str,
     ) -> Result<reqwest::Response> {
+        self.attendre_place_tpm(modele).await;
+
         if self.config.retry_enabled {
             retry::execute_with_retry(
                 client,
@@ -315,6 +323,51 @@ impl AlbertBackend {
         } else {
             retry::execute_simple(client, url, &self.config.albert_api_key, body).await
         }
+    }
+
+    /// Retient la requête tant que la fenêtre TPM du modèle est pleine.
+    ///
+    /// Un 429 coûte un aller-retour et un backoff plus long que l'attente
+    /// réelle. Sans `TPM_LIMITES`, la méthode ne fait rien.
+    async fn attendre_place_tpm(&self, modele: &str) {
+        if self.config.tpm_limites.is_empty() {
+            return;
+        }
+
+        // Compteurs rangés sous le nom canonique, comme dans `journaliser`.
+        let nom = self.fenetres.nom_canonique(modele);
+        let nom = nom.as_deref().unwrap_or(modele);
+
+        // Aussi sous le nom demandé : la table est écrite à la main.
+        let Some(limite) = self
+            .config
+            .tpm_limites
+            .get(nom)
+            .or_else(|| self.config.tpm_limites.get(modele))
+        else {
+            return;
+        };
+        let Some(attente) = self.metriques.attente_tpm(nom, *limite) else {
+            return;
+        };
+
+        if attente > ATTENTE_TPM_MAX {
+            tracing::warn!(
+                "⚠  Fenêtre TPM de {} pleine ({} jetons/min) pour encore {:.1} s, requête envoyée sans attendre",
+                nom,
+                limite,
+                attente.as_secs_f32()
+            );
+            return;
+        }
+
+        tracing::info!(
+            "⏳ Fenêtre TPM de {} pleine ({} jetons/min), attente de {:.1} s avant envoi",
+            nom,
+            limite,
+            attente.as_secs_f32()
+        );
+        tokio::time::sleep(attente).await;
     }
 
     /// Résout la fenêtre de contexte du modèle et journalise le coût de l'appel.

@@ -220,6 +220,36 @@ impl StatsModele {
             self.recents.pop_front();
         }
     }
+
+    /// Temps à attendre pour que la fenêtre repasse sous `limite` jetons
+    /// d'entrée. `None` s'il reste de la place.
+    ///
+    /// Les entrées sont chronologiques : les retirer par la tête simule
+    /// l'écoulement de la fenêtre.
+    ///
+    /// ponytail: la requête à venir n'est pas comptée, sa taille en jetons
+    /// n'étant connue qu'après tokenisation par Albert. Un dépassement d'une
+    /// requête peut donc passer.
+    pub(super) fn attente_sous_limite(
+        &mut self,
+        limite: u64,
+        maintenant: Instant,
+    ) -> Option<Duration> {
+        self.purger(maintenant);
+
+        let mut total: u64 = self.recents.iter().map(|(_, n, _, _)| *n as u64).sum();
+        if total < limite {
+            return None;
+        }
+
+        for (instant, jetons, _, _) in self.recents.iter() {
+            total -= *jetons as u64;
+            if total < limite {
+                return Some(FENETRE_QUOTA - maintenant.duration_since(*instant));
+            }
+        }
+        Some(FENETRE_QUOTA)
+    }
 }
 
 /// Jetons de sortie par seconde, ou `None` faute de mesure exploitable.
@@ -401,5 +431,28 @@ mod tests {
     fn un_appel_unique_est_son_propre_centile() {
         assert_eq!(centile(&[42], 50), Some(42));
         assert_eq!(centile(&[42], 95), Some(42));
+    }
+
+    #[test]
+    fn la_fenetre_pleine_donne_le_temps_a_attendre() {
+        let mut stats = StatsModele::default();
+        let maintenant = Instant::now();
+
+        // Deux appels de 600 jetons, le premier vieux de 50 s, le second de 10 s.
+        stats.enregistrer(&appel("m", 600, 10, None), maintenant - Duration::from_secs(50));
+        stats.enregistrer(&appel("m", 600, 10, None), maintenant - Duration::from_secs(10));
+
+        // Sous la limite : rien à attendre.
+        assert_eq!(stats.attente_sous_limite(2000, maintenant), None);
+
+        // Au-dessus : la sortie du premier appel de la fenêtre suffit à
+        // repasser sous la limite, soit 10 s d'attente.
+        let attente = stats.attente_sous_limite(1000, maintenant).unwrap();
+        assert_eq!(attente.as_secs(), 10);
+
+        // Limite plus basse que le seul appel restant : il faut attendre la
+        // sortie des deux, soit 50 s.
+        let attente = stats.attente_sous_limite(500, maintenant).unwrap();
+        assert_eq!(attente.as_secs(), 50);
     }
 }

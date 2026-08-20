@@ -268,6 +268,18 @@ impl Metriques {
         self.modifier(|etat, _| etat.endpoints.incrementer(endpoint));
     }
 
+    /// Temps à attendre avant d'appeler `modele`, pour rester sous `limite`
+    /// jetons d'entrée par minute. `None` s'il reste de la place.
+    ///
+    /// ponytail: la place n'est pas réservée, deux requêtes concurrentes la
+    /// voient libre en même temps.
+    pub fn attente_tpm(&self, modele: &str, limite: u64) -> Option<Duration> {
+        let mut etat = self.etat.lock().ok()?;
+        etat.modeles
+            .get_mut(modele)?
+            .attente_sous_limite(limite, Instant::now())
+    }
+
     /// Vue complète de l'activité.
     pub fn instantane(&self) -> Instantane {
         let Ok(mut etat) = self.etat.lock() else {

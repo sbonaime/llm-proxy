@@ -16,6 +16,7 @@
 
 use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
+use std::collections::HashMap;
 use std::env;
 
 #[derive(Debug, Clone)]
@@ -90,6 +91,13 @@ pub struct Config {
     /// `/api/v1/models`. Défaut : true, sans quoi Claude Code n'en voit aucun.
     pub anthropic_modeles_prefixe: bool,
 
+    /// Plafond de jetons d'entrée par minute, par modèle
+    /// (`TPM_LIMITES=openweight-medium:246000`). Fait attendre la requête au
+    /// lieu de la laisser essuyer un 429 TPM. Table vide ou modèle absent :
+    /// aucun contrôle. La valeur se renseigne à la main, Albert ne la publie
+    /// pas dans ses en-têtes.
+    pub tpm_limites: HashMap<String, u64>,
+
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
     /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
@@ -138,6 +146,7 @@ impl Config {
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
+            tpm_limites: parse_tpm_limites("TPM_LIMITES"),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }
@@ -173,6 +182,41 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
         },
         Err(_) => default,
     }
+}
+
+/// Parse une table `modele:jetons` séparée par des virgules.
+///
+/// Une entrée mal formée est signalée et ignorée : le contrôle est optionnel,
+/// une virgule de trop ne doit pas empêcher le proxy de démarrer.
+pub(crate) fn parse_tpm_limites(name: &str) -> HashMap<String, u64> {
+    let mut table = HashMap::new();
+    let Ok(brut) = env::var(name) else {
+        return table;
+    };
+
+    for entree in brut.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+        let Some((modele, jetons)) = entree.split_once(':') else {
+            tracing::warn!(
+                "⚠  {} : entrée '{}' ignorée (format attendu : modele:jetons)",
+                name,
+                entree
+            );
+            continue;
+        };
+
+        match jetons.trim().parse::<u64>() {
+            Ok(limite) if limite > 0 => {
+                table.insert(modele.trim().to_string(), limite);
+            }
+            _ => tracing::warn!(
+                "⚠  {} : entrée '{}' ignorée (attendu : un nombre de jetons supérieur à zéro)",
+                name,
+                entree
+            ),
+        }
+    }
+
+    table
 }
 
 /// Parse une durée en secondes depuis une variable d'environnement.

@@ -24,6 +24,7 @@ fn config_vers(url_albert: &str) -> Config {
         status_enabled: false,
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
+        tpm_limites: std::collections::HashMap::new(),
         proxy_nom: String::new(),
     }
 }

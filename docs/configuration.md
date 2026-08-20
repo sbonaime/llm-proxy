@@ -85,12 +85,19 @@ RUST_LOG=info
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |
 | `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, journal sur `/log` et `/journal`, réservées à l'interface locale | `false` |
 | `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
+| `TPM_LIMITES` | Jetons d'entrée par minute et par modèle (`modele:jetons`, séparés par des virgules), au-delà desquels la requête attend au lieu de partir | vide |
 
 Seule la clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne
 peut pas s'authentifier. Les autres variables conviennent telles quelles à un
 usage local, et les trois fonctions optionnelles (résilience aux quotas,
 passthrough Anthropic, télémétrie) sont désactivées par défaut afin de préserver
 le comportement historique.
+
+`TPM_LIMITES` attend le plafond du compte, publié modèle par modèle sur la
+[page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/).
+Relevé le 2026-08-20 : 246 000 jetons par minute pour tous les modèles de
+conversation en offre Production Limitée, 128 000 en offre Expérimentation.
+`GET /v1/me/info` donne les valeurs appliquées au compte.
 
 **Mise à jour depuis une version antérieure : aucun ajout n'est nécessaire.** Un
 fichier `.env` existant continue de fonctionner tel quel. Les variables de repli

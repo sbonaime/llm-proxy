@@ -13,6 +13,10 @@ mod fenetres_contexte;
 mod message_sanitize;
 mod preparation;
 
+/// Re-export : `instantane_fenetres` rend ce type, les appelants doivent
+/// pouvoir le nommer.
+pub(crate) use fenetres_contexte::ModeleDeclare;
+
 use crate::backend::retry::{self, ThrottleState};
 use crate::config::Config;
 use crate::metriques::modeles::AppelAlbert;
@@ -102,7 +106,7 @@ impl AlbertBackend {
     }
 
     /// Modèles connus et leur fenêtre de contexte, pour la page d'état.
-    pub fn instantane_fenetres(&self) -> Vec<fenetres_contexte::ModeleDeclare> {
+    pub fn instantane_fenetres(&self) -> Vec<ModeleDeclare> {
         self.fenetres.instantane()
     }
 

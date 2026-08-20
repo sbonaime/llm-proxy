@@ -261,11 +261,13 @@ Les trois premiers convergent vers le même cœur, avec la même correction des 
 
 \subsection{Modèles disponibles}
 
+Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \verb|text-generation| ou \verb|image-text-to-text|. Les modèles d'embeddings, de reclassement et de transcription audio sont écartés de la liste : un client agentique n'a rien à leur demander.
+
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
 \begin{center}
 \captionsetup{type=table}
-\caption{Noms des modèles exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
+\caption{Noms des modèles de conversation exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
 \label{tab:modeles}
 \small
 \begin{tabularx}{\textwidth}{@{}lXll@{}}

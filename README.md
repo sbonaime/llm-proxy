@@ -66,6 +66,10 @@ sable et le journal en direct.
 Il n'annonce que les modèles de conversation d'Albert. Les embeddings, le
 reclassement et la transcription audio sont écartés de la liste.
 
+La page d'état montre ce qui transite : consommation du quota par minute, débit
+et latences par modèle, trafic par client, corrections appliquées et refus
+essuyés.
+
 ![Page d'état du proxy : huit cartes montrant la saturation du quota par minute, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat.png)
 
 ## Démarrage

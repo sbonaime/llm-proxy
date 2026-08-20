@@ -78,6 +78,8 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Il fait quatre choses : corriger les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, adapter les requêtes qu'Albert valide plus strictement que la spécification OpenAI, traduire le format Anthropic vers OpenAI et retour pour Claude Code, encaisser les dépassements de quota.
 
+Une page d'état locale, facultative, montre ce qui transite : consommation du quota par minute, débit et latences par modèle, trafic par client, corrections appliquées et refus essuyés (\autoref{sec:journal:page}).
+
 Les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}).
 
 \begin{figure}[ht]

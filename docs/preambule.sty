@@ -88,11 +88,15 @@
 % Chaque section commence en haut d'une page. Exception : celle qui suit un
 % \part reste sur la page du titre de partie, le \part ayant pris le saut à sa
 % place. Sans cela, le titre de partie occuperait une page à lui seul.
+% \sautSectionfalse lève la règle pour ce qui suit : les annexes, courtes, se
+% suivent sur la même page.
 \usepackage{etoolbox}
 \newif\ifapresPart
 \apresPartfalse
+\newif\ifsautSection
+\sautSectiontrue
 \pretocmd{\part}{\clearpage\apresParttrue}{}{\PackageWarning{preambule}{pretocmd part echoue}}
-\pretocmd{\section}{\ifapresPart\apresPartfalse\else\clearpage\fi}{}{\PackageWarning{preambule}{pretocmd section echoue}}
+\pretocmd{\section}{\ifsautSection\ifapresPart\apresPartfalse\else\clearpage\fi\fi}{}{\PackageWarning{preambule}{pretocmd section echoue}}
 \subsectionfont{\fontsize{13}{16}\selectfont\bfseries}
 \subsubsectionfont{\fontsize{11}{13}\selectfont\bfseries}
 

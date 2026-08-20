@@ -68,6 +68,7 @@ Licence Ouverte 2.0 (Etalab)\\
 %
 
 \part*{Utiliser le proxy}
+\phantomsection
 \addcontentsline{toc}{part}{Utiliser le proxy}
 
 \section{Introduction}
@@ -77,7 +78,7 @@ LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un clie
 
 Il fait quatre choses : corriger les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, adapter les requêtes qu'Albert valide plus strictement que la spécification OpenAI, traduire le format Anthropic vers OpenAI et retour pour Claude Code, encaisser les dépassements de quota.
 
-La figure~\ref{fig:flux} résume le fonctionnement : les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}).
+Les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}).
 
 \begin{figure}[ht]
 \centering
@@ -114,11 +115,11 @@ La figure~\ref{fig:flux} résume le fonctionnement : les clients Anthropic passe
   \draw[flow, thick, mGray, dashed] (coeur.west) -- (pages.east);
 \end{tikzpicture}
 
-\caption{Flux des requêtes : le proxy corrige les tool calls et, pour Claude Code, traduit le format Anthropic vers et depuis OpenAI.}
+\caption{Flux des requêtes.}
 \label{fig:flux}
 \end{figure}
 
-Pour brancher un client ou déployer le proxy, la partie \emph{Utiliser le proxy} suffit. La suivante s'adresse à qui veut modifier le code. Le projet est sous Licence Ouverte 2.0 (Etalab) et suit le versionnage sémantique.
+Pour brancher un client ou déployer le proxy, cette première partie suffit ; \hyperref[part:comprendre]{\emph{Comprendre le proxy}} s'adresse à qui veut modifier le code.
 
 %
 % Installation
@@ -130,7 +131,7 @@ Pour brancher un client ou déployer le proxy, la partie \emph{Utiliser le proxy
 
 \subsection{Depuis une archive}
 
-La page des versions du dépôt publie des archives Linux x86\_64 et Windows x86\_64, plus une archive Linux ARM64 selon les versions (voir \autoref{sec:dev}). Chacune contient l'exécutable et ce document. Rien à compiler sur le poste cible.
+La page des versions du dépôt publie des archives Linux x86\_64 et Windows x86\_64, plus une archive Linux ARM64 selon les versions (voir \autoref{sec:dev}). Chacune contient l'exécutable et ce document.
 
 \subsection{Depuis les sources}
 
@@ -152,14 +153,14 @@ Créer un fichier \verb|.env| dans le répertoire du binaire, en partant du \ver
 ALBERT_API_KEY=votre_cle_api_ici
 \end{bash_code}
 
-Toutes les autres ont une valeur par défaut adaptée à un usage local ; la \autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
+Toutes les autres ont une valeur par défaut ; la \autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
 
 \begin{bash_code}
 llm-proxy                 # depuis un binaire téléchargé
 cargo run --release       # depuis les sources
 \end{bash_code}
 
-La bannière de démarrage donne la version, l'empreinte git, la date de compilation et les réglages retenus. Reste à faire viser le proxy par le client CLI (\autoref{sec:clients}).
+La bannière de démarrage donne la version, l'empreinte git, la date de compilation et les réglages retenus.
 
 %
 % Configuration
@@ -211,12 +212,12 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 
 \textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|.
 
-Sans clé Albert, le proxy refuse de démarrer plutôt que d'échouer à la première requête. Le passthrough Anthropic (\autoref{sec:traducteur}) et la télémétrie (\autoref{sec:journal}) sont désactivés par défaut.
+Sans clé Albert, le proxy refuse de démarrer.
 
 \subsection{Les paliers}
 \label{sec:config:paliers}
 
-Claude Code envoie ses tâches de fond en Haiku : titre de conversation, résumé, compactage de l'historique. Le proxy règle donc chaque palier à part, Haiku, Sonnet, Opus et Fable, avec deux valeurs par palier : le modèle Albert de repli et la politique de raisonnement. Un palier non renseigné reprend le réglage général.
+Claude Code envoie ses tâches de fond en Haiku : titre de conversation, résumé, compactage de l'historique. Le proxy règle donc chaque palier à part, avec deux valeurs : le modèle Albert de repli et la politique de raisonnement. Un palier non renseigné reprend le réglage général.
 
 \subsection{Le raisonnement}
 \label{sec:config:raisonnement}
@@ -225,7 +226,7 @@ Claude Code envoie ses tâches de fond en Haiku : titre de conversation, résum�
 
 Attention : \verb|actif| et \verb|coupe| posent \verb|chat_template_kwargs.thinking| dans la requête. \verb|openweight-small| et \verb|openweight-medium| le refusent par un 400, leur tokenizer Mistral ne connaissant pas ce champ. D'où le réglage par palier : \verb|herite| reprend la politique générale, une valeur explicite ne vaut que pour son palier.
 
-Dans l'autre sens, le proxy relaie au client le raisonnement d'Albert, champ \verb|reasoning| ou \verb|reasoning_content| selon le moteur : bloc \verb|thinking| devant la réponse sur \verb|/v1/messages|, champ tel quel sur \verb|/v1/chat/completions|. Celui des tours précédents ne repart pas vers Albert, dont l'API n'a pas de champ pour le recevoir. L'API DeepSeek fait de même.
+Dans l'autre sens, le proxy relaie au client le raisonnement d'Albert, champ \verb|reasoning| ou \verb|reasoning_content| selon le moteur : bloc \verb|thinking| devant la réponse sur \verb|/v1/messages|, champ tel quel sur \verb|/v1/chat/completions|. Celui des tours précédents ne repart pas vers Albert, dont l'API n'a pas de champ pour le recevoir.
 
 %
 % Clients
@@ -235,7 +236,7 @@ Dans l'autre sens, le proxy relaie au client le raisonnement d'Albert, champ \ve
 \section{Brancher un client}
 \label{sec:clients}
 
-Le proxy expose six endpoints, par défaut sur \verb|http://127.0.0.1:8080|, que récapitule le tableau~\ref{tab:endpoints}.
+Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 \begin{center}
 \captionsetup{type=table}
@@ -257,11 +258,11 @@ Le proxy expose six endpoints, par défaut sur \verb|http://127.0.0.1:8080|, que
 \end{tabularx}
 \end{center}
 
-Les trois premiers convergent vers le même cœur, avec la même correction des tool calls ; seules les couches de traduction sont propres à \verb|/v1/responses| et \verb|/v1/messages|. Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
+Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
 
 \subsection{Modèles disponibles}
 
-Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \verb|text-generation| ou \verb|image-text-to-text|. Les modèles d'embeddings, de reclassement et de transcription audio sont écartés de la liste : un client agentique n'a rien à leur demander.
+Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \verb|text-generation| ou \verb|image-text-to-text|. Les modèles d'embeddings, de reclassement et de transcription audio sont écartés de la liste.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
@@ -284,28 +285,22 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \end{tabularx}
 \end{center}
 
-\verb|openweight-ocr| transcrit une image et n'est pas un modèle de conversation : sur du texte seul, il recopie l'entrée. Albert le déclare pourtant du même type que ses modèles multimodaux, que le proxy ne peut donc pas en distinguer.
+\verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que ses modèles multimodaux : il transcrit une image et, sur du texte seul, recopie l'entrée.
 
-Les cinq premiers portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'identifiant Albert, que le proxy expose faute de mieux.
+Les cinq premiers portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'identifiant Albert, et il reste en expérimentation jusqu'au 1\textsuperscript{er} octobre 2026.
 
-\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute et retire des modèles, en renomme, et un alias peut disparaître avec un changement de version. Un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Trois façons de lire la liste en vigueur sur votre installation, sans recopier celle-ci :
+\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute et retire des modèles, en renomme, et un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code le fait par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models}, ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
 
-\begin{itemize}
-\item la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), où chaque modèle déplie tous ses noms et affiche sa fenêtre ;
-\item \verb|curl -s http://127.0.0.1:8080/v1/models|, qui rend ce que le proxy expose à ses clients ;
-\item la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
-\end{itemize}
-
-La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert. Trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400. Et \verb|deepseek-v4-flash| reste en expérimentation jusqu'au 1er octobre 2026.
-
-Mieux vaut laisser le client découvrir la liste que la recopier. Trois savent le faire : Claude Code par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) ; OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt ; Crush par \verb|GET /api/v1/models|, sa découverte ignorant ce champ sur l'endpoint OpenAI.
+La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert. Trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400.
 
 %
 % Partie II : comprendre le proxy
 %
 
 \part*{Comprendre le proxy}
+\phantomsection
 \addcontentsline{toc}{part}{Comprendre le proxy}
+\label{part:comprendre}
 
 \section{Le correcteur}
 \label{sec:corrections}
@@ -351,9 +346,9 @@ Ce format diffère du format Mistral "officiel", qui est un tableau JSON de \ver
 [TOOL_CALLS][{"name": ..., "arguments": {...}}]
 \end{plain_code}
 
-Ici, ni tableau ni clés \verb|name| et \verb|arguments|, seulement le nom collé à l'objet JSON. Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la même structure que les variantes XML.
+Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la même structure que les variantes XML.
 
-Deux autres corrections portent sur les tool calls déjà structurés qu'Albert renvoie. La première écarte ceux dont le \verb|function.name| est corrompu, fragments de prose ou balises que le client rejetterait. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : le client abandonne alors l'appel. La réparation ferme ce qui est ouvert et retire ce qui est en trop, en suivant l'état des chaînes pour ne pas confondre une virgule de structure avec une virgule de valeur. Elle ne devine rien : des arguments irréparables partent intacts plutôt que remplacés par un objet vide, qui donnerait un appel sans paramètres.
+Deux autres corrections portent sur les tool calls déjà structurés qu'Albert renvoie. La première écarte ceux dont le \verb|function.name| est corrompu, fragments de prose ou balises. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : elle ferme ce qui est ouvert et retire ce qui est en trop. Des arguments irréparables partent intacts, jamais remplacés par un objet vide.
 
 \subsection{Les requêtes refusées}
 \label{sec:corrections:requetes}
@@ -361,23 +356,24 @@ Deux autres corrections portent sur les tool calls déjà structurés qu'Albert 
 Albert valide les requêtes plus strictement que la spécification OpenAI, et un client en mode agent produit des séquences qu'il rejette. Le client backend (\code{src/backend/albert_client/}) les corrige avant l'envoi.
 
 \begin{itemize}
-\item \textbf{Ordre des rôles} : un message \verb|user| qui suit un résultat d'outil est refusé (\verb|400 Unexpected role 'user' after role 'tool'|). La séquence arrive pourtant dès qu'on écrit une instruction après un tour d'outil. \verb|bridge_tool_to_user| glisse à cette frontière un message \verb|assistant| réduit à une espace : invisible pour le modèle, et un contenu vide serait refusé aussi.
+\item \textbf{Ordre des rôles} : un message \verb|user| qui suit un résultat d'outil est refusé (\texttt{400 Unexpected role 'user' after role 'tool'}), alors que la séquence arrive dès qu'on écrit une instruction après un tour d'outil. \verb|bridge_tool_to_user| glisse à cette frontière un message \verb|assistant| réduit à une espace.
 \item \textbf{Identifiants et champs vides} : \verb|sanitize_message| raccourcit les identifiants de tool calls trop longs et supprime les tableaux \verb|tool_calls| vides, également refusés.
 \item \textbf{Messages système repliés} : \verb|fold_inline_system| replie dans un message voisin tout message \verb|system| situé en cours de conversation, par exemple un \verb|<system-reminder>| inséré par Claude Code, Albert n'acceptant ce rôle qu'en tête.
 \item \textbf{Tableau d'outils vide} : \verb|tools: []|, que Claude Code envoie sur ses requêtes auxiliaires, est refusé en 400 (\verb|`tools` must not be an empty array|). La fonction \verb|ajuster_outils| le retire, avec la stratégie d'appel qui n'a plus d'objet.
-\item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même. \item \textbf{Outils sans stratégie} : aucune erreur ici, ce qui rend le cas plus difficile à voir. Privé de \verb|tool_choice|, un modèle répond souvent par du texte au lieu d'appeler l'outil. Le constat se revérifie en quelques minutes sur les modèles d'Albert, mais il ne se chiffre pas : le mécanisme n'est pas déterminé et les mesures varient d'un jour à l'autre. Le proxy écrit donc \verb|"auto"|, la valeur que la spécification OpenAI donne déjà par défaut en présence d'outils. La requête garde son sens et le modèle reste libre de ne pas appeler d'outil.
+\item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même.
+\item \textbf{Outils sans stratégie} : pas d'erreur ici, mais privé de \verb|tool_choice|, un modèle répond souvent par du texte au lieu d'appeler l'outil. Le proxy écrit donc \verb|"auto"|, la valeur que la spécification OpenAI donne déjà par défaut en présence d'outils.
 \end{itemize}
 
-Ces corrections s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre, avant tout traitement, le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| pour distinguer les modèles dans le sélecteur de Claude Code : un client qui réutiliserait cet identifiant tel quel, Hermes Agent par exemple, verrait sa requête rejetée par Albert. Ce préfixe n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par \verb|claude| ou \verb|anthropic|. \verb|ANTHROPIC_MODELES_PREFIXE=false| sert les alias Albert nus, pour un parc sans Claude Code.
+Ces corrections s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : Albert rejette l'identifiant préfixé. Ce préfixe n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par \verb|claude| ou \verb|anthropic| ; \verb|ANTHROPIC_MODELES_PREFIXE=false| sert les alias Albert nus.
 
-Les champs que le proxy ne nomme pas traversent tels quels. Il ne déclare que ceux sur lesquels il agit et perdait autrefois les autres à la réémission : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
+Les champs que le proxy ne nomme pas traversent tels quels : \verb|top_p|, \verb|stop|, \verb|seed|, ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
 
 \section{Le traducteur}
 \label{sec:traducteur}
 
 L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Trois limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact, et les outils serveur d'Anthropic sont écartés de la requête (\autoref{sec:limites}).
 
-L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'assistant IA de DBeaver depuis sa version 26. La conversion est plus directe, les deux formats venant du même éditeur : \code{src/translate/responses.rs} la porte dans les deux sens. Deux écarts à la spécification sont assumés pour ce client. DBeaver envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : le proxy accepte et émet les deux graphies. Et il place les appels d'outils avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément.
+L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'assistant IA de DBeaver depuis sa version 26 ; \code{src/translate/responses.rs} la porte dans les deux sens. Deux écarts à la spécification sont assumés pour ce client. DBeaver envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : le proxy accepte et émet les deux graphies. Et il place les appels d'outils avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément.
 
 Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| part telle quelle vers l'API Anthropic, les autres vont chez Albert. Sans passthrough, un modèle Claude demandé par le client bascule sur \verb|ALBERT_FALLBACK_MODEL| au lieu de bloquer la session.
 
@@ -391,22 +387,22 @@ Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|)
 \item les appels d'outils sont retenus et partent à la clôture, le pipeline d'intercepteurs ayant besoin de la réponse complète pour les corriger.
 \end{itemize}
 
-Albert écrit parfois ses appels d'outils en XML dans le texte. Un portillon retient les octets qui peuvent ouvrir un marqueur et coupe le flux dès qu'un marqueur complet apparaît, sinon l'appel fuirait en texte brut chez le client.
+Un portillon retient les octets qui peuvent ouvrir un marqueur XML de tool call et coupe le flux dès qu'un marqueur complet apparaît.
 
 Le premier octet ne part qu'avec le premier delta d'Albert. Les erreurs et les réessais 429 se jouent avant, sur les en-têtes, et peuvent donc encore répondre autre chose qu'un 200.
 
-Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai.rs}, \code{src/flux/anthropic.rs} et \code{src/flux/responses.rs}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON et échouerait dessus.
+Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai.rs}, \code{src/flux/anthropic.rs} et \code{src/flux/responses.rs}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON.
 
 \verb|STREAM_ENABLED=false| rétablit l'ancien chemin : réponse demandée entière, corrigée, puis convertie en SSE par \code{src/streaming.rs} (OpenAI), \code{src/anthropic_streaming.rs} (Anthropic) et \code{src/flux/responses.rs} (Responses). Le délai avant le premier caractère y vaut la durée de génération complète.
 
 \section{La résilience aux quotas}
 \label{sec:quotas}
 
-Active par défaut, coupée par \verb|RETRY_ENABLED=false|, la couche \code{src/backend/retry/} encaisse les 429 d'Albert au lieu de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, puis réessaie à 6, 12, 24 et 48 secondes. La dernière marche couvre la fenêtre de jetons par minute, qui se réinitialise sur 60 secondes : sans elle, une session saturée épuisait ses réessais avant la réouverture du quota. Coupée, le proxy tente une fois et transmet l'erreur.
+Active par défaut, coupée par \verb|RETRY_ENABLED=false|, la couche \code{src/backend/retry/} encaisse les 429 d'Albert au lieu de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, puis réessaie à 6, 12, 24 et 48 secondes. La dernière marche couvre la fenêtre de jetons par minute, qui se réinitialise sur 60 secondes. Coupée, le proxy tente une fois et transmet l'erreur.
 
-Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain minuit UTC et refuse lui-même les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle : Albert applique ses quotas par routeur, et un modèle épuisé ne dit rien des autres. Le cas est courant depuis qu'Albert supprime ces limites modèle par modèle.
+Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain minuit UTC et refuse lui-même les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle : Albert applique ses quotas par routeur.
 
-\verb|ALBERT_TIMEOUT_SECS| borne une tentative, pas la boucle de réessais. Les 300 secondes par défaut viennent de deux mesures du 30 juillet 2026. Le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille : 6 secondes pour un prompt inédit de 12 400 jetons, 71 secondes pour 28 100 jetons, 0,4 seconde pour le même renvoyé aussitôt grâce au cache de préfixe. Et Claude Code abandonne vers 300 secondes puis réémet sa requête. Attendre plus longtemps ferait patienter le proxy sur une réponse dont personne ne veut, pendant qu'une seconde requête reconsomme le quota.
+\verb|ALBERT_TIMEOUT_SECS| borne une tentative, pas la boucle de réessais. Les 300 secondes par défaut tiennent à deux constats : le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille, 71 secondes mesurées pour un prompt inédit de 28 100 jetons contre 6 pour 12 400 ; et Claude Code abandonne vers 300 secondes puis réémet sa requête, qui reconsomme le quota.
 
 \section{La journalisation}
 \label{sec:journal}
@@ -420,11 +416,11 @@ Contexte openweight-code : 230145 / 262144 tokens (88%)
   -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 \end{plain_code}
 
-Les jetons d'entrée viennent d'Albert (\verb|usage.prompt_tokens|), ce n'est pas une estimation ; la taille de la fenêtre est chargée au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en \verb|WARN| et propose de compacter la conversation, avant le 400 qui tombe quand l'entrée dépasse la fenêtre.
+Les jetons d'entrée viennent d'Albert (\verb|usage.prompt_tokens|) ; la taille de la fenêtre est chargée au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en \verb|WARN| et propose de compacter la conversation, avant le 400 qui tombe quand l'entrée dépasse la fenêtre.
 
-La durée et les jetons de sortie couvrent le trajet complet, du départ de la requête à la clôture du flux. Depuis le relais (\autoref{sec:transport}), le client n'attend plus tout ce temps sans rien voir : le texte arrive à mesure, son attente se limite au premier delta. Sur une réponse qui porte un appel d'outil, la ligne annonce l'appel plutôt qu'un compte de jetons, Albert renvoyant \verb|completion_tokens: 0| sur une réponse pourtant complète.
+La durée et les jetons de sortie couvrent le trajet complet, du départ de la requête à la clôture du flux. Sur une réponse qui porte un appel d'outil, la ligne annonce l'appel plutôt qu'un compte de jetons, Albert renvoyant \verb|completion_tokens: 0| sur une réponse pourtant complète.
 
-Chaque ligne émise pendant une requête porte un préfixe qui distingue les requêtes concurrentes, avec l'icône du message, le nom de l'opération et le modèle visé :
+Chaque ligne émise pendant une requête porte un préfixe qui distingue les requêtes concurrentes :
 
 \begin{plain_code}
 INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte ...
@@ -433,9 +429,9 @@ INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte ...
 \subsection{Export OpenTelemetry}
 \label{sec:journal:otlp}
 
-Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\emph{OpenTelemetry Protocol}, \code{src/telemetry/}) envoie les traces en HTTP/protobuf vers un collecteur, Grafana Alloy ou Jaeger par exemple. Chaque requête ouvre un span nommé d'après l'opération, l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}) : les tableaux de bord HTTP habituels les lisent sans réglage. Une requête se lit comme une seule trace au lieu de lignes éparses.
+Activé par \verb|OTLP_ENABLED=true|, l'export OTLP (\emph{OpenTelemetry Protocol}, \code{src/telemetry/}) envoie les traces en HTTP/protobuf vers un collecteur, Grafana Alloy ou Jaeger par exemple. Chaque requête ouvre un span nommé d'après l'opération, l'appel au backend ouvre un span fils \verb|albert_send|. Les attributs suivent les conventions OpenTelemetry (\code{http.request.method}, \code{url.path}, \code{gen_ai.request.model}) : les tableaux de bord HTTP habituels les lisent sans réglage.
 
-Ces attributs se répètent et alourdiraient chaque ligne de journal. La console n'affiche donc que ceux qui aident à relier une ligne à sa requête ; les spans les gardent tous pour l'export. Trois précautions :
+La console n'affiche que les attributs qui aident à relier une ligne à sa requête ; les spans les gardent tous pour l'export. Trois précautions :
 
 \begin{itemize}
 \item l'export reste au niveau \verb|info| même si la console est réduite ;
@@ -446,7 +442,7 @@ Ces attributs se répètent et alourdiraient chaque ligne de journal. La console
 \subsection{La page d'état}
 \label{sec:journal:page}
 
-Facultative, activée par \verb|STATUS_ENABLED=true|. Deux routes : \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit toutes les cinq secondes. La même variable sert le bac à sable (\autoref{sec:journal:chat}) et le journal (\autoref{sec:journal:log}) ; un bandeau commun passe d'une page à l'autre.
+Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit toutes les cinq secondes. Un bandeau commun passe d'une page à l'autre, et un bouton bascule le thème clair ou sombre.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
@@ -457,33 +453,32 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. Deux routes : \verb|GET /s
 Les cartes présentes dans la page d'état:
 
 \begin{itemize}
-\item part du quota par minute consommée, sur la fenêtre glissante de 60 secondes, une ligne par modèle actif ;
+\item part du quota par minute consommée, une ligne par modèle actif ;
 \item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
-\item les mêmes appels par client, reconnu à son \verb|User-Agent|, et les corrections qu'il a demandées : sans cette carte, deux agents visant le même modèle sont indiscernables ;
+\item les mêmes appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
 \item corrections appliquées, par type ;
 \item pertes de traduction et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
 \item refus 429 et cooldowns, carte absente tant qu'Albert n'a rien refusé ;
 \item requêtes par endpoint ;
-\item fenêtres de contexte connues, carte repliée par défaut, sa table ne changeant pas de la session ;
+\item fenêtres de contexte connues, carte repliée par défaut ;
+\item config : les réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune ;
 \item bilan : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé.
 \end{itemize}
 
-Un bouton bascule le thème clair ou sombre. Le choix est mémorisé et vaut pour les trois pages ; sans choix, elles suivent le réglage du système.
+Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul.
 
-Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue marque un débit tombé sous la moitié de l'ordinaire du modèle. Une ligne ondulée marque l'irrégularité : la moyenne tient, mais l'appel le plus lent débite trois fois moins, ce qu'une session agentique subit réponse après réponse. La carte nomme le modèle et rappelle que l'attente vient d'Albert. Le seuil dépend du modèle : 5 jetons par seconde ne veut pas dire la même chose pour un modèle qui en fait 47 d'habitude. Les appels d'outils, qu'Albert renvoie sans jetons de sortie, sortent du calcul.
+Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé.
 
-Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus, pas dans celle des modèles. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé, sans quoi \verb|qwen3-coder-30b-A3b-instruct| et \verb|openweight-code| feraient deux lignes pour un seul modèle.
+La carte \emph{bilan} sépare deux niveaux de certitude. Les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long, portent sur des requêtes qui auraient échoué. Les autres seraient passées sans erreur HTTP, gênantes pour un agent à outils, sans effet pour les autres. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 
-La carte \emph{bilan} répond à qui branche son agent sur Albert en direct sans rien casser. Elle sépare deux niveaux de certitude. Les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long, portent sur des requêtes qui auraient échoué. Les autres seraient passées sans erreur HTTP : gênantes pour un agent à outils, sans effet pour les autres. Les mélanger créditerait le proxy d'échecs qui n'ont peut-être pas eu lieu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien. La carte des clients donne la même mesure agent par agent.
+Les compteurs repartent de zéro à chaque démarrage. Pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}).
 
-Les compteurs repartent de zéro à chaque démarrage : la page photographie, elle ne trace pas. Pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}), où les corrections et les refus 429 arrivent déjà.
-
-Trois contraintes de sécurité. Ces routes n'acceptent que l'interface locale, la vérification portant sur l'adresse du client et non sur \verb|PROXY_HOST|. Elles sont montées hors du \verb|CorsLayer| des endpoints de l'API, sinon une page tierce ouverte dans le navigateur pourrait les lire. Elles sont en lecture seule, aucune n'agit sur le proxy. Le HTML, le style et le script sont dans le binaire et ne chargent rien d'externe.
+Ces routes sont réservées à l'interface locale et en lecture seule (\autoref{sec:securite:routes}). Le HTML, le style et le script sont dans le binaire et ne chargent rien d'externe.
 
 \subsection{Le bac à sable}
 \label{sec:journal:chat}
 
-Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installation sans passer par un client : elle liste les modèles de \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie : la touche Entrée suffit à parcourir la chaîne, du navigateur à Albert.
+Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installation sans passer par un client : elle liste les modèles de \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-chat.png}
@@ -491,16 +486,16 @@ Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installa
 \caption{Bac à sable, par défaut sur \url{http://localhost:8080/chat}.}
 \end{center}
 
-La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine et n'envoie aucune authentification. Elle appelle l'endpoint OpenAI comme n'importe quel client et hérite des protections de la page d'état. La conversation vit dans l'onglet, sans trace côté serveur ; la corbeille, sous le bouton d'envoi, la vide. Elle repart entière à chaque tour, l'endpoint étant sans état : le bac à sable vérifie une installation, il n'est pas fait pour de longues conversations.
+La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine et n'envoie aucune authentification, et hérite des protections de la page d'état. La conversation vit dans l'onglet, sans trace côté serveur ; la corbeille, sous le bouton d'envoi, la vide. Elle repart entière à chaque tour, l'endpoint étant sans état.
 
 \subsection{Le journal en direct}
 \label{sec:journal:log}
 
-Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. Le proxy garde ses dernières lignes dans un tampon borné, et la page en demande la suite toutes les deux secondes : elle ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
+Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. La page en demande la suite toutes les deux secondes et ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
 
-Sous systemd, \verb|journalctl --user -u llm-proxy| fait mieux. La page sert là où le journal du service n'est pas consultable : la tâche planifiée Windows n'écrit sa sortie nulle part, et une machine sans terminal n'offre pas d'équivalent. Or c'est la première chose à lire quand un agent reste bloqué.
+Elle sert là où le journal du service n'est pas consultable : la tâche planifiée Windows n'écrit sa sortie nulle part. Sous systemd, \verb|journalctl --user -u llm-proxy| fait mieux.
 
-Deux bornes la tiennent. Le tampon garde les 300 dernières lignes, coupées à 1000 caractères, pour ne pas peser sur un service limité à 200 Mo. Et son niveau est figé à \verb|info|, indépendamment de \verb|RUST_LOG| : au-delà, le proxy journalise les requêtes et les réponses brutes, c'est-à-dire les conversations, qui n'ont pas à partir sur une route HTTP. Le détail reste dans le terminal.
+Deux bornes. Le tampon garde les 300 dernières lignes, coupées à 1000 caractères. Son niveau est figé à \verb|info|, indépendamment de \verb|RUST_LOG| : au-delà, le proxy journalise les requêtes et les réponses brutes, c'est-à-dire les conversations, qui n'ont pas à partir sur une route HTTP.
 
 
 \section{L'architecture}
@@ -545,7 +540,7 @@ let pipeline = InterceptorPipeline::new()
     .add(ToolCallArgsRepairInterceptor::new());
 \end{plain_code}
 
-L'ordre compte et suit celui de \autoref{sec:corrections:toolcalls}. \verb|ToolCallFixer| convertit les tool calls textuels en JSON. \verb|ToolCallSanitizer| écarte les tool calls natifs au nom corrompu. \verb|ToolCallArgsRepair| répare les arguments de ceux qui restent : il passe en dernier, inutile de réparer un appel que l'assainisseur va jeter. Un maillon qui échoue arrête la chaîne au lieu de livrer une réponse à demi corrigée.
+L'ordre compte et suit celui de \autoref{sec:corrections:toolcalls}. \verb|ToolCallFixer| convertit les tool calls textuels en JSON, \verb|ToolCallSanitizer| écarte ceux dont le nom est corrompu, \verb|ToolCallArgsRepair| répare les arguments de ceux qui restent. Un maillon qui échoue arrête la chaîne.
 
 \section{Compiler et tester}
 \label{sec:dev}
@@ -575,7 +570,7 @@ Les versions suivent le versionnage sémantique et \code{CHANGELOG.md} les consi
 \section{La sécurité}
 \label{sec:securite}
 
-Le référentiel retenu est le guide ANSSI-PA-102, \emph{Recommandations de sécurité pour un système d'IA générative} (29 avril 2024). La fiche complète, avec l'auto-évaluation face aux 35 recommandations, est dans \verb|docs/securite.md|. Ni revue externe ni audit : cette section en reprend l'essentiel.
+Le référentiel retenu est le guide ANSSI-PA-102, \emph{Recommandations de sécurité pour un système d'IA générative} (29 avril 2024). La fiche complète, avec l'auto-évaluation face aux 35 recommandations, est dans \verb|docs/securite.md|. Ni revue externe ni audit.
 
 \subsection{Surface d'attaque}
 
@@ -594,15 +589,14 @@ Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique :
 
 Le proxy n'écrit aucun fichier : ni historique, ni cache, ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
 
-Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon est borné en lignes et en longueur, il disparaît à l'arrêt du proxy, et son niveau reste figé à \verb|info| quel que soit \verb|RUST_LOG|. Au-delà d'\verb|info|, le proxy journalise les requêtes et les réponses brutes, donc les conversations, qui n'ont pas à atteindre une route HTTP.
+Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 
 \subsection{Le proxy n'authentifie pas ses clients}
+\label{sec:securite:routes}
 
 C'est le point de vigilance principal. Toute requête qui atteint le port est servie avec la clé Albert de l'exploitant, quel que soit l'en-tête \verb|Authorization| envoyé. L'écoute par défaut sur la boucle locale réserve l'usage aux processus de la machine. \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau joignable et demande un contrôle d'accès en amont, que le proxy n'offre pas.
 
-Le proxy sert deux familles de routes, qu'il faut distinguer. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont les seules qu'un client branche : toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|, qui vaut \verb|false| par défaut. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}), et le CORS permissif ne les couvre pas, sinon une page web tierce pourrait les lire.
-
-Ajouter une page locale n'ajoute donc rien à la surface exposée aux clients : rien à reconfigurer côté agent, rien de plus à atteindre depuis le réseau.
+Le proxy sert deux familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont les seules qu'un client branche : toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}), et le CORS permissif ne les couvre pas.
 
 \subsection{Modèle de menaces}
 
@@ -630,25 +624,24 @@ Compromission par une dépendance & Dix-neuf dépendances directes, toutes large
 
 \subsection{Pratiques et RGPD}
 
-Aucun bloc \verb|unsafe|, aucune évaluation de chaîne, côté serveur comme dans les pages locales, où les réponses de modèle passent par \verb|textContent| et ne sont jamais interprétées comme du balisage. Les ressources des pages sont dans le binaire, rien ne vient d'un CDN. La suite de tests couvre 358 cas (\autoref{sec:dev}).
+Aucun bloc \verb|unsafe|, aucune évaluation de chaîne, côté serveur comme dans les pages locales, où les réponses de modèle passent par \verb|textContent| et ne sont jamais interprétées comme du balisage.
 
 Côté données personnelles : aucun appel réseau en dehors des destinations ci-dessus, une API souveraine hébergée en France, pas de compte, pas de cookie, pas de collecte, et aucune conservation des échanges.
 
-La vérification de version appelle un tiers, la forge Codeberg. Le proxy ne lui transmet rien : requête \verb|GET| anonyme, sans jeton, sans identifiant, sans paramètre, \verb|User-Agent| réduit au nom du projet, comparaison faite dans le proxy. Reste ce que toute requête web révèle, l'adresse IP publique de la machine, ici auprès de Codeberg e.V.
+La vérification de version appelle un tiers, la forge Codeberg : requête \verb|GET| anonyme, sans jeton, sans identifiant, sans paramètre, \verb|User-Agent| réduit au nom du projet, comparaison faite dans le proxy.
 
 \section{Ce que le proxy ne fait pas}
 \label{sec:limites}
 
-Certaines de ces limites sont des choix, d'autres des contraintes venues d'Albert.
-
 \begin{itemize}
-\item \textbf{Pas d'appel d'outil au fil de l'eau} : le texte et le raisonnement sont relayés à mesure, mais les appels d'outils attendent la clôture du flux, faute de quoi ils partiraient sans avoir été corrigés (\autoref{sec:transport}).
+\item \textbf{Pas d'appel d'outil au fil de l'eau} : le texte et le raisonnement sont relayés à mesure, mais les appels d'outils attendent la clôture du flux, le temps d'être corrigés (\autoref{sec:transport}).
 \item \textbf{Pas de comptage exact des jetons} : \verb|count_tokens| estime, et les \verb|stop_sequences| du client ne sont pas transmises (\autoref{sec:traducteur}).
-\item \textbf{Pas d'outils serveur Anthropic} : la recherche web de Claude Code s'exécute chez Anthropic, pas chez le client, et arrive donc sans schéma. Albert n'a rien d'équivalent à quoi la rattacher. Le proxy écarte ces outils et compte le renoncement plutôt que de les transmettre à vide (\autoref{sec:traducteur}). Le modèle répond alors de mémoire au lieu de chercher.
+\item \textbf{Pas d'outils serveur Anthropic} : la recherche web de Claude Code s'exécute chez Anthropic et arrive sans schéma, Albert n'ayant rien d'équivalent. Le proxy les écarte et compte le renoncement (\autoref{sec:traducteur}) ; le modèle répond alors de mémoire.
 \item \textbf{Aucune action sur la latence d'Albert}, qui domine tout le reste : le premier tour d'une session coûte de quelques secondes à plus d'une minute selon la taille du contexte et l'état du cache de préfixe d'Albert, les suivants tombant sous la seconde.
+\item \textbf{Rien que la conversation} : les modèles d'embeddings, de reclassement et de transcription audio d'Albert ne sont ni exposés ni traduits. Seuls passent les types \verb|text-generation| et \verb|image-text-to-text| (\autoref{sec:clients}).
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
-\item \textbf{Un couplage à l'Albert du jour} : les adaptations de requête répondent à des refus observés à une date donnée. Et comme un champ inconnu est maintenant relayé fidèlement, une option que le modèle refuse fait échouer la requête là où elle passait avant, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.
+\item \textbf{Un couplage à l'Albert du jour} : les adaptations de requête répondent à des refus observés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.
 \item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, identifiants préfixés et vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode et la route \texttt{/api/v1/models} pour Crush (\autoref{sec:clients}).
 \end{itemize}
 
@@ -660,16 +653,31 @@ Certaines de ces limites sont des choix, d'autres des contraintes venues d'Alber
 \addcontentsline{toc}{part}{Annexes}
 \label{sec:annexes}
 \appendix
+\sautSectionfalse
 
 \section{Glossaire}
 
 \begin{description}
-\item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande).
-\item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse au client.
-\item[Passthrough] Relais direct d'une requête vers un backend sans traduction, utilisé pour joindre l'API Anthropic sur les modèles Claude.
+\item[Agent, client agentique] Client qui enchaîne seul plusieurs tours avec le modèle et exécute les outils qu'il demande, comme Claude Code ou OpenCode.
+\item[Alias de modèle] Nom court et stable qu'Albert donne à un modèle (\verb|openweight-code|), par opposition à son identifiant de version.
+\item[Backend] Le service qui produit la réponse : Albert, ou l'API Anthropic en passthrough.
 \item[Backoff] Attente croissante entre deux tentatives après une erreur de quota.
-\item[RPM / RPD / TPD] Requêtes par minute, requêtes par jour, jetons par jour : les natures de quota qu'Albert signale par un code 429.
+\item[Cache de préfixe] Mémoire d'Albert qui évite de relire un début de conversation déjà vu, d'où un premier tour lent et des suivants rapides.
+\item[Compactage] Résumé de l'historique par le client quand la conversation approche de la fenêtre de contexte.
+\item[Cooldown] Délai de garde pendant lequel le proxy refuse lui-même les requêtes vers un modèle dont le quota journalier est épuisé.
+\item[CORS] \emph{Cross-Origin Resource Sharing}. Règles qui autorisent une page web à appeler un service d'une autre origine.
+\item[Endpoint] Point d'entrée HTTP : un chemin d'URL qui accepte un protocole donné, par exemple \verb|/v1/chat/completions|.
+\item[Fenêtre de contexte] Nombre maximal de jetons qu'un modèle accepte en entrée, historique compris.
+\item[Intercepteur] Maillon du pipeline qui transforme une réponse avant de la rendre au client.
+\item[Jeton] \emph{Token}. Unité de découpage du texte par le modèle, de l'ordre de quatre caractères en français. Sert d'unité de facturation et de quota.
+\item[Modèle open-weight] Modèle dont les poids sont publiés, ce qu'Albert héberge et sert.
 \item[OTLP] \emph{OpenTelemetry Protocol}. Protocole d'export des traces vers un collecteur d'observabilité.
+\item[Passthrough] Relais direct d'une requête vers un backend sans traduction, utilisé pour joindre l'API Anthropic sur les modèles Claude.
+\item[Raisonnement] \emph{Reasoning}. Texte de réflexion qu'un modèle produit avant sa réponse, rendu à part par les API qui le servent.
+\item[RPM / RPD / TPD] Requêtes par minute, requêtes par jour, jetons par jour : les natures de quota qu'Albert signale par un code 429.
+\item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse au client.
+\item[Tokenizer] Composant qui découpe le texte en jetons pour un modèle donné, et dont dépendent les champs acceptés par le moteur.
+\item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande).
 \end{description}
 
 \section{Références}
@@ -677,6 +685,11 @@ Certaines de ces limites sont des choix, d'autres des contraintes venues d'Alber
 \begin{itemize}
 \item Dépôt du projet : \url{https://codeberg.org/jbousquie/llm-proxy}
 \item API Albert (Etalab) : \url{https://albert.api.etalab.gouv.fr}
+\item Modèles d'Albert : \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}
+\item OpenAI, \emph{Chat Completions} : \url{https://platform.openai.com/docs/api-reference/chat}
+\item OpenAI, \emph{Responses} : \url{https://platform.openai.com/docs/api-reference/responses}
+\item Anthropic, \emph{Messages} : \url{https://docs.anthropic.com/en/api/messages}
+\item ANSSI-PA-102, \emph{Recommandations de sécurité pour un système d'IA générative} : \url{https://cyber.gouv.fr/publications/recommandations-de-securite-pour-un-systeme-dia-generative}
 \item Licence Ouverte 2.0 : \url{https://www.etalab.gouv.fr/licence-ouverte-open-licence/}
 \item Axum (serveur HTTP) : \url{https://github.com/tokio-rs/axum}
 \item OpenTelemetry : \url{https://opentelemetry.io/}

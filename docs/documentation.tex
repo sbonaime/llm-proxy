@@ -133,7 +133,7 @@ Pour brancher un client ou déployer le proxy, cette première partie suffit ; \
 
 \subsection{Depuis une archive}
 
-La page des versions du dépôt publie des archives Linux x86\_64 et Windows x86\_64, plus une archive Linux ARM64 selon les versions (voir \autoref{sec:dev}). Chacune contient l'exécutable et ce document.
+La page des versions du dépôt publie des archives Linux x86\_64, Linux ARM64 et Windows x86\_64 (voir \autoref{sec:dev}). Chacune contient l'exécutable et ce document.
 
 \subsection{Depuis les sources}
 
@@ -566,7 +566,7 @@ Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| 
 
 Deux règles de forme, vérifiées à la relecture : 200 lignes de code par fichier au plus, et un en-tête de module en tête de chaque fichier. Un fichier trop long est découpé par responsabilité, au besoin dans un sous-répertoire.
 
-Les versions suivent le versionnage sémantique et \code{CHANGELOG.md} les consigne au format Keep a Changelog ; il sert de source aux notes de version. Faute d'exécuteur Actions sur la forge, le script \code{releases.sh} produit les binaires en local. Celui pour ARM64 se compile nativement sur une machine ARM64 : la cross-compilation le lie à une glibc trop récente pour Raspberry Pi OS ou Debian stable. La marche à suivre est dans \verb|CONTRIBUTING.md| et en tête du script.
+Les versions suivent le versionnage sémantique et \code{CHANGELOG.md} les consigne au format Keep a Changelog ; il sert de source aux notes de version. Faute d'exécuteur Actions sur la forge, le script \code{releases.sh} produit les binaires en local. Celui pour ARM64 se compile nativement sur une machine ARM64 : la cross-compilation le lie à une glibc trop récente pour Raspberry Pi OS ou Debian stable. Faute de binaire ARM64 disponible au moment de la publication, le script sort les deux autres archives sans échouer, et la version paraît sans celle-ci. La marche à suivre est dans \verb|CONTRIBUTING.md| et en tête du script.
 
 
 \section{La sécurité}

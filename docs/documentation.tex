@@ -208,6 +208,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
+\verb|TPM_LIMITES| & Jetons d'entrée par minute et par modèle (\verb|modele:jetons|, séparés par des virgules), au-delà desquels la requête attend au lieu de partir & \emph{vide} \\
 \hline
 \end{xltabular}
 }

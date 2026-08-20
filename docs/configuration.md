@@ -97,7 +97,9 @@ le comportement historique.
 [page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/).
 Relevé le 2026-08-20 : 246 000 jetons par minute pour tous les modèles de
 conversation en offre Production Limitée, 128 000 en offre Expérimentation.
-`GET /v1/me/info` donne les valeurs appliquées au compte.
+`GET /v1/me/info` donne les valeurs appliquées au compte : le proxy l'interroge
+au démarrage et avertit si `TPM_LIMITES` ne correspond plus, Albert changeant
+ses quotas sans préavis.
 
 **Mise à jour depuis une version antérieure : aucun ajout n'est nécessaire.** Un
 fichier `.env` existant continue de fonctionner tel quel. Les variables de repli

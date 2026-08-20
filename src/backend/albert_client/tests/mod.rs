@@ -121,3 +121,26 @@ pub(super) fn texte(msg: &Message) -> &str {
         _ => panic!("contenu texte attendu"),
     }
 }
+
+/// Le compte rend une limite par routeur et par type, `value` nul quand la
+/// limite ne s'applique pas. Seuls les plafonds TPM réels nous intéressent.
+#[test]
+fn les_plafonds_tpm_du_compte_sont_dedupliques() {
+    let corps = r#"{
+        "object": "userInfo",
+        "limits": [
+            {"router_id": 337, "type": "rpm", "value": 50},
+            {"router_id": 337, "type": "tpm", "value": 246000},
+            {"router_id": 339, "type": "tpm", "value": 246000},
+            {"router_id": 342, "type": "tpm", "value": null},
+            {"router_id": 420, "type": "tpm", "value": 128000}
+        ]
+    }"#;
+
+    assert_eq!(tpm_declares(corps).unwrap(), vec![128000, 246000]);
+}
+
+#[test]
+fn un_corps_illisible_ne_donne_pas_de_plafond() {
+    assert!(tpm_declares("pas du json").is_err());
+}

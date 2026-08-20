@@ -168,6 +168,74 @@ impl AlbertBackend {
         });
     }
 
+    /// Compare `TPM_LIMITES` aux plafonds que le compte déclare, et avertit en
+    /// cas d'écart.
+    ///
+    /// Albert change ses quotas sans préavis : le 27 juillet 2026, les limites
+    /// journalières ont été retirées du seul `DeepSeek-V4-Flash`. Une valeur
+    /// devenue trop basse fait attendre pour rien, sans qu'aucune erreur ne le
+    /// signale.
+    ///
+    /// ponytail: le compte rend ses limites par `router_id`, sans nom de
+    /// modèle. La comparaison porte donc sur l'ensemble des valeurs, pas sur le
+    /// modèle en face. À reprendre si Albert publie la correspondance.
+    pub async fn verifier_limites_tpm(&self) {
+        if self.config.tpm_limites.is_empty() {
+            return;
+        }
+
+        let declares = match self.lire_limites_compte().await {
+            Ok(valeurs) => valeurs,
+            Err(e) => {
+                tracing::debug!("Limites du compte illisibles, TPM_LIMITES non vérifié : {:#}", e);
+                return;
+            }
+        };
+
+        let inconnues: Vec<String> = self
+            .config
+            .tpm_limites
+            .iter()
+            .filter(|(_, limite)| !declares.contains(limite))
+            .map(|(modele, limite)| format!("{}={}", modele, limite))
+            .collect();
+
+        if inconnues.is_empty() {
+            tracing::info!("📉 TPM_LIMITES conforme aux plafonds du compte");
+            return;
+        }
+
+        tracing::warn!(
+            "⚠  TPM_LIMITES annonce {} alors que le compte déclare {:?} : le proxy freine peut-être pour rien",
+            inconnues.join(", "),
+            declares
+        );
+    }
+
+    /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
+    async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
+        let url = crate::utils::joindre_url(&self.config.albert_api_url, "me/info");
+
+        let corps = self
+            .client
+            .get(&url)
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.config.albert_api_key),
+            )
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .context("Appel de /me/info")?
+            .error_for_status()
+            .context("Statut de /me/info")?
+            .text()
+            .await
+            .context("Lecture de /me/info")?;
+
+        tpm_declares(&corps)
+    }
+
     /// Interroge `/v1/models` et remplace la table des fenêtres de contexte.
     ///
     /// N'échoue jamais : un appel infructueux laisse la table en l'état et se
@@ -466,6 +534,35 @@ impl AlbertBackend {
 
         Ok(liste.data)
     }
+}
+
+/// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
+#[derive(serde::Deserialize)]
+struct InfoCompte {
+    limits: Vec<LimiteCompte>,
+}
+
+/// Une limite du compte. `value` est nul quand la limite n'est pas appliquée.
+#[derive(serde::Deserialize)]
+struct LimiteCompte {
+    #[serde(rename = "type")]
+    genre: String,
+    value: Option<u64>,
+}
+
+/// Les plafonds TPM distincts déclarés par le compte, triés.
+fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
+    let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
+
+    let mut valeurs: Vec<u64> = info
+        .limits
+        .into_iter()
+        .filter(|limite| limite.genre == "tpm")
+        .filter_map(|limite| limite.value)
+        .collect();
+    valeurs.sort_unstable();
+    valeurs.dedup();
+    Ok(valeurs)
 }
 
 #[cfg(test)]

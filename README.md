@@ -9,8 +9,9 @@ OpenAI ou le protocole Anthropic.
 
 Il fait quatre choses :
 
-- corriger les tool calls qu'Albert renvoie parfois en XML ou en texte brut ;
-- adapter les requêtes qu'Albert refuse alors qu'OpenAI les accepte ;
+- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
+  les a écrits en XML ou dans le fil du texte ;
+- adapter ses requêtes aux contraintes de validation d'Albert ;
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code ;
 - encaisser les dépassements de quota au lieu de les relayer aussitôt.
 

@@ -76,7 +76,7 @@ Licence Ouverte 2.0 (Etalab)\\
 
 LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un client IA et l'API Albert, le service d'IA générative de l'État français (DINUM, Etalab). Son rôle est d'assurer la compatibilité entre les harnais agentiques et l'API Albert là où elle n'est pas native, en corrigeant à la volée les requêtes et les réponses, que le client parle le protocole OpenAI ou le protocole Anthropic.
 
-Quatre objectifs : corriger les appels d'outils (\emph{tool calls}) qu'Albert renvoie parfois dans un format non standard, adapter les requêtes qu'Albert valide plus strictement que la spécification OpenAI, traduire le format Anthropic vers OpenAI et retour pour Claude Code, encaisser les dépassements de quota.
+Quatre objectifs : livrer au client les appels d'outils (\emph{tool calls}) dans le JSON qu'il attend, quand le modèle les a écrits dans le fil du texte, adapter ses requêtes aux contraintes de validation d'Albert, traduire le format Anthropic vers OpenAI et retour pour Claude Code, encaisser les dépassements de quota.
 
 Une page d'état locale, facultative, montre ce qui transite : consommation du quota par minute, débit et latences par modèle, trafic par client, corrections appliquées et refus essuyés, voir \autoref{sec:journal:page}.
 

@@ -26,7 +26,7 @@ Prérequis : Rust 1.70 ou plus récent (`rustup` recommandé).
 
 ```bash
 cargo build      # compiler
-cargo run        # lancer le proxy (voir docs/configuration.md pour le .env)
+cargo run        # lancer le proxy (voir .env.example pour le .env)
 ```
 
 ## Tests

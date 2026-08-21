@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Supprimé
+- `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF, et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
+
 ### Corrigé
 - Version de Rust requise : la documentation annonçait 1.70, les dépendances imposent 1.85. `rust-version` est déclaré dans `Cargo.toml`, cargo refuse maintenant avec un message clair au lieu d'échouer à la compilation. Signalé par un utilisateur sur Ubuntu 22.04.
 

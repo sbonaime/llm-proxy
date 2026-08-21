@@ -104,8 +104,9 @@ Puis lancez `llm-proxy`, et pointez votre client sur l'adresse locale.
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
   Crush, DBeaver, Hermes Agent, Mistral Vibe, OpenCode, Pi, QwenCode.
-- [Fiche de sécurité](docs/securite.md), [configuration détaillée](docs/configuration.md),
-  [notes techniques](docs/notes-techniques.md), [tests](docs/tests.md).
+- [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),
+  [tests](docs/tests.md). Les variables d'environnement sont commentées une à
+  une dans [.env.example](.env.example), et récapitulées dans le PDF.
 - [CONTRIBUTING.md](CONTRIBUTING.md) pour contribuer.
 
 ## Auteurs

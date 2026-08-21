@@ -1,5 +1,13 @@
 # Feuille de route
 
+## Jeton partagé sur l'API (`PROXY_API_KEY`)
+
+- [ ] Aujourd'hui c'est tout ou rien : boucle locale, ou `PROXY_HOST=0.0.0.0` et la clé Albert servie à qui atteint le port, sans aucune identité. Monter un reverse proxy authentifiant pour trois postes est disproportionné.
+- [ ] `PROXY_API_KEY` absente, rien ne change. Présente, le proxy compare l'en-tête `Authorization` du client et rend 401 s'il ne correspond pas.
+- [ ] Comparaison à temps constant : un `==` sur les octets laisse deviner le secret.
+- [ ] **À trancher** : les pages locales restent-elles sur la boucle locale même avec un jeton valide ? Je les y laisserais, elles n'ont pas à sortir de la machine.
+- [ ] **À trancher** : quel code quand le jeton manque, 401 ou 403 ? Et ne jamais le journaliser.
+
 ## Proxy sortant (réseau filtré)
 
 - [ ] Atteindre l'API Albert à travers un proxy sortant, pour les postes derrière le filtrage d'un rectorat ou d'une université. Trois variables : `UPSTREAM_PROXY`, `UPSTREAM_PROXY_USER`, `UPSTREAM_PROXY_PASSWORD`.

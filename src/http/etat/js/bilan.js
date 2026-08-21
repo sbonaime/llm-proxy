@@ -3,8 +3,8 @@
 /* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
    ce que ce direct aurait coûté sur le trafic écoulé.
 
-   Quatre lignes, quatre raisons distinctes, dont une seule s'éteint si Albert
-   s'améliore. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
+   Quatre lignes, quatre raisons distinctes, dont une seule dépend du modèle
+   servi. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
    les quatre sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
    reste du temps. */
 function afficherBilan(etat) {
@@ -78,10 +78,10 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
   // Celles-là seraient reparties sans erreur HTTP : l'échec dépend de l'usage
   // que le client fait des outils, ce que la page ne sait pas.
   if (redresses > 0) {
-    phrases.push(nombre(redresses) + " réponses bancales, gênantes pour un client à outils.");
+    phrases.push(nombre(redresses) + " réponses à redresser, gênantes pour un client à outils.");
   }
   phrases.push(rejets + redresses > 0
-    ? "Seules les corrections s'éteindront si Albert s'améliore."
+    ? "Seules les corrections dépendent du modèle servi ; les quotas et la traduction restent."
     : "Rien à corriger : tout tient aux quotas et aux formats.");
 
   return entete + "en direct : " + phrases.join(" ");

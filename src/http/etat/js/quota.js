@@ -129,7 +129,7 @@ function afficherModeles(modeles) {
   cible.innerHTML = modeles.map(function (m) {
     const complements = [];
     // Le débit avant les latences : c'est lui qui distingue une réponse lente
-    // d'une réponse longue, et la lenteur d'Albert se lit là en premier.
+    // d'une réponse longue, et le temps de réponse d'Albert se lit là.
     // La ligne porte le chiffre, la note sous la carte porte la comparaison :
     // "au lieu de N" y répétait ce que la note dit déjà, et poussait le nom
     // du modèle sous son plancher lisible.

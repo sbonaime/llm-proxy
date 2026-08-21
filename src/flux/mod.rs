@@ -22,6 +22,7 @@
 mod accumulateur;
 mod amont;
 pub(crate) mod anthropic;
+mod contrat;
 pub(crate) mod openai;
 mod portillon;
 pub(crate) mod responses;
@@ -29,9 +30,8 @@ pub(crate) mod responses;
 #[cfg(test)]
 mod tests;
 
-use crate::backend::albert_client::AlbertBackend;
-use crate::interceptors::traits::InterceptorPipeline;
-use crate::models::openai::ChatCompletionResponse;
+pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
+
 use accumulateur::Accumulateur;
 use amont::DecodeurSse;
 use axum::http::{header, StatusCode};
@@ -39,64 +39,6 @@ use axum::response::Response;
 use bytes::Bytes;
 use futures_util::StreamExt;
 use std::pin::Pin;
-use std::sync::Arc;
-use std::time::Instant;
-
-/// Sous quel nom Albert a renseigné le raisonnement.
-///
-/// Les deux existent selon le moteur ; relayer celui qui a été reçu évite
-/// qu'un client lisant les deux affiche le raisonnement en double.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ChampRaisonnement {
-    Reasoning,
-    ReasoningContent,
-}
-
-/// Ce que le flux produit, indépendamment du protocole du client.
-pub(crate) enum Evenement<'a> {
-    /// Première sortie du flux : l'identité de la réponse est connue.
-    Debut {
-        id: &'a str,
-        modele: &'a str,
-        created: u64,
-    },
-    /// Un morceau de raisonnement, jamais retenu (il ne peut pas porter
-    /// d'appel d'outil).
-    Raisonnement {
-        morceau: &'a str,
-        champ: ChampRaisonnement,
-    },
-    /// Un morceau de texte que le portillon a laissé passer.
-    Texte(&'a str),
-    /// Fin normale : la réponse assemblée puis corrigée par le pipeline, et le
-    /// nombre d'octets de texte déjà partis, pour que l'émetteur n'envoie que
-    /// ce qui manque.
-    Fin {
-        reponse: &'a ChatCompletionResponse,
-        texte_emis: usize,
-    },
-    /// Le flux s'est interrompu en cours de route.
-    Erreur(&'a str),
-}
-
-/// Traduit les événements du flux dans le protocole du client.
-pub(crate) trait Emetteur {
-    /// Rend les octets SSE correspondant à un événement (éventuellement aucun).
-    fn rendre(&mut self, evenement: Evenement<'_>) -> Vec<u8>;
-}
-
-/// Ce dont la clôture du flux a besoin pour faire ce que le chemin non streamé
-/// fait déjà : corriger les appels d'outils, journaliser, compter.
-pub(crate) struct Contexte {
-    pub backend: AlbertBackend,
-    pub pipeline: Arc<InterceptorPipeline>,
-    /// Modèle tel que le client l'a demandé, pour la ligne de journal.
-    pub modele_demande: String,
-    /// Client à l'origine de la requête, pour les compteurs par client.
-    pub client: String,
-    /// Instant d'envoi de la requête, pour mesurer la durée totale.
-    pub debut: Instant,
-}
 
 /// Construit la réponse HTTP streamée à partir de la réponse d'Albert.
 pub(crate) fn relayer<E>(

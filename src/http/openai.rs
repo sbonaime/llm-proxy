@@ -2,7 +2,7 @@
 
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::openai::ChatCompletionRequest;
-use crate::{flux, streaming};
+use crate::{flux, streaming::openai as sse_openai};
 use axum::{
     extract::State,
     http::HeaderMap,
@@ -84,7 +84,7 @@ async fn traiter_completions(
 
     if is_streaming {
         info!("🌊 Conversion en format SSE OpenAI");
-        let sse_data = streaming::convert_to_sse(corrected_response)?;
+        let sse_data = sse_openai::convert_to_sse(corrected_response)?;
         info!("✅ Réponse SSE envoyée au client");
         reponse_sse(sse_data)
     } else {

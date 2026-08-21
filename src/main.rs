@@ -12,7 +12,6 @@
 //! - `/v1/messages/count_tokens` ;
 //! - `/v1/models` (découverte des modèles Albert).
 
-mod anthropic_streaming;
 mod backend;
 mod config;
 mod flux;

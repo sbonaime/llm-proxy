@@ -127,8 +127,11 @@ function afficherQuota(modeles) {
     // l'état normal entre deux sessions.
     entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
     corps.innerHTML =
-      ligne("info", "INFO", "consommé sur la minute", "0", "aucun appel")
-      + (PLAFOND ? ligne("info", "INFO", "marge restante", nombre(PLAFOND)) : "");
+      ligne("info", "INFO", "jetons d'entrée consommés", "0", "aucun appel")
+      + (PLAFOND
+          ? ligne("info", "INFO", "jetons d'entrée disponibles", nombre(PLAFOND),
+                  "plafond du compte")
+          : "");
     verdict.textContent = "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
     return;
   }
@@ -162,10 +165,10 @@ function afficherQuota(modeles) {
     const details = [nombre(m.jetons_entree_minute) + " jetons",
                      nombre(m.requetes_minute) + " appel(s)"];
     if (part >= 60 && taille > 0) {
-      details.push("marge " + nombre(marge)
-                   + " ≈ " + Math.floor(marge / taille) + " appel(s)");
+      details.push("reste " + nombre(marge) + " jetons ≈ "
+                   + Math.floor(marge / taille) + " appel(s)");
     } else {
-      details.push("marge " + nombre(marge));
+      details.push("reste " + nombre(marge) + " jetons");
     }
 
     return ligne(niveau, etiquette, m.modele,

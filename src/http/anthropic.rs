@@ -9,7 +9,7 @@ use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::backend::anthropic_client::AnthropicBackend;
 use crate::models::anthropic::MessagesRequest;
 use crate::paliers::Raisonnement;
-use crate::{anthropic_streaming, flux, translate};
+use crate::{flux, streaming::anthropic as sse_anthropic, translate};
 use axum::{
     extract::State,
     http::{header, HeaderMap, StatusCode},
@@ -214,7 +214,7 @@ async fn traiter_messages(
 
     if is_streaming {
         info!("🌊 Conversion en format SSE Anthropic");
-        let sse_data = anthropic_streaming::convert_to_sse(anthropic_response)?;
+        let sse_data = sse_anthropic::convert_to_sse(anthropic_response)?;
         info!("✅ Réponse SSE Anthropic envoyée au client");
         reponse_sse(sse_data)
     } else {

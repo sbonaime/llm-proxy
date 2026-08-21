@@ -1,8 +1,8 @@
 //! # Relais du flux d'Albert vers le client
 //!
 //! Le proxy demande la réponse à Albert en flux et la relaie au fil de l'eau,
-//! au lieu de l'attendre entière pour la découper ensuite ([`crate::streaming`]
-//! et [`crate::anthropic_streaming`], qui restent le chemin de repli quand
+//! au lieu de l'attendre entière pour la découper ensuite ([`crate::streaming::openai`]
+//! et [`crate::streaming::anthropic`], qui restent le chemin de repli quand
 //! `STREAM_ENABLED=false`).
 //!
 //! Le partage est le suivant : **le texte part en direct, les appels d'outils

@@ -141,7 +141,7 @@ complet apparaît. Sans lui, un appel d'outil fuirait en texte brut avant que
 l'intercepteur ait pu le convertir.
 
 `STREAM_ENABLED=false` rétablit l'ancien chemin : réponse entière, corrigée, puis
-convertie en SSE par `src/streaming.rs` (OpenAI) et `src/anthropic_streaming.rs`
+convertie en SSE par `src/streaming/openai.rs` (OpenAI) et `src/streaming/anthropic.rs`
 (Anthropic). Ces deux modules servent aussi les réponses non streamées.
 
 Les deux conversions relaient le raisonnement du modèle quand Albert en renvoie

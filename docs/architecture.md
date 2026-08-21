@@ -41,8 +41,8 @@ Client CLI OpenAI, Client Web (CORS)   DBeaver      Claude Code (Anthropic)
 └──────────────────────────────────────┘
     ↓ ChatCompletionResponse (corrigée)
 ┌──────────────────────────────────────┐         ┌────────────────────────────┐
-│ streaming.rs (endpoint OpenAI)       │         │ translate/ (OpenAI→Anthropic)│
-│   - Conversion JSON → flux SSE       │         │ anthropic_streaming.rs       │
+│ streaming/openai.rs                  │         │ translate/ (OpenAI→Anthropic)│
+│   - Conversion JSON → flux SSE       │         │ streaming/anthropic.rs       │
 └──────────────────────────────────────┘         │   - SSE au format Anthropic  │
     ↓ JSON ou flux SSE OpenAI                     └────────────────────────────┘
 Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthropic
@@ -71,7 +71,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 - **`src/models/responses.rs`** : Structures de requête de l'API Responses (endpoint `/v1/responses`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
 - **`src/translate/responses.rs`** : Traduction Responses <-> OpenAI (requête et réponse)
-- **`src/anthropic_streaming.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
+- **`src/streaming/anthropic.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
 - **`src/utils/`** : Utilitaires sans dépendance externe
   - `xml_tool_call/` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)
   - `bracket_tool_call.rs` : parseur des tool calls au format `[TOOL_CALLS]nom{...}`
@@ -94,7 +94,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 - **`src/interceptors/tool_call_fixer/`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON, 1er maillon du pipeline
 - **`src/interceptors/tool_call_sanitizer/`** : Intercepteur qui filtre les tool calls natifs d'Albert au `function.name` corrompu (2e maillon du pipeline)
 - **`src/interceptors/tool_call_args_repair.rs`** : Intercepteur qui répare les arguments JSON des tool calls (3e maillon du pipeline)
-- **`src/streaming.rs`** : Conversion d'une réponse complète en flux SSE
+- **`src/streaming/openai.rs`** : Conversion d'une réponse complète en flux SSE
 - **`src/telemetry/`** : Subscriber `tracing` : couche console (dont le tri des champs du préfixe, `champs_console.rs`) et export OTLP optionnel
 
 ## Modularité

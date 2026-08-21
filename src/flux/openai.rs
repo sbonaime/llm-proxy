@@ -1,6 +1,6 @@
 //! Émetteur SSE au format OpenAI (`/v1/chat/completions`).
 //!
-//! Même forme de chunks que [`crate::streaming`], à ceci près qu'ils partent au
+//! Même forme de chunks que [`crate::streaming::openai`], à ceci près qu'ils partent au
 //! fil de l'eau au lieu d'être découpés depuis une réponse déjà complète.
 
 use super::{ChampRaisonnement, Emetteur, Evenement};
@@ -105,7 +105,7 @@ impl EmetteurOpenAi {
             })));
         }
 
-        if let Some(outils) = crate::streaming::deltas_outils(choix) {
+        if let Some(outils) = crate::streaming::openai::deltas_outils(choix) {
             sortie.extend(self.evenement(self.chunk(Delta {
                 tool_calls: Some(outils),
                 ..vide()

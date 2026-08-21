@@ -158,10 +158,11 @@ src/
 │   ├── bracket_tool_call.rs
 │   ├── json_repair.rs
 │   └── mod.rs
-├── anthropic_streaming.rs        # réponse complète vers flux SSE Anthropic
 ├── config.rs                     # variables d'environnement
 ├── main.rs                       # amorçage : télémétrie, config, backends, serveur, arrêt gracieux
-└── streaming.rs                  # réponse complète vers flux SSE OpenAI
+└── streaming/
+    ├── anthropic.rs              # réponse complète vers flux SSE Anthropic
+    └── openai.rs                 # réponse complète vers flux SSE OpenAI
 ```
 
 ### Patron intercepteur
@@ -424,7 +425,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 
 > **État : réalisé.** Le streaming SSE est en production. L'implémentation finale
 > diffère du plan détaillé ci-dessous, écrit avant l'ajout du module `src/http/` :
-> la conversion vit dans un fichier unique `src/streaming.rs` (fonction
+> la conversion vit dans un fichier unique `src/streaming/openai.rs` (fonction
 > `convert_to_sse`, sans `streaming/mod.rs` ni `chunk_builder.rs`), et le handler
 > streaming se trouve dans `src/http/` plutôt que dans `src/main.rs`. Les étapes 9
 > à 12 sont donc réalisées ; l'étape 13 (documentation) est traitée avec la mise à

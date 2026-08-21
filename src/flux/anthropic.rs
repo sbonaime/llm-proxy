@@ -1,13 +1,13 @@
 //! Émetteur SSE au format Anthropic (`/v1/messages`).
 //!
-//! Mêmes événements que [`crate::anthropic_streaming`], émis au fil de l'eau.
+//! Mêmes événements que [`crate::streaming::anthropic`], émis au fil de l'eau.
 //! La différence de fond tient à l'usage : Anthropic l'annonce dans
 //! `message_start`, or Albert ne le livre qu'à la fin du flux. Le
 //! `message_start` part donc avec des compteurs à zéro et le `message_delta`
 //! final porte les deux comptes.
 
 use super::{Emetteur, Evenement};
-use crate::anthropic_streaming::ajouter_evenement;
+use crate::streaming::anthropic::ajouter_evenement;
 use crate::metriques::Metriques;
 use crate::models::anthropic as ant;
 use crate::models::openai::ChatCompletionResponse;

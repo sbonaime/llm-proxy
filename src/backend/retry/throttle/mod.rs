@@ -113,49 +113,6 @@ impl ModelThrottle {
     }
 }
 
-/// État partagé de résilience, indexé par modèle Albert.
-///
-/// Mémorise, pour chaque modèle rencontré :
-/// - l'instant du dernier 429 (pour adapter le backoff initial)
-/// - l'instant du dernier abandon (pour détecter une saturation persistante)
-/// - une éventuelle fin de cooldown (refus local des requêtes pendant ce délai)
-///
-/// La table est un `Arc<Mutex<...>>` pour rester partagée à travers les
-/// `clone()` que fait Axum sur l'`AppState`.
-///
-/// ## Granularité de l'indexation
-///
-/// La clé est le nom de modèle transmis à Albert, alias et repli déjà résolus
-/// par les handlers. Les quotas d'Albert portent en réalité sur le routeur qui
-/// sert le modèle, et un routeur peut exposer plusieurs noms : deux alias du
-/// même routeur auront ici deux entrées distinctes, donc deux cooldowns armés
-/// séparément. Le proxy ne connaît pas la table des routeurs, et l'erreur va
-/// dans le sens prudent, chaque entrée restant plus permissive que la réalité
-/// plutôt que l'inverse.
-///
-/// ## Choix de `std::sync::Mutex` plutôt que `tokio::sync::Mutex`
-///
-/// La doc Tokio recommande explicitement `std::sync::Mutex` quand le verrou
-/// n'est jamais tenu à travers un `await` :
-/// <https://docs.rs/tokio/latest/tokio/sync/struct.Mutex.html>
-///
-/// Toutes nos sections critiques sont des accès en mémoire de quelques
-/// nanosecondes (lecture/écriture d'un `Option<Instant>`), sans I/O ni
-/// `await` à l'intérieur. `std::sync::Mutex` est strictement plus performant
-/// dans ce cas (pas de futur, pas de scheduling Tokio).
-///
-/// ## Gestion du poison silencieuse
-///
-/// Si un thread panique en tenant ce verrou, les `lock()` suivants
-/// renverront un `Err(PoisonError)` -- qu'on traite comme "pas d'info
-/// disponible" : `was_recently_throttled` renvoie `false`,
-/// `cooldown_remaining` renvoie `None`, `record_*` ne fait rien.
-///
-/// Conséquence : après une panique interne, le throttling se désactive
-/// silencieusement et les requêtes passent en direct (comportement
-/// fail-open). C'est un compromis volontaire : on préfère laisser passer
-/// du trafic plutôt que de bloquer le proxy sur un état incohérent. Aucun
-/// risque de sécurité (la panique est interne au proxy, pas attacker-controlled).
 /// État de résilience d'un modèle, tel que la page d'état le montre.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct InstantaneThrottle {
@@ -174,6 +131,18 @@ pub struct InstantaneThrottle {
     pub dernier_abandon_il_y_a_secs: Option<u64>,
 }
 
+/// État partagé de résilience, indexé par modèle Albert.
+///
+/// La clé est le nom transmis à Albert, alias et repli résolus. Les quotas
+/// portent en réalité sur le routeur qui sert le modèle, et un routeur peut
+/// exposer plusieurs noms : deux alias auront donc deux cooldowns séparés. Le
+/// proxy ne connaît pas la table des routeurs, et l'erreur va dans le sens
+/// permissif.
+///
+/// `std::sync::Mutex` et non celui de Tokio : le verrou n'est jamais tenu à
+/// travers un `await`, c'est le cas que la doc Tokio réserve au verrou standard.
+/// Un verrou empoisonné par une panique est traité comme une absence
+/// d'information : le throttling se désactive au lieu de bloquer le proxy.
 #[derive(Clone, Default)]
 pub struct ThrottleState {
     /// Table `nom de modèle -> état de résilience`.

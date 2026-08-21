@@ -177,10 +177,10 @@ body {
 /* Ordre de sacrifice quand la ligne est trop large pour la carte : le
    complément cède en premier, le libellé ensuite mais jamais en deçà d'un
    plancher lisible, la valeur jamais. Sans ce plancher, un nom de modèle se
-   réduisait à « o… », alors que c'est la seule information de la ligne qui ne
+   réduisait à "o...", alors que c'est la seule information de la ligne qui ne
    se déduise pas du contexte. */
 /* 11em, la longueur des noms de modèles d'Albert : `openweight-medium` et ses
-   voisins tombaient à « openweight-co… », où plus rien ne les distingue. */
+   voisins tombaient à "openweight-co...", où plus rien ne les distingue. */
 .ligne .cle { flex: 1 1 auto; min-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 .ligne .val { flex: none; font-weight: 700; }
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }

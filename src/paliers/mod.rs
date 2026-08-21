@@ -1,25 +1,17 @@
 //! # Paliers de repli des modèles Claude
 //!
-//! Claude Code ne propose dans son sélecteur que des modèles Claude (Fable,
-//! Opus, Sonnet, Haiku). Sans passthrough, le proxy doit donc décider vers quel
-//! modèle Albert renvoyer chacun d'eux. Ce module tient cette table de
-//! correspondance, ainsi que la politique de raisonnement associée à chaque
-//! palier.
+//! Claude Code ne propose que des modèles Claude dans son sélecteur. Sans
+//! passthrough, le proxy décide vers quel modèle Albert renvoyer chacun, et
+//! avec quelle politique de raisonnement.
 //!
-//! Un modèle de repli unique pour tous les paliers gaspille du quota. Claude
-//! Code n'envoie pas que sa boucle principale sur `/v1/messages` : il émet
-//! aussi des requêtes Haiku pour ses tâches de fond (titre de conversation,
-//! résumé, compactage de l'historique). Les traiter avec le même modèle lourd
-//! que la boucle principale consomme des jetons pour rien, au moment précis où
-//! la fenêtre TPM d'Albert est la plus tendue.
+//! Un repli unique gaspille le quota : les tâches de fond de Claude Code
+//! (titre, résumé, compactage) partent en Haiku, et les traiter avec le modèle
+//! de la boucle principale consomme des jetons pour rien.
 //!
-//! La politique de raisonnement est attachée au palier et non au proxy entier,
-//! parce que tous les modèles Albert ne l'acceptent pas : relevé le 19 août
-//! 2026, `openweight-code` et `openweight-large` acceptent l'option, tandis
-//! que `openweight-medium` et `openweight-small` la refusent par un 400
-//! `chat_template is not supported for Mistral tokenizers`. Router Haiku vers
-//! un modèle Mistral tout en forçant le raisonnement globalement ferait donc
-//! échouer toutes les requêtes de fond.
+//! Le raisonnement est réglé par palier parce que tous les modèles ne
+//! l'acceptent pas : relevé le 19 août 2026, `openweight-medium` et
+//! `openweight-small` le refusent par un 400 `chat_template is not supported
+//! for Mistral tokenizers`.
 
 use crate::config::env_ou_defaut;
 use std::env;

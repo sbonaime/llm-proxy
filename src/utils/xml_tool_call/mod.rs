@@ -1,29 +1,15 @@
 //! # Parseur de tool calls XML
 //!
-//! Ce module fournit les fonctions de détection et de parsing des tool calls au format XML.
-//! Il supporte deux formats différents :
+//! Deux formes, avec ou sans la balise enveloppante, la seconde venant
+//! d'OpenCode :
 //!
-//! ## Format 1 : Avec wrapper `<tool_call>`
-//! Utilisé par certains modèles, ce format encapsule la fonction dans une balise `<tool_call>` :
 //! ```xml
-//! <tool_call>
-//! <function=write_file>
-//! <parameter=filename>toto.txt</parameter>
-//! </function>
-//! </tool_call>
+//! <tool_call><function=write_file><parameter=filename>toto.txt</parameter></function></tool_call>
+//! <function=write><parameter=content>toto</parameter></function>
 //! ```
 //!
-//! ## Format 2 : Sans wrapper (OpenCode)
-//! Ce format omet la balise wrapper et commence directement par la fonction :
-//! ```xml
-//! <function=write>
-//! <parameter=content>toto</parameter>
-//! <parameter=filePath>/home/user/toto.txt</parameter>
-//! </function>
-//! ```
-//!
-//! Les deux formats sont détectés et parsés automatiquement. Ce fichier expose
-//! l'API publique ; l'extraction bas niveau des balises vit dans [`interne`].
+//! Ce fichier expose l'API publique, l'extraction des balises vit dans
+//! [`interne`].
 
 mod interne;
 

@@ -22,9 +22,22 @@ URL_PROXY="http://127.0.0.1:8080"
 # Le `|| MODELE=""` évite que `set -e`/`pipefail` ne fassent avorter le script
 # quand /v1/models ne renvoie rien (proxy indisponible ou trop ancien) : dans ce
 # cas MODELE reste vide et Claude Code utilise son défaut (repli du proxy).
-MODELE="$(curl -s --max-time 5 "$URL_PROXY/v1/models" 2>/dev/null \
+MODELES="$(curl -s --max-time 5 "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
+
+MODELE="$(printf '%s' "$MODELES" \
   | grep -oE '"display_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
   | head -1 | grep -oE '"[^"]+"$' | tr -d '"')" || MODELE=""
+
+# Fenêtre de contexte du même modèle, la première entrée de la liste.
+#
+# Claude Code ne connaît pas les modèles Albert : sans cette variable, il
+# suppose 200 000 jetons et ne compacte qu'à l'approche de ce seuil. Sur
+# openweight-large, qui n'en accepte que 131 072, la session casse avant. La
+# valeur ne vaut que pour le modèle de démarrage : après un changement par
+# /model, relancer le script pour la remettre à jour.
+FENETRE="$(printf '%s' "$MODELES" \
+  | grep -oE '"max_context_length"[[:space:]]*:[[:space:]]*[0-9]+' \
+  | head -1 | grep -oE '[0-9]+$')" || FENETRE=""
 
 # La découverte des modèles Albert (/model) est toujours active. Le modèle actif
 # est passé sous forme aliasée (anthropic-albert/<modele>, préfixe correspondant
@@ -37,6 +50,9 @@ VARS_MODELE=(ANTHROPIC_SMALL_FAST_MODEL="openweight-small")
 if [[ -n "$MODELE" ]]; then
   VARS_MODELE+=(ANTHROPIC_MODEL="anthropic-albert/${MODELE}")
 fi
+if [[ -n "$FENETRE" ]]; then
+  VARS_MODELE+=(CLAUDE_CODE_MAX_CONTEXT_TOKENS="$FENETRE")
+fi
 
 # WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic,
 # et Albert n'a rien d'équivalent : le proxy écarte l'outil de la requête. Exposé
@@ -44,7 +60,7 @@ fi
 # recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
 # recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
 # Anthropic est activé, les modèles Claude sachant s'en servir.
-echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}) ..."
+echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}, contexte ${FENETRE:-inconnu}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
   ANTHROPIC_AUTH_TOKEN="llm-proxy" \

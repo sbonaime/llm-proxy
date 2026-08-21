@@ -4,22 +4,19 @@
 //! d'état le montre d'un coup d'oeil. Six familles :
 //!
 //! - la consommation par modèle ([`modeles`]) ;
-//! - les corrections appliquées, par type, qui mesurent la raison d'être du
-//!   proxy et permettent de savoir si un correcteur sert encore ;
+//! - les corrections appliquées, par type, qui disent si un correcteur sert
+//!   encore ;
 //! - les refus 429, par type de limite, un TPM et un TPD n'appelant pas la
 //!   même conduite ;
 //! - les erreurs renvoyées au client, par statut ;
 //! - les requêtes, par endpoint ;
-//! - la fidélité de la traduction, c'est-à-dire ce que le passage d'un format
-//!   à l'autre renonce à transmettre.
+//! - ce que la traduction renonce à transmettre.
 //!
-//! Tout est remis à zéro au démarrage : ces compteurs décrivent la vie du
-//! processus courant, pas un historique. Ce qui a un axe des temps appartient à
-//! l'export OTLP et à son collecteur, pas à une page écrite à la main.
+//! Tout repart de zéro au démarrage : ces compteurs décrivent le processus
+//! courant, pas un historique, qui relève de l'export OTLP.
 //!
-//! Le verrou suit le choix déjà fait pour `ThrottleState` : `std::sync::Mutex`,
-//! jamais tenu à travers un `await`, et empoisonnement traité comme une absence
-//! de mesure plutôt que comme une panne.
+//! Verrou comme dans `ThrottleState` : `std::sync::Mutex`, jamais tenu à
+//! travers un `await`, empoisonnement traité comme une absence de mesure.
 
 pub mod compteurs;
 mod instantane;

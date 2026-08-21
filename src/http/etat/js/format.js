@@ -96,7 +96,7 @@ function ligne(niveau, marque, cle, valeur, suffixe, titre) {
 function vide(message) { return '<p class="rien">' + texte(message) + "</p>"; }
 
 /* Consommation d'un client sur la minute. Au-delà de dix mille, le millier est
-   une précision inutile pour comparer deux agents, et « 52 683 » ronge la ligne :
+   une précision inutile pour comparer deux agents, et "52 683" ronge la ligne :
    on passe au kilojeton. Le quota, lui, garde ses chiffres exacts, une marge
    restante s'y comptant à l'appel près. */
 function jetonsMinute(n) {

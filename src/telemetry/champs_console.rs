@@ -11,10 +11,9 @@
 //! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code}: 6 message(s)...
 //! ```
 //!
-//! Or les trois attributs du span `http` disent la même chose : `otel.name`
-//! vaut déjà méthode + chemin. Ce module fournit un [`FormatFields`] qui trie
-//! les champs pour la console seule. Les spans conservent leurs attributs,
-//! donc l'export OTLP reste complet ; seul l'affichage change :
+//! Or les trois attributs du span `http` disent la même chose. Ce module trie
+//! les champs pour la console seule, les spans gardent tout pour l'export
+//! OTLP :
 //!
 //! ```text
 //! http{POST /v1/messages}:albert_send{openweight-code}: 6 message(s)...

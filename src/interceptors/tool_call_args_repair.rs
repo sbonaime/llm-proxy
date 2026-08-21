@@ -1,24 +1,17 @@
 //! # Intercepteur de réparation des arguments de tool call
 //!
-//! Les `tool_calls` reconstruits par [`super::tool_call_fixer`] portent des
-//! arguments sérialisés par le proxy, donc toujours valides. Ceux qu'Albert
-//! renvoie nativement, en revanche, traversaient le pipeline sans qu'on
-//! regarde jamais leur champ `function.arguments` : un JSON tronqué ou
-//! comportant une virgule surnuméraire arrivait tel quel chez le client, qui
-//! ne pouvait qu'abandonner l'appel d'outil.
+//! Les `tool_calls` reconstruits par [`super::tool_call_fixer`] ont des
+//! arguments sérialisés par le proxy, donc valides. Ceux qu'Albert renvoie
+//! nativement peuvent être tronqués ou porter une virgule en trop, et le
+//! client ne peut alors qu'abandonner l'appel.
 //!
-//! Cet intercepteur passe chaque `arguments` par [`crate::utils::json_repair`].
-//! Trois issues possibles :
+//! Chaque `arguments` passe par [`crate::utils::json_repair`] : intact s'il
+//! est déjà valide, remplacé s'il est réparable, transmis tel quel sinon,
+//! avec un `WARN` dans les deux derniers cas.
 //!
-//! - déjà valide : rien n'est touché, cas de très loin le plus fréquent ;
-//! - réparé : la chaîne corrigée remplace l'originale, avec un log `WARN` qui
-//!   montre les deux versions ;
-//! - irréparable : les arguments partent inchangés, avec un log `WARN`.
-//!
-//! Le choix de transmettre tels quels des arguments irréparables plutôt que
-//! de les remplacer par `{}` est délibéré : un objet vide donnerait un appel
-//! d'outil syntaxiquement correct mais dépourvu de ses paramètres, que le
-//! client exécuterait pour de bon. Mieux vaut lui laisser voir l'erreur.
+//! Des arguments irréparables partent inchangés plutôt que remplacés par
+//! `{}` : un objet vide donnerait un appel correct mais sans paramètres, que
+//! le client exécuterait pour de bon.
 
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::ChatCompletionResponse;

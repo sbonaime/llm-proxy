@@ -1,38 +1,20 @@
 //! # Pages locales du proxy
 //!
-//! Expose ce que le proxy sait de lui-même : version, durée de fonctionnement,
-//! modèles connus, consommation par modèle et état de la résilience 429. Deux
-//! routes, `GET /status` qui renvoie du JSON et `GET /` qui sert une page HTML
-//! autonome lisant ce JSON.
+//! Quatre routes : `GET /status` rend l'état en JSON, `GET /` la page qui le
+//! lit, `GET /chat` un bac à sable pour vérifier une installation sans écrire
+//! de JSON, `GET /log` les dernières lignes du journal servies par
+//! `GET /journal` (tampon dans `telemetry::journal_web`), utile là où
+//! `journalctl` n'existe pas et où la tâche planifiée Windows n'écrit rien.
 //!
-//! Une troisième, `GET /chat`, sert un bac à sable : de quoi envoyer un message
-//! au proxy depuis le navigateur, sans écrire de JSON ni exposer la clé Albert,
-//! pour vérifier une installation en quelques secondes.
+//! Deux protections, contre deux menaces :
 //!
-//! Une quatrième, `GET /log`, montre les dernières lignes du journal, qu'elle
-//! lit sur `GET /journal`. Elle vaut là où le journal du service n'est pas
-//! consultable : la tâche planifiée Windows n'écrit sa sortie nulle part, et
-//! une machine sans terminal sous la main n'offre pas `journalctl`. Le tampon
-//! et sa borne de niveau vivent dans `telemetry::journal_web`.
+//! - la garde sur le bouclage refuse tout pair non local, même si
+//!   `PROXY_HOST` ouvre l'écoute sur le réseau ;
+//! - l'absence de CORS empêche une page web, elle aussi locale et donc admise
+//!   par la garde, de lire la réponse. Le reste du proxy garde son CORS
+//!   permissif (voir `super::build_router`).
 //!
-//! ## Deux protections, pour deux menaces distinctes
-//!
-//! La première est la **garde sur le bouclage** : la route refuse tout pair
-//! dont l'adresse n'est pas locale. Elle vaut même si `PROXY_HOST` est ouvert
-//! sur le réseau, puisque la vérification porte sur l'adresse réelle du
-//! client et non sur l'interface d'écoute. Elle écarte le réseau local.
-//!
-//! La seconde est l'**absence de CORS** sur ces routes. Elle ne fait pas
-//! double emploi avec la première : une page web ouverte dans le navigateur de
-//! l'utilisateur s'adresse elle aussi au bouclage, et la garde la laisserait
-//! donc passer. C'est l'absence d'en-tête `Access-Control-Allow-Origin` qui
-//! empêche cette page de lire la réponse. Le reste du proxy conserve son CORS
-//! permissif, ces routes en sont simplement tenues à l'écart (voir
-//! `super::build_router`).
-//!
-//! Ni l'une ni l'autre ne remplace la seconde, et la page reste en lecture
-//! seule : aucune route n'agit sur le proxy, redémarrage compris. `systemctl
-//! --user restart llm-proxy` fait déjà ce travail, sans ouvrir de surface.
+//! Les pages restent en lecture seule : aucune route n'agit sur le proxy.
 
 mod assemblage;
 

@@ -1,13 +1,10 @@
 //! # Traduction entre protocoles clients et OpenAI
 //!
-//! Ce module convertit une requête Anthropic (`/v1/messages`) en requête
-//! OpenAI (`/v1/chat/completions`), et reconvertit la réponse OpenAI en
-//! réponse Anthropic. Entre les deux, le backend Albert et le pipeline de
-//! correction des tool calls travaillent uniquement sur les types OpenAI :
-//! cette couche de traduction leur évite d'avoir à connaître le format
-//! Anthropic.
+//! Convertit une requête Anthropic en requête OpenAI, et la réponse en sens
+//! inverse. Entre les deux, backend et correcteurs ne connaissent que les
+//! types OpenAI.
 //!
-//! Les deux points délicats de la conversion :
+//! Les deux points délicats :
 //! - un message `user` Anthropic contenant des blocs `tool_result` produit
 //!   plusieurs messages OpenAI de rôle `tool` (un par résultat), placés avant
 //!   l'éventuel texte utilisateur restant ;

@@ -1,37 +1,17 @@
-//! # Intercepteur de correction des tool calls mal formés
+//! # Correction des tool calls écrits dans le texte
 //!
-//! Ce module contient l'intercepteur principal qui détecte et corrige les tool calls
-//! mal formés en les convertissant au format JSON standard d'OpenAI.
+//! Trois formats rencontrés, convertis en JSON OpenAI :
 //!
-//! ## Formats supportés
-//!
-//! ### Format XML, avec wrapper `<tool_call>`
-//! ```xml
-//! <tool_call>
-//! <function=write_file>
-//! <parameter=filename>toto.txt</parameter>
-//! <parameter=content>Hello</parameter>
-//! </function>
-//! </tool_call>
-//! ```
-//!
-//! ### Format XML, sans wrapper (format OpenCode)
-//! ```xml
-//! <function=write_file>
-//! <parameter=filename>toto.txt</parameter>
-//! <parameter=content>Hello</parameter>
-//! </function>
-//! ```
-//!
-//! ### Format `[TOOL_CALLS]` (observé avec `openweight-medium` / Mistral-Small)
 //! ```text
+//! <tool_call><function=write_file><parameter=filename>toto.txt</parameter></function></tool_call>
+//! <function=write_file><parameter=filename>toto.txt</parameter></function>
 //! [TOOL_CALLS]terminal{"command": "date"}
 //! ```
 //!
-//! Ces formats sont automatiquement détectés et convertis en format JSON OpenAI standard.
+//! Le deuxième vient d'OpenCode, le troisième d'`openweight-medium`.
 //!
-//! La garde anti-faux-positif (ne pas se déclencher sur un format seulement
-//! *cité* entre backticks) vit dans le sous-module [`backtick`].
+//! La garde qui évite de se déclencher sur un format seulement cité entre
+//! backticks vit dans [`backtick`].
 
 mod backtick;
 

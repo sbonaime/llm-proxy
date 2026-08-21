@@ -1,27 +1,14 @@
-//! # Module retry -- résilience face aux 429 d'Albert
+//! # Résilience face aux 429 d'Albert
 //!
-//! Ce module centralise toute la logique de gestion des erreurs `429 Too
-//! Many Requests` retournées par l'API Albert : classification, mémoire
-//! courte, cooldown long terme par modèle, et exécution HTTP avec retries.
+//! - [`classify`] : décide, pour un 429 donné, s'il faut réessayer ou
+//!   abandonner. Logique pure, sans I/O.
+//! - [`throttle`] : ce que le proxy retient de chaque modèle, 429 et abandons
+//!   récents, pour adapter backoff et cooldown.
+//! - [`execute`] : la boucle d'envoi qui combine les deux.
 //!
-//! ## Découpage en sous-modules
-//!
-//! - [`classify`] : types et fonction `classify_429` qui décident, pour un
-//!   429 donné, s'il faut réessayer ou abandonner. Logique pure, sans I/O.
-//! - [`throttle`] : `ThrottleState`, état partagé qui mémorise, modèle par
-//!   modèle, les 429 et abandons récents pour adapter le comportement
-//!   (backoff initial, cooldown). Helpers temps également ici (minuit UTC,
-//!   formatage humain).
-//! - [`execute`] : `execute_with_retry`, la boucle asynchrone qui combine
-//!   classification et état partagé pour exécuter une requête HTTP en gérant
-//!   tous les cas de 429.
-//!
-//! ## Pourquoi ce module et pas un client générique ?
-//!
-//! Le proxy connaît la sémantique des messages 429 d'Albert (RPM/TPM/RPD/TPD
-//! parsés depuis le champ `detail`). Centraliser le retry ici plutôt que dans
-//! le client OpenAI évite que la couche cliente refasse un retry par-dessus
-//! sans cette connaissance contextuelle.
+//! Le retry vit ici plutôt que dans un client HTTP générique parce qu'il lit
+//! la sémantique des messages d'Albert (RPM, TPM, RPD, TPD dans le champ
+//! `detail`), qu'une couche générique ignorerait.
 
 mod classify;
 mod execute;

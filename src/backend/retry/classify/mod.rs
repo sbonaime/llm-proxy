@@ -63,9 +63,9 @@ pub enum RetryDecision {
 /// Ressource sur laquelle la limite porte (requêtes ou jetons).
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Resource {
-    /// Limite sur le nombre de requêtes (R… des sigles RPM/RPD…).
+    /// Limite sur le nombre de requêtes (R... des sigles RPM/RPD...).
     Requests,
-    /// Limite sur le nombre de jetons en entrée ou sortie (T… des sigles TPM/TPD…).
+    /// Limite sur le nombre de jetons en entrée ou sortie (T... des sigles TPM/TPD...).
     Tokens,
     /// Impossible de déterminer (pas de marqueur explicite dans le body).
     Unspecified,

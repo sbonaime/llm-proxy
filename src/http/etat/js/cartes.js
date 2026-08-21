@@ -84,8 +84,8 @@ function afficherRetry(etat) {
     if (t.cooldown_restant_secs !== null) {
       return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), "de cooldown");
     }
-    // Ni cooldown armé ni abandon : la ligne affichait « jamais · dernier
-    // abandon », soit une bonne nouvelle écrite comme un avertissement. Le
+    // Ni cooldown armé ni abandon : la ligne affichait "jamais · dernier
+    // abandon", soit une bonne nouvelle écrite comme un avertissement. Le
     // compteur de 429 au-dessus dit déjà ce qu'il y a à savoir.
     if (t.dernier_abandon_il_y_a_secs === null) {
       return "";
@@ -95,7 +95,7 @@ function afficherRetry(etat) {
   }).join("");
 
   // Le statut ouvre le libellé : coupé par la fin, il resterait sinon
-  // « renvoyé au clie… », sans le seul mot qui renseigne.
+  // "renvoyé au clie...", sans le seul mot qui renseigne.
   html += etat.erreurs_client.map(function (e) {
     return ligne("err", "❌", e.nom + " renvoyé au client", nombre(e.total),
                  anciennete(e.derniere_il_y_a_secs));
@@ -231,7 +231,7 @@ function afficherFenetres(fenetres) {
   }
 
   // Seulement le nom et la fenêtre en en-tête : les noms partagent onze
-  // caractères de préfixe et se tronquaient en « openweight-co… ». Les autres
+  // caractères de préfixe et se tronquaient en "openweight-co...". Les autres
   // noms vont dans le pli, l'infobulle précédente se dérobant au curseur et ne
   // laissant rien copier.
   function ligneFenetre(f) {
@@ -251,6 +251,6 @@ function afficherFenetres(fenetres) {
     fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
     + (reste.length === 0
         ? ""
-        : '<details data-cle="reste"><summary>… ' + reste.length + " modèles plus étroits</summary>"
+        : '<details data-cle="reste"><summary>... ' + reste.length + " modèles plus étroits</summary>"
           + reste.map(ligneFenetre).join("") + "</details>"));
 }

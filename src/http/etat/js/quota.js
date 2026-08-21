@@ -100,11 +100,11 @@ function ralenti(m) {
 }
 
 /* Abrégé sur la ligne, où la place manque ; en toutes lettres dans la note, qui
-   est une phrase. Pas « tps » : en français on y lit « temps », juste à côté des
+   est une phrase. Pas "tps" : en français on y lit "temps", juste à côté des
    latences p50 et p95, qui en sont.
 
    Le débit est calculé en entier : sous un jeton par seconde il tombe à zéro,
-   ce qui se lisait « 0 jetons/s », comme si le modèle ne répondait plus. */
+   ce qui se lisait "0 jetons/s", comme si le modèle ne répondait plus. */
 function debitTexte(n) {
   return n === 0 ? "moins de 1 j/s" : n + " j/s";
 }
@@ -131,7 +131,7 @@ function afficherModeles(modeles) {
     // Le débit avant les latences : c'est lui qui distingue une réponse lente
     // d'une réponse longue, et la lenteur d'Albert se lit là en premier.
     // La ligne porte le chiffre, la note sous la carte porte la comparaison :
-    // « au lieu de N » y répétait ce que la note dit déjà, et poussait le nom
+    // "au lieu de N" y répétait ce que la note dit déjà, et poussait le nom
     // du modèle sous son plancher lisible.
     if (m.debit_minute !== null) {
       const chiffre = debitTexte(m.debit_minute);
@@ -154,7 +154,7 @@ function afficherModeles(modeles) {
     if (m.pic_contexte_pct) {
       complements.push("ctx " + m.pic_contexte_pct + " %");
     }
-    // La valeur ne répète pas « appels » : l'en-tête de la carte le dit, et ces
+    // La valeur ne répète pas "appels" : l'en-tête de la carte le dit, et ces
     // deux mots par ligne se prenaient sur le nom du modèle.
     const alerte = ralenti(m) || irregulier(m);
     return ligne(alerte ? "warn" : "ok", ralenti(m) ? "🐢" : irregulier(m) ? "〰️" : "📊",

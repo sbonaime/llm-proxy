@@ -147,7 +147,7 @@ where
 /// Le critère : un caractère qui n'est ni de l'ASCII ni alphanumérique. Les
 /// pictogrammes en relèvent, y compris ceux formés de plusieurs caractères
 /// comme `⚠️`, qui porte un sélecteur de variante. Les lettres accentuées,
-/// elles, sont alphanumériques, donc un message commençant par « Échec » n'est
+/// elles, sont alphanumériques, donc un message commençant par "Échec" n'est
 /// pas amputé de son É.
 fn separer_icone(message: &str) -> (Option<&str>, &str) {
     let fin_icone = message

@@ -1,10 +1,10 @@
 // Carte de bilan : ce qu'un branchement direct aurait coûté.
 
-/* Répond à « je branche mon agent en direct et tout va bien » : la carte mesure
+/* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
    ce que ce direct aurait coûté sur le trafic écoulé.
 
    Quatre lignes, quatre raisons distinctes, dont une seule s'éteint si Albert
-   s'améliore. Un chiffre unique dirait « utile » sans dire pourquoi. Et quand
+   s'améliore. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
    les quatre sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
    reste du temps. */
 function afficherBilan(etat) {
@@ -56,8 +56,8 @@ function afficherBilan(etat) {
                              requetes, etat.fonctionne_depuis_secs);
 }
 
-/* La phrase que l'on lit une fois par mois, quand la question devient « faut-il
-   encore ce proxy ». Au conditionnel passé, seule forme qui réponde à quelqu'un
+/* La phrase que l'on lit une fois par mois, quand la question devient "faut-il
+   encore ce proxy". Au conditionnel passé, seule forme qui réponde à quelqu'un
    pour qui tout marche déjà. */
 function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
   // Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un

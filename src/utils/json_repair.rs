@@ -12,20 +12,14 @@
 //! Le client reçoit alors un `arguments` qu'il ne peut pas parser et abandonne
 //! l'appel d'outil. Ce module tente de rétablir un JSON valide.
 //!
-//! ## Analyse consciente des chaînes littérales
-//!
-//! Le balayage suit l'état "dans une chaîne" et les échappements, de sorte
-//! qu'une accolade ou une virgule écrite à l'intérieur d'un littéral
-//! (`{"chemin": "a,}"}`) ne soit jamais prise pour un caractère de structure.
-//! La pile des ouvrants garantit également que les fermetures se font dans le
-//! bon ordre : `{[{` se referme en `}]}`, jamais en `]}}`.
-//!
-//! ## Portée volontairement limitée
+//! Le balayage suit l'état "dans une chaîne" et les échappements : une accolade
+//! écrite dans un littéral (`{"chemin": "a,}"}`) n'est pas prise pour une
+//! structure. La pile des ouvrants ferme dans le bon ordre, `{[{` devient `}]}`.
 //!
 //! La réparation ne devine aucune valeur : elle ferme ce qui est ouvert et
 //! retire ce qui est en trop. Un objet tronqué sur une clé sans valeur
-//! (`{"a": 1, "b":`) reste irréparable, et c'est voulu : fabriquer une valeur
-//! produirait un appel d'outil plausible mais faux.
+//! (`{"a": 1, "b":`) reste irréparable, sinon l'appel d'outil serait plausible
+//! et faux.
 
 use serde_json::Value;
 

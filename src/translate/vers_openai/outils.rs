@@ -24,7 +24,7 @@ pub(super) fn traduire_outils(
         .filter_map(|outil| {
             let Some(schema) = outil.input_schema else {
                 warn!(
-                    "🧰 Outil serveur « {} » écarté : sans schéma, il n'a pas d'équivalent Albert",
+                    "🧰 Outil serveur \"{}\" écarté : sans schéma, il n'a pas d'équivalent Albert",
                     outil.name
                 );
                 noter(pertes, "outil_serveur_ignore");

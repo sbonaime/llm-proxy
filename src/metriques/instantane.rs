@@ -105,7 +105,7 @@ impl Metriques {
 /// Part de `numerateur` dans `total`, en pourcent, ou `None` si le total est nul.
 ///
 /// Un pourcentage calculé sur zéro observation ne vaut rien : mieux vaut ne
-/// rien afficher qu'un « 0 % » ou un « 100 % » qui n'a jamais été mesuré.
+/// rien afficher qu'un "0 %" ou un "100 %" qui n'a jamais été mesuré.
 fn part(numerateur: u64, total: u64) -> Option<u32> {
     if total == 0 {
         return None;

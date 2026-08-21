@@ -5,16 +5,13 @@
 //! exporte spans et événements vers un collecteur OTLP (Grafana Alloy,
 //! Jaeger, collecteur OpenTelemetry...).
 //!
-//! L'intérêt de l'export : chaque requête HTTP ouvre un span racine (couche
-//! `TraceLayer` posée dans `http::build_router`), et tous les événements déjà
-//! émis par le proxy (pourcentage de contexte, corrections de tool calls,
-//! retries 429) s'y rattachent. Le collecteur permet alors de lire une requête
-//! complète comme une seule trace, au lieu de lignes de log séparées.
+//! Chaque requête HTTP ouvre un span racine auquel se rattachent les
+//! événements du proxy : le collecteur montre alors une requête entière comme
+//! une seule trace, au lieu de lignes de log éparses.
 //!
-//! Comme `RUST_LOG`, les variables `OTLP_ENABLED` et `OTLP_ENDPOINT` sont
-//! lues ici directement (et non via `Config`) : le subscriber doit exister
-//! avant le chargement de la configuration, pour que la bannière de version
-//! et les erreurs de config soient déjà journalisées.
+//! `OTLP_ENABLED` et `OTLP_ENDPOINT` sont lues ici et non via `Config` : le
+//! subscriber doit exister avant le chargement de la configuration, pour que
+//! ses erreurs soient journalisées.
 //!
 //! Chaque couche porte son propre filtre :
 //! - console : `RUST_LOG` (défaut `info`), comme historiquement ;

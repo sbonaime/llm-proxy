@@ -214,7 +214,7 @@ fn chaque_page_porte_les_trois_onglets_et_se_marque() {
         for (_, libelle) in PAGES {
             assert!(
                 page.contains(libelle),
-                "onglet « {} » absent de la page {}",
+                "onglet \"{}\" absent de la page {}",
                 libelle,
                 chemin
             );

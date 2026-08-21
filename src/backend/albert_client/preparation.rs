@@ -125,22 +125,13 @@ pub(super) fn preparer_corps(
 ///   sur ses requêtes auxiliaires (génération du titre de session, par
 ///   exemple), qui échouaient donc toutes. Le champ est retiré, et
 ///   `tool_choice` part avec, n'ayant plus d'objet ;
-/// - **liste non vide sans `tool_choice`** : le modèle répond alors par du
-///   texte là où il aurait dû appeler un outil, et Claude Code reçoit un tour
-///   sans action. Quatre des cinq modèles de conversation d'Albert n'appellent
-///   aucun outil sans ce champ, y compris sur une consigne impérative triviale
-///   à outil unique. Le cinquième, `openweight-large`, y résiste mais échoue à
-///   son tour sur une demande ouverte du genre "crée un programme qui...",
-///   c'est-à-dire exactement ce qu'un utilisateur de Claude Code écrit. Le
-///   symptôme varie : `deepseek-v4-flash` s'arrête après une phrase d'annonce,
-///   les autres rédigent une longue réponse texte à la place de l'appel. Le
-///   mécanisme exact n'est pas déterminé et les mesures ne sont pas stables
-///   dans le temps, d'où l'absence de chiffres ici ; le constat, lui, se
-///   revérifie en une minute. La valeur `"auto"` rend l'appel possible sans le
-///   forcer : c'est la sémantique voulue, et c'est aussi le défaut que la
-///   spécification OpenAI prévoit déjà en présence d'outils. L'expliciter ne
-///   change donc pas la requête du client, elle la fait seulement respecter
-///   par Albert ;
+/// - **liste non vide sans `tool_choice`** : le modèle répond par du texte au
+///   lieu d'appeler un outil. Quatre des cinq modèles de conversation le font
+///   même sur une consigne triviale à outil unique ; `openweight-large` y
+///   résiste sauf sur une demande ouverte, celle qu'un utilisateur écrit. La
+///   valeur `"auto"` rend l'appel possible sans le forcer, ce que la
+///   spécification OpenAI prévoit déjà par défaut en présence d'outils :
+///   l'expliciter ne change pas la requête du client, elle la fait respecter ;
 /// - **`tool_choice` sans `tools`** : Albert rejette là aussi la requête en 400
 ///   ("When using `tool_choice`, `tools` must be set"), symétriquement du cas
 ///   de la liste vide. Le champ resté seul est donc retiré.

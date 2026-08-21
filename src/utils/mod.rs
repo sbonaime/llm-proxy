@@ -105,7 +105,7 @@ mod tests {
 
     /// Page d'erreur nginx reçue d'Albert le 2026-08-06. Sans traitement, ses
     /// `\r` réécrivaient la ligne de journal et le client n'affichait
-    /// que « <html> ».
+    /// que "<html>".
     #[test]
     fn une_page_d_erreur_nginx_se_reduit_a_son_texte() {
         let corps = "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n\

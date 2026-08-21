@@ -84,7 +84,7 @@ async fn traiter_messages(
     let peek: ModelPeek = match serde_json::from_slice(&body) {
         Ok(peek) => peek,
         Err(e) => {
-            // Journalisé, car la ligne « Requête Anthropic reçue » n'est émise
+            // Journalisé, car la ligne "Requête Anthropic reçue" n'est émise
             // qu'après la désérialisation : sans ce warn, un refus de parsing ne
             // laisse aucune trace côté proxy et n'est visible que du client.
             warn!("⚠️  Requête /v1/messages refusée (champ model) : {}", e);

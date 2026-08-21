@@ -38,9 +38,8 @@ fn une_adresse_publique_est_refusee() {
 /// sait alors qu'il quitte sa machine.
 #[test]
 fn la_page_est_autonome() {
-    const CHARGEMENTS_EXTERNES: [&str; 6] = [
+    const CHARGEMENTS_EXTERNES: [&str; 5] = [
         "<script src",
-        "<link",
         "@import",
         "url(http",
         "src=\"http",
@@ -54,6 +53,17 @@ fn la_page_est_autonome() {
                 !page.contains(motif),
                 "ressource externe chargée : {}",
                 motif
+            );
+        }
+        // Les `<link>` ne sont pas proscrits en bloc : la favicon en est un,
+        // et son image est dans son propre attribut. Ce qui est proscrit,
+        // c'est celui qui irait chercher un fichier ailleurs.
+        for balise in page.split("<link").skip(1) {
+            let balise = balise.split('>').next().unwrap_or_default();
+            assert!(
+                balise.contains("href=\"data:"),
+                "link vers une ressource externe : <link{}>",
+                balise
             );
         }
     }
@@ -182,6 +192,16 @@ fn l_assemblage_reunit_les_trois_fichiers() {
         assert!(
             !page.contains("<!--PIED-->"),
             "marqueur de pied non remplacé"
+        );
+        // Sans favicon déclarée, le navigateur demande /favicon.ico de
+        // lui-même et récolte un 404 dans la console.
+        assert!(
+            !page.contains("<!--ICONE-->"),
+            "marqueur de favicon non remplacé"
+        );
+        assert!(
+            page.contains("rel=\"icon\""),
+            "la favicon n'a pas été insérée"
         );
         assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
         assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");

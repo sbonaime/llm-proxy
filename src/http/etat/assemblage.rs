@@ -52,6 +52,22 @@ pub(super) const CHAT: &str = include_str!("chat.html");
 /// Journal en direct, page autonome elle aussi.
 pub(super) const LOG: &str = include_str!("log.html");
 
+/// Favicon des trois pages, en `data:` plutôt qu'en route servie.
+///
+/// Sans elle, le navigateur demande `/favicon.ico` de lui-même et le proxy
+/// répond 404, ce qui salit la console de l'utilisateur. Un `<link rel="icon">`
+/// suffit à l'en dissuader. Le SVG est inline pour ne rien ajouter aux six
+/// endpoints, l'exécutable se déployant seul et sans dossier de ressources.
+///
+/// Le dessin : un double chevron blanc sur fond bleu, le bleu des liens de la
+/// page. Deux formes seulement, un onglet n'en montrant que seize pixels.
+pub(super) const ICONE: &str = "<link rel=\"icon\" href=\"data:image/svg+xml,\
+    %3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E\
+    %3Crect%20width='32'%20height='32'%20rx='7'%20fill='rgb%2828%2C95%2C214%29'/%3E\
+    %3Cpath%20d='M9%2010l6%206-6%206M17%2010l6%206-6%206'%20fill='none'%20stroke='white'\
+    %20stroke-width='3.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E\
+    %3C/svg%3E\">";
+
 /// Les pages locales, dans l'ordre du bandeau. Une seule source pour les
 /// trois : un onglet ajouté ici paraît sur toutes.
 pub(super) const PAGES: [(&str, &str); 3] =
@@ -90,6 +106,7 @@ pub(super) fn page_assemblee() -> String {
         .replace("/*SCRIPT*/", SCRIPT)
         .replace("<!--NAV-->", &nav("/"))
         .replace("<!--PIED-->", PIED)
+        .replace("<!--ICONE-->", ICONE)
 }
 
 /// Assemble le bac à sable, qui n'emprunte que le style et la bascule.
@@ -98,6 +115,7 @@ pub(super) fn chat_assemblee() -> String {
         .replace("/*BANDEAU*/", BANDEAU)
         .replace("<!--NAV-->", &nav("/chat"))
         .replace("<!--PIED-->", PIED)
+        .replace("<!--ICONE-->", ICONE)
 }
 
 /// Assemble la page du journal, sur le même modèle que le bac à sable.
@@ -106,4 +124,5 @@ pub(super) fn log_assemblee() -> String {
         .replace("/*BANDEAU*/", BANDEAU)
         .replace("<!--NAV-->", &nav("/log"))
         .replace("<!--PIED-->", PIED)
+        .replace("<!--ICONE-->", ICONE)
 }

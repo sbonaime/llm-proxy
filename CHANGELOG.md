@@ -8,14 +8,14 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Courbe du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par la page et non par le proxy, qui ne garde qu'un instantané : la courbe repart de zéro à chaque rechargement de l'onglet.
+- Histogramme du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané.
 
 ### Supprimé
 - `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF, et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
 
 ### Corrigé
 - L'histogramme du quota survit à la navigation entre les trois pages locales et au rechargement de l'onglet : il était jusqu'ici perdu au moindre passage sur le journal. Les relevés sont rangés dans le stockage du navigateur et abandonnés après une demi-heure sans mesure.
-- Favicon des trois pages locales, déclarée en `data:` dans leur en-tête. Sans elle, le navigateur demandait `/favicon.ico` de lui-même et récoltait un 404 dans la console. Rien n'est ajouté aux endpoints, l'exécutable restant autonome.
+- Favicon des trois pages locales, déclarée en `data:` dans leur en-tête, reprise à l'identique de la page de présentation. Sans elle, le navigateur demandait `/favicon.ico` de lui-même et récoltait un 404 dans la console. Rien n'est ajouté aux endpoints, l'exécutable restant autonome.
 - Version de Rust requise : la documentation annonçait 1.70, les dépendances imposent 1.85. `rust-version` est déclaré dans `Cargo.toml`, cargo refuse maintenant avec un message clair au lieu d'échouer à la compilation. Signalé par un utilisateur sur Ubuntu 22.04.
 
 ## [0.9.0] - 2026-08-21

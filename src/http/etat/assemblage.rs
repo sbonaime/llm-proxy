@@ -59,14 +59,11 @@ pub(super) const LOG: &str = include_str!("log.html");
 /// suffit à l'en dissuader. Le SVG est inline pour ne rien ajouter aux six
 /// endpoints, l'exécutable se déployant seul et sans dossier de ressources.
 ///
-/// Le dessin : un double chevron blanc sur fond bleu, le bleu des liens de la
-/// page. Deux formes seulement, un onglet n'en montrant que seize pixels.
-pub(super) const ICONE: &str = "<link rel=\"icon\" href=\"data:image/svg+xml,\
-    %3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E\
-    %3Crect%20width='32'%20height='32'%20rx='7'%20fill='rgb%2828%2C95%2C214%29'/%3E\
-    %3Cpath%20d='M9%2010l6%206-6%206M17%2010l6%206-6%206'%20fill='none'%20stroke='white'\
-    %20stroke-width='3.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E\
-    %3C/svg%3E\">";
+/// Le dessin : le préfixe de span du journal, ses deux points bleus, et la
+/// pastille verte du pouls. Trois formes, un onglet n'en montrant que seize
+/// pixels. Elle est reprise **à l'identique** de la page de présentation
+/// (branche `pages`) : c'est la même application, elle porte un seul signe.
+pub(super) const ICONE: &str = "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2310131a'/%3E%3Ccircle cx='11' cy='11' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='11' cy='21' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='22' cy='16' r='3' fill='%235ec27a'/%3E%3C/svg%3E\">";
 
 /// Les pages locales, dans l'ordre du bandeau. Une seule source pour les
 /// trois : un onglet ajouté ici paraît sur toutes.

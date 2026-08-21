@@ -203,6 +203,17 @@ fn l_assemblage_reunit_les_trois_fichiers() {
             page.contains("rel=\"icon\""),
             "la favicon n'a pas été insérée"
         );
+        // Le même signe que la page de présentation, branche `pages` : deux
+        // points bleus et la pastille verte du pouls. Une branche n'est pas
+        // vérifiable depuis l'autre, ce contrôle fige donc le dessin pour que
+        // le remplacer soit un geste délibéré et visible au diff.
+        for forme in ["fill='%2310131a'", "fill='%236ea8fe'", "fill='%235ec27a'"] {
+            assert!(
+                page.contains(forme),
+                "favicon divergente de celle de la branche pages : {} manquant",
+                forme
+            );
+        }
         assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
         assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");
         assert!(

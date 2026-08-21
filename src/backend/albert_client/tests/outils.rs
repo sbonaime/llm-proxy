@@ -3,7 +3,7 @@
 
 use super::super::*;
 use super::msg_txt;
-use crate::models::openai::{FunctionDefinition, Tool, ToolChoice};
+use crate::models::openai::{ChatCompletionRequest, FunctionDefinition, Tool, ToolChoice};
 use serde_json::Map;
 
 /// Construit une config de test pointant vers un serveur de mock.

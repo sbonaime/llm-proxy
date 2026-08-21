@@ -6,49 +6,41 @@
 //! - [`message_sanitize`] : nettoyage des IDs, pontage des rôles, repli des
 //!   messages `system` en cours de conversation ;
 //! - [`context_log`] : construction du log d'usage du contexte et du coût de
-//!   la génération (durée de l'appel, jetons de sortie).
+//!   la génération (durée de l'appel, jetons de sortie) ;
+//! - [`plafonds_tpm`] : relevé du plafond de jetons par minute sur le compte,
+//!   et attente avant l'envoi quand la fenêtre est pleine ;
+//! - [`envoi`] : les deux chemins d'appel, complet et streamé, et la couche de
+//!   résilience 429 qu'ils partagent.
 
 mod context_log;
 mod fenetres_contexte;
 mod message_sanitize;
+mod envoi;
+mod plafonds_tpm;
 mod preparation;
 
 /// Re-export : `instantane_fenetres` rend ce type, les appelants doivent
 /// pouvoir le nommer.
 pub(crate) use fenetres_contexte::ModeleDeclare;
 
-use crate::backend::retry::{self, ThrottleState};
+use crate::backend::retry::ThrottleState;
 use crate::config::Config;
 use crate::metriques::modeles::AppelAlbert;
 use crate::metriques::Metriques;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, ModelEntry, ModelList};
+use crate::models::openai::{ChatCompletionResponse, ModelEntry, ModelList};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
-use preparation::{preparer_corps, Mode};
 use reqwest::Client;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Délai de connexion des deux clients HTTP.
 ///
 /// Séparé du délai de lecture : une machine injoignable doit être signalée en
 /// quelques secondes, alors qu'un modèle qui réfléchit a droit à des minutes.
 const CONNEXION_TIMEOUT_SECS: u64 = 10;
-
-/// Attente maximale avant l'envoi quand la fenêtre TPM est pleine.
-///
-/// Au-delà, la requête part quand même : la saturation vient alors d'ailleurs
-/// (un autre client sur la même clé) et attendre plus ne garantit rien.
-const ATTENTE_TPM_MAX: Duration = Duration::from_secs(20);
-
-/// Intervalle du relevé des plafonds sur le compte, en mode `auto`.
-///
-/// Albert change ses quotas sans préavis. Six heures suffisent : le proxy sert
-/// une machine, pas une flotte, et un plafond faux ne coûte au pire qu'une
-/// attente de [`ATTENTE_TPM_MAX`] par requête.
-const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Clone)]
 pub struct AlbertBackend {
@@ -180,95 +172,6 @@ impl AlbertBackend {
         });
     }
 
-    /// Relève les plafonds TPM sur le compte, puis recommence toutes les
-    /// [`RELEVE_PLAFONDS`]. Ne fait rien hors du mode `auto`.
-    ///
-    /// Le relevé remplace la table écrite à la main : Albert change ses quotas
-    /// sans préavis, un chiffre recopié dans un `.env` vieillit sans le dire.
-    pub fn surveiller_plafonds(&self) {
-        if !self.config.tpm_auto {
-            return;
-        }
-
-        let backend = self.clone();
-        tokio::spawn(async move {
-            loop {
-                backend.resoudre_plafonds().await;
-                tokio::time::sleep(RELEVE_PLAFONDS).await;
-            }
-        });
-    }
-
-    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
-    ///
-    /// ponytail: le compte rend ses limites par `router_id`, sans nom de
-    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
-    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
-    /// hasard : c'est alors à `TPM_LIMITES` de trancher, modèle par modèle.
-    async fn resoudre_plafonds(&self) {
-        let declares = match self.lire_limites_compte().await {
-            Ok(valeurs) => valeurs,
-            Err(e) => {
-                tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
-                return;
-            }
-        };
-
-        let retenu = plafond_unique(&declares);
-        if retenu.is_none() && declares.len() > 1 {
-            tracing::warn!(
-                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : renseignez TPM_LIMITES au format modele:jetons",
-                declares
-            );
-        }
-
-        let Ok(mut courant) = self.tpm_releve.lock() else {
-            return;
-        };
-        if *courant != retenu {
-            match retenu {
-                Some(valeur) => tracing::info!(
-                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
-                    valeur
-                ),
-                None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
-            }
-            *courant = retenu;
-        }
-    }
-
-    /// Plafond relevé sur le compte, ou `None` tant qu'il n'y en a pas.
-    ///
-    /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas
-    /// la liste des modèles auxquels il s'applique.
-    pub fn tpm_plafond(&self) -> Option<u64> {
-        self.tpm_releve.lock().ok().and_then(|v| *v)
-    }
-
-    /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
-    async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
-        let url = crate::utils::joindre_url(&self.config.albert_api_url, "me/info");
-
-        let corps = self
-            .client
-            .get(&url)
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.config.albert_api_key),
-            )
-            .timeout(Duration::from_secs(10))
-            .send()
-            .await
-            .context("Appel de /me/info")?
-            .error_for_status()
-            .context("Statut de /me/info")?
-            .text()
-            .await
-            .context("Lecture de /me/info")?;
-
-        tpm_declares(&corps)
-    }
-
     /// Interroge `/v1/models` et remplace la table des fenêtres de contexte.
     ///
     /// N'échoue jamais : un appel infructueux laisse la table en l'état et se
@@ -296,169 +199,6 @@ impl AlbertBackend {
         tokio::spawn(async move {
             backend.charger_fenetres().await;
         });
-    }
-
-    // Le span isole la partie "appel Albert" (retries compris) dans la trace
-    // de la requête HTTP. L'attribut suit la convention sémantique GenAI
-    // d'OpenTelemetry (`gen_ai.request.model`) ; l'alias et le repli étant
-    // résolus par les handlers avant cet appel, il reflète le modèle
-    // réellement demandé à Albert.
-    #[tracing::instrument(
-        name = "albert_send",
-        skip_all,
-        fields(gen_ai.request.model = %request.model)
-    )]
-    pub async fn send_request(
-        &self,
-        mut request: ChatCompletionRequest,
-        client: &str,
-    ) -> Result<ChatCompletionResponse> {
-        let url = self.config.albert_completions_url();
-        let prepare = preparer_corps(&mut request, &url, Mode::Complet)?;
-
-        // Les corrections de requête sont comptées avant l'appel : elles ont
-        // eu lieu, qu'Albert réponde ou non. La requête elle-même est comptée
-        // ici, pour servir de dénominateur à leur taux : le compte des appels
-        // aboutis, tenu par modèle, laissait le taux dépasser 100 % dès qu'une
-        // requête corrigée n'aboutissait pas.
-        self.metriques.enregistrer_requete_traitee();
-        self.metriques
-            .enregistrer_corrections(client, &prepare.corrections);
-
-        // Chronomètre l'appel pour le journaliser plus bas. Sur ce chemin, la
-        // réponse est demandée d'un bloc : cette durée est donc aussi celle que
-        // le client passe à attendre son premier caractère.
-        let debut_appel = Instant::now();
-
-        let response_body = self
-            .appeler_albert(&self.client, &url, prepare.corps, &request.model)
-            .await?
-            .text()
-            .await
-            .context("Impossible de lire le corps de la réponse")?;
-
-        let duree_appel = debut_appel.elapsed();
-
-        tracing::trace!("Réponse brute: {}", response_body);
-
-        let completion_response: ChatCompletionResponse = serde_json::from_str(&response_body)
-            .with_context(|| {
-                format!(
-                    "Impossible de désérialiser la réponse d'Albert. Corps: {}",
-                    format_body_preview(&response_body, 200)
-                )
-            })?;
-
-        tracing::debug!(
-            "Réponse reçue: id={}, model={}, choices={}",
-            completion_response.id,
-            completion_response.model,
-            completion_response.choices.len()
-        );
-
-        self.journaliser(&request.model, client, &completion_response, duree_appel);
-
-        Ok(completion_response)
-    }
-
-    /// Demande la réponse à Albert en flux et rend la réponse HTTP, corps non
-    /// lu, à charge de l'appelant de le décoder ([`crate::flux`]).
-    ///
-    /// Les mêmes compteurs qu'en mode complet sont alimentés avant l'appel : une
-    /// requête streamée reste une requête traitée, et ses corrections ont eu
-    /// lieu qu'Albert réponde ou non. Ce qui suit la réponse (log de contexte,
-    /// jetons consommés) ne peut, lui, être connu qu'à la fin du flux : c'est
-    /// l'appelant qui rappellera [`AlbertBackend::journaliser`] à ce moment.
-    ///
-    /// Toute la résilience 429 s'applique ici comme ailleurs : elle se joue sur
-    /// les en-têtes de la réponse, donc avant le premier octet envoyé au client.
-    #[tracing::instrument(
-        name = "albert_send_stream",
-        skip_all,
-        fields(gen_ai.request.model = %request.model)
-    )]
-    pub async fn send_request_stream(
-        &self,
-        mut request: ChatCompletionRequest,
-        client: &str,
-    ) -> Result<reqwest::Response> {
-        let url = self.config.albert_completions_url();
-        let prepare = preparer_corps(&mut request, &url, Mode::Flux)?;
-
-        self.metriques.enregistrer_requete_traitee();
-        self.metriques
-            .enregistrer_corrections(client, &prepare.corrections);
-
-        self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model)
-            .await
-    }
-
-    /// Envoie le corps à Albert, avec ou sans la couche de résilience 429.
-    ///
-    /// `RETRY_ENABLED=false` reproduit le comportement historique : une seule
-    /// tentative, l'erreur remontant telle quelle au client.
-    ///
-    /// Le client HTTP est passé en paramètre parce que les deux modes n'ont pas
-    /// le même réglage de délai : le mode complet borne l'appel entier, le mode
-    /// flux ne borne que les silences (voir [`AlbertBackend::new`]).
-    async fn appeler_albert(
-        &self,
-        client: &reqwest::Client,
-        url: &str,
-        body: bytes::Bytes,
-        modele: &str,
-    ) -> Result<reqwest::Response> {
-        self.attendre_place_tpm(modele).await;
-
-        if self.config.retry_enabled {
-            retry::execute_with_retry(
-                client,
-                url,
-                &self.config.albert_api_key,
-                body,
-                modele,
-                &self.throttle,
-                &self.metriques,
-            )
-            .await
-        } else {
-            retry::execute_simple(client, url, &self.config.albert_api_key, body).await
-        }
-    }
-
-    /// Retient la requête tant que la fenêtre TPM du modèle est pleine.
-    ///
-    /// Un 429 coûte un aller-retour et un backoff plus long que l'attente
-    /// réelle. Sans plafond connu, la méthode ne fait rien.
-    async fn attendre_place_tpm(&self, modele: &str) {
-        // Compteurs rangés sous le nom canonique, comme dans `journaliser`.
-        let nom = self.fenetres.nom_canonique(modele);
-        let nom = nom.as_deref().unwrap_or(modele);
-
-        let Some(limite) = self.tpm_plafond() else {
-            return;
-        };
-        let Some(attente) = self.metriques.attente_tpm(nom, limite) else {
-            return;
-        };
-
-        if attente > ATTENTE_TPM_MAX {
-            tracing::warn!(
-                "⚠  Fenêtre TPM de {} pleine ({} jetons/min) pour encore {:.1} s, requête envoyée sans attendre",
-                nom,
-                limite,
-                attente.as_secs_f32()
-            );
-            return;
-        }
-
-        tracing::info!(
-            "⏳ Fenêtre TPM de {} pleine ({} jetons/min), attente de {:.1} s avant envoi",
-            nom,
-            limite,
-            attente.as_secs_f32()
-        );
-        tokio::time::sleep(attente).await;
     }
 
     /// Résout la fenêtre de contexte du modèle et journalise le coût de l'appel.
@@ -557,46 +297,6 @@ impl AlbertBackend {
 
         Ok(liste.data)
     }
-}
-
-/// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
-#[derive(serde::Deserialize)]
-struct InfoCompte {
-    limits: Vec<LimiteCompte>,
-}
-
-/// Une limite du compte. `value` est nul quand la limite n'est pas appliquée.
-#[derive(serde::Deserialize)]
-struct LimiteCompte {
-    #[serde(rename = "type")]
-    genre: String,
-    value: Option<u64>,
-}
-
-/// Le plafond applicable à tous les modèles, s'il n'y en a qu'un.
-///
-/// Deux valeurs ou plus, aucune attribution n'est possible : le compte ne dit
-/// pas quel routeur sert quel modèle.
-fn plafond_unique(declares: &[u64]) -> Option<u64> {
-    match declares {
-        [unique] => Some(*unique),
-        _ => None,
-    }
-}
-
-/// Les plafonds TPM distincts déclarés par le compte, triés.
-fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
-    let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
-
-    let mut valeurs: Vec<u64> = info
-        .limits
-        .into_iter()
-        .filter(|limite| limite.genre == "tpm")
-        .filter_map(|limite| limite.value)
-        .collect();
-    valeurs.sort_unstable();
-    valeurs.dedup();
-    Ok(valeurs)
 }
 
 #[cfg(test)]

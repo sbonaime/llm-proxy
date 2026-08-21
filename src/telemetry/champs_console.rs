@@ -1,11 +1,9 @@
 //! # Choix des champs affichés dans les logs console
 //!
-//! Les spans du proxy portent des attributs nommés selon les conventions
-//! sémantiques OpenTelemetry (`http.request.method`, `url.path`,
-//! `gen_ai.request.model`...), pour que les dashboards standards les
-//! reconnaissent sans configuration. Le formatteur console de
-//! `tracing-subscriber` imprime tous ces attributs dans le préfixe de chaque
-//! ligne, d'où des préfixes de 133 caractères avant le moindre message :
+//! Les spans portent des attributs OpenTelemetry (`http.request.method`,
+//! `url.path`, `gen_ai.request.model`) pour que les dashboards standards les
+//! reconnaissent. Le formatteur console les imprime tous, d'où des préfixes de
+//! 133 caractères avant le message :
 //!
 //! ```text
 //! http{otel.name=POST /v1/messages http.request.method=POST url.path=/v1/messages}:albert_send{gen_ai.request.model=openweight-code}: 6 message(s)...

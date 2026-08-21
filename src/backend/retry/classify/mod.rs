@@ -5,16 +5,10 @@
 //! les limites courtes (par seconde, minute) qui sont récupérables des
 //! limites longues (par heure, jour) qui ne le sont pas dans une session.
 //!
-//! ## Règles de décision
-//!
-//! 1. Si le header `Retry-After` est présent :
-//!    - Valeur ≤ `MAX_RETRY_AFTER_SECONDS` → on attend et on réessaie
-//!    - Valeur > `MAX_RETRY_AFTER_SECONDS` → on abandonne (probable quota long)
-//! 2. Sinon, on inspecte le corps de la réponse :
-//!    - "per day" / "per hour" → on abandonne
-//!    - rien de reconnaissable ou "per minute" / "per second" → backoff
-//! 3. Par défaut, backoff exponentiel : 6 s, 12 s, 24 s, 48 s, soit quatre
-//!    réessais après l'appel initial.
+//! L'en-tête `Retry-After` décide en premier : au-delà de
+//! `MAX_RETRY_AFTER_SECONDS`, c'est un quota long et on abandonne. Sans lui,
+//! le corps tranche, "per day" et "per hour" font abandonner. Sinon backoff :
+//! 6, 12, 24 puis 48 secondes.
 
 use std::time::Duration;
 
@@ -23,24 +17,10 @@ pub const MAX_RETRIES: u32 = 4;
 
 /// Backoff par défaut (en secondes) quand aucun délai n'est imposé par le serveur.
 ///
-/// La dernière marche existe pour couvrir la fenêtre TPM d'Albert, qui se
-/// réinitialise sur 60 secondes.
-///
-/// Deux chemins coexistent, selon que `RECENT_429_BACKOFF_OFFSET` décale ou non
-/// l'indice de départ (cf. `throttle.rs`) :
-///
-/// - premier 429 après une période calme, sans décalage : les trois marches
-///   d'origine ne cumulaient que 42 secondes, en deçà de la fenêtre. Avec la
-///   quatrième, le cumul atteint 90 secondes ;
-/// - 429 datant de moins de `RECENT_429_WINDOW`, avec décalage : la séquence
-///   démarre à 12 s et le dernier indice retombe sur `FALLBACK_BACKOFF_SECONDS`,
-///   soit 12 + 24 + 48 + 48 = 132 secondes, contre 60 auparavant.
-///
-/// Les deux abandons relevés dans le journal d'une session Claude Code saturée
-/// sont survenus sur le premier chemin, celui qui s'arrêtait à 42 secondes ;
-/// aucune séquence décalée, déjà à 60 secondes, n'a abandonné. C'est donc bien
-/// le chemin sans décalage que la quatrième marche corrige, le second n'étant
-/// allongé que par effet de bord.
+/// La quatrième marche couvre la fenêtre TPM d'Albert, qui se réinitialise sur
+/// 60 secondes : les trois d'origine ne cumulaient que 42 secondes et
+/// abandonnaient juste avant. Les deux abandons relevés en session saturée
+/// venaient de là.
 pub const BACKOFF_SECONDS: [u64; 4] = [6, 12, 24, 48];
 
 /// Délai utilisé au-delà du dernier indice de `BACKOFF_SECONDS`.

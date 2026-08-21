@@ -1,20 +1,16 @@
 //! # Intercepteur de sanitisation des tool_calls natifs Albert
 //!
-//! Certaines réponses d'Albert contiennent un tableau `tool_calls` natif déjà
-//! peuplé (parser `qwen3_coder` activé côté vLLM). Mais à cause d'un parser
-//! greedy en amont, ces tool_calls natifs peuvent contenir un `function.name`
-//! corrompu : fragments de prose markdown, balises XML, retours à la ligne
-//! ou backticks. OpenCode rejette alors ces tool_calls avec
+//! Le parser de vLLM est glouton : les `tool_calls` natifs d'Albert arrivent
+//! parfois avec un `function.name` fait de prose markdown, de balises ou de
+//! backticks. OpenCode les rejette alors par
 //! `Model tried to call unavailable tool '<fragment>'`.
 //!
-//! Cet intercepteur valide chaque `function.name` selon la spec OpenAI
-//! (`^[a-zA-Z0-9_-]{1,64}$`) et filtre ceux qui sortent de cette regex. Tout
-//! nom invalide est forcément corrompu : la spec interdit les autres
-//! caractères, donc aucun risque de faux positif sur un vrai outil.
+//! Chaque nom est validé contre `^[a-zA-Z0-9_-]{1,64}$`, la spécification
+//! OpenAI. Un nom hors de cette forme est forcément corrompu, pas de faux
+//! positif possible.
 //!
-//! Si tous les `tool_calls` d'un choice sont filtrés et que le `content`
-//! était null, on remet un `content` informatif et bascule `finish_reason`
-//! à `stop` pour que le client ait une réponse cohérente.
+//! Si tous les appels d'un choix sont écartés et que `content` était nul, le
+//! proxy remet un texte et bascule `finish_reason` à `stop`.
 
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, MessageContent};

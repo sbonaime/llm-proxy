@@ -7,19 +7,15 @@
 //! 2026-07-30T09:31:04Z  INFO http{GET /v1/models}: 📚 /v1/models: 6 modèle(s)
 //! ```
 //!
-//! L'icône est justement ce qui permet de reconnaître d'un coup d'oeil la
-//! nature d'une ligne dans un journal qui défile. Ce module la remonte au
-//! contact du niveau, avant le contexte de spans :
+//! Or c'est elle qui fait reconnaître une ligne dans un journal qui défile.
+//! Ce module la remonte au contact du niveau :
 //!
 //! ```text
 //! 2026-07-30T09:31:04Z  INFO 📚 http{GET /v1/models}: /v1/models: 6 modèle(s)
 //! ```
 //!
-//! Il faut pour cela un [`FormatEvent`] complet, le formatteur par défaut
-//! n'exposant aucun réglage d'ordre. Les autres éléments sont donc reproduits
-//! à l'identique : horodatage atténué, niveau sur cinq colonnes et coloré comme
-//! d'ordinaire, contexte de spans terminé par deux points. La cible et
-//! l'identifiant de fil restent absents, comme avant.
+//! Cela demande un [`FormatEvent`] complet, le formatteur par défaut n'ayant
+//! aucun réglage d'ordre. Le reste est reproduit à l'identique.
 
 use nu_ansi_term::{Color, Style};
 use std::fmt;

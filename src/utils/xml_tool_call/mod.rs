@@ -46,23 +46,8 @@ pub struct ParsedToolCall {
     pub parameters: HashMap<String, String>,
 }
 
-/// Parse le XML et extrait tous les tool calls
-///
-/// Détecte automatiquement le format utilisé et applique le parsing approprié.
-///
-/// Supporte deux formats, avec ou sans balise englobante :
-/// ```xml
-/// <tool_call>
-/// <function=write_file>
-/// <parameter=filename>toto.txt</parameter>
-/// </function>
-/// </tool_call>
-/// ```
-/// ```xml
-/// <function=write_file>
-/// <parameter=filename>toto.txt</parameter>
-/// </function>
-/// ```
+/// Extrait les tool calls d'un texte, avec ou sans la balise `<tool_call>`
+/// englobante.
 pub fn parse_xml_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
     let mut tool_calls = Vec::new();
 
@@ -85,23 +70,12 @@ pub fn parse_xml_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
     Ok(tool_calls)
 }
 
-/// Convertit les paramètres parsés en JSON string pour les arguments OpenAI
+/// Rend les paramètres sous forme de chaîne JSON, pour le champ `arguments`
+/// d'un tool call OpenAI.
 ///
-/// Transforme la HashMap de paramètres en une chaîne JSON valide qui peut être
-/// utilisée dans le champ `arguments` d'un tool call OpenAI.
-///
-/// Chaque valeur est d'abord tentée en tant que JSON valide (tableau, objet,
-/// nombre, booléen). Si le parsing réussit, la valeur est intégrée telle quelle.
-/// Sinon, elle est traitée comme une chaîne de caractères.
-///
-/// Exemple : `todos` contenant `[{"id":1}]` → `{"todos":[{"id":1}]}` (array)
-///           et non `{"todos":"[{\"id\":1}]"}` (string).
-///
-/// # Arguments
-/// * `parameters` - HashMap des paramètres (nom -> valeur)
-///
-/// # Retour
-/// Une chaîne JSON représentant les paramètres
+/// Une valeur qui est elle-même du JSON valide est intégrée telle quelle, les
+/// autres deviennent des chaînes : `todos` valant `[{"id":1}]` donne
+/// `{"todos":[{"id":1}]}` et non `{"todos":"[{\"id\":1}]"}`.
 pub fn parameters_to_json(parameters: &HashMap<String, String>) -> Result<String> {
     let mut map = serde_json::Map::new();
     for (key, value) in parameters {

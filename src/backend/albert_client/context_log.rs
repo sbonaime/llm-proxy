@@ -48,23 +48,13 @@ pub(super) fn context_usage_message(
 /// Construit le résumé du coût de la génération : temps d'attente et jetons
 /// produits.
 ///
-/// Le proxy interroge Albert sans streaming, puisqu'il lui faut la réponse
-/// entière pour corriger les appels d'outils. Le délai avant le premier
-/// caractère visible par le client est donc égal à la durée de la génération
-/// complète, ce que ce résumé rend mesurable : sans lui, il faut soustraire des
-/// horodatages de journal pour savoir si une attente venait d'Albert.
+/// La durée est celle de l'appel HTTP entier, réessais et backoff compris : un
+/// appel qui a essuyé des 429 paraît long ici, la couche retry en détaille la
+/// cause.
 ///
-/// La durée est celle de l'appel HTTP dans son ensemble, réessais et backoff
-/// compris. Un appel qui a essuyé des 429 paraît donc long ici, mais les
-/// avertissements de la couche retry en détaillent alors la cause.
-///
-/// # Arguments
-///
-/// * `contient_appel_outil` - Vrai si la réponse porte au moins un `tool_calls`.
-///   Albert annonce alors `completion_tokens: 0`, vérifié le 2026-07-30 sur un
-///   appel dont les arguments étaient pourtant complets. Afficher ce zéro tel
-///   quel laisserait croire à une réponse vide, donc à un défaut du proxy :
-///   dans ce cas la ligne nomme la cause au lieu de donner un compte faux.
+/// `contient_appel_outil` évite un compte faux : sur un `tool_calls`, Albert
+/// annonce `completion_tokens: 0`, vérifié le 2026-07-30 sur des arguments
+/// pourtant complets. La ligne nomme alors la cause au lieu d'afficher zéro.
 pub(super) fn generation_summary(
     duree: Duration,
     completion_tokens: u32,

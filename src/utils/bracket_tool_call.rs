@@ -9,11 +9,9 @@
 //! [TOOL_CALLS]terminal{"command": "date"}
 //! ```
 //!
-//! Ce format diffère du format Mistral "officiel" (`[TOOL_CALLS][{"name": ...,
-//! "arguments": {...}}]`, un tableau JSON de `{name, arguments}`) : ici il n'y a
-//! ni tableau ni clés `name`/`arguments`, seulement le nom collé à l'objet JSON
-//! d'arguments. Plusieurs appels peuvent se succéder dans le même contenu,
-//! chacun précédé de son propre jeton `[TOOL_CALLS]`.
+//! Ce n'est pas le format Mistral officiel, qui est un tableau de
+//! `{name, arguments}` : ici le nom est collé à l'objet. Plusieurs appels
+//! peuvent se suivre, chacun précédé de son jeton.
 
 use std::collections::HashMap;
 

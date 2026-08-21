@@ -1,14 +1,11 @@
 //! # Conversion au format SSE Anthropic
 //!
-//! Ce module transforme une réponse complète (`MessagesResponse`) en un flux
-//! d'événements SSE conforme à ce qu'attend Claude Code sur `/v1/messages`.
-//! Comme le proxy dispose déjà de la réponse entière (le backend est appelé
-//! sans streaming), chaque bloc de contenu est émis d'un seul tenant plutôt
-//! que morceau par morceau, ce que le client accepte sans problème.
+//! Transforme une réponse complète en flux d'événements SSE, ce qu'attend
+//! Claude Code sur `/v1/messages`. La réponse étant déjà entière, chaque bloc
+//! part d'un seul tenant, ce que le client accepte.
 //!
-//! Différence de forme avec le SSE OpenAI (cf. `crate::streaming::openai`) : chaque
-//! événement Anthropic porte deux lignes, `event: <nom>` puis `data: <json>`,
-//! là où OpenAI n'émet que `data:`.
+//! Contrairement au SSE OpenAI, un événement Anthropic porte deux lignes :
+//! `event: <nom>` puis `data: <json>`.
 //!
 //! Séquence produite :
 //! ```text

@@ -66,22 +66,14 @@ pub async fn execute_simple(
 
 /// Envoie une requête HTTP à Albert avec gestion complète des 429.
 ///
-/// - Refuse localement si un cooldown est actif sur le modèle visé (quota
-///   long-terme ou saturation persistante).
-/// - Décale le backoff initial si ce modèle vient de recevoir un 429.
-/// - Boucle jusqu'à `MAX_RETRIES` tentatives.
-/// - Classifie chaque 429 (RPM/TPM/RPD/TPD) pour décider retry vs abandon.
-/// - Mémorise les abandons pour armer un cooldown approprié.
+/// Refuse localement si un cooldown est armé, décale le backoff après un 429
+/// récent, boucle jusqu'à `MAX_RETRIES`, classe chaque refus et mémorise les
+/// abandons. `model` sert de clé dans [`ThrottleState`], les quotas d'Albert
+/// s'appliquant par routeur.
 ///
-/// Le paramètre `model` sert de clé dans [`ThrottleState`] : les quotas
-/// d'Albert étant appliqués par routeur, l'état de throttling d'un modèle ne
-/// doit pas gouverner l'accès aux autres.
-///
-/// Renvoie la réponse HTTP en cas de succès, corps non lu, ou une erreur
-/// `anyhow` détaillée sinon. Laisser le corps intact est ce qui permet au
-/// chemin streamé de le consommer morceau par morceau : toute la résilience 429
-/// se joue sur les en-têtes, donc avant que le premier octet du corps ne parte
-/// vers le client.
+/// Rend la réponse corps non lu : toute la résilience se joue sur les en-têtes,
+/// donc avant que le premier octet ne parte vers le client, ce qui laisse le
+/// chemin streamé le consommer morceau par morceau.
 pub async fn execute_with_retry(
     client: &Client,
     url: &str,

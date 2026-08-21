@@ -234,15 +234,22 @@ function afficherFenetres(fenetres) {
   // caractères de préfixe et se tronquaient en "openweight-co...". Les autres
   // noms vont dans le pli, l'infobulle précédente se dérobant au curseur et ne
   // laissant rien copier.
+  // Les modèles qui ne conversent pas (embeddings, reclassement, transcription)
+  // restent listés mais atténués : le proxy les connaît sans les servir.
   function ligneFenetre(f) {
-    const entete = ligne("ok", "📊", f.modele, nombre(f.fenetre));
-    if (f.autres_noms.length === 0) { return entete; }
-    return '<details class="modele" data-cle="' + texte(f.modele) + '">'
-      + "<summary>" + entete + "</summary>"
-      + f.autres_noms.map(function (nom) {
-          return '<div class="alias">' + texte(nom) + "</div>";
-        }).join("")
-      + "</details>";
+    const entete = ligne("ok", "📊", f.modele, nombre(f.fenetre),
+                         f.conversation === false ? "hors conversation" : undefined);
+    const corps = f.autres_noms.length === 0
+      ? entete
+      : '<details class="modele" data-cle="' + texte(f.modele) + '">'
+        + "<summary>" + entete + "</summary>"
+        + f.autres_noms.map(function (nom) {
+            return '<div class="alias">' + texte(nom) + "</div>";
+          }).join("")
+        + "</details>";
+    return f.conversation === false
+      ? '<div class="attenue">' + corps + "</div>"
+      : corps;
   }
 
   // La liste arrive déjà triée par fenêtre décroissante.

@@ -104,3 +104,11 @@ cargo run
 ./scripts-test/test_proxy.sh              # Test correction XML vers JSON
 ./scripts-test/test_proxy_wellformed.sh   # Test passthrough réponse correcte
 ```
+
+La page d'état a son propre test, sans proxy ni navigateur : il charge les cinq
+fichiers de `src/http/etat/js/` et vérifie ce que la page juge plutôt que ce
+qu'elle compte.
+
+```bash
+node scripts-test/test_page_etat.js
+```

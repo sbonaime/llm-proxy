@@ -77,11 +77,13 @@ fn repli_depuis_table_conserve_les_fenetres() {
             nom: "openweight-code".to_string(),
             autres_noms: vec!["openai/gpt-oss-120b".to_string()],
             fenetre: 262_144,
+            conversation: true,
         },
         ModeleDeclare {
             nom: "openweight-small".to_string(),
             autres_noms: Vec::new(),
             fenetre: 128_000,
+            conversation: true,
         },
     ];
 

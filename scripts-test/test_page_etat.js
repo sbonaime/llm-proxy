@@ -3,7 +3,7 @@
 // plutôt qu'un chiffre : le verdict du bilan, et le signalement d'un modèle
 // ralenti. L'un sert à décider de garder le proxy, l'autre à ne pas lui imputer
 // une lenteur d'Albert. Tous deux doivent rester justes, y compris quand la
-// réponse honnête est « le direct aurait suffi ».
+// réponse honnête est "le direct aurait suffi".
 //
 // Aucune dépendance : `node scripts-test/test_page_etat.js`. Le script de la
 // page est chargé tel quel, avec un DOM réduit à ce qu'il touche.
@@ -12,10 +12,11 @@ const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
 
-const source = fs.readFileSync(
-  path.join(__dirname, "..", "src", "http", "etat", "index.js"),
-  "utf8"
-);
+// Les cinq fichiers du script, dans l'ordre où `assemblage.rs` les réunit.
+const FICHIERS = ["format.js", "quota.js", "cartes.js", "bilan.js", "page.js"];
+const source = FICHIERS
+  .map((f) => fs.readFileSync(path.join(__dirname, "..", "src", "http", "etat", "js", f), "utf8"))
+  .join("");
 
 // Une carte factice. `innerHTML` relit les plis à chaque écriture, comme le
 // ferait le navigateur : c'est la seule mécanique du DOM dont la page dépende
@@ -183,7 +184,7 @@ afficherTraduction({
 assert.strictEqual(cartes["carte-traduction"].hidden, false);
 
 // 16. Un modèle qui a essuyé des 429 sans jamais abandonner n'a pas de ligne
-//     de throttle : elle affichait « jamais · dernier abandon », une bonne
+//     de throttle : elle affichait "jamais · dernier abandon", une bonne
 //     nouvelle écrite comme un avertissement.
 afficherRetry({
   ...base, reprises_coupees: 0,
@@ -216,14 +217,14 @@ assert.strictEqual(cartes["note-modeles"].textContent, "");
 // 19. Chaque modèle déplie ses autres noms, et le pli ouvert par l'utilisateur
 //     survit au relevé suivant, qui réécrit pourtant la carte entière.
 const fenetres = [
-  { modele: "openweight-code", fenetre: 262144,
+  { modele: "openweight-code", fenetre: 262144, conversation: true,
     autres_noms: ["Qwen/Qwen3-Coder-30B-A3B-Instruct", "qwen3-coder-30b-A3b-instruct"] },
-  { modele: "openweight-large", fenetre: 131072, autres_noms: ["openai/gpt-oss-120b"] },
-  { modele: "openweight-medium", fenetre: 128000, autres_noms: ["mistral-small"] },
-  { modele: "openweight-small", fenetre: 262144, autres_noms: ["ministral-3-8b"] },
-  { modele: "openweight-ocr", fenetre: 16384, autres_noms: ["lightonocr-2-1b"] },
-  { modele: "openweight-embeddings", fenetre: 8192, autres_noms: ["bge-m3"] },
-  { modele: "sans-autre-nom", fenetre: 4096, autres_noms: [] },
+  { modele: "openweight-large", fenetre: 131072, autres_noms: ["openai/gpt-oss-120b"], conversation: true },
+  { modele: "openweight-medium", fenetre: 128000, autres_noms: ["mistral-small"], conversation: true },
+  { modele: "openweight-small", fenetre: 262144, autres_noms: ["ministral-3-8b"], conversation: true },
+  { modele: "openweight-ocr", fenetre: 16384, autres_noms: ["lightonocr-2-1b"], conversation: true },
+  { modele: "openweight-embeddings", fenetre: 8192, autres_noms: ["bge-m3"], conversation: false },
+  { modele: "sans-autre-nom", fenetre: 4096, autres_noms: [], conversation: true },
 ];
 
 afficherFenetres(fenetres);
@@ -233,6 +234,13 @@ assert.match(cartes.fenetres.innerHTML, /Qwen\/Qwen3-Coder-30B-A3B-Instruct/);
 assert.doesNotMatch(cartes.fenetres.innerHTML, /data-cle="sans-autre-nom"/);
 // Au-delà des cinq premiers, le reste est lui-même dans un pli.
 assert.match(cartes.fenetres.innerHTML, /data-cle="reste"/);
+// Un modèle qui ne converse pas reste listé, atténué et marqué.
+assert.strictEqual(
+  (cartes.fenetres.innerHTML.match(/class="attenue"/g) || []).length, 1,
+  "le modèle hors conversation devrait être le seul atténué"
+);
+assert.match(cartes.fenetres.innerHTML, /openweight-embeddings/);
+assert.match(cartes.fenetres.innerHTML, /hors conversation/);
 
 const pli = (cle) => cartes.fenetres.querySelectorAll("details")
   .find((p) => p.dataset.cle === cle);
@@ -244,4 +252,4 @@ assert.strictEqual(pli("openweight-code").open, true, "le pli du modèle s'est r
 assert.strictEqual(pli("reste").open, true, "le pli de fin de liste s'est refermé");
 assert.strictEqual(pli("openweight-large").open, false, "un pli fermé s'est ouvert seul");
 
-console.log("page d'état : 19 états vérifiés");
+console.log("page d'état : 22 états vérifiés");

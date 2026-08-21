@@ -24,6 +24,10 @@ pub(crate) struct ModeleDeclare {
     /// Les autres noms du même modèle, identifiant complet compris.
     pub autres_noms: Vec<String>,
     pub fenetre: u32,
+    /// Nature déclarée par Albert (`text-generation`, `text-embeddings-inference`,
+    /// `automatic-speech-recognition`...). La page d'état atténue les modèles
+    /// qui ne conversent pas : ils sont connus, mais le proxy ne les sert pas.
+    pub conversation: bool,
 }
 
 /// Délai minimal entre deux tentatives de chargement.
@@ -147,6 +151,9 @@ impl TableFenetres {
                     nom,
                     autres_noms: noms,
                     fenetre,
+                    conversation: crate::http::models::est_modele_conversationnel(
+                        &modele.model_type,
+                    ),
                 });
             }
         }

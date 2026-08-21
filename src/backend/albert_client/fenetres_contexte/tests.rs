@@ -195,3 +195,40 @@ fn la_table_est_partagee_entre_les_clones() {
 
     assert_eq!(table.fenetre_de("m"), Some(42));
 }
+
+/// La page d'état atténue les modèles qu'Albert déclare mais que le proxy ne
+/// sert pas : le drapeau doit suivre le type annoncé, pas le nom.
+#[test]
+fn seuls_les_modeles_de_conversation_sont_marques_comme_tels() {
+    let table = TableFenetres::default();
+    table.remplir(vec![
+        ModelEntry {
+            id: "openweight-large".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec![],
+            max_context_length: Some(131072),
+        },
+        ModelEntry {
+            id: "openweight-ocr".to_string(),
+            model_type: "image-text-to-text".to_string(),
+            aliases: vec![],
+            max_context_length: Some(16384),
+        },
+        ModelEntry {
+            id: "openweight-embeddings".to_string(),
+            model_type: "text-embeddings-inference".to_string(),
+            aliases: vec![],
+            max_context_length: Some(8192),
+        },
+    ]);
+
+    let marques: Vec<(String, bool)> = table
+        .instantane()
+        .into_iter()
+        .map(|m| (m.nom, m.conversation))
+        .collect();
+
+    assert!(marques.contains(&("openweight-large".to_string(), true)));
+    assert!(marques.contains(&("openweight-ocr".to_string(), true)));
+    assert!(marques.contains(&("openweight-embeddings".to_string(), false)));
+}

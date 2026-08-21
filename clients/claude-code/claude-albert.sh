@@ -54,8 +54,13 @@ VARS_MODELE=(ANTHROPIC_SMALL_FAST_MODEL="openweight-small")
 if [[ -n "$MODELE" ]]; then
   VARS_MODELE+=(ANTHROPIC_MODEL="anthropic-albert/${MODELE}")
 fi
+# Compactage déclenché à 90 % de la fenêtre, pas au bord : l'opération consomme
+# elle-même du contexte, et Albert refuse au premier jeton de trop.
+COMPACTAGE=""
 if [[ -n "$FENETRE" ]]; then
+  COMPACTAGE="$((FENETRE * 9 / 10))"
   VARS_MODELE+=(CLAUDE_CODE_MAX_CONTEXT_TOKENS="$FENETRE")
+  VARS_MODELE+=(CLAUDE_CODE_AUTO_COMPACT_WINDOW="$COMPACTAGE")
 fi
 
 # WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic,
@@ -64,7 +69,7 @@ fi
 # recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
 # recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
 # Anthropic est activé, les modèles Claude sachant s'en servir.
-echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}, contexte ${FENETRE:-inconnu}) ..."
+echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}, contexte ${FENETRE:-inconnu}, compactage à ${COMPACTAGE:-défaut}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
   ANTHROPIC_AUTH_TOKEN="llm-proxy" \

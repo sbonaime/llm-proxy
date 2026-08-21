@@ -168,7 +168,7 @@ fn alias_prefere(modele: &ModelEntry) -> String {
 ///
 /// On garde la génération de texte et les modèles multimodaux texte+image ;
 /// on écarte les embeddings, le reclassement et la transcription audio.
-fn est_modele_conversationnel(type_modele: &str) -> bool {
+pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
     matches!(type_modele, "text-generation" | "image-text-to-text")
 }
 

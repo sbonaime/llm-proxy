@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- Version de Rust requise : la documentation annonçait 1.70, les dépendances imposent 1.85. `rust-version` est déclaré dans `Cargo.toml`, cargo refuse maintenant avec un message clair au lieu d'échouer à la compilation. Signalé par un utilisateur sur Ubuntu 22.04.
+
 ## [0.9.0] - 2026-08-21
 
 ### Ajouté

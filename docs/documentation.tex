@@ -137,7 +137,7 @@ La page des versions du dépôt publie des archives Linux x86\_64, Linux ARM64 e
 
 \subsection{Depuis les sources}
 
-Il faut Rust 1.70 ou supérieur (l'outil \verb|rustup| est recommandé), une clé d'API Albert fournie sous forme de jeton Bearer, et un accès réseau à l'endpoint (point d'entrée) HTTPS d'Albert (\url{https://albert.api.etalab.gouv.fr/v1} par défaut).
+Il faut Rust 1.85 ou supérieur, version imposée par les dépendances \verb|uuid|, \verb|prost| et \verb|getrandom|. Les paquets \verb|rustc| des distributions sont souvent plus anciens, celui d'Ubuntu 22.04 par exemple : installez la chaîne d'outils avec \verb|rustup| (\url{https://rustup.rs/}), une clé d'API Albert fournie sous forme de jeton Bearer, et un accès réseau à l'endpoint (point d'entrée) HTTPS d'Albert (\url{https://albert.api.etalab.gouv.fr/v1} par défaut).
 
 \begin{bash_code}
 git clone https://codeberg.org/jbousquie/llm-proxy.git

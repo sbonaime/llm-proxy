@@ -84,6 +84,10 @@ cd llm-proxy
 cargo build --release
 ```
 
+La compilation demande Rust 1.85 ou plus récent. Les paquets `rustc` des
+distributions sont souvent en retard, Ubuntu 22.04 par exemple : installez la
+chaîne d'outils avec [rustup](https://rustup.rs/) si `cargo build` refuse.
+
 Il faut une clé API Albert. Posez-la dans un fichier `.env` à côté du binaire,
 sur le modèle du `.env.example` fourni :
 

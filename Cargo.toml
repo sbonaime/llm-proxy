@@ -2,6 +2,9 @@
 name = "llm-proxy"
 version = "0.9.0"
 edition = "2021"
+# Imposé par uuid, prost et getrandom. Déclaré ici pour que cargo refuse avec
+# un message clair sur une chaîne trop ancienne, au lieu d'échouer à la compilation.
+rust-version = "1.85"
 
 [dev-dependencies]
 # Serveur HTTP de mock pour les tests d'intégration

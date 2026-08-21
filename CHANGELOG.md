@@ -7,12 +7,16 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.9.0] - 2026-08-21
+
 ### Ajouté
 - `TPM_LIMITES=auto` : le proxy relève le plafond de jetons d'entrée par minute sur le compte (`GET /v1/me/info`) au démarrage puis toutes les six heures. Il mesurait déjà sa consommation sur une minute glissante sans s'en servir ; il la compare maintenant au plafond et fait attendre la requête, 20 secondes au plus, plutôt que de la laisser essuyer un 429. Variable absente, rien ne change. Le compte rend ses limites par routeur sans nommer les modèles : le relevé ne s'applique que s'il ne donne qu'une valeur, sinon le proxy le signale et n'applique aucun plafond. Deux angles morts : la requête à venir n'est pas comptée, sa taille n'étant connue qu'après tokenisation, et deux requêtes concurrentes voient la place libre en même temps.
 
 - Jauges de quota calées sur ce plafond : la page d'état rapportait sa consommation à une constante de 246 000 jetons écrite dans son script. Sans plafond connu, elle n'affiche plus de pourcentage ni de marge, seulement ce qui est mesuré.
 
 - `ANTHROPIC_MODELES_PREFIXE` : le préfixe `anthropic-albert/` sur les identifiants de `/v1/models` et `/api/v1/models` devient désactivable. Il n'existe que pour Claude Code, qui n'accepte que les identifiants commençant par `claude` ou `anthropic` ; ailleurs, c'est du bruit. Défaut : `true`, le comportement actuel. Les deux formes restent acceptées en entrée, avant comme après bascule. La ligne de démarrage de `GET /v1/models` dit lequel des deux états est actif.
+
+- Guide de configuration du client Pi (`docs/clients/pi.md`). Le provider se déclare par une extension qui lit la liste des modèles sur le proxy.
 
 - Carte `config` sur la page d'état : relais du flux, préfixe des identifiants de modèles, reprise 429, passthrough, repli par défaut et sa politique de raisonnement, délai maximal d'un appel. Six lignes, celles qui changent le comportement visible. Aucune clé n'y figure et `/status` n'en sert aucune, la route étant locale mais une capture d'écran voyageant.
 
@@ -23,6 +27,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Définition du projet reprise de l'équipe Albert : assurer la compatibilité entre les harnais agentiques et l'API Albert là où elle n'est pas native. Elle couvre les quatre fonctions du proxy, quand l'ancien sous-titre en nommait deux. Reportée dans le README, la documentation PDF et la page de présentation.
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
 - Tableau des variables d'environnement trié par ordre alphabétique, dans `docs/configuration.md` et dans la documentation PDF.
+- Découpage du code : tous les fichiers passent sous 200 lignes. Le client Albert, le script de la page d'état, les conversions SSE et les traductions deviennent des modules. Aucun changement de comportement.
+- Passe de ton sur la documentation : les écarts de format sont attribués au modèle, pas à Albert.
+
+### Corrigé
+- Liste de modèles de repli : quatre alias codés en dur, servis dès qu'un appel à Albert échouait, et périmés sans bruit. Le repli passe désormais par la table des fenêtres, qui garde les modèles du dernier chargement réussi. Table vide, rien n'est annoncé.
+- `GET /v1/models` : le modèle et sa fenêtre étaient lus séparément, la fenêtre pouvait donc venir de l'entrée suivante. Les deux sont maintenant lues dans la même entrée.
 
 ## [0.8.1] - 2026-08-19
 

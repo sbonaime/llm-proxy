@@ -28,7 +28,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
 - Tableau des variables d'environnement trié par ordre alphabétique, dans `docs/configuration.md` et dans la documentation PDF.
 - Découpage du code : tous les fichiers passent sous 200 lignes. Le client Albert, le script de la page d'état, les conversions SSE et les traductions deviennent des modules. Aucun changement de comportement.
-- Passe de ton sur la documentation : les écarts de format sont attribués au modèle, pas à Albert.
+- Passe de ton sur la documentation et la page d'état : les écarts de format sont attribués au modèle, pas à Albert.
 
 ### Corrigé
 - Liste de modèles de repli : quatre alias codés en dur, servis dès qu'un appel à Albert échouait, et périmés sans bruit. Le repli passe désormais par la table des fenêtres, qui garde les modèles du dernier chargement réussi. Table vide, rien n'est annoncé.

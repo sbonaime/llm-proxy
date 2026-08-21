@@ -1,11 +1,95 @@
 // Cartes du quota par minute et des appels aboutis par modèle.
 
+/* Historique du quota, tenu dans la page et nulle part ailleurs : le proxy ne
+   garde qu'un instantané, l'historique relevant de l'export OTLP. La courbe
+   repart donc de zéro à chaque rechargement de l'onglet.
+
+   Un point toutes les 30 s, 60 points, soit une demi-heure. Le relevé arrive
+   toutes les 5 s mais la mesure porte sur une fenêtre glissante de 60 s :
+   échantillonner plus vite redessinerait six fois la même minute. */
+const QUOTA_PAS_MS = 30000;
+const QUOTA_POINTS = 60;
+const quotaHistorique = [];
+let quotaDernierPoint = 0;
+
+/* Le modèle le plus chargé, celui que le verdict commente déjà : c'est lui qui
+   touchera le quota en premier, et le quota d'Albert se compte par modèle. */
+function releverQuota(modeles, maintenant) {
+  if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return; }
+  quotaDernierPoint = maintenant;
+  const pics = modeles.map(function (m) { return m.jetons_entree_minute; });
+  quotaHistorique.push(pics.length ? Math.max.apply(null, pics) : 0);
+  if (quotaHistorique.length > QUOTA_POINTS) { quotaHistorique.shift(); }
+}
+
+/* Cinq tranches de vingt points, dans l'ordre du Nutri-Score : A au repos,
+   E contre le plafond. Les seuils de la carte, 60 et 85, restent ceux du
+   verdict et des barres par modèle ; ils ne servent pas ici, où l'oeil compte
+   des barres rouges plutôt qu'il ne lit un chiffre. */
+function quotaTranche(part) {
+  if (part >= 80) { return "e"; }
+  if (part >= 60) { return "d"; }
+  if (part >= 40) { return "c"; }
+  if (part >= 20) { return "b"; }
+  return "";
+}
+
+/* Le plafond est passé plutôt que lu dans le global : la fonction devient
+   vérifiable sans monter toute la page. */
+function afficherCourbeQuota(plafond) {
+  const figure = document.getElementById("courbe-quota");
+  const trace = document.getElementById("trace-quota");
+  const legende = document.getElementById("legende-quota");
+
+  // Deux points sont le minimum pour une ligne. En dessous, la figure reste
+  // masquée plutôt que d'afficher un cadre vide.
+  if (quotaHistorique.length < 2) { figure.hidden = true; return; }
+  figure.hidden = false;
+
+  const pic = Math.max.apply(null, quotaHistorique);
+  // Sans plafond connu, l'échelle suit le pic observé : la forme reste lisible,
+  // seule la hauteur perd son sens absolu.
+  const echelle = plafond || pic || 1;
+
+  const remplies = quotaHistorique.map(function (v) {
+    const part = Math.min(100, Math.round((v / echelle) * 100));
+    // Sans plafond, la couleur mentirait : une barre haute ne dit alors que
+    // "le plus chargé des relevés", pas "près de la limite". Tout reste en A.
+    const tranche = plafond ? quotaTranche(part) : "";
+    return '<span class="' + tranche + '" style="height:' + Math.max(2, part) + '%"></span>';
+  });
+
+  // Les emplacements non encore relevés sont rendus vides plutôt qu'omis. Sans
+  // eux, trois relevés se partageaient toute la largeur de la carte : les
+  // barres naissaient énormes et rétrécissaient à chaque relevé, si bien que
+  // leur largeur changeait de sens d'une minute à l'autre.
+  //
+  // Ils sont posés à gauche, pas à droite : le relevé le plus récent reste
+  // ainsi collé au bord droit, toujours au même endroit, et la zone vide se lit
+  // comme le temps d'avant la mesure.
+  const vides = new Array(QUOTA_POINTS - remplies.length)
+    .fill('<span class="vide"></span>').join("");
+  trace.innerHTML = vides + remplies.join("");
+
+  const partPic = Math.round((pic / echelle) * 100);
+
+  const minutes = Math.round((quotaHistorique.length - 1) * QUOTA_PAS_MS / 60000);
+  legende.textContent = (minutes < 1 ? "moins d'une minute" : minutes + " min")
+    + " · pic " + nombre(pic) + " jetons/min"
+    + (plafond ? " (" + partPic + " % du plafond)" : "");
+}
+
 /* Carte de tête : le modèle le plus sollicité de la dernière minute, celui
    qui décide si la session va au mur. */
 function afficherQuota(modeles) {
   const entete = document.getElementById("entete-quota");
   const corps = document.getElementById("quota");
   const verdict = document.getElementById("verdict");
+
+  // Avant le tri et avant tout retour anticipé : une minute sans appel est un
+  // point à zéro, pas un trou dans la courbe.
+  releverQuota(modeles, Date.now());
+  afficherCourbeQuota(PLAFOND);
 
   const actifs = modeles.filter(function (m) { return m.jetons_entree_minute > 0; });
   if (actifs.length === 0) {

@@ -33,6 +33,10 @@ function carteFactice() {
   });
   el.querySelectorAll = (selecteur) =>
     selecteur === "details[open]" ? el._plis.filter((p) => p.open) : el._plis;
+  // La courbe du quota écrit ses points par attribut, pas par innerHTML.
+  el._attrs = {};
+  el.setAttribute = (nom, valeur) => { el._attrs[nom] = valeur; };
+  el.getAttribute = (nom) => el._attrs[nom];
   return el;
 }
 
@@ -86,7 +90,7 @@ const note = cartes["note-bilan"].textContent;
 assert.match(note, /15 requêtes refusées en 400/);
 assert.match(note, /28 refus 429 pour le client/); // 30 essuyés moins 2 rendus
 assert.match(note, /400 passes/);
-assert.match(note, /9 réponses bancales/);
+assert.match(note, /9 réponses à redresser/);
 // Les quatre échecs du proxy ne se comptent d'aucun côté.
 assert.doesNotMatch(note, /\b13 réponses|\b19 requêtes/);
 assert.match(cartes.bilan.innerHTML, /sur 30 essuyé\(s\), 2 rendu\(s\) au client/);
@@ -252,4 +256,68 @@ assert.strictEqual(pli("openweight-code").open, true, "le pli du modèle s'est r
 assert.strictEqual(pli("reste").open, true, "le pli de fin de liste s'est refermé");
 assert.strictEqual(pli("openweight-large").open, false, "un pli fermé s'est ouvert seul");
 
-console.log("page d'état : 22 états vérifiés");
+// --- Courbe du quota --------------------------------------------------------
+// Elle est le seul endroit de la page qui garde un état d'un relevé à l'autre.
+// Trois choses doivent tenir : la cadence d'un point toutes les 30 s, l'échelle
+// rapportée au plafond, et le plafonnement du tampon.
+const PLAFOND_TEST = 100000;
+let horloge = 1000000;
+const releve = (jetons) => {
+  horloge += 30000;
+  releverQuota([{ jetons_entree_minute: jetons }], horloge);
+  afficherCourbeQuota(PLAFOND_TEST);
+};
+// Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche.
+const barres = () => [...cartes["trace-quota"].innerHTML.matchAll(
+  /<span class="([a-e]?)" style="height:(\d+)%">/g)].map((m) => ({ tranche: m[1], hauteur: +m[2] }));
+
+releve(0);
+assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé seul ne fait pas un histogramme");
+
+// Un relevé arrivé 5 s après le précédent ne doit pas créer de barre : la
+// mesure porte sur une fenêtre de 60 s, six barres par minute la redessinent.
+releverQuota([{ jetons_entree_minute: 50000 }], horloge + 5000);
+afficherCourbeQuota(PLAFOND_TEST);
+assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé trop rapproché a créé une barre");
+
+releve(50000);
+assert.strictEqual(cartes["courbe-quota"].hidden, false);
+assert.strictEqual(barres().length, 2);
+// La moitié du plafond fait une barre à mi-hauteur, tranche C.
+assert.strictEqual(barres()[1].hauteur, 50, "l'échelle ne suit pas le plafond");
+assert.strictEqual(barres()[1].tranche, "c");
+// Un relevé à zéro garde un trait de base : une barre absente se lirait comme
+// un trou dans la mesure, alors que c'est une minute sans appel.
+assert.strictEqual(barres()[0].hauteur, 2, "le relevé à zéro ne laisse pas de trace");
+assert.strictEqual(barres()[0].tranche, "", "le repos devrait être en tranche A");
+// Les emplacements vides sont à gauche : le relevé le plus récent reste collé
+// au bord droit, au même endroit d'un relevé à l'autre.
+assert.strictEqual(
+  cartes["trace-quota"].innerHTML.indexOf('class="vide"') <
+    cartes["trace-quota"].innerHTML.indexOf('style="height:'),
+  true,
+  "l'histogramme se remplit vers la droite au lieu d'y rester collé"
+);
+// Le séparateur de milliers de fr-FR est une espace fine insécable, pas une
+// espace ordinaire : le motif ne s'y attache pas.
+assert.match(cartes["legende-quota"].textContent, /pic 50.000 jetons\/min \(50 % du plafond\)/);
+
+// Au-delà du plafond, la barre est écrêtée à 100 % plutôt que de déborder.
+releve(300000);
+assert.strictEqual(barres()[2].hauteur, 100, "un dépassement déborde du cadre");
+assert.strictEqual(barres()[2].tranche, "e");
+
+// Sans plafond, la hauteur suit le pic observé mais la couleur se tait : une
+// barre haute ne dirait alors que "le plus chargé", pas "près de la limite".
+afficherCourbeQuota(null);
+assert.strictEqual(barres()[2].hauteur, 100);
+assert.strictEqual(barres()[2].tranche, "", "la couleur ment sans plafond connu");
+afficherCourbeQuota(PLAFOND_TEST);
+
+// Le tampon garde une demi-heure et pas davantage.
+for (let i = 0; i < 80; i += 1) { releve(1000); }
+assert.strictEqual(barres().length, 60, "le tampon de l'histogramme n'est pas borné");
+// 60 relevés espacés de 30 s couvrent 29 min 30, arrondies à la minute.
+assert.match(cartes["legende-quota"].textContent, /^30 min · /);
+
+console.log("page d'état : 35 états vérifiés");

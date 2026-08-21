@@ -195,6 +195,36 @@ body {
 .barre span.tiede { background: var(--warn); }
 .barre span.chaud { background: var(--erreur); }
 
+/* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
+   double la hauteur au lieu de la remplacer, une barre restant lisible sans
+   distinguer les teintes.
+
+   Palette du Nutri-Score, éclaircie en thème sombre : ses teintes sont
+   calibrées sur fond blanc, et le vert foncé d'origine ne se détache pas
+   du fond de carte. */
+:root {
+  --quota-a: light-dark(#038141, #12a35c);
+  --quota-b: light-dark(#85bb2f, #a3d247);
+  --quota-c: light-dark(#d1a400, #ffd633);
+  --quota-d: light-dark(#ee8100, #ff9a26);
+  --quota-e: light-dark(#e63e11, #ff5c33);
+}
+.courbe { margin: 0.4rem 0 0; }
+.courbe .barres {
+  display: flex; align-items: flex-end; gap: 1px;
+  height: 34px; padding: 2px; box-sizing: border-box; background: var(--creux);
+}
+/* Un relevé à zéro garde un trait de base : une barre absente se lit comme un
+   trou dans la mesure, alors que c'est une minute sans appel. */
+.courbe .barres span { flex: 1 1 0; min-height: 1px; background: var(--quota-a); }
+/* Emplacement réservé, pas encore relevé : il tient la largeur des barres. */
+.courbe .barres span.vide { background: none; min-height: 0; }
+.courbe .barres span.b { background: var(--quota-b); }
+.courbe .barres span.c { background: var(--quota-c); }
+.courbe .barres span.d { background: var(--quota-d); }
+.courbe .barres span.e { background: var(--quota-e); }
+.courbe figcaption { color: var(--attenue); font-size: 0.78rem; margin-top: 0.2rem; }
+
 /* La part de quota se distingue par la couleur, pas par la taille : la carte
    se lit comme les autres. */
 .saturation.tiede { color: var(--warn); }

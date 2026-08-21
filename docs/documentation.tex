@@ -458,7 +458,7 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 Les cartes présentes dans la page d'état:
 
 \begin{itemize}
-\item part du quota par minute consommée, une ligne par modèle actif ;
+\item part du quota par minute consommée, une ligne par modèle actif, et sous elles une courbe du modèle le plus chargé sur la dernière demi-heure. Cette courbe est tenue par la page et non par le proxy, qui ne garde qu'un instantané : elle repart de zéro à chaque rechargement de l'onglet ;
 \item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
 \item les mêmes appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
 \item corrections appliquées, par type ;

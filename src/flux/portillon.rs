@@ -8,11 +8,9 @@
 //! appel d'outil.
 //!
 //! D'où ce portillon : le texte ne sort que jusqu'au premier endroit qui
-//! pourrait ouvrir un tel marqueur. Au pire une douzaine d'octets sont retenus
-//! le temps de lever le doute, ce qui ne se voit pas ; au mieux, rien du tout.
-//! Rien n'est perdu, seulement retardé : le texte retenu est émis à la fin du
-//! flux si le doute était infondé, et l'intercepteur tranche sur le texte
-//! complet si le marqueur s'est confirmé.
+//! pourrait ouvrir un tel marqueur, une douzaine d'octets retenus au pire.
+//! Rien n'est perdu, seulement retardé : ce qui est retenu part à la fin du
+//! flux si le doute était infondé.
 
 /// Ouvertures possibles d'un appel d'outil mal formé.
 ///

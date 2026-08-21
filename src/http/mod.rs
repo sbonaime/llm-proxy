@@ -82,18 +82,13 @@ pub(crate) struct AppState {
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.
 ///
-/// La couche `TraceLayer` ouvre un span par requête HTTP. Tous les événements
-/// émis pendant le traitement (pourcentage de contexte, corrections de tool
-/// calls, retries 429) s'y rattachent : avec l'export OTLP activé, une requête
-/// se lit comme une seule trace. Le span est aussi présent sans OTLP : son
-/// préfixe dans les logs console distingue les requêtes concurrentes.
+/// `TraceLayer` ouvre un span par requête, auquel se rattachent tous les
+/// événements du traitement : une requête se lit comme une seule trace à
+/// l'export, et le préfixe console distingue les requêtes concurrentes.
 ///
-/// Les noms d'attributs suivent les conventions sémantiques OpenTelemetry
-/// (`http.request.method`, `url.path`, `http.response.status_code`), pour que
-/// les dashboards HTTP standards (Grafana, Jaeger) reconnaissent ces spans
-/// sans configuration. `otel.name` donne au span exporté son nom d'opération
-/// (`POST /v1/messages`), à la place du nom statique `http` que les macros
-/// tracing imposent ; en console, il apparaît comme un champ du préfixe.
+/// Les attributs suivent les conventions OpenTelemetry pour que les dashboards
+/// standards les reconnaissent. `otel.name` porte le nom d'opération
+/// (`POST /v1/messages`) à la place du nom statique que les macros imposent.
 pub(crate) fn build_router(state: AppState) -> Router {
     // Les routes de l'API portent le CORS permissif ; celles de la page d'état
     // sont montées à part, sans lui, pour qu'une page web tierce ouverte dans

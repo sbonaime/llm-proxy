@@ -1,11 +1,9 @@
 //! # Structures de l'API Anthropic Messages
 //!
-//! Ce module décrit les types de la requête et de la réponse de l'endpoint
-//! `/v1/messages` d'Anthropic (le format que parle Claude Code). Il ne contient
-//! aucune logique : la traduction vers/depuis le format OpenAI est faite dans
-//! le module `crate::translate`.
+//! Les types de `/v1/messages`, le format que parle Claude Code. Aucune
+//! logique ici, la traduction vit dans `crate::translate`.
 //!
-//! Différences clés avec OpenAI (cf. `crate::models::openai`) :
+//! Différences avec OpenAI :
 //! - le prompt système est un champ `system` de premier niveau, pas un message ;
 //! - le contenu d'un message est soit une chaîne, soit une liste de blocs typés
 //!   (`text`, `image`, `tool_use`, `tool_result`) ;

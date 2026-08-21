@@ -1,18 +1,15 @@
 //! # Configuration du proxy
 //!
-//! Rassemble en une structure [`Config`] les réglages lus dans
-//! l'environnement, `.env` compris : l'adresse d'écoute, l'accès à Albert, les
-//! modèles de repli, la résilience 429 et le passthrough Anthropic.
+//! Rassemble dans [`Config`] les réglages lus dans l'environnement, `.env`
+//! compris.
 //!
-//! Une seule variable n'a pas de valeur par défaut, `ALBERT_API_KEY` : sans
-//! elle le proxy ne peut pas s'authentifier, donc son absence fait échouer le
-//! démarrage plutôt que la première requête. Les trois fonctions optionnelles
-//! sont désactivées par défaut, pour préserver le comportement historique.
+//! `ALBERT_API_KEY` est la seule sans valeur par défaut : son absence fait
+//! échouer le démarrage plutôt que la première requête. Les fonctions
+//! optionnelles sont coupées par défaut.
 //!
-//! Deux réglages échappent volontairement à ce module, `RUST_LOG` et les
-//! variables `OTLP_*` : le subscriber `tracing` doit exister avant le
-//! chargement de la configuration, pour que les erreurs de config soient
-//! elles-mêmes journalisées (voir `crate::telemetry`).
+//! `RUST_LOG` et les variables `OTLP_*` échappent à ce module : le subscriber
+//! doit exister avant le chargement de la configuration, pour en journaliser
+//! les erreurs (voir `crate::telemetry`).
 
 use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
@@ -60,17 +57,11 @@ pub struct Config {
     /// Il borne une seule tentative, pas la boucle de retry : un appel qui
     /// essuie des 429 peut donc dépasser ce délai au total.
     ///
-    /// Le défaut de 300 secondes tient à deux mesures. D'une part le temps de
-    /// lecture du contexte par Albert croît beaucoup plus vite que sa taille :
-    /// relevé le 2026-07-30, un prompt inédit de 12 400 jetons coûte 6
-    /// secondes, un de 28 100 jetons en coûte 71, et le même renvoyé aussitôt
-    /// 0,4 seconde grâce au cache de préfixe. L'ancienne valeur de 120
-    /// secondes coupait donc les conversations devenues longues, avec une
-    /// erreur de timeout qu'aucun message n'expliquait côté client. D'autre
-    /// part Claude Code abandonne chaque tentative aux alentours de 300
-    /// secondes et réémet sa requête : au-delà, le proxy attendrait une
-    /// réponse dont plus personne ne veut, tout en laissant partir une seconde
-    /// requête qui reconsomme le quota.
+    /// Les 300 secondes par défaut tiennent à deux mesures. Le temps de lecture
+    /// du contexte croît bien plus vite que sa taille : relevé le 2026-07-30,
+    /// 6 secondes pour 12 400 jetons inédits, 71 pour 28 100. Et Claude Code
+    /// abandonne vers 300 secondes puis réémet sa requête : attendre au-delà
+    /// laisserait partir deux requêtes pour une réponse dont personne ne veut.
     pub albert_timeout_secs: u64,
 
     /// Sert la page d'état sur `/` et son JSON sur `/status`. Défaut : false,
@@ -105,12 +96,6 @@ pub struct Config {
     /// `pi4` qu'il faut lire en premier, pas `llm-proxy - pi4`.
     pub proxy_nom: String,
 }
-
-// Les variables OTLP_ENABLED et OTLP_ENDPOINT ne passent pas par `Config` :
-// comme RUST_LOG, elles sont lues directement par le module `telemetry`,
-// car le subscriber doit être initialisé avant le chargement de la
-// configuration (pour que la bannière de version et les erreurs de config
-// soient déjà journalisées).
 
 impl Config {
     /// Charge la configuration depuis les variables d'environnement.

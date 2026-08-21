@@ -77,17 +77,14 @@ pub(super) fn sanitize_message(mut msg: Message) -> Message {
 /// Insère un tour assistant minimal entre un message `tool` et un message
 /// suivant qui n'est ni `tool` ni `assistant`.
 ///
-/// L'API Albert valide l'ordre des rôles plus strictement que la spec OpenAI :
-/// un message `tool` ne peut être suivi que d'un autre `tool` ou d'un
-/// `assistant`, jamais directement d'un `user` (ou `system`). Les clients en
-/// mode agent (OpenCode, Claude Code via `/v1/messages`...) produisent pourtant
-/// une séquence `tool` -> `user` dès que l'utilisateur enchaîne une nouvelle
-/// instruction juste après un tour d'outil, ce qu'Albert rejette avec
+/// Albert valide l'ordre des rôles plus strictement que la spécification
+/// OpenAI : après un `tool`, il n'accepte qu'un `tool` ou un `assistant`. Or un
+/// client agentique produit `tool` puis `user` dès que l'utilisateur enchaîne
+/// une instruction, et Albert répond
 /// `400 Unexpected role 'user' after role 'tool'`.
 ///
-/// Le message pont a un contenu non vide (Albert refuse aussi un `content: ""`) :
-/// une simple espace est la plus petite valeur acceptée et reste invisible pour
-/// le modèle, donc elle ne change pas la réponse.
+/// Le message pont porte une simple espace : Albert refuse aussi un contenu
+/// vide, et une espace reste invisible pour le modèle.
 pub(super) fn bridge_tool_to_user(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     for msg in messages {

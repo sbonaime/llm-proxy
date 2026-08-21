@@ -10,22 +10,9 @@ use crate::models::openai::{
     MessageContent, ToolCallDelta,
 };
 
-/// Convertit une ChatCompletionResponse en format SSE (Server-Sent Events)
-///
-/// Cette fonction transforme une réponse complète en un flux SSE compatible avec l'API OpenAI.
-/// Chaque événement est formaté selon le protocole SSE avec le préfixe `data: `.
-///
-/// # Arguments
-/// * `reponse` - La réponse complète à convertir en flux SSE
-///
-/// # Retour
-/// Une chaîne de caractères contenant tous les événements SSE formatés
-///
-/// # Format généré
-/// - Un chunk initial avec le rôle
-/// - Un ou plusieurs chunks avec le contenu/tool_calls
-/// - Un chunk final avec `finish_reason` et statistiques d'usage
-/// - Un marqueur `[DONE]` de fin de flux
+/// Rend la réponse complète sous forme d'événements SSE : un chunk de rôle, un
+/// ou plusieurs de contenu ou de tool calls, un dernier avec `finish_reason` et
+/// l'usage, puis `[DONE]`.
 pub fn convert_to_sse(reponse: ChatCompletionResponse) -> Result<String, anyhow::Error> {
     let mut sortie_sse = String::new();
 

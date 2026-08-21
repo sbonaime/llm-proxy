@@ -1,16 +1,10 @@
 //! # LLM Proxy - Point d'entrée principal
 //!
-//! Amorçage seulement. Pose le subscriber `tracing` avant tout le reste, pour
-//! que les erreurs de configuration soient elles-mêmes journalisées, charge la
-//! configuration, construit le backend Albert, le pipeline de correction des
-//! tool calls et le backend de passthrough Anthropic optionnel, puis sert
-//! jusqu'à réception de SIGINT ou SIGTERM. Toute la logique des endpoints vit
-//! dans le module `http` :
-//! - `/v1/chat/completions` (format OpenAI) ;
-//! - `/v1/responses` (API Responses d'OpenAI) ;
-//! - `/v1/messages` (format Anthropic / Claude Code), avec passthrough optionnel ;
-//! - `/v1/messages/count_tokens` ;
-//! - `/v1/models` (découverte des modèles Albert).
+//! Amorçage seulement : subscriber `tracing` d'abord, pour que les erreurs de
+//! configuration soient journalisées, puis configuration, backends, pipeline
+//! de correction, et service jusqu'à SIGINT ou SIGTERM.
+//!
+//! Les endpoints vivent dans `http`.
 
 mod backend;
 mod config;

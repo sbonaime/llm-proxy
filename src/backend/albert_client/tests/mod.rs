@@ -77,6 +77,7 @@ fn test_backend_creation() {
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
         tpm_limites: std::collections::HashMap::new(),
+        tpm_auto: false,
         proxy_nom: String::new(),
     };
 
@@ -143,4 +144,13 @@ fn les_plafonds_tpm_du_compte_sont_dedupliques() {
 #[test]
 fn un_corps_illisible_ne_donne_pas_de_plafond() {
     assert!(tpm_declares("pas du json").is_err());
+}
+
+/// Le compte n'associe pas ses plafonds aux modèles. Une valeur unique
+/// s'applique donc à tous, plusieurs ne s'appliquent à aucun.
+#[test]
+fn le_plafond_ne_s_applique_que_s_il_est_unique() {
+    assert_eq!(plafond_unique(&[246000]), Some(246000));
+    assert_eq!(plafond_unique(&[]), None);
+    assert_eq!(plafond_unique(&[128000, 246000]), None);
 }

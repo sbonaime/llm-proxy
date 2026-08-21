@@ -85,7 +85,7 @@ RUST_LOG=info
 | `RUST_LOG` | Niveau de verbosité des journaux console | `info` |
 | `STATUS_ENABLED` | Pages locales : état sur `/` et `/status`, bac à sable sur `/chat`, journal sur `/log` et `/journal`, réservées à l'interface locale | `false` |
 | `STREAM_ENABLED` | Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux | `true` |
-| `TPM_LIMITES` | Jetons d'entrée par minute et par modèle (`modele:jetons`, séparés par des virgules), au-delà desquels la requête attend au lieu de partir | vide |
+| `TPM_LIMITES` | Plafond de jetons d'entrée par minute, au-delà duquel la requête attend au lieu de partir. `auto` le relève sur le compte, sinon une table `modele:jetons` séparée par des virgules | vide |
 
 Seule la clé d'API Albert n'a pas de valeur par défaut : sans elle, le proxy ne
 peut pas s'authentifier. Les autres variables conviennent telles quelles à un
@@ -93,13 +93,19 @@ usage local, et les trois fonctions optionnelles (résilience aux quotas,
 passthrough Anthropic, télémétrie) sont désactivées par défaut afin de préserver
 le comportement historique.
 
-`TPM_LIMITES` attend le plafond du compte, publié modèle par modèle sur la
-[page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/).
-Relevé le 2026-08-20 : 246 000 jetons par minute pour tous les modèles de
-conversation en offre Production Limitée, 128 000 en offre Expérimentation.
-`GET /v1/me/info` donne les valeurs appliquées au compte : le proxy l'interroge
-au démarrage et avertit si `TPM_LIMITES` ne correspond plus, Albert changeant
-ses quotas sans préavis.
+`TPM_LIMITES=auto` évite d'écrire le moindre chiffre : le proxy lit les
+plafonds du compte sur `GET /v1/me/info` au démarrage, puis toutes les six
+heures. Albert change ses quotas sans préavis, un nombre recopié dans un `.env`
+vieillit sans le dire.
+
+Le compte rend ses limites par routeur, sans nommer les modèles. Le relevé ne
+s'applique donc que s'il ne donne qu'une valeur, ce qui est le cas courant :
+246 000 jetons par minute pour tous les modèles de conversation en offre
+Production Limitée, 128 000 en offre Expérimentation, d'après la
+[page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/)
+relevée le 2026-08-20. Plusieurs valeurs, le proxy le signale et n'applique
+rien : c'est alors à la table `modele:jetons` de trancher. Elle prime sur le
+relevé, et sert aussi à freiner plus tôt qu'Albert ne l'exige.
 
 **Mise à jour depuis une version antérieure : aucun ajout n'est nécessaire.** Un
 fichier `.env` existant continue de fonctionner tel quel. Les variables de repli

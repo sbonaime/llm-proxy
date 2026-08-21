@@ -47,6 +47,7 @@ fn config_vers(uri: &str) -> Config {
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
         tpm_limites: std::collections::HashMap::new(),
+        tpm_auto: false,
         proxy_nom: String::new(),
     }
 }

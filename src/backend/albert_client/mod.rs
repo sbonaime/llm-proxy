@@ -28,6 +28,8 @@ use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
 use preparation::{preparer_corps, Mode};
 use reqwest::Client;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Délai de connexion des deux clients HTTP.
@@ -41,6 +43,13 @@ const CONNEXION_TIMEOUT_SECS: u64 = 10;
 /// Au-delà, la requête part quand même : la saturation vient alors d'ailleurs
 /// (un autre client sur la même clé) et attendre plus ne garantit rien.
 const ATTENTE_TPM_MAX: Duration = Duration::from_secs(20);
+
+/// Intervalle du relevé des plafonds sur le compte, en mode `auto`.
+///
+/// Albert change ses quotas sans préavis. Six heures suffisent : le proxy sert
+/// une machine, pas une flotte, et un plafond faux ne coûte au pire qu'une
+/// attente de [`ATTENTE_TPM_MAX`] par requête.
+const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Clone)]
 pub struct AlbertBackend {
@@ -61,6 +70,9 @@ pub struct AlbertBackend {
     /// Compteurs d'activité, alimentés à chaque appel abouti et lus par la
     /// page d'état.
     metriques: Metriques,
+    /// Plafond TPM relevé sur le compte, en mode `auto`. `None` tant qu'il n'a
+    /// pas été relevé, ou quand le compte en déclare plusieurs.
+    tpm_releve: Arc<Mutex<Option<u64>>>,
 }
 
 impl AlbertBackend {
@@ -98,6 +110,7 @@ impl AlbertBackend {
             throttle: ThrottleState::new(),
             fenetres: TableFenetres::default(),
             metriques: Metriques::new(),
+            tpm_releve: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -129,11 +142,6 @@ impl AlbertBackend {
     /// Délai maximal d'un appel à Albert, en secondes.
     pub fn timeout_secs(&self) -> u64 {
         self.config.albert_timeout_secs
-    }
-
-    /// Plafonds de jetons par minute configurés, pour la page d'état.
-    pub fn tpm_limites(&self) -> &std::collections::HashMap<String, u64> {
-        &self.config.tpm_limites
     }
 
     /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
@@ -173,48 +181,87 @@ impl AlbertBackend {
         });
     }
 
-    /// Compare `TPM_LIMITES` aux plafonds que le compte déclare, et avertit en
-    /// cas d'écart.
+    /// Relève les plafonds TPM sur le compte, puis recommence toutes les
+    /// [`RELEVE_PLAFONDS`]. Ne fait rien hors du mode `auto`.
     ///
-    /// Albert change ses quotas sans préavis : le 27 juillet 2026, les limites
-    /// journalières ont été retirées du seul `DeepSeek-V4-Flash`. Une valeur
-    /// devenue trop basse fait attendre pour rien, sans qu'aucune erreur ne le
-    /// signale.
-    ///
-    /// ponytail: le compte rend ses limites par `router_id`, sans nom de
-    /// modèle. La comparaison porte donc sur l'ensemble des valeurs, pas sur le
-    /// modèle en face. À reprendre si Albert publie la correspondance.
-    pub async fn verifier_limites_tpm(&self) {
-        if self.config.tpm_limites.is_empty() {
+    /// Le relevé remplace la table écrite à la main : Albert change ses quotas
+    /// sans préavis, un chiffre recopié dans un `.env` vieillit sans le dire.
+    pub fn surveiller_plafonds(&self) {
+        if !self.config.tpm_auto {
             return;
         }
 
+        let backend = self.clone();
+        tokio::spawn(async move {
+            loop {
+                backend.resoudre_plafonds().await;
+                tokio::time::sleep(RELEVE_PLAFONDS).await;
+            }
+        });
+    }
+
+    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
+    ///
+    /// ponytail: le compte rend ses limites par `router_id`, sans nom de
+    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
+    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
+    /// hasard : c'est alors à `TPM_LIMITES` de trancher, modèle par modèle.
+    async fn resoudre_plafonds(&self) {
         let declares = match self.lire_limites_compte().await {
             Ok(valeurs) => valeurs,
             Err(e) => {
-                tracing::debug!("Limites du compte illisibles, TPM_LIMITES non vérifié : {:#}", e);
+                tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
                 return;
             }
         };
 
-        let inconnues: Vec<String> = self
-            .config
-            .tpm_limites
-            .iter()
-            .filter(|(_, limite)| !declares.contains(limite))
-            .map(|(modele, limite)| format!("{}={}", modele, limite))
-            .collect();
-
-        if inconnues.is_empty() {
-            tracing::info!("📉 TPM_LIMITES conforme aux plafonds du compte");
-            return;
+        let retenu = plafond_unique(&declares);
+        if retenu.is_none() && declares.len() > 1 {
+            tracing::warn!(
+                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : renseignez TPM_LIMITES au format modele:jetons",
+                declares
+            );
         }
 
-        tracing::warn!(
-            "⚠  TPM_LIMITES annonce {} alors que le compte déclare {:?} : le proxy freine peut-être pour rien",
-            inconnues.join(", "),
-            declares
-        );
+        let Ok(mut courant) = self.tpm_releve.lock() else {
+            return;
+        };
+        if *courant != retenu {
+            match retenu {
+                Some(valeur) => tracing::info!(
+                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
+                    valeur
+                ),
+                None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
+            }
+            *courant = retenu;
+        }
+    }
+
+    /// Plafond applicable à un modèle : la table à la main d'abord, le relevé
+    /// du compte ensuite.
+    fn plafond_de(&self, nom: &str, demande: &str) -> Option<u64> {
+        self.config
+            .tpm_limites
+            .get(nom)
+            .or_else(|| self.config.tpm_limites.get(demande))
+            .copied()
+            .or_else(|| *self.tpm_releve.lock().ok()?)
+    }
+
+    /// Plafonds écrits à la main, pour la page d'état.
+    pub fn tpm_limites(&self) -> &HashMap<String, u64> {
+        &self.config.tpm_limites
+    }
+
+    /// Plafond relevé sur le compte, appliqué à défaut d'entrée nommée.
+    ///
+    /// Rendu à part de la table : le compte donne une valeur, pas la liste des
+    /// modèles auxquels elle s'applique. L'étendre à tous les modèles déclarés
+    /// afficherait un plafond sur les embeddings et le rerank, dont les
+    /// routeurs n'en ont aucun.
+    pub fn tpm_defaut(&self) -> Option<u64> {
+        self.tpm_releve.lock().ok().and_then(|v| *v)
     }
 
     /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
@@ -401,26 +448,16 @@ impl AlbertBackend {
     /// Retient la requête tant que la fenêtre TPM du modèle est pleine.
     ///
     /// Un 429 coûte un aller-retour et un backoff plus long que l'attente
-    /// réelle. Sans `TPM_LIMITES`, la méthode ne fait rien.
+    /// réelle. Sans plafond connu, la méthode ne fait rien.
     async fn attendre_place_tpm(&self, modele: &str) {
-        if self.config.tpm_limites.is_empty() {
-            return;
-        }
-
         // Compteurs rangés sous le nom canonique, comme dans `journaliser`.
         let nom = self.fenetres.nom_canonique(modele);
         let nom = nom.as_deref().unwrap_or(modele);
 
-        // Aussi sous le nom demandé : la table est écrite à la main.
-        let Some(limite) = self
-            .config
-            .tpm_limites
-            .get(nom)
-            .or_else(|| self.config.tpm_limites.get(modele))
-        else {
+        let Some(limite) = self.plafond_de(nom, modele) else {
             return;
         };
-        let Some(attente) = self.metriques.attente_tpm(nom, *limite) else {
+        let Some(attente) = self.metriques.attente_tpm(nom, limite) else {
             return;
         };
 
@@ -553,6 +590,17 @@ struct LimiteCompte {
     #[serde(rename = "type")]
     genre: String,
     value: Option<u64>,
+}
+
+/// Le plafond applicable à tous les modèles, s'il n'y en a qu'un.
+///
+/// Deux valeurs ou plus, aucune attribution n'est possible : le compte ne dit
+/// pas quel routeur sert quel modèle.
+fn plafond_unique(declares: &[u64]) -> Option<u64> {
+    match declares {
+        [unique] => Some(*unique),
+        _ => None,
+    }
 }
 
 /// Les plafonds TPM distincts déclarés par le compte, triés.

@@ -79,10 +79,9 @@ async fn main() -> anyhow::Result<()> {
     // d'échec, les logs omettent simplement le pourcentage.
     backend.warm_context_lengths().await;
 
-    // Avertit si TPM_LIMITES ne correspond plus aux plafonds du compte. En
-    // tâche de fond : c'est un contrôle, pas une condition de démarrage.
-    let controle_limites = backend.clone();
-    tokio::spawn(async move { controle_limites.verifier_limites_tpm().await });
+    // Relève les plafonds TPM sur le compte, puis toutes les six heures.
+    // Sans TPM_LIMITES=auto, ne fait rien.
+    backend.surveiller_plafonds();
 
     // Ordre du pipeline :
     //   1. ToolCallFixer convertit les tool_calls XML (parser proxy) en JSON.

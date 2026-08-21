@@ -1,10 +1,11 @@
-// Repli quand TPM_LIMITES n'est pas renseigné : le plafond le plus répandu
-// chez Albert. La table du proxy prime, modèle par modèle.
+// Repli quand le proxy ne connaît aucun plafond : la valeur la plus répandue
+// chez Albert. Priment sur elle la table nommée, puis le relevé du compte.
 const QUOTA_DEFAUT = 246000;
 let LIMITES = {};
+let PLAFOND_COMPTE = null;
 
 function plafond(modele) {
-  return LIMITES[modele] || QUOTA_DEFAUT;
+  return LIMITES[modele] || PLAFOND_COMPTE || QUOTA_DEFAUT;
 }
 
 /* Icônes reprises du journal du proxy : une ligne de la page se reconnaît à la
@@ -194,8 +195,8 @@ function afficherQuota(modeles) {
     verdict.innerHTML = '<span class="niv warn">⚠️'
       + "</span> Au rythme actuel, la marge se referme avant la fin de la minute.";
   } else {
-    verdict.innerHTML = Object.keys(LIMITES).length > 0
-      ? "Plafonds relevés sur le compte Albert, un par modèle."
+    verdict.innerHTML = (PLAFOND_COMPTE || Object.keys(LIMITES).length > 0)
+      ? "Plafonds appliqués par le proxy, relevés sur le compte Albert."
       : "Repère indicatif : 246 000 jetons par minute sur DeepSeek-V4-Flash. Les autres modèles ont leurs propres limites.";
   }
 }
@@ -665,6 +666,7 @@ function afficher(etat) {
   pouls.textContent = "● relevé à l'instant";
 
   LIMITES = etat.tpm_limites || {};
+  PLAFOND_COMPTE = etat.tpm_defaut || null;
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);

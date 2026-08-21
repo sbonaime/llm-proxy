@@ -94,9 +94,12 @@ pub struct Config {
     /// Plafond de jetons d'entrée par minute, par modèle
     /// (`TPM_LIMITES=openweight-medium:246000`). Fait attendre la requête au
     /// lieu de la laisser essuyer un 429 TPM. Table vide ou modèle absent :
-    /// aucun contrôle. La valeur se renseigne à la main, Albert ne la publie
-    /// pas dans ses en-têtes.
+    /// aucun contrôle.
     pub tpm_limites: HashMap<String, u64>,
+
+    /// `TPM_LIMITES=auto` : le plafond est relevé sur le compte au lieu d'être
+    /// écrit à la main. Voir `AlbertBackend::resoudre_plafonds`.
+    pub tpm_auto: bool,
 
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
@@ -147,6 +150,7 @@ impl Config {
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
             tpm_limites: parse_tpm_limites("TPM_LIMITES"),
+            tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }
@@ -193,6 +197,11 @@ pub(crate) fn parse_tpm_limites(name: &str) -> HashMap<String, u64> {
     let Ok(brut) = env::var(name) else {
         return table;
     };
+
+    // `auto` n'est pas une entrée de table : il demande le relevé sur le compte.
+    if brut.trim().eq_ignore_ascii_case("auto") {
+        return table;
+    }
 
     for entree in brut.split(',').map(str::trim).filter(|e| !e.is_empty()) {
         let Some((modele, jetons)) = entree.split_once(':') else {

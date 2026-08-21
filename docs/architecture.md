@@ -94,7 +94,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `execute/` : boucle d'envoi (`mod.rs`) et transformation des refus en décision (`refus.rs`)
 - **`src/interceptors/traits.rs`** : Trait `ResponseInterceptor` et pipeline
 - **`src/interceptors/tool_call_fixer/`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON, 1er maillon du pipeline
-- **`src/interceptors/tool_call_sanitizer/`** : Intercepteur qui filtre les tool calls natifs d'Albert au `function.name` corrompu (2e maillon du pipeline)
+- **`src/interceptors/tool_call_sanitizer/`** : Intercepteur qui filtre les tool calls structurés au `function.name` inexploitable (2e maillon du pipeline)
 - **`src/interceptors/tool_call_args_repair.rs`** : Intercepteur qui répare les arguments JSON des tool calls (3e maillon du pipeline)
 - **`src/streaming/openai/`** : Conversion d'une réponse complète en flux SSE
 - **`src/telemetry/`** : Subscriber `tracing` : couche console (dont le tri des champs du préfixe, `champs_console.rs`) et export OTLP optionnel

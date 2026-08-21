@@ -125,7 +125,7 @@ puisse pas lire l'état du proxy.
 | Connexion lente maintenue ouverte (slow loris) | Délai de lecture du corps de la requête, arrêt gracieux avec délai de grâce. |
 | Backend qui ne répond pas | Délai d'attente sur les appels Albert (`ALBERT_TIMEOUT_SECS`, 300 s par défaut). |
 | Abus de quota et 429 en cascade | Classification des 429 par nature (RPM, TPM, RPD, TPD), lecture du `Retry-After`, temporisation exponentielle, cooldown par modèle, abandon plutôt que réessai quand la limite est journalière. |
-| Réponse Albert malformée | Analyse structurelle avant exploitation, erreur lisible plutôt que panique. |
+| Réponse backend non conforme | Analyse structurelle avant exploitation, erreur lisible plutôt que panique. |
 | Compromission par une dépendance | Dix-neuf dépendances directes, toutes largement utilisées dans l'écosystème Rust (axum, tokio, reqwest, serde). Aucune dépendance JavaScript distante. |
 
 ## Pratiques de développement

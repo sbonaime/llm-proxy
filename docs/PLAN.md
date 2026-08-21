@@ -18,12 +18,12 @@ https://gemini.google.com/share/eb2bb4076bc5
 ## Description technique de la problématique initiale
 
 ### Contexte
-L'API Albert d'Etalab (https://albert.api.etalab.gouv.fr) se veut compatible avec l'API OpenAI pour l'endpoint `/v1/chat/completions`. Cependant, certains modèles comme `openweight-code` retournent des réponses malformées lors de l'utilisation du tool calling (appels de fonctions).
+L'API Albert d'Etalab (https://albert.api.etalab.gouv.fr) expose ses modèles au format OpenAI sur `/v1/chat/completions`. Les modèles à poids ouverts qu'elle sert, comme `openweight-code`, écrivent leurs appels d'outil dans le texte au lieu du champ `tool_calls`.
 
 ### Le problème
-Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle génère bien un appel de fonction, mais dans un format incorrect :
+Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle génère bien un appel de fonction, mais dans le corps du message :
 
-**Format retourné (incorrect) :**
+**Format reçu :**
 ```json
 {
   "choices": [{
@@ -37,7 +37,7 @@ Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle g
 }
 ```
 
-**Format attendu (correct selon OpenAI) :**
+**Format attendu par le client, selon OpenAI :**
 ```json
 {
   "choices": [{
@@ -240,7 +240,7 @@ pub struct InterceptorPipeline {
        - Injecter dans `message.tool_calls`
        - Vider `message.content`
        - Changer `choice.finish_reason` en "tool_calls"
-- [x] **Test** : Appliquer l'intercepteur sur une réponse Albert malformée et vérifier :
+- [x] **Test** : Appliquer l'intercepteur sur une réponse à appel d'outil textuel et vérifier :
   - `tool_calls` est correctement rempli
   - `content` est vide
   - `finish_reason` est "tool_calls"
@@ -274,7 +274,7 @@ pub struct InterceptorPipeline {
 **Objectif** : Valider le comportement complet du proxy
 
 - [x] Tests unitaires dans chaque module (models, utils, interceptors, backend)
-- [x] Créer `test_proxy.sh` : test avec réponse Albert malformée (openweight-code)
+- [x] Créer `test_proxy.sh` : test avec appel d'outil écrit dans le texte (openweight-code)
 - [x] Créer `test_proxy_wellformed.sh` : test avec réponse bien formée (openweight-large)
 - [x] Vérifications automatiques : tool_calls, finish_reason, content, absence de XML
 - [x] **Test** : `cargo test` + scripts bash → tous les tests passent ✅

@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Compatibilité entre les harnais agentiques et l'API Albert, là où elle n'est pas native}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Compatibilité entre les harnais agentiques et l'API Albert}
-\newcommand{\version}{v0.8.2}
+\newcommand{\version}{v0.9.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -261,7 +261,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \end{tabularx}
 \end{center}
 
-Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, QwenCode et Hermes Agent.
+Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
 \subsection{Modèles disponibles}
 
@@ -351,7 +351,7 @@ Ce format diffère du format Mistral "officiel", qui est un tableau JSON de \ver
 
 Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la même structure que les variantes XML.
 
-Deux autres corrections portent sur les tool calls déjà structurés qu'Albert renvoie. La première écarte ceux dont le \verb|function.name| est corrompu, fragments de prose ou balises. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : elle ferme ce qui est ouvert et retire ce qui est en trop. Des arguments irréparables partent intacts, jamais remplacés par un objet vide.
+Deux autres corrections portent sur les tool calls déjà structurés. La première écarte ceux dont le \verb|function.name| est inexploitable, fragments de prose ou balises. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : elle ferme ce qui est ouvert et retire ce qui est en trop. Des arguments irréparables partent intacts, jamais remplacés par un objet vide.
 
 \subsection{Les requêtes refusées}
 \label{sec:corrections:requetes}
@@ -545,7 +545,7 @@ let pipeline = InterceptorPipeline::new()
     .add(ToolCallArgsRepairInterceptor::new());
 \end{plain_code}
 
-L'ordre compte et suit celui de \autoref{sec:corrections:toolcalls}. \verb|ToolCallFixer| convertit les tool calls textuels en JSON, \verb|ToolCallSanitizer| écarte ceux dont le nom est corrompu, \verb|ToolCallArgsRepair| répare les arguments de ceux qui restent. Un maillon qui échoue arrête la chaîne.
+L'ordre compte et suit celui de \autoref{sec:corrections:toolcalls}. \verb|ToolCallFixer| convertit les tool calls textuels en JSON, \verb|ToolCallSanitizer| écarte ceux dont le nom est inexploitable, \verb|ToolCallArgsRepair| répare les arguments de ceux qui restent. Un maillon qui échoue arrête la chaîne.
 
 \section{Compiler et tester}
 \label{sec:dev}
@@ -621,7 +621,7 @@ Requête entrante volumineuse & Corps borné à 2~Mo, réponse 413 au-delà. \\
 Connexion lente maintenue ouverte & Délai de lecture du corps, arrêt gracieux avec délai de grâce. \\
 Backend qui ne répond pas & Délai d'attente sur les appels Albert, 300 secondes par défaut (\autoref{sec:quotas}). \\
 Abus de quota et 429 en cascade & Classification par nature, lecture du \verb|Retry-After|, backoff, cooldown par modèle (\autoref{sec:quotas}). \\
-Réponse Albert malformée & Analyse structurelle avant exploitation, erreur lisible plutôt que panique. \\
+Réponse backend non conforme & Analyse structurelle avant exploitation, erreur lisible plutôt que panique. \\
 Compromission par une dépendance & Dix-neuf dépendances directes, toutes largement utilisées dans l'écosystème Rust. Aucune dépendance JavaScript distante. \\
 \hline
 \end{tabularx}
@@ -646,7 +646,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item \textbf{Rien que la conversation} : les modèles d'embeddings, de reclassement et de transcription audio d'Albert ne sont ni exposés ni traduits. Seuls passent les types \verb|text-generation| et \verb|image-text-to-text| (\autoref{sec:clients}).
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
-\item \textbf{Un couplage à l'Albert du jour} : les adaptations de requête répondent à des refus observés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.
+\item \textbf{Un couplage à l'état observé de l'API} : les adaptations de requête répondent à des refus constatés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.
 \item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, identifiants préfixés et vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode et la route \texttt{/api/v1/models} pour Crush (\autoref{sec:clients}).
 \end{itemize}
 

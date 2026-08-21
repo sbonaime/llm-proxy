@@ -1,0 +1,21 @@
+# Lanceurs de Claude Code
+
+Trois scripts équivalents, un par système. Ils posent les variables
+`ANTHROPIC_*` vers le proxy, la fenêtre de contexte du modèle de départ, puis
+ouvrent Claude Code. Rien n'est écrit dans la configuration globale du client.
+
+- `claude-albert.sh` : Linux et macOS.
+- `claude-albert.ps1` : Windows, PowerShell.
+- `claude-albert.cmd` : Windows, double-clic, appelle le `.ps1`.
+
+Le proxy doit déjà tourner sur `127.0.0.1:8080`.
+
+```bash
+./claude-albert.sh
+```
+
+Le modèle se change ensuite avec `/model` dans Claude Code. La fenêtre de
+contexte, elle, reste celle du modèle de départ : relancer le script après un
+changement.
+
+Configuration détaillée : [docs/clients/claude-code.md](../../docs/clients/claude-code.md).

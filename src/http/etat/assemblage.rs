@@ -1,21 +1,25 @@
 //! # Assemblage des pages locales
 //!
 //! Style, scripts et pied vivent dans des fichiers séparés pour rester
-//! lisibles et vérifiables par leurs outils habituels (`node --check
-//! index.js`), mais ils sont réunis au moment de servir : le proxy se déploie
+//! lisibles et vérifiables par leurs outils habituels (`node --check` marche
+//! sur chacun), mais ils sont réunis au moment de servir : le proxy se déploie
 //! en copiant un seul exécutable, il ne doit dépendre d'aucun répertoire de
 //! ressources, et la page ne fait ainsi qu'une requête au lieu de quatre.
 
-/// Page d'état, en fichiers séparés embarqués dans le binaire.
-///
-/// Le style et les scripts vivent à part pour rester lisibles et vérifiables par
-/// leurs outils habituels (`node --check index.js` fonctionne directement), mais
-/// ils sont réunis au moment de servir : le proxy se déploie en copiant un seul
-/// exécutable, il ne doit dépendre d'aucun répertoire de ressources, et la page
-/// ne fait ainsi qu'une requête au lieu de quatre.
 pub(super) const SQUELETTE: &str = include_str!("index.html");
 pub(super) const STYLE: &str = include_str!("index.css");
-pub(super) const SCRIPT: &str = include_str!("index.js");
+
+/// Script de la page d'état, en cinq fichiers réunis dans cet ordre.
+///
+/// L'ordre ne compte que pour la lecture : tout est déclaré avant que le
+/// premier relevé ne parte, à la dernière ligne de `page.js`.
+pub(super) const SCRIPT: &str = concat!(
+    include_str!("js/format.js"),
+    include_str!("js/quota.js"),
+    include_str!("js/cartes.js"),
+    include_str!("js/bilan.js"),
+    include_str!("js/page.js"),
+);
 
 /// Commandes du bandeau (bascule de thème, vérification de version), communes
 /// aux trois pages et chargées dans leur en-tête.

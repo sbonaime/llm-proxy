@@ -1,0 +1,256 @@
+// Cartes de détail : clients, corrections, reprises 429, traduction,
+// endpoints, réglages et fenêtres de contexte.
+
+/* Les mêmes appels rangés par client : deux agents sur un seul modèle sont
+   indiscernables sur la carte du dessus.
+
+   Pas de latences ici, bien qu'elles soient mesurées : ce sont les mêmes appels
+   que la carte des modèles, donc les mêmes chiffres tant qu'un seul modèle
+   tourne. Et la lenteur vient du modèle, pas de l'agent qui l'appelle. Cette
+   carte ne garde que ce qu'elle est seule à savoir, la part du quota et les
+   corrections demandées. */
+function afficherClients(clients) {
+  const cible = document.getElementById("clients");
+  if (clients.length === 0) {
+    cible.innerHTML = vide("Aucun appel depuis le démarrage.");
+    return;
+  }
+  cible.innerHTML = clients.map(function (c) {
+    // Toujours affiché, même à zéro : c'est la ligne qui dit à un client ce que
+    // le proxy lui apporte, et zéro est une réponse.
+    // Le 🔧 tient lieu d'unité : c'est déjà la marque des corrections dans la
+    // carte pipeline, et l'en-tête de celle-ci les annonce. Écrit en toutes
+    // lettres, le mot prenait le tiers de la ligne.
+    const complements = ["🔧 " + nombre(c.corrections)];
+    if (c.jetons_entree_minute > 0) {
+      complements.push(jetonsMinute(c.jetons_entree_minute));
+    }
+    // Chaque nombre porte son glyphe, faute de quoi trois entiers se suivent
+    // sans que rien ne dise lequel compte quoi. 📥 est déjà la requête reçue
+    // dans la carte http, 🔧 la correction dans la carte pipeline.
+    return ligne("ok", "🔌", c.client, "📥 " + nombre(c.requetes),
+                 complements.join(" · ") || null, c.client);
+  }).join("");
+}
+
+function afficherCorrections(etat) {
+  const cible = document.getElementById("corrections");
+  const note = document.getElementById("note-corrections");
+  // Dénominateur : les requêtes préparées pour Albert, abouties ou non. Le
+  // compte des appels aboutis donnait un taux au-dessus de 100 %, les
+  // corrections de requête s'appliquant avant l'envoi.
+  const requetes = etat.requetes_traitees;
+
+  if (etat.corrections.length === 0) {
+    cible.innerHTML = vide("Aucune correction : Albert répond conforme et les requêtes passent telles quelles.");
+    note.textContent = "";
+    return;
+  }
+
+  cible.innerHTML = etat.corrections.map(function (c) {
+    const taux = requetes > 0 ? Math.round((c.total / requetes) * 100) + " %" : "";
+    const niveau = c.nom === "arguments_json_irreparables" ? "err" : "warn";
+    return ligne(niveau, ICONE_CORRECTION[c.nom] || "🔧", c.nom, nombre(c.total),
+                 [taux, anciennete(c.derniere_il_y_a_secs)].filter(Boolean).join(" · "));
+  }).join("");
+
+  // L'échec n'est affirmé que pour les corrections qu'Albert sanctionne d'un
+  // 400. Pour les autres, la requête serait passée et la réponse repartie vers
+  // le client : elle n'aurait échoué que chez un client exploitant les outils,
+  // ce que la page ne sait pas.
+  const dominante = etat.corrections[0];
+  const part = requetes > 0 ? Math.round((dominante.total / requetes) * 100) : 0;
+  note.textContent = 'Sans "' + dominante.nom + '", '
+    + (REJET_ALBERT.indexOf(dominante.nom) >= 0
+        ? "Albert aurait refusé environ " + part + " % des requêtes en 400."
+        : "environ " + part + " % des échanges seraient repartis vers le client en "
+          + "l'état, exploitables ou non selon l'usage qu'il fait des outils.")
+    + " Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
+}
+
+function afficherRetry(etat) {
+  const cible = document.getElementById("retry");
+  const note = document.getElementById("note-retry");
+  let html = "";
+
+  html += etat.refus_429.map(function (r) {
+    return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
+  }).join("");
+
+  // Une seule information par ligne : quand un cooldown est armé, c'est lui
+  // qui compte, l'icône et la couleur le nomment déjà. Sinon, c'est
+  // l'ancienneté du dernier abandon.
+  html += etat.throttle.map(function (t) {
+    if (t.cooldown_restant_secs !== null) {
+      return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), "de cooldown");
+    }
+    // Ni cooldown armé ni abandon : la ligne affichait « jamais · dernier
+    // abandon », soit une bonne nouvelle écrite comme un avertissement. Le
+    // compteur de 429 au-dessus dit déjà ce qu'il y a à savoir.
+    if (t.dernier_abandon_il_y_a_secs === null) {
+      return "";
+    }
+    return ligne("warn", "⚠️", t.modele,
+                 anciennete(t.dernier_abandon_il_y_a_secs), "dernier abandon");
+  }).join("");
+
+  // Le statut ouvre le libellé : coupé par la fin, il resterait sinon
+  // « renvoyé au clie… », sans le seul mot qui renseigne.
+  html += etat.erreurs_client.map(function (e) {
+    return ligne("err", "❌", e.nom + " renvoyé au client", nombre(e.total),
+                 anciennete(e.derniere_il_y_a_secs));
+  }).join("");
+
+  // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
+  // un cooldown ou une erreur rendue la font revenir d'elle-même.
+  const carte = document.getElementById("carte-retry");
+  carte.hidden = html === "" && etat.reprises_coupees === 0;
+  if (carte.hidden) {
+    return;
+  }
+
+  cible.innerHTML = html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client.");
+  note.textContent = etat.reprises_coupees === 0
+    ? "Le proxy n'a jamais eu à demander au client de ne pas relancer."
+    : nombre(etat.reprises_coupees) + " réponse(s) portant x-should-retry: false, soit autant d'échecs "
+      + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.";
+}
+
+/* Ce que la traduction renonce à transmettre, et sous quelle forme les
+   réponses s'arrêtent. Ne concerne que /v1/messages : sur l'endpoint OpenAI
+   natif il n'y a aucune traduction, et la carte le dit plutôt que d'afficher
+   des zéros trompeurs. */
+function afficherTraduction(etat) {
+  const cible = document.getElementById("traduction");
+  const note = document.getElementById("note-traduction");
+  const carte = document.getElementById("carte-traduction");
+
+  // La carte quitte la grille tant qu'elle n'a rien à dire : sur un proxy qui
+  // ne sert que /v1/chat/completions, elle occupait une place à répéter qu'il
+  // ne s'était rien passé. Son apparition devient elle-même un signal.
+  carte.hidden = etat.passes_traduction === 0;
+  if (carte.hidden) {
+    return;
+  }
+
+  const fidele = etat.fidelite_pct === 100;
+  let html = ligne(fidele ? "ok" : "warn", fidele ? "INFO" : "WARN",
+                   "passes sans aucune perte",
+                   etat.fidelite_pct + " %",
+                   nombre(etat.passes_traduction) + " passe(s)");
+
+  if (etat.expansion_messages_pct !== null) {
+    const gonfle = etat.expansion_messages_pct > 100;
+    html += ligne(gonfle ? "warn" : "info", "INFO", "messages transmis pour 100 reçus",
+                  etat.expansion_messages_pct + " %",
+                  gonfle ? "tours ajoutés par la traduction" : null);
+  }
+
+  html += etat.stop_reasons.map(function (s) {
+    const tronque = s.nom === "max_tokens";
+    return ligne(tronque ? "err" : "ok", tronque ? "✂️" : "🏁",
+                 "stop_reason · " + s.nom, nombre(s.total),
+                 anciennete(s.derniere_il_y_a_secs));
+  }).join("");
+
+  html += etat.pertes_traduction.map(function (perte) {
+    return ligne("warn", "🗑️", perte.nom, nombre(perte.total),
+                 anciennete(perte.derniere_il_y_a_secs));
+  }).join("");
+
+  cible.innerHTML = html;
+
+  const tronquees = etat.stop_reasons.find(function (s) { return s.nom === "max_tokens"; });
+  if (tronquees) {
+    note.textContent = nombre(tronquees.total) + " réponse(s) coupée(s) par max_tokens : "
+      + "le modèle n'a pas fini sa phrase, ce qui explique bien des enchaînements erratiques.";
+  } else if (etat.pertes_traduction.length === 0) {
+    note.textContent = "Aucun renoncement : tout ce que le client a envoyé est parvenu à Albert, "
+      + "et tout ce qu'Albert a répondu est parvenu au client.";
+  } else {
+    note.textContent = "Ces renoncements sont assumés, faute d'équivalent dans l'autre format.";
+  }
+}
+
+function afficherEndpoints(endpoints) {
+  const cible = document.getElementById("endpoints");
+  cible.innerHTML = endpoints.length === 0
+    ? vide("Aucune requête reçue.")
+    : endpoints.map(function (e) {
+        return ligne("info", ICONE_ENDPOINT[e.nom] || "📥", e.nom, nombre(e.total),
+                     anciennete(e.derniere_il_y_a_secs));
+      }).join("");
+}
+
+/* Les réglages du proxy, fixés au démarrage. Six lignes, celles qui changent
+   le comportement visible ; le reste est dans le .env, que la page n'a pas à
+   réciter. Aucune clé n'arrive ici, /status n'en sert aucune. */
+function afficherConfig(config, backend) {
+  const oui = function (actif) { return actif ? "oui" : "non"; };
+  document.getElementById("config").innerHTML = [
+    ligne("info", "🌊", "relais du flux", oui(config.flux)),
+    ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)),
+    ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif)),
+    ligne("info", "↪️", "passthrough", oui(config.passthrough)),
+    ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
+          "raisonnement " + texte(config.raisonnement)),
+    ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
+  ].join("");
+}
+
+/* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
+   réécrit la carte entière toutes les cinq secondes. Les plis sont repérés par
+   `data-cle` et non par leur position, qui suit le tri des fenêtres. */
+function rendreEnGardantLesPlis(cible, html) {
+  const ouverts = new Set();
+  cible.querySelectorAll("details[open]").forEach(function (pli) {
+    ouverts.add(pli.dataset.cle);
+  });
+  cible.innerHTML = html;
+  cible.querySelectorAll("details").forEach(function (pli) {
+    pli.open = ouverts.has(pli.dataset.cle);
+  });
+}
+
+/* Modèles montrés d'emblée, les fenêtres les plus larges. La coupure porte sur
+   la largeur, seule mesure dont la page dispose, mais elle tombe aujourd'hui
+   pile entre les cinq modèles de conversation d'Albert et le reste, embeddings,
+   OCR et reranking, qui n'entre dans aucun dialogue. Cinq et non quatre, sans
+   quoi `openweight-medium`, le repli par défaut du proxy, passait sous le pli. */
+const FENETRES_VISIBLES = 5;
+
+function afficherFenetres(fenetres) {
+  const cible = document.getElementById("fenetres");
+  // Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
+  // l'essentiel, et c'est le chiffre qu'on vient y chercher.
+  document.getElementById("entete-fenetres").innerHTML =
+    fenetres.length + " <b>models</b>: fenêtres de contexte connues";
+  if (fenetres.length === 0) {
+    cible.innerHTML = vide("Table non chargée : Albert était injoignable au démarrage.");
+    return;
+  }
+
+  // Seulement le nom et la fenêtre en en-tête : les noms partagent onze
+  // caractères de préfixe et se tronquaient en « openweight-co… ». Les autres
+  // noms vont dans le pli, l'infobulle précédente se dérobant au curseur et ne
+  // laissant rien copier.
+  function ligneFenetre(f) {
+    const entete = ligne("ok", "📊", f.modele, nombre(f.fenetre));
+    if (f.autres_noms.length === 0) { return entete; }
+    return '<details class="modele" data-cle="' + texte(f.modele) + '">'
+      + "<summary>" + entete + "</summary>"
+      + f.autres_noms.map(function (nom) {
+          return '<div class="alias">' + texte(nom) + "</div>";
+        }).join("")
+      + "</details>";
+  }
+
+  // La liste arrive déjà triée par fenêtre décroissante.
+  const reste = fenetres.slice(FENETRES_VISIBLES);
+  rendreEnGardantLesPlis(cible,
+    fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
+    + (reste.length === 0
+        ? ""
+        : '<details data-cle="reste"><summary>… ' + reste.length + " modèles plus étroits</summary>"
+          + reste.map(ligneFenetre).join("") + "</details>"));
+}

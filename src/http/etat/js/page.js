@@ -1,0 +1,67 @@
+// Assemblage de la page : relevé toutes les cinq secondes, répartition
+// de l'état dans les cartes.
+
+/* Pose une infobulle sur les seuls libellés que le CSS a coupés.
+   La troncature dépend de la largeur de la carte : le calcul est donc refait
+   à chaque relevé et à chaque redimensionnement, et l'attribut est retiré dès
+   que le libellé redevient entier, pour ne pas laisser d'infobulle redondante.
+   Le texte complet reste dans le DOM en toutes circonstances : les lecteurs
+   d'écran l'annoncent déjà, seul l'affichage était amputé. */
+function marquerTronques() {
+  const textes = document.querySelectorAll(".ligne .cle:not([data-fixe]), .ligne .suffixe");
+  for (const texte of textes) {
+    if (texte.scrollWidth > texte.clientWidth) {
+      texte.title = texte.textContent;
+    } else {
+      texte.removeAttribute("title");
+    }
+  }
+}
+
+function afficher(etat) {
+  // Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
+  // ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
+  // côte à côte portent le même titre et ne se distinguent pas.
+  if (etat.proxy.nom) {
+    document.title = etat.proxy.nom;
+    document.querySelector(".titre").textContent = etat.proxy.nom;
+  }
+
+  document.getElementById("meta").textContent =
+    "uptime " + duree(etat.fonctionne_depuis_secs)
+    + " · " + etat.backend.url
+    + " · reprise 429 " + (etat.backend.retry_actif ? "active" : "inactive");
+
+  const pouls = document.getElementById("pouls");
+  pouls.className = "pouls";
+  pouls.textContent = "● relevé à l'instant";
+
+  PLAFOND = etat.tpm_plafond || null;
+  afficherQuota(etat.modeles);
+  afficherModeles(etat.modeles);
+  afficherClients(etat.clients);
+  afficherCorrections(etat);
+  afficherTraduction(etat);
+  afficherRetry(etat);
+  afficherEndpoints(etat.endpoints);
+  afficherFenetres(etat.fenetres_contexte);
+  afficherConfig(etat.config, etat.backend);
+  afficherBilan(etat);
+  marquerTronques();
+}
+
+function rafraichir() {
+  fetch("/status")
+    .then(function (r) { return r.json(); })
+    .then(afficher)
+    .catch(function () {
+      const pouls = document.getElementById("pouls");
+      pouls.className = "pouls perdu";
+      pouls.textContent = "● proxy injoignable";
+    });
+}
+
+rafraichir();
+setInterval(rafraichir, 5000);
+// Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse.
+window.addEventListener("resize", marquerTronques);

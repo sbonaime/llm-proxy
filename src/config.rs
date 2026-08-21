@@ -16,7 +16,6 @@
 
 use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
-use std::collections::HashMap;
 use std::env;
 
 #[derive(Debug, Clone)]
@@ -91,14 +90,10 @@ pub struct Config {
     /// `/api/v1/models`. Défaut : true, sans quoi Claude Code n'en voit aucun.
     pub anthropic_modeles_prefixe: bool,
 
-    /// Plafond de jetons d'entrée par minute, par modèle
-    /// (`TPM_LIMITES=openweight-medium:246000`). Fait attendre la requête au
-    /// lieu de la laisser essuyer un 429 TPM. Table vide ou modèle absent :
-    /// aucun contrôle.
-    pub tpm_limites: HashMap<String, u64>,
-
-    /// `TPM_LIMITES=auto` : le plafond est relevé sur le compte au lieu d'être
-    /// écrit à la main. Voir `AlbertBackend::resoudre_plafonds`.
+    /// `TPM_LIMITES=auto` : le proxy relève le plafond de jetons par minute sur
+    /// le compte et fait attendre la requête plutôt que de la laisser essuyer
+    /// un 429 TPM. Toute autre valeur, aucun contrôle. Voir
+    /// `AlbertBackend::resoudre_plafonds`.
     pub tpm_auto: bool,
 
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
@@ -149,7 +144,6 @@ impl Config {
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
-            tpm_limites: parse_tpm_limites("TPM_LIMITES"),
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
@@ -186,46 +180,6 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
         },
         Err(_) => default,
     }
-}
-
-/// Parse une table `modele:jetons` séparée par des virgules.
-///
-/// Une entrée mal formée est signalée et ignorée : le contrôle est optionnel,
-/// une virgule de trop ne doit pas empêcher le proxy de démarrer.
-pub(crate) fn parse_tpm_limites(name: &str) -> HashMap<String, u64> {
-    let mut table = HashMap::new();
-    let Ok(brut) = env::var(name) else {
-        return table;
-    };
-
-    // `auto` n'est pas une entrée de table : il demande le relevé sur le compte.
-    if brut.trim().eq_ignore_ascii_case("auto") {
-        return table;
-    }
-
-    for entree in brut.split(',').map(str::trim).filter(|e| !e.is_empty()) {
-        let Some((modele, jetons)) = entree.split_once(':') else {
-            tracing::warn!(
-                "⚠  {} : entrée '{}' ignorée (format attendu : modele:jetons)",
-                name,
-                entree
-            );
-            continue;
-        };
-
-        match jetons.trim().parse::<u64>() {
-            Ok(limite) if limite > 0 => {
-                table.insert(modele.trim().to_string(), limite);
-            }
-            _ => tracing::warn!(
-                "⚠  {} : entrée '{}' ignorée (attendu : un nombre de jetons supérieur à zéro)",
-                name,
-                entree
-            ),
-        }
-    }
-
-    table
 }
 
 /// Parse une durée en secondes depuis une variable d'environnement.

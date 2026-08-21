@@ -75,7 +75,6 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         status_enabled: false,
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
-        tpm_limites: std::collections::HashMap::new(),
         tpm_auto: false,
         proxy_nom: String::new(),
     };

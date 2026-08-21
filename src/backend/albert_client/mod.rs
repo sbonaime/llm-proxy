@@ -28,7 +28,6 @@ use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
 use preparation::{preparer_corps, Mode};
 use reqwest::Client;
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -238,29 +237,11 @@ impl AlbertBackend {
         }
     }
 
-    /// Plafond applicable à un modèle : la table à la main d'abord, le relevé
-    /// du compte ensuite.
-    fn plafond_de(&self, nom: &str, demande: &str) -> Option<u64> {
-        self.config
-            .tpm_limites
-            .get(nom)
-            .or_else(|| self.config.tpm_limites.get(demande))
-            .copied()
-            .or_else(|| *self.tpm_releve.lock().ok()?)
-    }
-
-    /// Plafonds écrits à la main, pour la page d'état.
-    pub fn tpm_limites(&self) -> &HashMap<String, u64> {
-        &self.config.tpm_limites
-    }
-
-    /// Plafond relevé sur le compte, appliqué à défaut d'entrée nommée.
+    /// Plafond relevé sur le compte, ou `None` tant qu'il n'y en a pas.
     ///
-    /// Rendu à part de la table : le compte donne une valeur, pas la liste des
-    /// modèles auxquels elle s'applique. L'étendre à tous les modèles déclarés
-    /// afficherait un plafond sur les embeddings et le rerank, dont les
-    /// routeurs n'en ont aucun.
-    pub fn tpm_defaut(&self) -> Option<u64> {
+    /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas
+    /// la liste des modèles auxquels il s'applique.
+    pub fn tpm_plafond(&self) -> Option<u64> {
         self.tpm_releve.lock().ok().and_then(|v| *v)
     }
 
@@ -454,7 +435,7 @@ impl AlbertBackend {
         let nom = self.fenetres.nom_canonique(modele);
         let nom = nom.as_deref().unwrap_or(modele);
 
-        let Some(limite) = self.plafond_de(nom, modele) else {
+        let Some(limite) = self.tpm_plafond() else {
             return;
         };
         let Some(attente) = self.metriques.attente_tpm(nom, limite) else {

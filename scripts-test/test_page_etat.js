@@ -47,6 +47,8 @@ globalThis.document = {
   querySelectorAll: () => [],
 };
 globalThis.window = { addEventListener() {} };
+// L'historique du quota s'y range pour survivre au passage sur une autre page.
+globalThis.localStorage = {};
 globalThis.setInterval = () => 0;
 // Le premier relevé part au chargement du script : il est neutralisé ici, la
 // vérification appelant elle-même la fonction d'affichage.
@@ -314,10 +316,32 @@ assert.strictEqual(barres()[2].hauteur, 100);
 assert.strictEqual(barres()[2].tranche, "", "la couleur ment sans plafond connu");
 afficherCourbeQuota(PLAFOND_TEST);
 
+// L'historique survit au passage sur une autre page locale : sans cela, un
+// aller-retour sur le journal effaçait la demi-heure observée. Les constantes
+// du script ne sortent pas de son eval, d'où les valeurs en clair : un point
+// toutes les 30 s, soixante points.
+const repris = quotaRelevesStockes(horloge + 1000);
+assert.deepStrictEqual(repris.v, [0, 50000, 300000], "l'historique n'a pas été rangé");
+
+// Passé la fenêtre affichée, les relevés décrivent une autre session : les
+// reprendre daterait de trente minutes une charge vieille de trois heures.
+assert.strictEqual(
+  quotaRelevesStockes(horloge + 30000 * 60 + 1000), null,
+  "un historique périmé a été repris"
+);
+
+// Stockage indisponible, en navigation privée par exemple : la courbe repart
+// de zéro au lieu de faire échouer la page.
+const rangement = globalThis.localStorage;
+globalThis.localStorage = null;
+assert.strictEqual(quotaRelevesStockes(horloge), null, "un stockage absent devrait être toléré");
+releve(1000); // ne doit pas jeter
+globalThis.localStorage = rangement;
+
 // Le tampon garde une demi-heure et pas davantage.
 for (let i = 0; i < 80; i += 1) { releve(1000); }
 assert.strictEqual(barres().length, 60, "le tampon de l'histogramme n'est pas borné");
 // 60 relevés espacés de 30 s couvrent 29 min 30, arrondies à la minute.
 assert.match(cartes["legende-quota"].textContent, /^30 min · /);
 
-console.log("page d'état : 35 états vérifiés");
+console.log("page d'état : 38 états vérifiés");

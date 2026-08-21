@@ -61,6 +61,9 @@ function rafraichir() {
     });
 }
 
+// Avant le premier relevé : l'historique du quota reprend là où la page
+// précédente l'avait laissé, navigation entre les trois pages comprise.
+quotaRestaurer(Date.now());
 rafraichir();
 setInterval(rafraichir, 5000);
 // Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse.

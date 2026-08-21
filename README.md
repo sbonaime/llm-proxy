@@ -71,7 +71,7 @@ La page d'état montre ce qui transite : consommation du quota par minute, débi
 et latences par modèle, trafic par client, corrections appliquées et refus
 essuyés.
 
-![Page d'état du proxy : huit cartes montrant la saturation du quota par minute, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429, les requêtes par endpoint et les fenêtres de contexte connues](docs/images/page-etat-sombre.png)
+![Page d'état du proxy : dix cartes montrant la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct](docs/images/page-etat-sombre.png)
 
 ## Démarrage
 

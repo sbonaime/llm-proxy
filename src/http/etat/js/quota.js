@@ -20,6 +20,42 @@ function releverQuota(modeles, maintenant) {
   const pics = modeles.map(function (m) { return m.jetons_entree_minute; });
   quotaHistorique.push(pics.length ? Math.max.apply(null, pics) : 0);
   if (quotaHistorique.length > QUOTA_POINTS) { quotaHistorique.shift(); }
+  quotaSauver();
+}
+
+/* L'historique survit à la navigation entre les trois pages locales, et au
+   rechargement de l'onglet. Sans cela, un aller-retour sur le journal effaçait
+   la demi-heure observée, alors que c'est un geste ordinaire.
+
+   Le stockage peut manquer, en navigation privée ou sous une politique
+   restrictive : la courbe repart alors de zéro, ce qui reste lisible. D'où le
+   try/catch plutôt qu'une détection préalable. */
+const QUOTA_CLE = "quota-historique";
+
+function quotaSauver() {
+  try {
+    localStorage[QUOTA_CLE] = JSON.stringify({ t: quotaDernierPoint, v: quotaHistorique });
+  } catch (e) { /* stockage indisponible */ }
+}
+
+/* Ce que le stockage rend pour cette session, ou null. Séparé de la
+   restauration elle-même : la décision se vérifie, la mutation non. */
+function quotaRelevesStockes(maintenant) {
+  try {
+    const brut = JSON.parse(localStorage[QUOTA_CLE] || "null");
+    if (!brut || !Array.isArray(brut.v)) { return null; }
+    // Passé la fenêtre affichée, ces relevés décrivent une autre session : les
+    // reprendre daterait de trente minutes une charge vieille de trois heures.
+    if (maintenant - brut.t > QUOTA_PAS_MS * QUOTA_POINTS) { return null; }
+    return { t: brut.t, v: brut.v.slice(-QUOTA_POINTS) };
+  } catch (e) { return null; /* entrée illisible */ }
+}
+
+function quotaRestaurer(maintenant) {
+  const repris = quotaRelevesStockes(maintenant);
+  if (!repris) { return; }
+  quotaHistorique.push.apply(quotaHistorique, repris.v);
+  quotaDernierPoint = repris.t;
 }
 
 /* Cinq tranches de vingt points, dans l'ordre du Nutri-Score : A au repos,

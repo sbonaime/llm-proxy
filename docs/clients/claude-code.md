@@ -24,8 +24,8 @@ claude
 
 > [!TIP]
 > Les lanceurs proposés dans le dépôt ouvrent `Claude Code CLI` directement branché sur le proxy et les modèles Albert API. Ils supposent que llm-proxy tourne déjà sur `127.0.0.1:8080`.
-> - **Linux / macOS** : `./claude-code/claude-albert.sh`
-> - **Windows** : double-clic sur `claude-code\claude-albert.cmd` ou `claude-code\claude-albert.ps1`
+> - **Linux / macOS** : `./clients/claude-code/claude-albert.sh`
+> - **Windows** : double-clic sur `clients\claude-code\claude-albert.cmd` ou `clients\claude-code\claude-albert.ps1`
 >
 > Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des modèles, choisit comme modèle de départ le premier proposé par le proxy, puis ouvre Claude Code.
 >

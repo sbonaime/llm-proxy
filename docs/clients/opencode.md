@@ -32,11 +32,11 @@ La clé `apiKey` reste vide : c'est le proxy qui détient la clé Albert. Le mod
 
 OpenCode ne découvre pas les modèles d'un provider `openai-compatible` : il n'affiche dans `/model` que ceux déclarés dans `opencode.json`. Chaque modèle qu'Albert ajoute (`openweight-ocr`, `deepseek-v4-flash`...) reste donc invisible jusqu'à ce qu'on pense à l'inscrire dans le fichier.
 
-Le plugin `opencode/albert-modeles.js` de ce dépôt s'en charge. Copiez-le dans le dossier des plugins d'OpenCode :
+Le plugin `clients/opencode/albert-modeles.js` de ce dépôt s'en charge. Copiez-le dans le dossier des plugins d'OpenCode :
 
 ```bash
 mkdir -p ~/.config/opencode/plugin
-cp opencode/albert-modeles.js ~/.config/opencode/plugin/
+cp clients/opencode/albert-modeles.js ~/.config/opencode/plugin/
 ```
 
 Au démarrage, il interroge `GET /v1/models` du proxy et complète la liste des modèles du provider avec ce qu'Albert annonce, fenêtre de contexte comprise (le proxy relaie le champ `max_context_length`). Vérification :

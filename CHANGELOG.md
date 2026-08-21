@@ -17,6 +17,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Carte `config` sur la page d'état : relais du flux, préfixe des identifiants de modèles, reprise 429, passthrough, repli par défaut et sa politique de raisonnement, délai maximal d'un appel. Six lignes, celles qui changent le comportement visible. Aucune clé n'y figure et `/status` n'en sert aucune, la route étant locale mais une capture d'écran voyageant.
 
 ### Modifié
+- Les aides exécutables des clients sont réunies sous `clients/` : `clients/claude-code/` pour les lanceurs, `clients/opencode/` pour le greffon de découverte des modèles. `docs/clients/` garde les guides. Un dossier se lit, l'autre se copie.
 - Définition du projet reprise de l'équipe Albert : assurer la compatibilité entre les harnais agentiques et l'API Albert là où elle n'est pas native. Elle couvre les quatre fonctions du proxy, quand l'ancien sous-titre en nommait deux. Reportée dans le README, la documentation PDF et la page de présentation.
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
 - Tableau des variables d'environnement trié par ordre alphabétique, dans `docs/configuration.md` et dans la documentation PDF.

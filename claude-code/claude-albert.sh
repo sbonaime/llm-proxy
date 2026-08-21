@@ -24,18 +24,22 @@ URL_PROXY="http://127.0.0.1:8080"
 # cas MODELE reste vide et Claude Code utilise son défaut (repli du proxy).
 MODELES="$(curl -s --max-time 5 "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
 
-MODELE="$(printf '%s' "$MODELES" \
+# Les deux valeurs sont tirées de la même entrée, la première de la liste : le
+# proxy omet `max_context_length` quand Albert ne le déclare pas, et les lire
+# séparément donnerait la fenêtre du modèle suivant.
+PREMIER="$(printf '%s' "$MODELES" | sed 's/.*"data"[[:space:]]*:[[:space:]]*\[//; s/}.*//')" || PREMIER=""
+
+MODELE="$(printf '%s' "$PREMIER" \
   | grep -oE '"display_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
   | head -1 | grep -oE '"[^"]+"$' | tr -d '"')" || MODELE=""
 
-# Fenêtre de contexte du même modèle, la première entrée de la liste.
+# Fenêtre de contexte du modèle de démarrage.
 #
 # Claude Code ne connaît pas les modèles Albert : sans cette variable, il
 # suppose 200 000 jetons et ne compacte qu'à l'approche de ce seuil. Sur
-# openweight-large, qui n'en accepte que 131 072, la session casse avant. La
-# valeur ne vaut que pour le modèle de démarrage : après un changement par
-# /model, relancer le script pour la remettre à jour.
-FENETRE="$(printf '%s' "$MODELES" \
+# openweight-large, qui n'en accepte que 131 072, la session casse avant. Après
+# un changement par /model, relancer le script pour la remettre à jour.
+FENETRE="$(printf '%s' "$PREMIER" \
   | grep -oE '"max_context_length"[[:space:]]*:[[:space:]]*[0-9]+' \
   | head -1 | grep -oE '[0-9]+$')" || FENETRE=""
 

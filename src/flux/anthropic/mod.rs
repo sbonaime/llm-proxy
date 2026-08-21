@@ -7,10 +7,10 @@
 //! final porte les deux comptes.
 
 use super::{Emetteur, Evenement};
-use crate::streaming::anthropic::ajouter_evenement;
 use crate::metriques::Metriques;
 use crate::models::anthropic as ant;
 use crate::models::openai::ChatCompletionResponse;
+use crate::streaming::anthropic::ajouter_evenement;
 use crate::translate;
 use serde_json::json;
 

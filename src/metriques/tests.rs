@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 fn appel(modele: &str) -> AppelAlbert<'_> {
     appel_de(modele, "test/1.0")
 }

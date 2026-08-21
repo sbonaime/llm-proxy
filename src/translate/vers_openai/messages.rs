@@ -1,10 +1,10 @@
 //! Traduction des messages Anthropic vers les messages OpenAI : rôles,
 //! contenus multimodaux, résultats d'outils.
 
-use crate::translate::extraction::{extraire_texte_valeur, message_texte};
 use super::super::noter;
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
+use crate::translate::extraction::{extraire_texte_valeur, message_texte};
 
 /// Traduit un message Anthropic en un ou plusieurs messages OpenAI, ajoutés
 /// à `sortie`.
@@ -162,7 +162,11 @@ pub(super) fn message_resultat_outil(
 
 /// Traduit un appel d'outil Anthropic (input objet) en tool call OpenAI
 /// (arguments chaîne JSON).
-pub(super) fn appel_outil_openai(id: String, name: String, input: &serde_json::Value) -> oai::ToolCall {
+pub(super) fn appel_outil_openai(
+    id: String,
+    name: String,
+    input: &serde_json::Value,
+) -> oai::ToolCall {
     oai::ToolCall {
         id,
         tool_type: "function".to_string(),

@@ -7,8 +7,6 @@
 mod erreur_anthropic;
 mod passthrough;
 
-use erreur_anthropic::reponse_erreur;
-use passthrough::passthrough_messages;
 use super::erreurs::{self, VerdictErreur};
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::anthropic::MessagesRequest;
@@ -21,6 +19,8 @@ use axum::{
     Json,
 };
 use bytes::Bytes;
+use erreur_anthropic::reponse_erreur;
+use passthrough::passthrough_messages;
 use serde::Deserialize;
 use std::time::Instant;
 use tracing::{error, info, warn};

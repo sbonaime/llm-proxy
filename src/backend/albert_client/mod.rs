@@ -13,9 +13,9 @@
 //!   résilience 429 qu'ils partagent.
 
 mod context_log;
+mod envoi;
 mod fenetres_contexte;
 mod message_sanitize;
-mod envoi;
 mod plafonds_tpm;
 mod preparation;
 

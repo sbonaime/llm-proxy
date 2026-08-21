@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 /// Construit une table de paliers sans passer par l'environnement, pour que
 /// les tests restent indépendants les uns des autres.
 fn paliers_de_test() -> PaliersRepli {

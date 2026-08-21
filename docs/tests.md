@@ -86,7 +86,7 @@ La suite compte plus de trois cents tests et couvre :
 - la traduction Anthropic vers et depuis OpenAI, un fichier par sens
   (`src/translate/tests/`) ;
 - la traduction Responses vers et depuis OpenAI et son émetteur SSE
-  (`src/translate/responses.rs`, `src/flux/responses.rs`) ;
+  (`src/translate/responses/`, `src/flux/responses/`) ;
 - la résilience aux 429 : classification, backoff, cooldown par modèle
   (`src/backend/retry/`) ;
 - les adaptations de requête exigées par Albert et le journal d'usage du

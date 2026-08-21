@@ -376,7 +376,7 @@ Les champs que le proxy ne nomme pas traversent tels quels : \verb|top_p|, \verb
 
 L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par Claude Code. Le module \code{src/translate/} convertit la requête entrante vers le format OpenAI, la fait traiter par le cœur commun, puis retraduit la réponse. Trois limites connues : les \verb|stop_sequences| envoyées par le client sont ignorées, \verb|/v1/messages/count_tokens| renvoie une estimation, environ quatre caractères par jeton, Albert n'exposant pas de comptage exact, et les outils serveur d'Anthropic sont écartés de la requête (\autoref{sec:limites}).
 
-L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'assistant IA de DBeaver depuis sa version 26 ; \code{src/translate/responses.rs} la porte dans les deux sens. Deux écarts à la spécification sont assumés pour ce client. DBeaver envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : le proxy accepte et émet les deux graphies. Et il place les appels d'outils avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément.
+L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'assistant IA de DBeaver depuis sa version 26 ; \code{src/translate/responses/} la porte dans les deux sens. Deux écarts à la spécification sont assumés pour ce client. DBeaver envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : le proxy accepte et émet les deux graphies. Et il place les appels d'outils avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément.
 
 Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| part telle quelle vers l'API Anthropic, les autres vont chez Albert. Sans passthrough, un modèle Claude demandé par le client bascule sur \verb|ALBERT_FALLBACK_MODEL| au lieu de bloquer la session.
 
@@ -394,9 +394,9 @@ Un portillon retient les octets qui peuvent ouvrir un marqueur XML de tool call 
 
 Le premier octet ne part qu'avec le premier delta d'Albert. Les erreurs et les réessais 429 se jouent avant, sur les en-têtes, et peuvent donc encore répondre autre chose qu'un 200.
 
-Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai.rs}, \code{src/flux/anthropic.rs} et \code{src/flux/responses.rs}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON.
+Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai/}, \code{src/flux/anthropic/} et \code{src/flux/responses/}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON.
 
-\verb|STREAM_ENABLED=false| rétablit l'ancien chemin : réponse demandée entière, corrigée, puis convertie en SSE par \code{src/streaming/openai.rs} (OpenAI), \code{src/streaming/anthropic.rs} (Anthropic) et \code{src/flux/responses.rs} (Responses). Le délai avant le premier caractère y vaut la durée de génération complète.
+\verb|STREAM_ENABLED=false| rétablit l'ancien chemin : réponse demandée entière, corrigée, puis convertie en SSE par \code{src/streaming/openai/} (OpenAI), \code{src/streaming/anthropic/} (Anthropic) et \code{src/flux/responses/} (Responses). Le délai avant le premier caractère y vaut la durée de génération complète.
 
 \section{La résilience aux quotas}
 \label{sec:quotas}
@@ -525,9 +525,9 @@ Le proxy s'organise en trois couches :
 \item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens, et \code{responses.rs} pour l'API Responses.
 \item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole).
-\item \code{src/streaming/openai.rs} et \code{src/streaming/anthropic.rs} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
+\item \code{src/streaming/openai/} et \code{src/streaming/anthropic/} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.
-\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), la table des fenêtres de contexte (\code{fenetres_contexte.rs}) et la journalisation du coût (\code{context_log.rs}) ; \code{src/backend/anthropic_client.rs} : le passthrough.
+\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), la table des fenêtres de contexte (\code{fenetres_contexte/}) et la journalisation du coût (\code{context_log.rs}) ; \code{src/backend/anthropic_client.rs} : le passthrough.
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify/}, \code{throttle/}, \code{execute/}).
 \item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline et les trois intercepteurs.
 \item \code{src/telemetry/} : les journaux console et l'export OpenTelemetry.

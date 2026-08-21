@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 /// Construit un chunk portant un unique delta.
 fn chunk(delta: serde_json::Value) -> ChatCompletionChunk {
     serde_json::from_value(serde_json::json!({

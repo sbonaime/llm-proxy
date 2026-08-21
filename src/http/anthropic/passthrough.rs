@@ -2,8 +2,8 @@
 //! le modèle demandé porte le préfixe configuré. Le corps repart tel quel, en
 //! flux, sans passer par la traduction ni par les correcteurs.
 
-use crate::http::AppError;
 use crate::backend::anthropic_client::AnthropicBackend;
+use crate::http::AppError;
 use axum::{
     http::{header, HeaderMap, StatusCode},
     response::Response,

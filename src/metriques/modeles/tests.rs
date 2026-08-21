@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 fn appel(modele: &str, entree: u32, duree_ms: u64, pct: Option<u32>) -> AppelAlbert<'_> {
     AppelAlbert {
         modele,
@@ -162,8 +161,14 @@ fn la_fenetre_pleine_donne_le_temps_a_attendre() {
     let maintenant = Instant::now();
 
     // Deux appels de 600 jetons, le premier vieux de 50 s, le second de 10 s.
-    stats.enregistrer(&appel("m", 600, 10, None), maintenant - Duration::from_secs(50));
-    stats.enregistrer(&appel("m", 600, 10, None), maintenant - Duration::from_secs(10));
+    stats.enregistrer(
+        &appel("m", 600, 10, None),
+        maintenant - Duration::from_secs(50),
+    );
+    stats.enregistrer(
+        &appel("m", 600, 10, None),
+        maintenant - Duration::from_secs(10),
+    );
 
     // Sous la limite : rien à attendre.
     assert_eq!(stats.attente_sous_limite(2000, maintenant), None);

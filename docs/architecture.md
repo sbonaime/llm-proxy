@@ -41,8 +41,8 @@ Client CLI OpenAI, Client Web (CORS)   DBeaver      Claude Code (Anthropic)
 └──────────────────────────────────────┘
     ↓ ChatCompletionResponse (corrigée)
 ┌──────────────────────────────────────┐         ┌────────────────────────────┐
-│ streaming/openai.rs                  │         │ translate/ (OpenAI→Anthropic)│
-│   - Conversion JSON → flux SSE       │         │ streaming/anthropic.rs       │
+│ streaming/openai/                    │         │ translate/ (OpenAI→Anthropic)│
+│   - Conversion JSON → flux SSE       │         │ streaming/anthropic/         │
 └──────────────────────────────────────┘         │   - SSE au format Anthropic  │
     ↓ JSON ou flux SSE OpenAI                     └────────────────────────────┘
 Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthropic
@@ -62,16 +62,16 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `erreurs.rs` : verdict commun à tous les endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
   - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
-- **`src/paliers.rs`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
+- **`src/paliers/`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
 - **`src/metriques/`** : Compteurs d'activité lus par la page d'état
-  - `modeles.rs` : appels aboutis par modèle et par client (reconnu à son `User-Agent`), fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
+  - `modeles/` : appels aboutis par modèle et par client (reconnu à son `User-Agent`), fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
   - `compteurs.rs` : tables `nom -> occurrences` bornées (corrections, refus 429 par type de limite, erreurs par statut, requêtes par endpoint, pertes de traduction, motifs d'arrêt)
-- **`src/models/openai.rs`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
+- **`src/models/openai/`** : Structures de données compatibles OpenAI (dont le fourre-tout `extra`, qui transmet à Albert les champs de requête que le proxy ne nomme pas)
 - **`src/models/anthropic.rs`** : Structures du format Anthropic Messages (endpoint `/v1/messages`)
 - **`src/models/responses.rs`** : Structures de requête de l'API Responses (endpoint `/v1/responses`)
 - **`src/translate/mod.rs`** : Traduction Anthropic <-> OpenAI (requête et réponse)
-- **`src/translate/responses.rs`** : Traduction Responses <-> OpenAI (requête et réponse)
-- **`src/streaming/anthropic.rs`** : Conversion d'une réponse en flux SSE au format Anthropic
+- **`src/translate/responses/`** : Traduction Responses <-> OpenAI (requête et réponse)
+- **`src/streaming/anthropic/`** : Conversion d'une réponse en flux SSE au format Anthropic
 - **`src/utils/`** : Utilitaires sans dépendance externe
   - `xml_tool_call/` : parseur des tool calls au format XML (`<tool_call>`, `<function=...>`)
   - `bracket_tool_call.rs` : parseur des tool calls au format `[TOOL_CALLS]nom{...}`
@@ -79,11 +79,13 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
   - `mod.rs` : helpers `joindre_url` (normalisation des slashs pour les URL Albert) et `format_body_preview` (troncature d'un corps dans les logs)
 - **`src/backend/mod.rs`** : type `StatusHint` (statut HTTP et `Retry-After` à propager au client, attaché aux erreurs du backend)
 - **`src/backend/albert_client/`** : Client HTTP vers l'API Albert (Bearer, timeout réglable `ALBERT_TIMEOUT_SECS`, 300 s par défaut)
-  - `mod.rs` : envoi, choix de la voie avec ou sans résilience 429, liste des modèles
+  - `mod.rs` : construction du client, préchargement des fenêtres, liste des modèles
+  - `envoi.rs` : les deux chemins d'appel, complet et streamé
+  - `plafonds_tpm.rs` : relevé du plafond de jetons par minute et attente avant envoi
   - `preparation.rs` : mise en forme du corps et normalisation du couple `tools` / `tool_choice`
   - `message_sanitize.rs` : adaptations de messages exigées par Albert (identifiants raccourcis, repli des `system`, pontage des tours d'outil)
   - `context_log.rs` : log d'usage du contexte et du coût de la génération
-  - `fenetres_contexte.rs` : table des fenêtres de contexte des modèles
+  - `fenetres_contexte/` : table des fenêtres de contexte des modèles
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
@@ -94,7 +96,7 @@ Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthr
 - **`src/interceptors/tool_call_fixer/`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON, 1er maillon du pipeline
 - **`src/interceptors/tool_call_sanitizer/`** : Intercepteur qui filtre les tool calls natifs d'Albert au `function.name` corrompu (2e maillon du pipeline)
 - **`src/interceptors/tool_call_args_repair.rs`** : Intercepteur qui répare les arguments JSON des tool calls (3e maillon du pipeline)
-- **`src/streaming/openai.rs`** : Conversion d'une réponse complète en flux SSE
+- **`src/streaming/openai/`** : Conversion d'une réponse complète en flux SSE
 - **`src/telemetry/`** : Subscriber `tracing` : couche console (dont le tri des champs du préfixe, `champs_console.rs`) et export OTLP optionnel
 
 ## Modularité

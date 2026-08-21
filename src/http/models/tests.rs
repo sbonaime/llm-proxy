@@ -2,7 +2,6 @@
 
 use super::*;
 
-
 #[test]
 fn entree_modele_expose_la_fenetre_de_contexte() {
     let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", Some(393_216));

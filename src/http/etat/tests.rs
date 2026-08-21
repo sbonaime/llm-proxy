@@ -4,7 +4,6 @@
 use super::assemblage::{nav, page_assemblee, CHAT, LOG, PAGES, SCRIPT, SQUELETTE};
 use super::*;
 
-
 #[test]
 fn le_bouclage_ipv4_et_ipv6_est_accepte() {
     assert!(refus_hors_bouclage("127.0.0.1:52000".parse().unwrap()).is_none());

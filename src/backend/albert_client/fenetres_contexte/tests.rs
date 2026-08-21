@@ -3,7 +3,6 @@
 
 use super::*;
 
-
 /// Délai arbitraire, assez long pour qu'aucune tentative consécutive ne
 /// passe pendant l'exécution du test.
 const DELAI_TEST: Duration = Duration::from_secs(60);

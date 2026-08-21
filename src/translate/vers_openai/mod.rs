@@ -3,14 +3,14 @@
 mod messages;
 mod outils;
 
-use messages::traduire_message;
-use outils::{traduire_choix_outil, traduire_outils};
 use super::extraction::{extraire_texte_systeme, message_texte};
 use super::noter;
 use crate::models::anthropic as ant;
 use crate::models::openai as oai;
 use crate::paliers::Raisonnement;
 use anyhow::Result;
+use messages::traduire_message;
+use outils::{traduire_choix_outil, traduire_outils};
 use serde_json::{json, Map};
 
 /// Résultat d'une traduction de requête : la requête OpenAI, ce que la

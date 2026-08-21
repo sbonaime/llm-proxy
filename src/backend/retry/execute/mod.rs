@@ -95,7 +95,7 @@ pub async fn execute_with_retry(
             .post(url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", auth_token))
-            .body(body.clone()) // Bytes::clone() est un Arc::clone() -- pas de copie
+            .body(body.clone()) // Bytes::clone() est un Arc::clone(), pas de copie
             .send()
             .await
             .context("Erreur lors de l'envoi de la requête vers Albert")?;

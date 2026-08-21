@@ -119,11 +119,10 @@ fn bridge_message() -> Message {
 /// (`<system-reminder>`) comme messages `system` distincts au milieu des tours.
 /// Albert, plus strict que la spec OpenAI, rejette alors la requête avec
 /// `400 Unexpected role 'system' after role 'assistant'`. Plutôt que de
-/// rétrograder ces messages en `user` -- ce qui créerait deux tours `user`
-/// consécutifs, autre motif de rejet d'Albert -- on fusionne leur texte dans
-/// le message suivant (typiquement le tour utilisateur auquel le rappel se
-/// rattache), ou, faute de suivant, dans le message précédent. La séquence ne
-/// fait que rétrécir : aucune nouvelle adjacence de rôles n'est introduite.
+/// rétrograder ces messages en `user` (deux tours `user` consécutifs sont un
+/// autre motif de rejet), on fusionne leur texte dans le message suivant, ou
+/// dans le précédent s'il n'y a pas de suivant. La séquence ne fait que
+/// rétrécir : aucune nouvelle adjacence de rôles n'apparaît.
 pub(super) fn fold_inline_system(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     let mut seen_non_system = false;

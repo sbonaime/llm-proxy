@@ -76,7 +76,7 @@ pub fn parse_bracket_tool_calls(content: &str) -> Result<Vec<ParsedToolCall>> {
 ///
 /// # Retour
 /// `(nom_fonction, json_brut, position_de_fin_du_json)`, la position étant
-/// relative au début de `text` -- pratique pour reprendre le scan juste après.
+/// relative au début de `text`, pratique pour reprendre le scan juste après.
 fn find_function_and_json(text: &str) -> Option<(&str, &str, usize)> {
     let brace_pos = text.find('{')?;
     let name = text[..brace_pos].trim();

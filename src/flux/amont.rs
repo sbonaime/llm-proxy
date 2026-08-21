@@ -89,7 +89,7 @@ fn decoder_bloc(bloc: &[u8]) -> Option<ChatCompletionChunk> {
         Ok(chunk) => Some(chunk),
         Err(e) => {
             tracing::warn!(
-                "Chunk SSE illisible ignoré : {} -- charge : {}",
+                "Chunk SSE illisible ignoré : {} (charge : {})",
                 e,
                 crate::utils::format_body_preview(&charge, 200)
             );

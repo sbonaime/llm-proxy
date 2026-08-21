@@ -99,7 +99,7 @@ pub(super) fn journaliser_cout(
         // Albert n'a pas renvoyé de bloc `usage`. Le temps d'attente reste
         // l'information la plus utile du journal, on ne le perd pas.
         tracing::info!(
-            "📊 Contexte {} : usage absent de la réponse -- réponse en {:.1} s",
+            "📊 Contexte {} : usage absent de la réponse, réponse en {:.1} s",
             modele_demande,
             duree_appel.as_secs_f64()
         );
@@ -122,12 +122,12 @@ pub(super) fn journaliser_cout(
 
     if depasse_seuil {
         tracing::warn!(
-            "{} -- {} -- proche de la limite, pensez à /compact ou /new",
+            "{} · {} · proche de la limite, pensez à /compact ou /new",
             message,
             generation
         );
     } else {
-        tracing::info!("{} -- {}", message, generation);
+        tracing::info!("{} · {}", message, generation);
     }
 }
 

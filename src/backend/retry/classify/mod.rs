@@ -148,7 +148,7 @@ fn detect_resource(body_lower: &str) -> Resource {
 ///
 /// Albert renvoie typiquement `{"detail":"10 requests per minute exceeded..."}`.
 /// Cette aide retourne `None` si le corps n'est pas du JSON ou ne contient pas
-/// le champ attendu -- l'appelant peut alors logger le corps brut.
+/// le champ attendu. L'appelant peut alors logger le corps brut.
 pub fn extract_detail(body: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(body)
         .ok()?

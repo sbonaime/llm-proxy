@@ -148,7 +148,7 @@ async fn handle_429_decision(
         RetryDecision::RetryAfter(delay) if refus.attempt <= MAX_RETRIES => {
             throttle.record_429(refus.model);
             tracing::warn!(
-                "⚠️ Albert 429 [{}] sur {} tentative {}/{} -- \"{}\" → attente {}s",
+                "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s",
                 refus.kind,
                 refus.model,
                 refus.attempt,
@@ -162,7 +162,7 @@ async fn handle_429_decision(
         RetryDecision::Abandon => {
             throttle.record_abandon(refus.model, &refus.kind);
             tracing::warn!(
-                "⚠️ Albert 429 [{}] sur {} tentative {} -- \"{}\" → abandon (limite longue)",
+                "⚠️ Albert 429 [{}] sur {} tentative {}, \"{}\" → abandon (limite longue)",
                 refus.kind,
                 refus.model,
                 refus.attempt,
@@ -175,7 +175,7 @@ async fn handle_429_decision(
             // initial et la réponse reste un 429.
             throttle.record_abandon(refus.model, &refus.kind);
             tracing::warn!(
-                "⚠️ Albert 429 [{}] sur {} : {} retries effectués sans succès -- \"{}\" → abandon",
+                "⚠️ Albert 429 [{}] sur {} : {} retries effectués sans succès, \"{}\" → abandon",
                 refus.kind,
                 refus.model,
                 MAX_RETRIES,

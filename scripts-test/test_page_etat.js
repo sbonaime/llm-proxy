@@ -248,6 +248,22 @@ assert.strictEqual(
 assert.match(cartes.fenetres.innerHTML, /openweight-embeddings/);
 assert.match(cartes.fenetres.innerHTML, /hors conversation/);
 
+// Une fenêtre servie qui n'est pas celle annoncée passe en rouge, avec la
+// valeur annoncée à côté. Vaut pour n'importe quel modèle, pas seulement celui
+// où l'écart a été constaté.
+afficherFenetres([
+  { modele: "openweight-medium", fenetre: 32768, declaree: 128000, autres_noms: [], conversation: true },
+  { modele: "openweight-large", fenetre: 131072, declaree: 131072, autres_noms: [], conversation: true },
+]);
+// Les séparateurs de milliers sont des espaces insécables : `\s` les couvre.
+assert.match(cartes.fenetres.innerHTML, /class="ecart"[^>]*>32\s768</);
+assert.match(cartes.fenetres.innerHTML, /annoncé 128\s000/);
+assert.strictEqual(
+  (cartes.fenetres.innerHTML.match(/class="ecart"/g) || []).length, 1,
+  "seul le modèle en écart devrait passer en rouge"
+);
+afficherFenetres(fenetres);
+
 const pli = (cle) => cartes.fenetres.querySelectorAll("details")
   .find((p) => p.dataset.cle === cle);
 pli("openweight-code").open = true;
@@ -344,4 +360,4 @@ assert.strictEqual(barres().length, 60, "le tampon de l'histogramme n'est pas bo
 // 60 relevés espacés de 30 s couvrent 29 min 30, arrondies à la minute.
 assert.match(cartes["legende-quota"].textContent, /^30 min · /);
 
-console.log("page d'état : 38 états vérifiés");
+console.log("page d'état : 41 états vérifiés");

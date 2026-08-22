@@ -431,6 +431,8 @@ Chaque ligne émise pendant une requête porte un préfixe qui distingue les req
 INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte ...
 \end{plain_code}
 
+Si la taille de contexte annoncée n'est pas celle qui est servie, le proxy lit la fenêtre utile dans un refus 400, corrige sa table, plafonne \verb|/v1/models| et l'indique en rouge sur la page d'état. La table se périme au bout d'une heure, ce qui rattrape éventuellement un élargissement.
+
 \subsection{Export OpenTelemetry}
 \label{sec:journal:otlp}
 

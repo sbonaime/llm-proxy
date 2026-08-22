@@ -19,7 +19,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use tracing::info;
 
 /// Handler pour `GET /v1/models`.
@@ -118,23 +118,56 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
         }
     };
 
+    // La table peut tenir une fenêtre plus étroite que celle qu'Albert déclare
+    // ici, apprise d'un refus. Annoncer la valeur déclarée laisserait le client
+    // se configurer sur une limite qui le refusera.
+    let corrigees = fenetres_connues(state.backend.instantane_fenetres());
+
     let mut vus = HashSet::new();
     let mut liste = Vec::new();
     for modele in modeles {
         if !est_modele_conversationnel(&modele.model_type) {
             continue;
         }
+        let corrigee = std::iter::once(&modele.id)
+            .chain(modele.aliases.iter())
+            .find_map(|nom| corrigees.get(nom).copied());
         let alias = alias_prefere(&modele);
         // Déduplique au cas où deux entrées partageraient un alias.
         if vus.insert(alias.clone()) {
             liste.push(ModeleExpose {
                 alias,
-                fenetre: modele.max_context_length,
+                fenetre: plafonner(modele.max_context_length, corrigee),
                 vision: modele.model_type == "image-text-to-text",
             });
         }
     }
     liste
+}
+
+/// Aplatit la table des fenêtres en `nom -> fenêtre`, tous les noms d'un modèle
+/// menant à la même valeur.
+fn fenetres_connues(connus: Vec<ModeleDeclare>) -> HashMap<String, u32> {
+    let mut connues = HashMap::new();
+    for declare in connus {
+        for nom in declare.autres_noms {
+            connues.insert(nom, declare.fenetre);
+        }
+        connues.insert(declare.nom, declare.fenetre);
+    }
+    connues
+}
+
+/// Retient la plus petite des deux fenêtres, celle qu'Albert déclare et celle
+/// que la table tient pour vraie.
+///
+/// Sans valeur déclarée, la table sert de repli ; sans table, la déclaration
+/// reste seule.
+fn plafonner(declaree: Option<u32>, connue: Option<u32>) -> Option<u32> {
+    match (declaree, connue) {
+        (Some(declaree), Some(connue)) => Some(declaree.min(connue)),
+        (declaree, connue) => declaree.or(connue),
+    }
 }
 
 /// Convertit le dernier état connu de la table des fenêtres en modèles exposés.

@@ -126,7 +126,7 @@ impl AlbertBackend {
     ) -> Result<reqwest::Response> {
         self.attendre_place_tpm(modele).await;
 
-        if self.config.retry_enabled {
+        let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
                 client,
                 url,
@@ -139,6 +139,15 @@ impl AlbertBackend {
             .await
         } else {
             retry::execute_simple(client, url, &self.config.albert_api_key, body).await
+        };
+
+        // Les deux modes reprennent le corps du refus dans leur erreur : c'est
+        // ici, et nulle part ailleurs, qu'une fenêtre plus étroite que celle
+        // déclarée par Albert peut être apprise.
+        if let Err(erreur) = &resultat {
+            self.corriger_fenetre_apres_refus(modele, &format!("{:#}", erreur));
         }
+
+        resultat
     }
 }

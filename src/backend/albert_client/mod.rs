@@ -184,6 +184,25 @@ impl AlbertBackend {
         }
     }
 
+    /// Aligne la table sur la fenêtre qu'un refus d'Albert vient de citer.
+    ///
+    /// Appelé sur toute erreur d'appel, quel qu'en soit le motif : c'est la
+    /// lecture du message qui trie, et un refus sans fenêtre citée ne change
+    /// rien.
+    pub(super) fn corriger_fenetre_apres_refus(&self, modele: &str, erreur: &str) {
+        let Some(reelle) = fenetres_contexte::fenetre_citee(erreur) else {
+            return;
+        };
+        if self.fenetres.corriger(modele, reelle) {
+            tracing::warn!(
+                "📊 Fenêtre de {} ramenée à {} tokens : Albert refuse au-delà, \
+                 quelle que soit la valeur annoncée par /v1/models.",
+                modele,
+                reelle
+            );
+        }
+    }
+
     /// Lance un rechargement de la table en tâche de fond, si les conditions
     /// sont réunies.
     ///
@@ -203,9 +222,8 @@ impl AlbertBackend {
 
     /// Résout la fenêtre de contexte du modèle et journalise le coût de l'appel.
     ///
-    /// Une fenêtre introuvable alors qu'Albert vient manifestement de répondre
-    /// signale un préchargement raté au démarrage : on relance le chargement en
-    /// tâche de fond pour que le pourcentage revienne de lui-même.
+    /// Chaque appel abouti est aussi l'occasion de recharger la table, si elle
+    /// a échoué au démarrage ou si elle a dépassé sa durée de validité.
     ///
     /// Publique parce que le chemin streamé ne connaît la réponse complète qu'à
     /// la fin du flux : il assemble les deltas puis appelle cette méthode, pour
@@ -223,9 +241,9 @@ impl AlbertBackend {
             .fenetre_de(modele_demande)
             .or_else(|| self.fenetres.fenetre_de(&reponse.model));
 
-        if fenetre.is_none() {
-            self.relancer_chargement_fenetres();
-        }
+        // Inconditionnel : c'est `reclamer_chargement` qui juge, sur la
+        // fraîcheur de la table et la cadence des tentatives.
+        self.relancer_chargement_fenetres();
 
         // Compté sous le nom stable du modèle, pas sous celui demandé : deux
         // clients visant le même modèle par deux alias différents doivent

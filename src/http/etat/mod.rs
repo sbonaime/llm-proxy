@@ -191,6 +191,7 @@ fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
                 "modele": m.nom,
                 "autres_noms": m.autres_noms,
                 "fenetre": m.fenetre,
+                "declaree": m.declaree,
                 "conversation": m.conversation,
             })
         })

@@ -177,6 +177,8 @@ body {
 .ligne .niv.ok { color: var(--ok); }
 .ligne .niv.warn { color: var(--warn); }
 .ligne .niv.err { color: var(--erreur); }
+/* Fenêtre servie qui n'est pas celle annoncée : la valeur qui fait foi. */
+.ligne .val .ecart { color: var(--erreur); font-weight: 600; }
 /* Ordre de sacrifice quand la ligne est trop large pour la carte : le
    complément cède en premier, le libellé ensuite mais jamais en deçà d'un
    plancher lisible, la valeur jamais. Sans ce plancher, un nom de modèle se

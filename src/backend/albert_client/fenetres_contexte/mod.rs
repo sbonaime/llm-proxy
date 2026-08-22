@@ -12,7 +12,7 @@
 //! le résultat de celles que le backend mène.
 
 use crate::models::openai::ModelEntry;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -23,7 +23,14 @@ pub(crate) struct ModeleDeclare {
     pub nom: String,
     /// Les autres noms du même modèle, identifiant complet compris.
     pub autres_noms: Vec<String>,
+    /// Fenêtre retenue : celle qu'Albert déclare, ou celle qu'un refus a
+    /// corrigée.
     pub fenetre: u32,
+    /// Fenêtre telle qu'Albert l'annonce dans `/v1/models`, jamais corrigée.
+    ///
+    /// Garde la trace de l'écart : la page d'état signale en rouge un modèle
+    /// dont la fenêtre servie n'est pas celle annoncée.
+    pub declaree: u32,
     /// Nature déclarée par Albert (`text-generation`, `text-embeddings-inference`,
     /// `automatic-speech-recognition`...). La page d'état atténue les modèles
     /// qui ne conversent pas : ils sont connus, mais le proxy ne les sert pas.
@@ -47,6 +54,14 @@ pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
 #[cfg(test)]
 pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_millis(50);
 
+/// Durée de validité d'un chargement abouti.
+///
+/// Reprend sans redémarrage ce qu'aucun refus ne peut signaler, une fenêtre
+/// élargie ou un modèle ajouté. Le rechargement efface les corrections apprises
+/// des refus (voir [`fenetre_citee`]) : une fenêtre encore mal déclarée est
+/// réapprise au prix d'une requête refusée par heure.
+const PEREMPTION: Duration = Duration::from_secs(3600);
+
 /// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
 /// `openweight-small`...). C'est sous ces noms que les clients sont configurés,
 /// ce sont donc eux que la page d'état doit nommer.
@@ -62,14 +77,22 @@ struct Etat {
     /// lequel de ces noms ; cette liste-ci garde le regroupement, sans quoi la
     /// page d'état montrerait trois lignes pour un seul modèle.
     modeles: Vec<ModeleDeclare>,
-    /// Passe à `true` dès qu'un chargement a abouti.
+    /// Instant du dernier chargement abouti, `None` tant qu'aucun n'a abouti.
     ///
     /// Sert à distinguer deux situations que la seule table ne permet pas de
     /// départager : un modèle absent parce qu'Albert ne lui déclare pas de
     /// fenêtre (cas des modèles audio), et un modèle absent parce que la table
     /// n'a jamais pu être remplie. Seul le second cas justifie une nouvelle
     /// tentative.
-    chargee: bool,
+    ///
+    /// Datée, et non un simple booléen, pour que la table périme : voir
+    /// [`PEREMPTION`].
+    charge_le: Option<Instant>,
+    /// Modèles dont la fenêtre a été corrigée depuis le dernier chargement.
+    ///
+    /// Un rechargement les perd : la liste sert à le dire dans le journal, au
+    /// lieu de laisser la fenêtre remonter en silence.
+    corriges: HashSet<String>,
     /// Instant de la dernière tentative, pour espacer les reprises.
     derniere_tentative: Option<Instant>,
 }
@@ -78,7 +101,10 @@ impl Etat {
     /// Décide si une tentative de chargement est autorisée, et note l'instant de
     /// celle qui est accordée.
     fn reclamer(&mut self, delai: Duration) -> bool {
-        if self.chargee {
+        let fraiche = self
+            .charge_le
+            .is_some_and(|instant| instant.elapsed() < PEREMPTION);
+        if fraiche {
             return false;
         }
         let autorisee = match self.derniere_tentative {
@@ -135,7 +161,8 @@ impl TableFenetres {
         }
 
         etat.table.clear();
-        etat.modeles.clear();
+        let precedents = std::mem::take(&mut etat.modeles);
+        let corriges = std::mem::take(&mut etat.corriges);
         for modele in modeles {
             if let Some(fenetre) = modele.max_context_length {
                 for alias in &modele.aliases {
@@ -151,6 +178,7 @@ impl TableFenetres {
                     nom,
                     autres_noms: noms,
                     fenetre,
+                    declaree: fenetre,
                     conversation: crate::http::models::est_modele_conversationnel(
                         &modele.model_type,
                     ),
@@ -159,12 +187,9 @@ impl TableFenetres {
         }
         etat.modeles
             .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
-        etat.chargee = true;
+        etat.charge_le = Some(Instant::now());
 
-        tracing::info!(
-            "📊 Fenêtres de contexte chargées ({} entrée(s))",
-            etat.table.len()
-        );
+        journaliser_rechargement(&precedents, &corriges, &etat.modeles);
     }
 
     /// Vrai dès qu'un chargement a abouti.
@@ -173,9 +198,50 @@ impl TableFenetres {
     /// trop récente : seul cet accesseur dit si la table tient l'information.
     pub(super) fn chargee(&self) -> bool {
         match self.etat.lock() {
-            Ok(etat) => etat.chargee,
+            Ok(etat) => etat.charge_le.is_some(),
             Err(_) => false,
         }
+    }
+
+    /// Remplace la fenêtre d'un modèle par celle qu'Albert oppose dans un refus.
+    ///
+    /// La correction s'applique à tous les noms du modèle : la corriger sous le
+    /// seul nom demandé laisserait le pourcentage dépendre de l'alias que le
+    /// client a écrit.
+    ///
+    /// Rend `true` si la table a changé. Une divergence n'est donc signalée
+    /// qu'une fois, les refus suivants trouvant déjà la valeur corrigée.
+    pub(super) fn corriger(&self, modele: &str, fenetre: u32) -> bool {
+        let Ok(mut etat) = self.etat.lock() else {
+            return false;
+        };
+        if etat.table.get(modele) == Some(&fenetre) {
+            return false;
+        }
+
+        let (canonique, noms) = match etat.modeles.iter_mut().find(|declare| {
+            declare.nom == modele || declare.autres_noms.iter().any(|nom| nom == modele)
+        }) {
+            Some(declare) => {
+                declare.fenetre = fenetre;
+                let mut noms = declare.autres_noms.clone();
+                noms.push(declare.nom.clone());
+                (declare.nom.clone(), noms)
+            }
+            // Modèle absent de la table : la valeur du refus vaut mieux que
+            // rien, même sans les alias pour l'accompagner.
+            None => (modele.to_string(), vec![modele.to_string()]),
+        };
+        for nom in noms {
+            etat.table.insert(nom, fenetre);
+        }
+        etat.corriges.insert(canonique);
+
+        // La page d'état va de la plus grande fenêtre à la plus petite : une
+        // correction peut déplacer la ligne.
+        etat.modeles
+            .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
+        true
     }
 
     /// Renvoie la fenêtre connue pour un modèle, identifiant ou alias.
@@ -208,6 +274,105 @@ impl TableFenetres {
             Err(_) => Vec::new(),
         }
     }
+}
+
+/// Dit dans le journal ce qu'un chargement change par rapport au précédent.
+///
+/// Un rechargement qui ne dit rien laisserait une fenêtre bouger en silence,
+/// alors que c'est justement ce que la péremption sert à rattraper.
+fn journaliser_rechargement(
+    avant: &[ModeleDeclare],
+    corriges: &HashSet<String>,
+    apres: &[ModeleDeclare],
+) {
+    if avant.is_empty() {
+        tracing::info!(
+            "📊 Fenêtres de contexte chargées ({} modèle(s))",
+            apres.len()
+        );
+        return;
+    }
+
+    for (alerte, ligne) in ecarts(avant, corriges, apres) {
+        if alerte {
+            tracing::warn!("{}", ligne);
+        } else {
+            tracing::info!("{}", ligne);
+        }
+    }
+
+    tracing::info!(
+        "📊 Fenêtres de contexte revalidées ({} modèle(s))",
+        apres.len()
+    );
+}
+
+/// Les changements entre deux chargements, un par ligne, `true` en tête pour
+/// ceux qui méritent une alerte.
+fn ecarts(
+    avant: &[ModeleDeclare],
+    corriges: &HashSet<String>,
+    apres: &[ModeleDeclare],
+) -> Vec<(bool, String)> {
+    let mut lignes = Vec::new();
+
+    for modele in apres {
+        match avant.iter().find(|ancien| ancien.nom == modele.nom) {
+            None => lignes.push((
+                false,
+                format!(
+                    "📊 Modèle apparu : {} ({} tokens)",
+                    modele.nom, modele.fenetre
+                ),
+            )),
+            Some(ancien) if ancien.fenetre == modele.fenetre => {}
+            // Une correction perdue fait remonter la fenêtre à une valeur
+            // qu'Albert a déjà refusée : c'est le seul écart qui alerte.
+            Some(ancien) if corriges.contains(&modele.nom) => lignes.push((
+                true,
+                format!(
+                    "📊 Correction de {} oubliée au rechargement : {} -> {} tokens, \
+                     réapprise au prochain refus d'Albert.",
+                    modele.nom, ancien.fenetre, modele.fenetre
+                ),
+            )),
+            Some(ancien) => lignes.push((
+                false,
+                format!(
+                    "📊 Fenêtre de {} : {} -> {} tokens",
+                    modele.nom, ancien.fenetre, modele.fenetre
+                ),
+            )),
+        }
+    }
+
+    for ancien in avant {
+        if !apres.iter().any(|modele| modele.nom == ancien.nom) {
+            lignes.push((false, format!("📊 Modèle disparu : {}", ancien.nom)));
+        }
+    }
+
+    lignes
+}
+
+/// Amorce du refus d'Albert qui précède la vraie fenêtre du modèle.
+const AMORCE_FENETRE_REFUSEE: &str = "maximum context length is ";
+
+/// Extrait la fenêtre réellement servie, citée par Albert dans un refus.
+///
+/// Albert peut déclarer dans `/v1/models` une fenêtre plus large que celle que
+/// le modèle sert : constaté le 2026-08-22 sur `deepseek-v4-flash`, déclaré à
+/// 524288 et refusant au-delà de 131072. Le refus est alors la seule source
+/// exacte. Sans cette lecture, le pourcentage de contexte reste calculé sur la
+/// valeur déclarée, l'alerte à 85 % ne part jamais, et le client bute sur le
+/// refus sans avertissement.
+///
+/// La table n'étant plus rechargée une fois remplie, cette correction est aussi
+/// la seule qui puisse survenir en cours de fonctionnement.
+pub(super) fn fenetre_citee(erreur: &str) -> Option<u32> {
+    let reste = erreur.split_once(AMORCE_FENETRE_REFUSEE)?.1;
+    let chiffres: String = reste.chars().take_while(|c| c.is_ascii_digit()).collect();
+    chiffres.parse().ok().filter(|&fenetre| fenetre > 0)
 }
 
 /// Choisit, parmi les noms d'un modèle, celui sous lequel le nommer.

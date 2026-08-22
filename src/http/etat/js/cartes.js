@@ -236,9 +236,19 @@ function afficherFenetres(fenetres) {
   // laissant rien copier.
   // Les modèles qui ne conversent pas (embeddings, reclassement, transcription)
   // restent listés mais atténués : le proxy les connaît sans les servir.
+  /* Une fenêtre servie plus étroite que celle annoncée passe en rouge : elle
+     vient d'un refus d'Albert, pas de sa déclaration, et c'est elle qui borne
+     la conversation. Vaut pour n'importe quel modèle. */
   function ligneFenetre(f) {
-    const entete = ligne("ok", "📊", f.modele, nombre(f.fenetre),
-                         f.conversation === false ? "hors conversation" : undefined);
+    const ecart = f.declaree !== undefined && f.declaree !== f.fenetre;
+    const valeur = ecart
+      ? '<span class="ecart" title="annoncé ' + nombre(f.declaree) + '">'
+        + nombre(f.fenetre) + "</span>"
+      : nombre(f.fenetre);
+    const suffixe = ecart
+      ? "annoncé " + nombre(f.declaree)
+      : (f.conversation === false ? "hors conversation" : undefined);
+    const entete = ligne(ecart ? "err" : "ok", "📊", f.modele, valeur, suffixe);
     const corps = f.autres_noms.length === 0
       ? entete
       : '<details class="modele" data-cle="' + texte(f.modele) + '">'

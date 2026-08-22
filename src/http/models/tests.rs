@@ -67,6 +67,35 @@ fn sans_prefixe_les_identifiants_sont_les_alias_albert() {
     assert_eq!(entree_lmstudio("", &modele)["key"], "openweight-code");
 }
 
+/// Ce qu'on annonce au client ne doit jamais dépasser ce qu'Albert sert :
+/// sinon il se configure sur une limite qui le refusera.
+#[test]
+fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
+    let connues = fenetres_connues(vec![ModeleDeclare {
+        nom: "deepseek-v4-flash".to_string(),
+        autres_noms: vec!["deepseek-ai/DeepSeek-V4-Flash-0731".to_string()],
+        fenetre: 131_072,
+        declaree: 524_288,
+        conversation: true,
+    }]);
+
+    // Tous les noms du modèle mènent à la valeur corrigée.
+    assert_eq!(connues.get("deepseek-v4-flash"), Some(&131_072));
+    assert_eq!(
+        connues.get("deepseek-ai/DeepSeek-V4-Flash-0731"),
+        Some(&131_072)
+    );
+
+    // Déclaration trop large : la table plafonne.
+    assert_eq!(plafonner(Some(524_288), Some(131_072)), Some(131_072));
+    // Déclaration plus étroite que la table : c'est elle qui prime.
+    assert_eq!(plafonner(Some(65_536), Some(131_072)), Some(65_536));
+    // Modèle absent de la table, ou sans fenêtre déclarée : rien à croiser.
+    assert_eq!(plafonner(Some(524_288), None), Some(524_288));
+    assert_eq!(plafonner(None, Some(131_072)), Some(131_072));
+    assert_eq!(plafonner(None, None), None);
+}
+
 /// Le repli doit porter les fenêtres du dernier chargement réussi. Sans
 /// elles, un client qui découvre pendant une coupure enregistre des
 /// fenêtres nulles et coupe sa compaction.
@@ -77,12 +106,14 @@ fn repli_depuis_table_conserve_les_fenetres() {
             nom: "openweight-code".to_string(),
             autres_noms: vec!["openai/gpt-oss-120b".to_string()],
             fenetre: 262_144,
+            declaree: 262_144,
             conversation: true,
         },
         ModeleDeclare {
             nom: "openweight-small".to_string(),
             autres_noms: Vec::new(),
             fenetre: 128_000,
+            declaree: 128_000,
             conversation: true,
         },
     ];

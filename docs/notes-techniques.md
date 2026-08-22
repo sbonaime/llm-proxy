@@ -87,11 +87,18 @@ attributs utiles à l'oeil, les autres restant réservés à l'export OTLP.
 
 Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
 (`usage.prompt_tokens`), et non une estimation. La fenêtre de contexte du modèle
-(`max_context_length`) est préchargée une fois au démarrage depuis `/v1/models`.
+(`max_context_length`) est chargée depuis `/v1/models` au démarrage.
 Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversation
 (`/compact`, `/new` côté client), pour anticiper le rejet 400 "input tokens >
-context length". Si la fenêtre du modèle n'a pas pu être préchargée, seul le
+context length". Si la fenêtre du modèle n'a pas pu être chargée, seul le
 nombre de tokens est affiché, sans pourcentage.
+
+La fenêtre annoncée n'est pas toujours celle qui est servie : le 22 août 2026,
+`deepseek-v4-flash` était déclaré à 524 288 jetons et refusait au-delà de
+131 072. Un refus 400 cite la fenêtre réelle ; le proxy la lit, corrige sa table
+sous tous les noms du modèle, en plafonne `/v1/models` et la montre en rouge sur
+la page d'état. Un élargissement ne refuse rien : la table périme au bout d'une
+heure et se recharge à la réponse suivante. Vaut pour tous les modèles.
 
 Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :

@@ -356,7 +356,14 @@ fn ecarts(
 }
 
 /// Amorce du refus d'Albert qui précède la vraie fenêtre du modèle.
-const AMORCE_FENETRE_REFUSEE: &str = "maximum context length is ";
+///
+/// Le libellé varie d'un modèle à l'autre, relevé le 2026-08-22 en sondant les
+/// cinq modèles de conversation : "maximum context length is 16384 tokens" et
+/// "context length is only 128000 tokens". Un troisième existe, sur
+/// `openweight-large`, qui ne cite aucune fenêtre : "max_tokens must be at
+/// least 1, got -3830". Il n'est pas rattrapable ici, la valeur ne s'y
+/// déduirait que par soustraction.
+const AMORCE_FENETRE_REFUSEE: &str = "context length is ";
 
 /// Extrait la fenêtre réellement servie, citée par Albert dans un refus.
 ///
@@ -367,11 +374,17 @@ const AMORCE_FENETRE_REFUSEE: &str = "maximum context length is ";
 /// valeur déclarée, l'alerte à 85 % ne part jamais, et le client bute sur le
 /// refus sans avertissement.
 ///
-/// La table n'étant plus rechargée une fois remplie, cette correction est aussi
-/// la seule qui puisse survenir en cours de fonctionnement.
+/// C'est la seule correction qui vienne d'une observation plutôt que d'une
+/// déclaration ; [`PEREMPTION`] la remet en jeu toutes les heures.
 pub(super) fn fenetre_citee(erreur: &str) -> Option<u32> {
     let reste = erreur.split_once(AMORCE_FENETRE_REFUSEE)?.1;
-    let chiffres: String = reste.chars().take_while(|c| c.is_ascii_digit()).collect();
+    // "is 16384" ou "is only 128000" : un qualificatif peut s'intercaler. La
+    // ponctuation arrête le saut, donc un libellé sans nombre ne rend rien.
+    let chiffres: String = reste
+        .trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == ' ')
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
     chiffres.parse().ok().filter(|&fenetre| fenetre > 0)
 }
 

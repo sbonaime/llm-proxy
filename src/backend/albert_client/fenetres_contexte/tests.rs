@@ -180,6 +180,31 @@ fn la_fenetre_reelle_se_lit_dans_le_refus() {
     assert_eq!(fenetre_citee("maximum context length is zéro"), None);
 }
 
+/// Les libellés relevés le 22 août 2026 en sondant les cinq modèles de
+/// conversation. Le troisième ne cite aucune fenêtre : rien à en tirer.
+#[test]
+fn les_trois_libelles_de_refus_d_albert() {
+    let ocr = "This model's maximum context length is 16384 tokens. However, you \
+               requested 1 output tokens and your prompt contains at least 16384 \
+               input tokens";
+    let medium = "You passed 139117 input tokens and requested 1 output tokens. \
+                  However, the model's context length is only 128000 tokens, \
+                  resulting in a maximum input length of 127999 tokens.";
+    let large = "max_tokens must be at least 1, got -3830. \
+                 (parameter=max_tokens, value=-3830)";
+
+    assert_eq!(fenetre_citee(ocr), Some(16_384));
+    assert_eq!(fenetre_citee(medium), Some(128_000));
+    assert_eq!(fenetre_citee(large), None);
+
+    // Le verbe est ce qui distingue la limite du dépassement : sans lui, le
+    // nombre qui suit peut être la taille refusée, pas la fenêtre.
+    assert_eq!(
+        fenetre_citee("context length exceeded: 139117 tokens"),
+        None
+    );
+}
+
 /// La correction doit valoir pour tous les noms du modèle : le pourcentage de
 /// contexte ne peut pas dépendre de l'alias écrit par le client.
 #[test]

@@ -93,12 +93,20 @@ Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversat
 context length". Si la fenêtre du modèle n'a pas pu être chargée, seul le
 nombre de tokens est affiché, sans pourcentage.
 
-La fenêtre annoncée n'est pas toujours celle qui est servie : le 22 août 2026,
-`deepseek-v4-flash` était déclaré à 524 288 jetons et refusait au-delà de
-131 072. Un refus 400 cite la fenêtre réelle ; le proxy la lit, corrige sa table
-sous tous les noms du modèle, en plafonne `/v1/models` et la montre en rouge sur
-la page d'état. Un élargissement ne refuse rien : la table périme au bout d'une
-heure et se recharge à la réponse suivante. Vaut pour tous les modèles.
+La fenêtre annoncée n'est pas toujours celle qui est servie, et le refus ne cite
+pas la valeur exacte. Le 22 août 2026, `deepseek-v4-flash` était déclaré à
+524 288 jetons, refusait en citant 131 072, et n'acceptait pas plus de 109 500
+environ. Réduction annoncée comme temporaire par l'équipe Albert. Le proxy lit
+la valeur du refus, corrige sa table sous tous les noms du modèle, en plafonne
+`/v1/models` et la montre en rouge sur la page d'état. Cette valeur reste
+au-dessus de la limite servie, donc l'alerte à 85 % ne part pas avant le rejet.
+Un élargissement ne refuse rien : la table périme au bout d'une heure et se
+recharge à la réponse suivante. Vaut pour tous les modèles.
+
+Le refus ne permet pas de mesurer : il annonce `at least N input tokens`, avec
+N = `fenêtre - max_tokens + 1`, quelle que soit la taille envoyée. La limite
+réelle se trouve par dichotomie, une sonde par minute pour ne pas la confondre
+avec les 429 du plafond TPM.
 
 Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :

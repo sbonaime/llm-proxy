@@ -40,7 +40,7 @@ provider add albert --name "Albert (llm-proxy)" --type openai-compat \
     --base-url "http://127.0.0.1:8080/v1" --api-key "none"
 
 model add albert/deepseek-v4-flash --name "Albert DeepSeek" \
-    --context-window 524288 --default-max-tokens 32768
+    --context-window 108000 --default-max-tokens 32768
 
 model add albert/openweight-small --name "Albert Small" \
     --context-window 262144 --default-max-tokens 8192
@@ -52,6 +52,10 @@ model small albert/openweight-small
 Les fenêtres viennent de la [documentation générale](../documentation.pdf) ou de
 `curl -sS http://127.0.0.1:8080/v1/models`. Toute erreur ou tout oubli se paie,
 voir la section suivante.
+
+Les 108 000 de `deepseek-v4-flash` sont en dessous des 524 288 déclarés : depuis
+le 22 août 2026, le modèle refuse au-delà de 109 500 environ. L'équipe Albert
+annonce la réduction comme temporaire, la valeur sera à remonter.
 
 ## Déclarer la fenêtre de contexte, sans quoi Crush ne compacte plus
 

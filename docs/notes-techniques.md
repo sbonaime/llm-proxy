@@ -59,12 +59,17 @@ Réponse :
       "type": "model",
       "id": "anthropic-albert/openweight-code",
       "display_name": "openweight-code",
+      "aliases": ["openweight-code"],
       "max_context_length": 262144
     }
   ],
   "has_more": false
 }
 ```
+
+`aliases` donne la forme nue de l'id, que `/v1/chat/completions` accepte aussi
+bien que la forme préfixée. Les clients écrits pour Albert repèrent leurs
+modèles par ce champ, `type` restant à `model` pour Claude Code.
 
 `max_context_length` reprend le nom du champ d'Albert et n'est présent que
 quand Albert le déclare : un modèle sans fenêtre annoncée voit la clé omise

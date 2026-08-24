@@ -10,6 +10,14 @@ fn entree_modele_expose_la_fenetre_de_contexte() {
     assert_eq!(entree["max_context_length"], 393_216);
 }
 
+/// `aliases` porte la forme nue de l'id, `type` reste au mot Anthropic.
+#[test]
+fn entree_modele_annonce_l_alias_nu() {
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", None);
+    assert_eq!(entree["aliases"], json!(["openweight-large"]));
+    assert_eq!(entree["type"], "model");
+}
+
 #[test]
 fn entree_modele_omet_la_fenetre_inconnue() {
     let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", None);

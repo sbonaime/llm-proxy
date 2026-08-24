@@ -209,6 +209,10 @@ pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
 /// (`anthropic-albert/<alias>`), `display_name` = le nom court, et la fenêtre
 /// de contexte quand Albert la déclare.
 ///
+/// `aliases` annonce la forme nue de l'id, que `/v1/chat/completions` accepte
+/// aussi. Un client écrit pour Albert reconnaît ses modèles par ce champ, le
+/// `type` étant pris par le vocabulaire Anthropic.
+///
 /// `max_context_length` reprend le nom du champ d'Albert plutôt que d'en
 /// inventer un. Claude Code l'ignore, les champs inconnus ne le gênant pas,
 /// mais un client qui découvre les modèles par cet endpoint en a besoin :
@@ -219,6 +223,7 @@ fn entree_modele(prefixe: &str, alias: &str, fenetre_contexte: Option<u32>) -> s
         "type": "model",
         "id": format!("{}{}", prefixe, alias),
         "display_name": alias,
+        "aliases": [alias],
     });
 
     // Champ omis plutôt que nul quand Albert ne déclare pas de fenêtre : un

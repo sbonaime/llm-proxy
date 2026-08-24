@@ -8,6 +8,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Champ `aliases` sur `/v1/models`, avec l'identifiant nu du modèle. Les clients écrits pour l'API Albert y repèrent leurs modèles, `type` restant à `model` pour la découverte de Claude Code. Sans lui, l'extension Albert Correcteur pointée sur le proxy affichait une liste vide.
+
 - Guide de configuration du client jcode (`docs/clients/jcode.md`). Le provider se déclare par un fichier `.env`, jcode lit alors la liste des modèles et leurs fenêtres de contexte sur `/v1/models`. Les profils nommés de son CLI ne découvrent rien, ils obligent à déclarer chaque modèle à la main.
 
 - Histogramme du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané.

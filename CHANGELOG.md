@@ -10,16 +10,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Guide de configuration du client jcode (`docs/clients/jcode.md`). Le provider se déclare par un fichier `.env`, jcode lit alors la liste des modèles et leurs fenêtres de contexte sur `/v1/models`. Les profils nommés de son CLI ne découvrent rien, ils obligent à déclarer chaque modèle à la main.
 
-- Liste des clients du bac à sable complétée : Crush, DBeaver et Pi y manquaient depuis l'ajout de leurs guides, jcode s'y ajoute. Les dix guides de `docs/clients/` sont maintenant cités à l'identique dans le README, la documentation PDF et la page `/chat`.
-
 - Histogramme du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané.
+
+### Modifié
+- Liste des clients du bac à sable remplacée par un lien vers `docs/clients/` et un vers le PDF. Elle nommait six clients sur dix et demandait une reprise à chaque guide ajouté. Le README et la documentation PDF gardent la liste nominative, tenue à jour avec jcode.
 
 ### Supprimé
 - `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF, et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
 
 ### Corrigé
-- Lien mort de la page `/chat` vers `docs/configuration.md`, supprimé à la version précédente. Il pointe maintenant sur `.env.example`, où les variables sont commentées une à une.
-
 - L'histogramme du quota survit à la navigation entre les trois pages locales et au rechargement de l'onglet : il était jusqu'ici perdu au moindre passage sur le journal. Les relevés sont rangés dans le stockage du navigateur et abandonnés après une demi-heure sans mesure.
 - Favicon des trois pages locales, déclarée en `data:` dans leur en-tête, reprise à l'identique de la page de présentation. Sans elle, le navigateur demandait `/favicon.ico` de lui-même et récoltait un 404 dans la console. Rien n'est ajouté aux endpoints, l'exécutable restant autonome.
 - Version de Rust requise : la documentation annonçait 1.70, les dépendances imposent 1.85. `rust-version` est déclaré dans `Cargo.toml`, cargo refuse maintenant avec un message clair au lieu d'échouer à la compilation. Signalé par un utilisateur sur Ubuntu 22.04.

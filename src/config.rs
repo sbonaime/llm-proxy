@@ -14,6 +14,22 @@
 use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
 use std::env;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// Fichier `.env` chargé au démarrage. Hors de [`Config`] : le chargement a
+/// lieu dans `main`, avant qu'elle existe.
+static FICHIER_CONFIG: OnceLock<PathBuf> = OnceLock::new();
+
+/// Retient le fichier `.env` chargé. Appelé une fois, par `main`.
+pub fn memoriser_fichier_config(chemin: PathBuf) {
+    let _ = FICHIER_CONFIG.set(chemin);
+}
+
+/// Chemin du `.env` chargé, absent si tout vient de l'environnement.
+pub fn fichier_config() -> Option<&'static Path> {
+    FICHIER_CONFIG.get().map(PathBuf::as_path)
+}
 
 #[derive(Debug, Clone)]
 pub struct Config {

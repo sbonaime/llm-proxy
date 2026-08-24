@@ -45,7 +45,10 @@ async fn main() -> anyhow::Result<()> {
     // depuis Config::from_env) écrirait ces variables trop tard. Le chargement
     // de `.env` est donc la responsabilité de l'exécutable, fait ici une seule
     // fois avant tout le reste.
-    dotenvy::dotenv().ok();
+    // Le chemin est retenu pour que la page d'état affiche le fichier lu.
+    if let Ok(chemin) = dotenvy::dotenv() {
+        config::memoriser_fichier_config(chemin);
+    }
 
     // Initialise les logs console et, si `OTLP_ENABLED=true`, l'export des
     // traces vers le collecteur. Le provider retourné doit vivre jusqu'à

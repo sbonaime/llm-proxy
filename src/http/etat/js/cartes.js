@@ -187,6 +187,11 @@ function afficherEndpoints(endpoints) {
    réciter. Aucune clé n'arrive ici, /status n'en sert aucune. */
 function afficherConfig(config, backend) {
   const oui = function (actif) { return actif ? "oui" : "non"; };
+  // Le fichier lu tient dans l'en-tête : il situe la carte, il n'est pas un
+  // réglage de plus.
+  document.getElementById("entete-config").innerHTML =
+    "<b>config</b>: "
+    + texte(config.fichier || "environnement, aucun .env chargé");
   document.getElementById("config").innerHTML = [
     ligne("info", "🌊", "relais du flux", oui(config.flux)),
     ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)),

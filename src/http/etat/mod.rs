@@ -83,6 +83,8 @@ pub(super) async fn status_handler(
             "repli_defaut": state.paliers.defaut().modele,
             "raisonnement": state.paliers.defaut().raisonnement.to_string(),
             "timeout_secs": state.backend.timeout_secs(),
+            // Nul si aucun `.env` n'a été trouvé.
+            "fichier": crate::config::fichier_config().map(|c| c.display().to_string()),
         }),
         // Dénominateur des jauges de quota. Nul, la page n'en affiche aucune.
         tpm_plafond: json!(state.backend.tpm_plafond()),

@@ -261,7 +261,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \end{tabularx}
 \end{center}
 
-Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
+Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
 \subsection{Modèles disponibles}
 
@@ -292,7 +292,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 
 Les cinq premiers portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'identifiant Albert, et il reste en expérimentation jusqu'au 1\textsuperscript{er} octobre 2026.
 
-\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute et retire des modèles, en renomme, et un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code le fait par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models}, ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
+\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute et retire des modèles, en renomme, et un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models}, ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
 
 La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert. Trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400.
 

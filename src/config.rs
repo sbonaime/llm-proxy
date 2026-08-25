@@ -31,6 +31,27 @@ pub fn fichier_config() -> Option<&'static Path> {
     FICHIER_CONFIG.get().map(PathBuf::as_path)
 }
 
+/// Chemin du `.env` pour affichage, `~` à la place du home de l'utilisateur.
+/// Sous Windows, `USERPROFILE` d'abord : Git Bash et MSYS2 définissent `HOME`
+/// en chemin POSIX, qui ne correspond jamais au chemin rendu par dotenvy.
+pub fn fichier_config_affiche() -> Option<String> {
+    let home = if cfg!(windows) {
+        env::var("USERPROFILE").or_else(|_| env::var("HOME"))
+    } else {
+        env::var("HOME")
+    };
+    fichier_config().map(|c| abreger_home(c, home.ok().as_deref()))
+}
+
+/// Remplace le préfixe `home` par `~`. Chemin inchangé s'il est ailleurs.
+/// Un home vide ou réduit à la racine est ignoré : il abrégerait tout chemin.
+fn abreger_home(chemin: &Path, home: Option<&str>) -> String {
+    home.filter(|h| !h.is_empty() && *h != "/")
+        .and_then(|h| chemin.strip_prefix(h).ok())
+        .map(|reste| format!("~/{}", reste.display()))
+        .unwrap_or_else(|| chemin.display().to_string())
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub proxy_host: String,
@@ -212,6 +233,28 @@ pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn abreger_home_remplace_le_prefixe() {
+        let chemin = Path::new("/home/moi/.local/share/llm-proxy/.env");
+        assert_eq!(
+            abreger_home(chemin, Some("/home/moi")),
+            "~/.local/share/llm-proxy/.env"
+        );
+        assert_eq!(
+            abreger_home(chemin, Some("/home/autre")),
+            "/home/moi/.local/share/llm-proxy/.env"
+        );
+        assert_eq!(
+            abreger_home(chemin, None),
+            "/home/moi/.local/share/llm-proxy/.env"
+        );
+        // Un home réduit à la racine abrégerait n'importe quel chemin.
+        assert_eq!(
+            abreger_home(chemin, Some("/")),
+            "/home/moi/.local/share/llm-proxy/.env"
+        );
+    }
 
     #[test]
     fn parse_bool_env_defaut_si_absente() {

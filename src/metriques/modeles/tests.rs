@@ -183,3 +183,39 @@ fn la_fenetre_pleine_donne_le_temps_a_attendre() {
     let attente = stats.attente_sous_limite(500, maintenant).unwrap();
     assert_eq!(attente.as_secs(), 50);
 }
+
+/// La course que la réservation existe pour fermer : sans elle, deux requêtes
+/// concurrentes voient la même place libre et partent ensemble.
+#[test]
+fn une_requete_en_vol_occupe_la_fenetre() {
+    let mut stats = StatsModele::default();
+    let maintenant = Instant::now();
+
+    stats.enregistrer(&appel("m", 600, 10, None), maintenant);
+
+    // Sous une limite de 1000, il reste de la place pour une requête.
+    assert_eq!(stats.attente_sous_limite(1000, maintenant), None);
+
+    // La première part et prend sa place. La seconde ne doit plus la voir.
+    stats.reserver(600, 1, maintenant);
+    assert!(
+        stats.attente_sous_limite(1000, maintenant).is_some(),
+        "la requête en vol doit occuper la fenêtre"
+    );
+
+    // Albert a répondu : la place est rendue, la fenêtre se rouvre.
+    stats.liberer(1);
+    assert_eq!(stats.attente_sous_limite(1000, maintenant), None);
+}
+
+/// Une réservation jamais rendue, sur un chemin d'erreur oublié, ne doit pas
+/// bloquer le modèle plus longtemps que la fenêtre.
+#[test]
+fn une_reservation_oubliee_s_ecoule_avec_la_fenetre() {
+    let mut stats = StatsModele::default();
+    let maintenant = Instant::now();
+
+    stats.reserver(5000, 1, maintenant - Duration::from_secs(61));
+
+    assert_eq!(stats.attente_sous_limite(1000, maintenant), None);
+}

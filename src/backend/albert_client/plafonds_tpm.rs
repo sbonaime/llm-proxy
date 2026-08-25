@@ -8,6 +8,7 @@
 //! comme avant et la couche de reprise encaisse les 429.
 
 use super::AlbertBackend;
+use crate::metriques::ReservationTpm;
 use anyhow::{Context, Result};
 use std::time::Duration;
 
@@ -50,7 +51,7 @@ impl AlbertBackend {
 
     /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
     ///
-    /// ponytail: le compte rend ses limites par `router_id`, sans nom de
+    /// Limite connue : le compte rend ses limites par `router_id`, sans nom de
     /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
     /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
     /// hasard.
@@ -94,20 +95,30 @@ impl AlbertBackend {
         self.tpm_releve.lock().ok().and_then(|v| *v)
     }
 
-    /// Retient la requête tant que la fenêtre TPM du modèle est pleine.
+    /// Retient la requête tant que la fenêtre TPM du modèle est pleine, puis
+    /// prend sa place dans cette fenêtre.
     ///
     /// Un 429 coûte un aller-retour et un backoff plus long que l'attente
     /// réelle. Sans plafond connu, la méthode ne fait rien.
-    pub(super) async fn attendre_place_tpm(&self, modele: &str) {
+    ///
+    /// Le garde rendu tient la place jusqu'à la fin de l'appel. L'appelant doit
+    /// le garder en vie : le lâcher tout de suite rendrait la réservation avant
+    /// même l'envoi, et la course reviendrait.
+    pub(super) async fn attendre_place_tpm(&self, modele: &str, octets: usize) -> ReservationTpm {
         // Compteurs rangés sous le nom canonique, comme dans `journaliser`.
         let nom = self.fenetres.nom_canonique(modele);
         let nom = nom.as_deref().unwrap_or(modele);
 
+        // Quatre octets par jeton, l'heuristique déjà retenue par
+        // `/v1/messages/count_tokens`. Seul l'ordre de grandeur compte : la
+        // place est rendue dès qu'Albert donne le compte réel.
+        let estimation = (octets / 4) as u32;
+
         let Some(limite) = self.tpm_plafond() else {
-            return;
+            return self.metriques.reserver_tpm(nom, estimation);
         };
         let Some(attente) = self.metriques.attente_tpm(nom, limite) else {
-            return;
+            return self.metriques.reserver_tpm(nom, estimation);
         };
 
         if attente > ATTENTE_TPM_MAX {
@@ -117,7 +128,7 @@ impl AlbertBackend {
                 limite,
                 attente.as_secs_f32()
             );
-            return;
+            return self.metriques.reserver_tpm(nom, estimation);
         }
 
         tracing::info!(
@@ -127,6 +138,10 @@ impl AlbertBackend {
             attente.as_secs_f32()
         );
         tokio::time::sleep(attente).await;
+
+        // Réservation après l'attente, pas avant : la place se prend au moment
+        // de partir, sinon elle pèserait sur la fenêtre pendant l'attente même.
+        self.metriques.reserver_tpm(nom, estimation)
     }
 
     /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.

@@ -124,7 +124,9 @@ impl AlbertBackend {
         body: bytes::Bytes,
         modele: &str,
     ) -> Result<reqwest::Response> {
-        self.attendre_place_tpm(modele).await;
+        // Le garde tient la place dans la fenêtre jusqu'au retour d'Albert,
+        // reprises comprises. Nommé, donc vivant jusqu'à la fin de la fonction.
+        let _place = self.attendre_sa_place(modele, body.len()).await;
 
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
@@ -145,7 +147,9 @@ impl AlbertBackend {
         // ici, et nulle part ailleurs, qu'une fenêtre plus étroite que celle
         // déclarée par Albert peut être apprise.
         if let Err(erreur) = &resultat {
-            self.corriger_fenetre_apres_refus(modele, &format!("{:#}", erreur));
+            let libelle = format!("{:#}", erreur);
+            self.corriger_fenetre_apres_refus(modele, &libelle);
+            self.apprendre_rpm_apres_refus(modele, &libelle);
         }
 
         resultat

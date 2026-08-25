@@ -1,52 +1,37 @@
 # Architecture
 
-```
-Client CLI OpenAI, Client Web (CORS)   DBeaver      Claude Code (Anthropic)
-    ↓ POST /v1/chat/completions      ↓ POST /v1/responses   ↓ POST /v1/messages
-    │ (stream: true ou false)           │                   │
-    │                    ┌──────────────────────┐ ┌────────────────────────────┐
-    │                    │ translate/responses/ │ │ translate/ (Anthropic→OpenAI)│
-    │                    └──────────────────────┘ └────────────────────────────┘
-    │                                   │                   │
-    └───────────────────┬───────────────┴───────────────────┘
-                      ↓ ChatCompletionRequest
-┌──────────────────────────────────────┐
-│   http/ : routeur Axum + endpoints   │
-│   run_core() : cœur commun           │
-└──────────────────────────────────────┘
-    ↓ ChatCompletionRequest
-┌──────────────────────────────────────┐
-│ AlbertBackend (albert_client/)       │
-│   - reqwest client / Bearer auth     │
-│   - 120s timeout                     │
-│   - sanitize_message (ID raccourcis) │
-│   - bridge_tool_to_user (ordre rôles)│
-└──────────────────────────────────────┘
-    ↓ envoi via retry/ (sauf RETRY_ENABLED=false)
-┌──────────────────────────────────────┐
-│ retry::execute_with_retry            │
-│   - classify : RPM / RPD / TPD       │
-│   - throttle : cooldown par modèle   │
-│   - backoff 6 / 12 / 24 / 48s        │
-└──────────────────────────────────────┘
-    ↓ ChatCompletionResponse (brute)
-┌──────────────────────────────────────┐
-│ InterceptorPipeline (traits.rs)      │
-│   ↓                                  │
-│ ToolCallFixerInterceptor             │
-│   - Détecte XML                      │
-│   - Parse <tool_call>                │
-│   - Transforme en JSON               │
-│   - Met à jour finish_reason         │
-└──────────────────────────────────────┘
-    ↓ ChatCompletionResponse (corrigée)
-┌──────────────────────────────────────┐         ┌────────────────────────────┐
-│ streaming/openai/                    │         │ translate/ (OpenAI→Anthropic)│
-│   - Conversion JSON → flux SSE       │         │ streaming/anthropic/         │
-└──────────────────────────────────────┘         │   - SSE au format Anthropic  │
-    ↓ JSON ou flux SSE OpenAI                     └────────────────────────────┘
-Client CLI OpenAI, Client Web (CORS)                  ↓ JSON ou flux SSE Anthropic
-                                                  Claude Code
+```mermaid
+flowchart TD
+    cli["<strong>Client OpenAI, Client Web</strong><br/>POST /v1/chat/completions"]
+    dbeaver["<strong>Client API Responses</strong><br/>DBeaver<br/>POST /v1/responses"]
+    claude["<strong>Client Anthropic</strong><br/>Claude Code<br/>POST /v1/messages"]
+
+    trad_resp["translate/responses/"]
+    trad_anth["translate/<br/>Anthropic vers OpenAI"]
+
+    http["Cœur commun<br/>http + endpoints + routeur"]
+    backend["<strong>Client Albert API Backend</strong><br/>client reqwest, authentification Bearer<br/>sanitize_message -> identifiants raccourcis<br/>bridge_tool_to_user -> ordre des rôles"]
+    retry["retry::execute_with_retry<br/>classify : RPM / RPD / TPD<br/>throttle : cooldown par modèle<br/>backoff"]
+    pipeline["InterceptorPipeline (traits.rs)<br/>ToolCallFixerInterceptor<br/>détecte le XML, parse tool_call<br/>transforme en JSON<br/>met à jour finish_reason"]
+
+    sortie_oai["streaming/openai/<br/>conversion JSON vers flux SSE au format OpenAI"]
+    sortie_anth["translate/ : OpenAI vers Anthropic<br/>streaming/anthropic/<br/>SSE au format Anthropic"]
+
+    cli --> http
+    dbeaver --> trad_resp --> http
+    claude --> trad_anth --> http
+    http -->|ChatCompletionRequest| backend
+    backend -->|envoi via retry/, sauf RETRY_ENABLED=false| retry
+    retry -->|ChatCompletionResponse brute| pipeline
+    pipeline -->|ChatCompletionResponse corrigée| sortie_oai
+    pipeline --> sortie_anth
+    sortie_oai -->|JSON ou flux SSE OpenAI| cli
+    sortie_anth -->|JSON ou flux SSE Anthropic| claude
+
+style dbeaver fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style claude fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style cli fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```
 
 ## Composants clés

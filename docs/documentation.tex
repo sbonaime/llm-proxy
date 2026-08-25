@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Compatibilité entre les harnais agentiques et l'API Albert, là où elle n'est pas native}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Compatibilité entre les harnais agentiques et l'API Albert}
-\newcommand{\version}{v0.10.0}
+\newcommand{\version}{v0.10.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -61,6 +61,8 @@ Licence Ouverte 2.0 (Etalab)\\
 %
 
 \thispagestyle{plain}
+% Espace avant les trois parties réduit : le sommaire tient sur une page.
+\setlength{\cftbeforepartskip}{1.2ex}
 \tableofcontents
 
 %
@@ -264,8 +266,6 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
-\subsection{Modèles disponibles}
-
 Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \verb|text-generation| ou \verb|image-text-to-text|. Les modèles d'embeddings, de reclassement et de transcription audio sont écartés de la liste.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
@@ -309,7 +309,7 @@ La fenêtre déclarée côté client doit correspondre à celle du modèle chez 
 \section{Le correcteur}
 \label{sec:corrections}
 
-\subsection{Les tool calls mal formés}
+\subsection{Les tool calls}
 \label{sec:corrections:toolcalls}
 
 Certains modèles d'Albert écrivent leur appel d'outil en texte dans le champ \verb|content|, au lieu du tableau \verb|tool_calls|. Le client ignore ce contenu et l'outil n'est jamais exécuté. Le proxy reconnaît trois variantes.
@@ -354,7 +354,7 @@ Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la 
 
 Deux autres corrections portent sur les tool calls déjà structurés. La première écarte ceux dont le \verb|function.name| est inexploitable, fragments de prose ou balises. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : elle ferme ce qui est ouvert et retire ce qui est en trop. Des arguments irréparables partent intacts, jamais remplacés par un objet vide.
 
-\subsection{Les requêtes refusées}
+\subsection{Les requêtes}
 \label{sec:corrections:requetes}
 
 Albert valide les requêtes plus strictement que la spécification OpenAI, et un client en mode agent produit des séquences qu'il rejette. Le client backend (\code{src/backend/albert_client/}) les corrige avant l'envoi.
@@ -381,7 +381,7 @@ L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'as
 
 Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| part telle quelle vers l'API Anthropic, les autres vont chez Albert. Sans passthrough, un modèle Claude demandé par le client bascule sur \verb|ALBERT_FALLBACK_MODEL| au lieu de bloquer la session.
 
-\subsection{Les routes de compte}
+\section{Les routes de compte}
 \label{sec:endpoints:compte}
 
 \verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|page|.
@@ -418,6 +418,26 @@ Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain m
 Chaque requête prend sa place dans la fenêtre dès l'envoi, sur une estimation valant la taille de son corps divisée par quatre, et la rend au retour d'Albert. Deux requêtes lancées ensemble comptent ainsi chacune pour la sienne. Une place restée prise s'écoule avec la fenêtre, au bout d'une minute.
 
 Le plafond de requêtes par minute s'apprend du refus, qui nomme le modèle et cite le chiffre là où le compte reste muet. Retenu à la première réponse 429 qui le mentionne et valable une heure, il fait attendre les envois suivants. Le premier refus reste nécessaire pour l'apprendre.
+
+Aucune de ces valeurs n'est définitive : Albert change ses quotas sans préavis, et rien n'est écrit sur disque, donc un redémarrage du proxy les remet toutes en jeu.
+
+\begin{center}
+\captionsetup{type=table}
+\caption{Durée de validité des valeurs apprises.}
+\label{tab:peremptions}
+\small
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\hline
+\textbf{Valeur} & \textbf{Origine} & \textbf{Validité} \\
+\hline
+Plafond RPM & Cité par un refus 429 & 1 heure \\
+Fenêtre de contexte & Déclarée par \verb|/v1/models|, corrigée par un refus & 1 heure \\
+Plafond TPM & Relevé sur \verb|/v1/me/info| & 6 heures \\
+\hline
+\end{tabularx}
+\end{center}
+
+Les cooldowns du \code{src/backend/retry/} n'y figurent pas : ils ne retiennent rien, ils expirent. Un 429 cesse d'influencer le backoff après trente secondes, deux abandons ne comptent comme rapprochés que dans la même minute, et le cooldown court dure cinq minutes.
 
 \verb|ALBERT_TIMEOUT_SECS| borne une tentative, pas la boucle de réessais. Les 300 secondes par défaut tiennent à deux constats : le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille, 71 secondes mesurées pour un prompt inédit de 28 100 jetons contre 6 pour 12 400 ; et Claude Code abandonne vers 300 secondes puis réémet sa requête, qui reconsomme le quota.
 

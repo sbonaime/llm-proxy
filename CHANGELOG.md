@@ -7,22 +7,36 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
-### Ajouté
-- Fichier `.env` chargé au démarrage, affiché dans l'en-tête de la carte config de la page d'état. Celui du service et celui du dépôt ne sont pas toujours le même, et rien ne disait lequel était lu.
+## [0.10.0] - 2026-08-25
 
-- Champ `aliases` sur `/v1/models`, avec l'identifiant nu du modèle. Les clients écrits pour l'API Albert y repèrent leurs modèles, `type` restant à `model` pour la découverte de Claude Code. Sans lui, l'extension Albert Correcteur pointée sur le proxy affichait une liste vide.
+### Ajouté
+- Routes `GET /v1/me/info` et `GET /v1/me/usage`, relayées vers Albert avec la clé du proxy. Un client pointé sur le proxy perdait l'accès aux limites et à la consommation de son compte, n'ayant qu'une seule paire clé plus URL à configurer. Le corps repart sans filtrage : ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique, les quotas et les coûts du compte. Écart assumé, les routes de conversation étant déjà sans authentification.
+
+- Champ `aliases` sur `/v1/models`, portant l'alias nu du modèle puis son identifiant amont chez Albert, `type` restant à `model` pour la découverte de Claude Code. Sans l'alias nu, l'extension Albert Correcteur pointée sur le proxy affichait une liste vide ; sans l'identifiant amont, elle ne pouvait pas rapprocher les événements de `/v1/me/usage`, qui portent `qwen3-coder-30b-A3b-instruct` et non `openweight-code`, du modèle choisi.
 
 - Guide de configuration du client jcode (`docs/clients/jcode.md`). Le provider se déclare par un fichier `.env`, jcode lit alors la liste des modèles et leurs fenêtres de contexte sur `/v1/models`. Les profils nommés de son CLI ne découvrent rien, ils obligent à déclarer chaque modèle à la main.
 
 - Histogramme du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané.
 
+- Fichier `.env` chargé au démarrage, affiché dans l'en-tête de la carte config de la page d'état. Celui du service et celui du dépôt ne sont pas toujours le même, et rien ne disait lequel était lu.
+
+- Place réservée dans la fenêtre de jetons par minute, dès l'envoi et sur une estimation, rendue au retour d'Albert. Deux requêtes concurrentes voyaient jusqu'ici la même place libre et partaient ensemble. La réservation est rendue sur tous les chemins de sortie, réponse, erreur réseau ou abandon du client, et s'écoule d'elle-même après une minute si un chemin l'oubliait.
+
+- Plafond de requêtes par minute appris du refus d'Albert, par modèle. Le compte déclare ses `rpm` par routeur, à 50, 100 ou 2000 sans dire lequel sert quel modèle ; le refus, lui, cite le chiffre et désigne le modèle. Même source et même raisonnement que la fenêtre de contexte apprise depuis la 0.9.0. Il faut un premier 429 pour apprendre : ce contrôle évite les suivants, pas le premier.
+
 ### Modifié
+- La page d'état distingue un quota du jour épuisé, qui tient jusqu'au reset UTC, d'un filet de sécurité de trente secondes. Les deux affichaient la même ligne, à la durée près, charge au lecteur de trancher.
+
 - Liste des clients du bac à sable remplacée par un lien vers `docs/clients/` et un vers le PDF. Elle nommait six clients sur dix et demandait une reprise à chaque guide ajouté. Le README et la documentation PDF gardent la liste nominative, tenue à jour avec jcode.
 
 ### Supprimé
 - `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF, et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
 
 ### Corrigé
+- Trois redondances d'affichage sur la page d'état. « messages transmis pour 100 reçus » suivi de « 100 % » écrivait « pour cent » deux fois. « résilience 429 » affichait « 36 sur 36 essuyé(s) » quand aucun refus n'était rendu au client, le dénominateur ne pouvant alors qu'égaler la valeur. Et les anciennetés donnaient leurs secondes au-delà de la minute, où elles ne changent aucune lecture et font clignoter la ligne à chaque relevé ; les décomptes de cooldown les gardent.
+
+- Champ `model` retiré du corps de `/v1/messages/count_tokens`, désérialisé puis jamais lu. La route accepte désormais une requête sans lui, l'estimation comptant des caractères sans regarder le modèle.
+
 - L'histogramme du quota survit à la navigation entre les trois pages locales et au rechargement de l'onglet : il était jusqu'ici perdu au moindre passage sur le journal. Les relevés sont rangés dans le stockage du navigateur et abandonnés après une demi-heure sans mesure.
 - Favicon des trois pages locales, déclarée en `data:` dans leur en-tête, reprise à l'identique de la page de présentation. Sans elle, le navigateur demandait `/favicon.ico` de lui-même et récoltait un 404 dans la console. Rien n'est ajouté aux endpoints, l'exécutable restant autonome.
 - Version de Rust requise : la documentation annonçait 1.70, les dépendances imposent 1.85. `rust-version` est déclaré dans `Cargo.toml`, cargo refuse maintenant avec un message clair au lieu d'échouer à la compilation. Signalé par un utilisateur sur Ubuntu 22.04.

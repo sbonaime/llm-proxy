@@ -83,12 +83,10 @@ pub struct Message {
 /// Corps d'une requête `/v1/messages/count_tokens`.
 ///
 /// Volontairement plus souple que `MessagesRequest` : cette route ne génère
-/// rien, donc `max_tokens` n'est pas envoyé par le client et ne doit pas être
-/// exigé ici.
+/// rien, donc ni `max_tokens` ni `model` ne sont exigés ici. L'estimation ne
+/// dépend pas du modèle, elle compte les caractères du prompt.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CountTokensRequest {
-    #[allow(dead_code)]
-    pub model: String,
     #[serde(default)]
     pub system: Option<System>,
     pub messages: Vec<Message>,

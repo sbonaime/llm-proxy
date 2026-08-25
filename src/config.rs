@@ -46,10 +46,19 @@ pub fn fichier_config_affiche() -> Option<String> {
 /// Remplace le préfixe `home` par `~`. Chemin inchangé s'il est ailleurs.
 /// Un home vide ou réduit à la racine est ignoré : il abrégerait tout chemin.
 fn abreger_home(chemin: &Path, home: Option<&str>) -> String {
-    home.filter(|h| !h.is_empty() && *h != "/")
-        .and_then(|h| chemin.strip_prefix(h).ok())
-        .map(|reste| format!("~/{}", reste.display()))
-        .unwrap_or_else(|| chemin.display().to_string())
+    let complet = chemin.display().to_string();
+
+    let Some(home) = home else {
+        return complet;
+    };
+    if home.is_empty() || home == "/" {
+        return complet;
+    }
+
+    match chemin.strip_prefix(home) {
+        Ok(reste) => format!("~/{}", reste.display()),
+        Err(_) => complet,
+    }
 }
 
 #[derive(Debug, Clone)]

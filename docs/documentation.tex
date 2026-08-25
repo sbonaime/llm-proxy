@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Compatibilité entre les harnais agentiques et l'API Albert, là où elle n'est pas native}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Compatibilité entre les harnais agentiques et l'API Albert}
-\newcommand{\version}{v0.9.0}
+\newcommand{\version}{v0.10.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -256,6 +256,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/messages/count_tokens| & Protocole Anthropic ; estimation du nombre de jetons d'une requête. \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
+\verb|/v1/me/info| et \verb|/v1/me/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy (\autoref{sec:endpoints:compte}). \\
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
 \end{tabularx}
@@ -379,6 +380,13 @@ L'endpoint \verb|/v1/messages| accepte le format Anthropic Messages utilisé par
 L'endpoint \verb|/v1/responses| accepte l'API Responses d'OpenAI, que parle l'assistant IA de DBeaver depuis sa version 26 ; \code{src/translate/responses/} la porte dans les deux sens. Deux écarts à la spécification sont assumés pour ce client. DBeaver envoie \verb|maxOutputTokens| et \verb|callId| là où la spécification écrit \verb|max_output_tokens| et \verb|call_id| : le proxy accepte et émet les deux graphies. Et il place les appels d'outils avant le message dans la liste \verb|output|, alors que la spécification les met après, DBeaver ne regardant que le premier élément.
 
 Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Anthropic, fait du proxy un routeur par modèle : une requête dont le modèle commence par \verb|claude| part telle quelle vers l'API Anthropic, les autres vont chez Albert. Sans passthrough, un modèle Claude demandé par le client bascule sur \verb|ALBERT_FALLBACK_MODEL| au lieu de bloquer la session.
+
+\subsection{Les routes de compte}
+\label{sec:endpoints:compte}
+
+\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|page|.
+
+Deux points à connaître avant de s'en servir. L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant est ignoré. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
 
 \section{Le transport}
 \label{sec:transport}

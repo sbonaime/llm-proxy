@@ -145,6 +145,9 @@ async fn main() -> anyhow::Result<()> {
         "     GET  /v1/models             (découverte des modèles Albert, {} préfixe anthropic)",
         prefixe
     );
+    info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
+    info!("     GET  /v1/me/info            (relais du compte Albert : plafonds)");
+    info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
 
     // Adresse en dur sur le bouclage, et non `addr` : ces pages refusent
     // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.
@@ -221,5 +224,52 @@ async fn signal_extinction() {
     #[cfg(not(unix))]
     {
         tokio::signal::ctrl_c().await.ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// L'annonce des routes au démarrage est écrite à la main : rien ne la relie
+    /// au routeur, et trois routes y ont déjà manqué. Les deux côtés sont donc
+    /// lus à la source, faute de pouvoir énumérer les routes d'un `Router` axum.
+    /// Même procédé que `les_pages_locales_ne_citent_que_des_routes_montees`.
+    #[test]
+    fn le_demarrage_annonce_toutes_les_routes_de_l_api() {
+        const ROUTEUR: &str = include_str!("http/mod.rs");
+        const DEMARRAGE: &str = include_str!("main.rs");
+
+        // Seules les routes de l'API : celles des pages locales sont annoncées
+        // à part, avec leur URL complète, et leurs alimentations JSON
+        // (`/status`, `/journal`, `/maj`) n'ont pas à figurer dans la liste.
+        let debut = ROUTEUR.find("fn routes_api").expect("fn routes_api");
+        let fin = ROUTEUR.find("fn routes_etat").expect("fn routes_etat");
+        let corps = &ROUTEUR[debut..fin];
+
+        // Sur `.route(` et non `.route("` : rustfmt renvoie le chemin à la ligne
+        // dès que l'appel est trop long, et les deux formes coexistent.
+        let routes: Vec<&str> = corps
+            .split(".route(")
+            .skip(1)
+            .map(|morceau| {
+                let apres_guillemet = morceau.split_once('"').expect("chemin de route").1;
+                apres_guillemet.split('"').next().expect("chemin de route")
+            })
+            .collect();
+
+        // Sans ce garde-fou, une réécriture de `routes_api` qui changerait la
+        // forme des appels viderait la boucle et le test passerait à vide.
+        assert!(
+            routes.len() >= 8,
+            "extraction des routes cassée, {} trouvée(s)",
+            routes.len()
+        );
+
+        for route in routes {
+            assert!(
+                DEMARRAGE.contains(&format!(" {}", route)),
+                "le routeur monte {}, que l'annonce de démarrage ne cite pas",
+                route
+            );
+        }
     }
 }

@@ -415,6 +415,10 @@ Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain m
 
 \verb|TPM_LIMITES=auto| ajoute un contrôle avant l'envoi : fenêtre d'une minute pleine, la requête attend que la place se libère, vingt secondes au plus. Le plafond est relevé sur \verb|/v1/me/info| au démarrage puis toutes les six heures, ce qui suit les changements d'Albert sans intervention. Le compte ne nommant pas les modèles, le relevé ne s'applique que s'il ne donne qu'une valeur. Le plafond sert aussi de dénominateur aux jauges de la page d'état, qui n'en affichent aucune à défaut.
 
+Une requête qui part prend sa place dans cette fenêtre avant d'avoir sa réponse, sur une estimation valant la taille de son corps divisée par quatre. Sans cette réservation, deux requêtes lancées en même temps voyaient la même place libre et partaient ensemble. La place est rendue au retour d'Albert, sur tous les chemins de sortie, réponse, erreur réseau ou abandon du client en cours de flux ; une réservation qu'un chemin oublierait s'écoule d'elle-même avec la fenêtre, au bout d'une minute.
+
+Le plafond de requêtes par minute suit le même principe, mais sa source diffère. Le compte déclare ses \verb|rpm| par routeur, à des valeurs distinctes, sans dire lequel sert quel modèle : aucune ne peut lui être attribuée sans risquer de le brimer d'un facteur important. Le refus, lui, désigne le modèle et cite le chiffre. Le proxy le retient donc à la première réponse 429 qui le mentionne, comme il apprend la fenêtre de contexte réelle, et fait attendre les envois suivants au lieu d'aller chercher le refus d'après. La valeur se périme au bout d'une heure. Ce contrôle n'évite pas le premier refus, seulement ceux qui suivent.
+
 \verb|ALBERT_TIMEOUT_SECS| borne une tentative, pas la boucle de réessais. Les 300 secondes par défaut tiennent à deux constats : le temps qu'Albert met à lire un contexte croît beaucoup plus vite que sa taille, 71 secondes mesurées pour un prompt inédit de 28 100 jetons contre 6 pour 12 400 ; et Claude Code abandonne vers 300 secondes puis réémet sa requête, qui reconsomme le quota.
 
 \section{La journalisation}

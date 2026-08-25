@@ -80,9 +80,13 @@ echo "    commit cible : $(git rev-parse --short "$COMMIT")"
 # affichée par la documentation LaTeX. Seul le premier détermine le tag, si bien
 # qu'un oubli sur les autres passerait inaperçu et publierait une version dont
 # le PDF annonce la précédente. On refuse de publier dans ce cas.
+# Aucun maillon ne sort avant la fin de son entrée. Un `grep -m1` refermerait
+# le tube alors que `git show` a encore 60 Ko à écrire : celui-ci prend un
+# SIGPIPE que `pipefail` remonte, et la release échoue environ une fois sur
+# cinq. Le premier résultat est donc retenu par `sed -n 1p`, qui lit tout.
 VERSION_LOCK="$(git show "$COMMIT:Cargo.lock" \
-    | grep -A1 -m1 '^name = "llm-proxy"' \
-    | grep -m1 '^version' | sed -E 's/.*"([^"]+)".*/\1/')"
+    | grep -A1 '^name = "llm-proxy"' \
+    | grep '^version' | sed -nE '1s/.*"([^"]+)".*/\1/p')"
 if [ "$VERSION_LOCK" != "$VERSION" ]; then
     echo "ERREUR : Cargo.lock annonce $VERSION_LOCK, Cargo.toml $VERSION." >&2
     echo "        Lancer 'cargo build' pour resynchroniser le lock, puis commiter." >&2
@@ -90,7 +94,7 @@ if [ "$VERSION_LOCK" != "$VERSION" ]; then
 fi
 
 VERSION_DOC="$(git show "$COMMIT:docs/documentation.tex" \
-    | grep -m1 'newcommand{.version}' | sed -E 's/.*\{v?([0-9.]+)\}.*/\1/')"
+    | grep 'newcommand{.version}' | sed -nE '1s/.*\{v?([0-9.]+)\}.*/\1/p')"
 if [ "$VERSION_DOC" != "$VERSION" ]; then
     echo "ERREUR : docs/documentation.tex annonce ${VERSION_DOC:-rien}, Cargo.toml $VERSION." >&2
     echo "        Corriger \\version dans documentation.tex, recompiler le PDF, puis commiter." >&2

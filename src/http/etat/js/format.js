@@ -57,14 +57,17 @@ function texte(valeur) {
 
 function nombre(n) { return n.toLocaleString("fr-FR"); }
 
-function duree(secondes) {
+/* `avecSecondes` à faux coupe les secondes au-delà de la minute. Un décompte
+   les garde, c'est ce qu'on y regarde ; une ancienneté les perd, elles n'y
+   changent aucune lecture et font clignoter la ligne à chaque relevé. */
+function duree(secondes, avecSecondes) {
   const j = Math.floor(secondes / 86400);
   const h = Math.floor((secondes % 86400) / 3600);
   const m = Math.floor((secondes % 3600) / 60);
   const s = secondes % 60;
   if (j > 0) { return j + " j " + h + " h"; }
   if (h > 0) { return h + " h " + m + " min"; }
-  if (m > 0) { return m + " min " + s + " s"; }
+  if (m > 0) { return m + " min" + (avecSecondes === false ? "" : " " + s + " s"); }
   return s + " s";
 }
 
@@ -72,7 +75,7 @@ function secondes(ms) {
   return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms";
 }
 
-function anciennete(s) { return s === null ? "jamais" : "il y a " + duree(s); }
+function anciennete(s) { return s === null ? "jamais" : "il y a " + duree(s, false); }
 
 /* Une ligne de journal : niveau ou icône, clé, valeur, complément.
    Un mot de niveau est en capitales latines ; tout le reste est une icône et

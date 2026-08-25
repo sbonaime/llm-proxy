@@ -37,10 +37,13 @@ function afficherBilan(etat) {
   }, 0);
   const encaisses = Math.max(0, refus - rendus);
 
+  // Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
+  // en dénominateur ne dirait rien de plus que la valeur déjà affichée.
   const detail429 = refus === 0
     ? "aucun refus essuyé"
-    : "sur " + nombre(refus) + " essuyé(s)"
-      + (rendus > 0 ? ", " + nombre(rendus) + " rendu(s) au client" : "");
+    : rendus === 0
+      ? "tous encaissés"
+      : "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
 
   cible.innerHTML =
     ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),

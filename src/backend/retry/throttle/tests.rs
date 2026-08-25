@@ -54,6 +54,29 @@ fn cooldown_actif_apres_perday() {
     assert!(d <= Duration::from_secs(SECONDS_PER_DAY) + TPD_RESET_MARGIN);
 }
 
+/// La page doit pouvoir distinguer un quota du jour épuisé, qui tient jusqu'au
+/// reset, d'un filet de sécurité qui passe tout seul. Les deux affichaient la
+/// même ligne, à la durée près.
+#[test]
+fn le_cooldown_journalier_se_distingue_du_filet_de_securite() {
+    let t = ThrottleState::new();
+    t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Requests));
+    let vue = t.instantane();
+    assert!(vue[0].cooldown_journalier, "quota du jour épuisé");
+
+    // Deux abandons rapprochés hors quota journalier : cooldown court, et la
+    // ligne ne doit pas annoncer un reset qui n'a pas lieu d'être.
+    let court = ThrottleState::new();
+    court.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Requests));
+    court.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Requests));
+    let vue = court.instantane();
+    assert!(
+        vue[0].cooldown_restant_secs.is_some(),
+        "le filet de sécurité doit être armé"
+    );
+    assert!(!vue[0].cooldown_journalier, "ce n'est pas un quota du jour");
+}
+
 /// Le cas qui motive l'indexation par modèle : Albert a supprimé les limites
 /// journalières de `DeepSeek-V4-Flash` seul. Un 429 journalier venu du modèle
 /// de repli ne doit pas refuser les requêtes vers un modèle qui n'a plus de

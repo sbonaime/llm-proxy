@@ -88,6 +88,12 @@ struct ModelThrottle {
     /// Fin du cooldown : les requêtes vers ce modèle sont refusées localement
     /// jusque-là.
     cooldown_until: Option<Instant>,
+    /// Vrai quand le cooldown courant vient d'un quota journalier épuisé.
+    ///
+    /// Sans ce drapeau, la page d'état affiche la même ligne pour un filet de
+    /// sécurité de trente secondes et pour un modèle indisponible jusqu'à
+    /// minuit. Ce ne sont pas les mêmes nouvelles.
+    cooldown_journalier: bool,
 }
 
 impl ModelThrottle {
@@ -129,6 +135,11 @@ pub struct InstantaneThrottle {
     /// laisserait un modèle refusé passer pour un modèle sans histoire, tant
     /// qu'un second abandon rapproché n'a pas armé de cooldown.
     pub dernier_abandon_il_y_a_secs: Option<u64>,
+    /// Vrai quand le cooldown armé vient d'un quota journalier épuisé.
+    ///
+    /// La page dit alors que le modèle est indisponible jusqu'au reset, au lieu
+    /// d'afficher une durée que le lecteur doit interpréter lui-même.
+    pub cooldown_journalier: bool,
 }
 
 /// État partagé de résilience, indexé par modèle Albert.
@@ -203,6 +214,7 @@ impl ThrottleState {
             };
 
             entree.cooldown_until = Some(now + cooldown_duration);
+            entree.cooldown_journalier = quota_journalier;
         });
     }
 
@@ -256,6 +268,9 @@ impl ThrottleState {
                     cooldown_restant_secs: cooldown,
                     dernier_429_il_y_a_secs: dernier_429,
                     dernier_abandon_il_y_a_secs: dernier_abandon,
+                    // Ne vaut que tant qu'un cooldown est armé : passé le
+                    // reset, le drapeau reste posé mais n'est plus lu.
+                    cooldown_journalier: cooldown.is_some() && etat.cooldown_journalier,
                 })
             })
             .collect();

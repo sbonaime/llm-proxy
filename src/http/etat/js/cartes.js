@@ -82,7 +82,13 @@ function afficherRetry(etat) {
   // l'ancienneté du dernier abandon.
   html += etat.throttle.map(function (t) {
     if (t.cooldown_restant_secs !== null) {
-      return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), "de cooldown");
+      // Un quota journalier épuisé et un filet de sécurité de trente secondes
+      // ne se lisent pas pareil : le premier vaut jusqu'au reset, le second
+      // passe tout seul. La durée seule laissait le lecteur trancher.
+      const motif = t.cooldown_journalier
+        ? "quota du jour épuisé, jusqu'au reset UTC"
+        : "de cooldown";
+      return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), motif);
     }
     // Ni cooldown armé ni abandon : la ligne affichait "jamais · dernier
     // abandon", soit une bonne nouvelle écrite comme un avertissement. Le
@@ -141,8 +147,9 @@ function afficherTraduction(etat) {
 
   if (etat.expansion_messages_pct !== null) {
     const gonfle = etat.expansion_messages_pct > 100;
+    // Pas de " %" sur la valeur : le libellé dit déjà "pour 100".
     html += ligne(gonfle ? "warn" : "info", "INFO", "messages transmis pour 100 reçus",
-                  etat.expansion_messages_pct + " %",
+                  String(etat.expansion_messages_pct),
                   gonfle ? "tours ajoutés par la traduction" : null);
   }
 

@@ -287,6 +287,11 @@ fi
 # Le nombre d'assets passés n'y change rien, la 0.6.1 ayant échoué sur une
 # création note seule ; c'est bien la commande qui rate, et la relancer passe.
 # D'où le second essai ci-dessous et l'envoi des fichiers un par un ensuite.
+#
+# Le troisième cas est celui d'une release déjà publiée, qu'on relance pour en
+# remplacer les fichiers après correction. Les deux essais échouent alors pour
+# de bon, et sans ce dernier repli `set -e` couperait avant l'envoi : la
+# release resterait en ligne sans aucun binaire.
 creer_release() {
     tea releases create \
         --login "$TEA_LOGIN" \
@@ -299,7 +304,7 @@ creer_release || {
     echo "-- tea a échoué sans message, second essai dans 3 s --" >&2
     sleep 3
     creer_release
-}
+} || echo "-- Release déjà publiée, envoi des fichiers seuls --" >&2
 
 for f in "${ASSETS[@]}"; do
     echo "-- Envoi de $f --"

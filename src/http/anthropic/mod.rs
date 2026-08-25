@@ -5,7 +5,7 @@
 //! erreurs sont renvoyées au format Anthropic pour ne pas bloquer Claude Code.
 
 mod erreur_anthropic;
-mod passthrough;
+pub(super) mod passthrough;
 
 use super::erreurs::{self, VerdictErreur};
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};

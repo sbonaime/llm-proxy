@@ -16,6 +16,7 @@ mod context_log;
 mod envoi;
 mod fenetres_contexte;
 mod message_sanitize;
+mod plafonds_rpm;
 mod plafonds_tpm;
 mod preparation;
 
@@ -64,6 +65,9 @@ pub struct AlbertBackend {
     /// Plafond TPM relevé sur le compte, en mode `auto`. `None` tant qu'il n'a
     /// pas été relevé, ou quand le compte en déclare plusieurs.
     tpm_releve: Arc<Mutex<Option<u64>>>,
+    /// Plafonds RPM appris des refus, par modèle. Le compte les déclare par
+    /// routeur sans nommer les modèles, seul le refus les attribue.
+    plafonds_rpm: plafonds_rpm::PlafondsRpm,
 }
 
 impl AlbertBackend {
@@ -102,6 +106,7 @@ impl AlbertBackend {
             fenetres: TableFenetres::default(),
             metriques: Metriques::new(),
             tpm_releve: Arc::new(Mutex::new(None)),
+            plafonds_rpm: plafonds_rpm::PlafondsRpm::default(),
         })
     }
 
@@ -270,6 +275,35 @@ impl AlbertBackend {
         }
 
         journaliser_cout(modele_demande, reponse, duree, fenetre);
+    }
+
+    /// Appel `GET` brut sur une route du compte Albert, chaîne de requête
+    /// comprise, avec la clé du proxy.
+    ///
+    /// Rend la réponse `reqwest` sans la lire : l'appelant la relaie telle
+    /// quelle, statut compris. Le corps n'est pas interprété ici, la parité
+    /// avec l'accès direct à Albert étant le but.
+    pub async fn get_compte(
+        &self,
+        chemin: &str,
+        requete: Option<&str>,
+    ) -> Result<reqwest::Response> {
+        let mut url = crate::utils::joindre_url(&self.config.albert_api_url, chemin);
+        if let Some(parametres) = requete {
+            url.push('?');
+            url.push_str(parametres);
+        }
+
+        self.client
+            .get(&url)
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.config.albert_api_key),
+            )
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .with_context(|| format!("Appel de /{}", chemin))
     }
 
     /// Récupère la liste des modèles exposés par Albert (`GET /v1/models`).

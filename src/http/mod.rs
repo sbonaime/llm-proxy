@@ -15,6 +15,7 @@ pub mod count_tokens;
 mod erreurs;
 mod etat;
 mod maj;
+mod me;
 pub mod models;
 pub mod openai;
 pub mod responses;
@@ -167,6 +168,8 @@ fn routes_api() -> Router<AppState> {
         )
         .route("/v1/models", get(models::models_handler))
         .route("/api/v1/models", get(models::api_models_handler))
+        .route("/v1/me/info", get(me::info_handler))
+        .route("/v1/me/usage", get(me::usage_handler))
 }
 
 /// Les routes des pages locales, état et bac à sable, montées sans CORS et

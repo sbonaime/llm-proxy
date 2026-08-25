@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn entree_modele_expose_la_fenetre_de_contexte() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", Some(393_216));
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", &[], Some(393_216));
     assert_eq!(entree["id"], "anthropic-albert/openweight-code");
     assert_eq!(entree["display_name"], "openweight-code");
     assert_eq!(entree["max_context_length"], 393_216);
@@ -13,14 +13,32 @@ fn entree_modele_expose_la_fenetre_de_contexte() {
 /// `aliases` porte la forme nue de l'id, `type` reste au mot Anthropic.
 #[test]
 fn entree_modele_annonce_l_alias_nu() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", None);
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", &[], None);
     assert_eq!(entree["aliases"], json!(["openweight-large"]));
     assert_eq!(entree["type"], "model");
 }
 
+/// `aliases` porte aussi l'identifiant amont d'Albert : c'est lui que portent
+/// les événements de `/v1/me/usage`, et sans lui aucun client ne peut apparier
+/// sa consommation au modèle qu'il a choisi ici.
+#[test]
+fn entree_modele_annonce_l_identifiant_amont() {
+    let amont = [
+        "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
+        "openweight-code".to_string(),
+    ];
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", &amont, None);
+
+    // L'alias reste en tête, et la casse ne crée pas de doublon.
+    assert_eq!(
+        entree["aliases"],
+        json!(["openweight-code", "Qwen/Qwen3-Coder-30B-A3B-Instruct"])
+    );
+}
+
 #[test]
 fn entree_modele_omet_la_fenetre_inconnue() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", None);
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", &[], None);
     assert!(
         entree.get("max_context_length").is_none(),
         "la fenêtre inconnue doit être absente, pas nulle : {}",
@@ -38,6 +56,7 @@ fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
             alias: "openweight-code".to_string(),
             fenetre: Some(393_216),
             vision: false,
+            noms_amont: Vec::new(),
         },
     );
     assert_eq!(entree["key"], "anthropic-albert/openweight-code");
@@ -54,6 +73,7 @@ fn entree_lmstudio_omet_la_fenetre_inconnue() {
             alias: "openweight-large".to_string(),
             fenetre: None,
             vision: true,
+            noms_amont: Vec::new(),
         },
     );
     assert!(entree.get("max_context_length").is_none());
@@ -67,9 +87,10 @@ fn sans_prefixe_les_identifiants_sont_les_alias_albert() {
         alias: "openweight-code".to_string(),
         fenetre: Some(393_216),
         vision: false,
+        noms_amont: Vec::new(),
     };
     assert_eq!(
-        entree_modele("", &modele.alias, modele.fenetre)["id"],
+        entree_modele("", &modele.alias, &modele.noms_amont, modele.fenetre)["id"],
         "openweight-code"
     );
     assert_eq!(entree_lmstudio("", &modele)["key"], "openweight-code");

@@ -38,7 +38,7 @@ pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
     let data: Vec<serde_json::Value> = modeles_exposes(&state)
         .await
         .iter()
-        .map(|m| entree_modele(prefixe, &m.alias, m.fenetre))
+        .map(|m| entree_modele(prefixe, &m.alias, &m.noms_amont, m.fenetre))
         .collect();
 
     info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
@@ -84,6 +84,12 @@ struct ModeleExpose {
     fenetre: Option<u32>,
     /// Vrai pour les modèles qui acceptent une image en entrée.
     vision: bool,
+    /// Les noms qu'Albert donne au modèle, son identifiant complet compris.
+    ///
+    /// Annoncés dans `aliases` pour qu'un client puisse apparier ce modèle avec
+    /// les événements de `/v1/me/usage`, qui portent l'identifiant amont et non
+    /// l'alias servi ici.
+    noms_amont: Vec<String>,
 }
 
 /// Interroge Albert et retient ses modèles de conversation, sous leur alias
@@ -139,6 +145,9 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
                 alias,
                 fenetre: plafonner(modele.max_context_length, corrigee),
                 vision: modele.model_type == "image-text-to-text",
+                noms_amont: std::iter::once(modele.id.clone())
+                    .chain(modele.aliases.iter().cloned())
+                    .collect(),
             });
         }
     }
@@ -182,6 +191,7 @@ fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
             alias: declare.nom,
             fenetre: Some(declare.fenetre),
             vision: false,
+            noms_amont: declare.autres_noms,
         })
         .collect()
 }
@@ -218,12 +228,27 @@ pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
 /// mais un client qui découvre les modèles par cet endpoint en a besoin :
 /// sans elle, il ne peut pas gérer le remplissage du contexte. C'est le cas du
 /// plugin de découverte d'OpenCode (voir `docs/clients/opencode.md`).
-fn entree_modele(prefixe: &str, alias: &str, fenetre_contexte: Option<u32>) -> serde_json::Value {
+fn entree_modele(
+    prefixe: &str,
+    alias: &str,
+    noms_amont: &[String],
+    fenetre_contexte: Option<u32>,
+) -> serde_json::Value {
+    // L'alias d'abord, puis les noms d'Albert que la liste n'a pas déjà. Un
+    // client qui apparie `/v1/me/usage`, dont les événements portent
+    // l'identifiant amont, ne trouve le modèle que par ce champ.
+    let mut noms = vec![alias.to_string()];
+    for nom in noms_amont {
+        if !noms.iter().any(|connu| connu.eq_ignore_ascii_case(nom)) {
+            noms.push(nom.clone());
+        }
+    }
+
     let mut entree = json!({
         "type": "model",
         "id": format!("{}{}", prefixe, alias),
         "display_name": alias,
-        "aliases": [alias],
+        "aliases": noms,
     });
 
     // Champ omis plutôt que nul quand Albert ne déclare pas de fenêtre : un

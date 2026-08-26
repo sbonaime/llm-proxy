@@ -620,7 +620,7 @@ Le référentiel retenu est le guide ANSSI-PA-102, \emph{Recommandations de séc
 
 Le proxy écoute par défaut sur \verb|127.0.0.1:8080|, en HTTP. Il ne termine aucun TLS : l'ouvrir au-delà de la boucle locale demande un reverse proxy devant lui. Le corps d'une requête est borné à 2~Mo, 413 au-delà, et sa lecture est minutée contre les connexions lentes maintenues ouvertes. La réponse n'est pas bornée, un flux SSE devant pouvoir durer.
 
-Vers l'extérieur, quatre destinations et pas une de plus.
+Vers l'extérieur, quatre destinations.
 
 \begin{itemize}
 \item L'API Albert, en HTTPS par rustls, certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL. L'appel s'annonce par un \verb|User-Agent| qui nomme le client d'origine puis le proxy, \verb|claude-cli/2.0.1 llm-proxy/0.10.0| par exemple : Albert apprend donc quel outil vous employez. Rien d'autre du client n'est recopié, et la valeur est filtrée aux seuls ASCII imprimables.
@@ -724,6 +724,8 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande).
 \end{description}
 
+\newpage
+
 \section{Références}
 
 \begin{itemize}
@@ -759,8 +761,8 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 
 \begin{itemize}
 \item L'équipe du Socle interministériel d'intelligence artificielle générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino).
+\item Pierre Gambarotto (CNRS) pour sa participation au développement.
 \item La communauté Rust pour ses bibliothèques (Axum, Tokio, Reqwest).
-\item Pierre Gambarotto [CNRS] pour sa participation au développement.
 \end{itemize}
 
 \end{document}

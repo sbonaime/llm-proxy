@@ -42,6 +42,13 @@ pub struct Instantane {
     /// de 100, la traduction ajoute des tours (pontage `tool` vers `user`,
     /// éclatement des `tool_result`). `None` sans traduction.
     pub expansion_messages_pct: Option<u32>,
+
+    /// Énergie et gaz à effet de serre cumulés sur les appels dont Albert a
+    /// rendu l'empreinte, et le nombre de ces appels : le cumul ne se lit que
+    /// rapporté à eux.
+    pub empreinte_kwh: f64,
+    pub empreinte_kgco2: f64,
+    pub appels_avec_empreinte: u64,
 }
 
 impl Metriques {
@@ -64,6 +71,9 @@ impl Metriques {
                 passes_traduction: 0,
                 stop_reasons: Vec::new(),
                 expansion_messages_pct: None,
+                empreinte_kwh: 0.0,
+                empreinte_kgco2: 0.0,
+                appels_avec_empreinte: 0,
             };
         };
 
@@ -98,6 +108,9 @@ impl Metriques {
             passes_traduction: etat.passes_traduction,
             stop_reasons: etat.stop_reasons.instantane(),
             expansion_messages_pct: part(etat.messages_sortants, etat.messages_entrants),
+            empreinte_kwh: etat.empreinte_kwh,
+            empreinte_kgco2: etat.empreinte_kgco2,
+            appels_avec_empreinte: etat.appels_avec_empreinte,
         }
     }
 }

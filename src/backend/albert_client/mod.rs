@@ -272,6 +272,17 @@ impl AlbertBackend {
                 duree,
                 occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
             });
+
+            // L'empreinte vient d'Albert et n'est pas recalculée ici. Elle
+            // manque sur certains appels, d'où le cumul à part.
+            if let Some(carbon) = &usage.carbon {
+                if let (Some(kwh), Some(kgco2)) = (
+                    valeur_carbone(carbon, "kWh"),
+                    valeur_carbone(carbon, "kgCO2eq"),
+                ) {
+                    self.metriques.enregistrer_empreinte(kwh, kgco2);
+                }
+            }
         }
 
         journaliser_cout(modele_demande, reponse, duree, fenetre);
@@ -361,4 +372,17 @@ mod tests;
 fn occupation_contexte(jetons_entree: u32, fenetre: Option<u32>) -> Option<u32> {
     let fenetre = fenetre.filter(|taille| *taille > 0)?;
     Some((jetons_entree as u64 * 100 / fenetre as u64) as u32)
+}
+
+/// Lit une grandeur de `usage.carbon`, en kWh ou en kgCO2eq.
+///
+/// Albert la rend en fourchette (`{"min":…,"max":…}`) sur `/v1/chat/completions`
+/// et en nombre simple sur `/v1/me/usage`. Les deux formes sont acceptées, et
+/// le majorant retenu : annoncer moins que le pire cas rendrait mal service.
+fn valeur_carbone(carbon: &serde_json::Value, cle: &str) -> Option<f64> {
+    let grandeur = carbon.get(cle)?;
+    grandeur
+        .get("max")
+        .and_then(serde_json::Value::as_f64)
+        .or_else(|| grandeur.as_f64())
 }

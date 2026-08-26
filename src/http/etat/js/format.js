@@ -108,6 +108,22 @@ function jetonsMinute(n) {
     : nombre(n) + " j/min";
 }
 
+/* Grandeur physique dans l'unité qui la rend lisible : une session ordinaire
+   pèse quelques wattheures, et "0,003 kWh" ne se lit pas.
+
+   Un appel de deux jetons pèse quatre dix-millièmes de wattheure : sous le
+   dixième, le seuil est affiché plutôt qu'un "0,0" qui se lirait comme une
+   absence de consommation. Écrit en toutes lettres, `ligne` insérant la valeur
+   sans échappement : un "<" y ouvrirait une balise. */
+function petiteUnite(valeur, grande, petite) {
+  const decimale = function (n, chiffres) { return n.toFixed(chiffres).replace(".", ","); };
+  if (valeur >= 1) { return decimale(valeur, 2) + " " + grande; }
+  const mille = valeur * 1000;
+  if (mille >= 10) { return Math.round(mille) + " " + petite; }
+  if (mille >= 0.1) { return decimale(mille, 1) + " " + petite; }
+  return "sous 0,1 " + petite;
+}
+
 function somme(compteurs) {
   return compteurs.reduce(function (total, c) { return total + c.total; }, 0);
 }

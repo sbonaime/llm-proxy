@@ -31,7 +31,7 @@ pub(super) async fn info_handler(
 /// Handler pour `GET /v1/me/usage`.
 ///
 /// La chaîne de requête est transmise : cette route est paginée côté Albert
-/// (`limit`, 10 par défaut et 100 au plus, puis `page`), et un client qui
+/// (`limit`, 10 par défaut et 100 au plus, puis `offset`), et un client qui
 /// reconstitue sa journée doit pouvoir la parcourir.
 pub(super) async fn usage_handler(
     State(state): State<AppState>,

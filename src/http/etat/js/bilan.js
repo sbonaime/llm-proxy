@@ -89,3 +89,41 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
 
   return entete + "en direct : " + phrases.join(" ");
 }
+
+/* Carte d'empreinte : énergie et carbone du trafic que le proxy a servi.
+
+   Les chiffres viennent d'Albert, qui les joint à chaque réponse. Le proxy les
+   cumule sans les recalculer : leur méthode lui échappe, et deux estimations
+   concurrentes ne s'additionnent pas.
+
+   Le cumul est affiché avec son assiette. Albert ne renseigne pas tous les
+   appels, et un total muet sur ce qu'il couvre laisserait croire à une mesure
+   complète. */
+function afficherEmpreinte(etat) {
+  const cible = document.getElementById("empreinte");
+  const note = document.getElementById("note-empreinte");
+  const appels = etat.appels_avec_empreinte;
+
+  if (appels === 0) {
+    cible.innerHTML = vide("Aucun appel renseigné : Albert n'a joint aucune empreinte.");
+    note.textContent = "";
+    return;
+  }
+
+  const assiette = nombre(appels) + " appel(s) renseigné(s)";
+  cible.innerHTML =
+    ligne("info", "⚡", "énergie", petiteUnite(etat.empreinte_kwh, "kWh", "Wh"), assiette)
+    + ligne("info", "🌍", "gaz à effet de serre",
+            petiteUnite(etat.empreinte_kgco2, "kgCO2eq", "gCO2eq"), assiette)
+    + ligne("info", "📎", "par appel",
+            petiteUnite(etat.empreinte_kwh / appels, "kWh", "Wh"),
+            petiteUnite(etat.empreinte_kgco2 / appels, "kgCO2eq", "gCO2eq"));
+
+  // Le total des appels aboutis est le seul dénominateur honnête : les appels
+  // sans empreinte ont bien eu lieu, ils manquent seulement à la mesure.
+  const aboutis = etat.modeles.reduce(function (t, m) { return t + m.requetes; }, 0);
+  note.textContent = aboutis > appels
+    ? "Empreinte rendue par Albert, cumulée depuis le démarrage, sur " + nombre(appels)
+      + " des " + nombre(aboutis) + " appels aboutis. Le reste n'en portait pas."
+    : "Empreinte rendue par Albert, cumulée depuis le démarrage. Le proxy ne la recalcule pas.";
+}

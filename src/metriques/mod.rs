@@ -109,6 +109,12 @@ struct Etat {
     /// la traduction ajoute au contexte de chaque requête.
     messages_entrants: u64,
     messages_sortants: u64,
+    /// Énergie et gaz à effet de serre cumulés, tels qu'Albert les rend appel
+    /// par appel. Le compte d'appels renseignés va avec : tous ne portent pas
+    /// d'empreinte, et un cumul sans son assiette ne se lit pas.
+    empreinte_kwh: f64,
+    empreinte_kgco2: f64,
+    appels_avec_empreinte: u64,
 }
 
 impl Metriques {
@@ -140,6 +146,18 @@ impl Metriques {
                 .entry(cle)
                 .or_default()
                 .enregistrer(&appel, maintenant);
+        });
+    }
+
+    /// Cumule l'empreinte d'un appel, telle qu'Albert la rend.
+    ///
+    /// Séparée de [`Self::enregistrer_appel`] : le cumul est global là où le
+    /// reste se range par modèle, et tous les appels ne portent pas la mesure.
+    pub fn enregistrer_empreinte(&self, kwh: f64, kgco2: f64) {
+        self.modifier(|etat, _| {
+            etat.empreinte_kwh += kwh;
+            etat.empreinte_kgco2 += kgco2;
+            etat.appels_avec_empreinte += 1;
         });
     }
 

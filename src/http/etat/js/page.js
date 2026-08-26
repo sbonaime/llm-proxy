@@ -46,7 +46,9 @@ function afficher(etat) {
   afficherEndpoints(etat.endpoints);
   afficherFenetres(etat.fenetres_contexte);
   afficherConfig(etat.config, etat.backend);
+  afficherEmpreinte(etat);
   afficherBilan(etat);
+  afficherPartCompte(etat);
   marquerTronques();
 }
 

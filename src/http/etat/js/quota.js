@@ -293,3 +293,54 @@ function afficherModeles(modeles) {
       }).join(", ") + ". Cela vient d'Albert : le proxy relaie au fil de l'eau, "
       + "il n'ajoute rien à cette attente.";
 }
+
+/* Part du proxy dans ce que la clé consomme.
+
+   Le plafond porte sur la clé entière, pas sur le proxy : une extension de
+   navigateur ou l'interface web d'Albert peuvent saturer un quota que la carte
+   montre au repos. C'est le seul chiffre que ni Albert ni le client ne peuvent
+   donner seuls, il faut les deux sources.
+
+   Une page de cent enregistrements suffit. Au-delà, la fenêtre est tronquée et
+   la part n'est plus calculable sans paginer : la ligne le dit plutôt que de
+   rendre un pourcentage faux. */
+const PART_PAGE = 100;
+const PART_PERIODE_MS = 60000;
+let partDernier = 0;
+
+function partCompte(appelsProxy, total) {
+  if (total >= PART_PAGE) {
+    return "Plus de " + PART_PAGE + " appels sur la clé depuis le démarrage : part du proxy"
+      + " non calculable en une page.";
+  }
+  // Albert enregistre avec quelques secondes de retard : le proxy peut compter
+  // un appel que la clé ne montre pas encore. Le rapport est borné plutôt que
+  // de dépasser 100 %.
+  if (total === 0) { return ""; }
+  const part = Math.min(100, Math.round((appelsProxy / total) * 100));
+  return "Le proxy pèse " + part + " % des " + nombre(total)
+    + " appel(s) passés par la clé depuis le démarrage"
+    + (part < 50 ? " : le reste du quota part ailleurs." : ".");
+}
+
+/* Un appel réseau par minute, et non à chaque relevé de cinq secondes : ce
+   chiffre bouge à l'échelle de la session, et il traverse Albert. */
+function afficherPartCompte(etat) {
+  const cible = document.getElementById("part-compte");
+  const maintenant = Date.now();
+  if (maintenant - partDernier < PART_PERIODE_MS) { return; }
+  partDernier = maintenant;
+
+  const appelsProxy = etat.modeles.reduce(function (t, m) { return t + m.requetes; }, 0);
+  if (appelsProxy === 0) { cible.textContent = ""; return; }
+
+  const depuis = Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
+  fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
+    .then(function (r) { return r.json(); })
+    .then(function (usage) {
+      cible.textContent = partCompte(appelsProxy, (usage.data || []).length);
+    })
+    // Compte injoignable ou route absente : la carte garde ses chiffres locaux,
+    // qui restent justes sans cette ligne.
+    .catch(function () { cible.textContent = ""; });
+}

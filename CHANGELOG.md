@@ -7,6 +7,14 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Carte `empreinte` sur la page d'état : énergie et gaz à effet de serre du trafic servi. Albert joint ces chiffres à chaque réponse dans `usage.carbon`, le proxy les désérialisait sans les lire. Ils sont cumulés tels quels et affichés avec le nombre d'appels qu'ils couvrent, tous n'en portant pas.
+
+- Part du proxy dans la consommation de la clé, sous la carte du quota. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Un appel par minute à `GET /v1/me/usage`, cent enregistrements au plus ; au-delà, la ligne dit que la part n'est pas calculable plutôt que d'avancer un chiffre faux.
+
+### Corrigé
+- Le commentaire de `GET /v1/me/usage` annonçait une pagination par `page`. Albert ignore ce paramètre, seul `offset` décale les résultats.
+
 ## [0.10.0] - 2026-08-25
 
 ### Ajouté

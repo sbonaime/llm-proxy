@@ -14,6 +14,7 @@ flowchart TD
     retry["retry::execute_with_retry<br/>classify : RPM / RPD / TPD<br/>throttle : cooldown par modèle<br/>backoff"]
     pipeline["InterceptorPipeline (traits.rs)<br/>ToolCallFixerInterceptor<br/>détecte le XML, parse tool_call<br/>transforme en JSON<br/>met à jour finish_reason"]
 
+    flux["flux/<br/>relais SSE au fil de l'eau, un émetteur par protocole<br/>le texte part aussitôt, les appels d'outils à la fin"]
     sortie_oai["streaming/openai/<br/>conversion JSON vers flux SSE au format OpenAI"]
     sortie_anth["translate/ : OpenAI vers Anthropic<br/>streaming/anthropic/<br/>SSE au format Anthropic"]
 
@@ -22,7 +23,10 @@ flowchart TD
     claude --> trad_anth --> http
     http -->|ChatCompletionRequest| backend
     backend -->|envoi via retry/, sauf RETRY_ENABLED=false| retry
-    retry -->|ChatCompletionResponse brute| pipeline
+    retry -->|flux SSE d'Albert, défaut| flux
+    retry -->|ChatCompletionResponse brute, STREAM_ENABLED=false| pipeline
+    flux -->|réponse assemblée, à la fin du flux| pipeline
+    flux -->|SSE au fil de l'eau| cli & claude
     pipeline -->|ChatCompletionResponse corrigée| sortie_oai
     pipeline --> sortie_anth
     sortie_oai -->|JSON ou flux SSE OpenAI| cli

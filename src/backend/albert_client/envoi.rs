@@ -105,8 +105,14 @@ impl AlbertBackend {
         self.metriques
             .enregistrer_corrections(client, &prepare.corrections);
 
-        self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model, client)
-            .await
+        self.appeler_albert(
+            &self.client_flux,
+            &url,
+            prepare.corps,
+            &request.model,
+            client,
+        )
+        .await
     }
 
     /// Envoie le corps à Albert, avec ou sans la couche de résilience 429.
@@ -131,20 +137,24 @@ impl AlbertBackend {
         // reprises comprises. Nommé, donc vivant jusqu'à la fin de la fonction.
         let _place = self.attendre_sa_place(modele, body.len()).await;
 
+        let en_tetes = retry::EnTetes {
+            auth_token: &self.config.albert_api_key,
+            user_agent: &user_agent,
+        };
+
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
                 http,
                 url,
-                &self.config.albert_api_key,
+                en_tetes,
                 body,
                 modele,
                 &self.throttle,
                 &self.metriques,
-                &user_agent,
             )
             .await
         } else {
-            retry::execute_simple(http, url, &self.config.albert_api_key, body, &user_agent).await
+            retry::execute_simple(http, url, en_tetes, body).await
         };
 
         // Les deux modes reprennent le corps du refus dans leur erreur : c'est
@@ -190,7 +200,11 @@ mod tests_user_agent {
     #[test]
     fn le_client_precede_le_proxy() {
         let ua = user_agent_sortant("claude-cli/2.0.1");
-        assert!(ua.starts_with("claude-cli/2.0.1 llm-proxy/"), "reçu : {}", ua);
+        assert!(
+            ua.starts_with("claude-cli/2.0.1 llm-proxy/"),
+            "reçu : {}",
+            ua
+        );
     }
 
     #[test]
@@ -204,7 +218,10 @@ mod tests_user_agent {
     #[test]
     fn les_caracteres_hors_ascii_imprimable_sont_retires() {
         let ua = user_agent_sortant("mon-agent\r\nAuthorization:\u{a0}Bearer vol\u{0}");
-        assert_eq!(ua.split(' ').next(), Some("mon-agentAuthorization:Bearervol"));
+        assert_eq!(
+            ua.split(' ').next(),
+            Some("mon-agentAuthorization:Bearervol")
+        );
         assert!(!ua.contains('\r') && !ua.contains('\n'));
     }
 }

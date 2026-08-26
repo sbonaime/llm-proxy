@@ -19,6 +19,13 @@ fn url_for(server: &MockServer) -> String {
     format!("{}/v1/chat/completions", server.uri())
 }
 
+fn en_tetes() -> EnTetes<'static> {
+    EnTetes {
+        auth_token: "tok",
+        user_agent: "test/1.0 llm-proxy/0.0.0",
+    }
+}
+
 #[tokio::test]
 async fn execute_with_retry_success_first_try() {
     let server = MockServer::start().await;
@@ -33,12 +40,11 @@ async fn execute_with_retry_success_first_try() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -69,12 +75,11 @@ async fn execute_with_retry_retry_then_success() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -99,12 +104,11 @@ async fn execute_with_retry_exhausted() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -133,12 +137,11 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -165,12 +168,11 @@ async fn execute_with_retry_cooldown_pre_flight_blocks() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -205,12 +207,11 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
     let result = execute_with_retry(
         &client,
         &url_for(&server),
-        "tok",
+        en_tetes(),
         empty_body(),
         AUTRE_MODELE,
         &throttle,
         &crate::metriques::Metriques::new(),
-        "test/1.0",
     )
     .await;
 
@@ -228,7 +229,7 @@ async fn execute_simple_no_retry_on_429() {
         .await;
 
     let client = Client::new();
-    let result = execute_simple(&client, &url_for(&server), "tok", empty_body(), "test/1.0").await;
+    let result = execute_simple(&client, &url_for(&server), en_tetes(), empty_body()).await;
 
     assert!(result.is_err());
     // Une seule tentative, pas de retry
@@ -245,7 +246,7 @@ async fn execute_simple_success() {
         .await;
 
     let client = Client::new();
-    let result = execute_simple(&client, &url_for(&server), "tok", empty_body(), "test/1.0").await;
+    let result = execute_simple(&client, &url_for(&server), en_tetes(), empty_body()).await;
 
     assert_eq!(result.unwrap().text().await.unwrap(), "OK");
 }

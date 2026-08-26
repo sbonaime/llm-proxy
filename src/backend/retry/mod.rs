@@ -14,5 +14,5 @@ mod classify;
 mod execute;
 mod throttle;
 
-pub use execute::{execute_simple, execute_with_retry};
+pub use execute::{execute_simple, execute_with_retry, EnTetes};
 pub use throttle::{InstantaneThrottle, ThrottleState};

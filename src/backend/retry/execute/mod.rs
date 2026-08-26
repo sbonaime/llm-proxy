@@ -24,6 +24,16 @@ use reqwest::{Client, Response, StatusCode};
 /// coupe le reste. Le corps complet reste accessible en `RUST_LOG=trace`.
 const APERCU_ERREUR_MAX_CHARS: usize = 400;
 
+/// Les deux en-têtes que le proxy pose lui-même sur l'appel à Albert.
+///
+/// Groupés parce qu'ils voyagent ensemble sur les deux chemins d'envoi.
+#[derive(Clone, Copy)]
+pub struct EnTetes<'a> {
+    pub auth_token: &'a str,
+    /// Client d'origine puis proxy, voir `user_agent_sortant`.
+    pub user_agent: &'a str,
+}
+
 /// Envoie une requête HTTP unique sans retry ni cooldown.
 ///
 /// Utilisé quand la résilience 429 est désactivée via `RETRY_ENABLED=false` :
@@ -35,15 +45,14 @@ const APERCU_ERREUR_MAX_CHARS: usize = 400;
 pub async fn execute_simple(
     client: &Client,
     url: &str,
-    auth_token: &str,
+    en_tetes: EnTetes<'_>,
     body: Bytes,
-    user_agent: &str,
 ) -> Result<Response> {
     let response = client
         .post(url)
         .header("Content-Type", "application/json")
-        .header("Authorization", format!("Bearer {}", auth_token))
-        .header("User-Agent", user_agent)
+        .header("Authorization", format!("Bearer {}", en_tetes.auth_token))
+        .header("User-Agent", en_tetes.user_agent)
         .body(body)
         .send()
         .await
@@ -79,12 +88,11 @@ pub async fn execute_simple(
 pub async fn execute_with_retry(
     client: &Client,
     url: &str,
-    auth_token: &str,
+    en_tetes: EnTetes<'_>,
     body: Bytes,
     model: &str,
     throttle: &ThrottleState,
     metriques: &crate::metriques::Metriques,
-    user_agent: &str,
 ) -> Result<Response> {
     if let Some(restant) = throttle.cooldown_remaining(model) {
         return Err(refus_par_cooldown(model, restant));
@@ -97,8 +105,8 @@ pub async fn execute_with_retry(
         let response = client
             .post(url)
             .header("Content-Type", "application/json")
-            .header("Authorization", format!("Bearer {}", auth_token))
-            .header("User-Agent", user_agent)
+            .header("Authorization", format!("Bearer {}", en_tetes.auth_token))
+            .header("User-Agent", en_tetes.user_agent)
             .body(body.clone()) // Bytes::clone() est un Arc::clone(), pas de copie
             .send()
             .await

@@ -22,9 +22,6 @@ Il fait quatre choses :
 
 ## Fonctionnement
 
-Les clients Anthropic passent par la traduction, les autres atteignent le
-correcteur directement.
-
 ```mermaid
 %%{init: {"theme": "forest", "themeVariables": {
   "primaryColor": "#ffffff",
@@ -57,6 +54,8 @@ flowchart TD
 
     coeur <--> albert["Albert API (Etalab)<br/>modèles openweight"]
     coeur <-.-> pages
+
+style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
 ```
 
 Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose six endpoints,

@@ -81,10 +81,10 @@ fn deux_outils_paralleles_ne_se_melangent_pas() {
     assert_eq!(appels[1].function.arguments, "{\"y\":2}");
 }
 
-/// Albert envoie deux chunks d'usage aux comptes différents : celui qui
-/// compte pour la facturation et les métriques est le dernier.
+/// Albert envoie deux chunks d'usage aux comptes différents : le dernier
+/// gagne, sauf sur les jetons d'entrée, où le plus grand vu l'emporte.
 #[test]
-fn le_dernier_usage_recu_gagne() {
+fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
     let mut acc = Accumulateur::default();
     let mut premier = chunk(serde_json::json!({"content": "x"}));
     premier.usage = Some(Usage {
@@ -110,8 +110,43 @@ fn le_dernier_usage_recu_gagne() {
     acc.absorber(second);
 
     let usage = acc.en_reponse().usage.expect("usage attendu");
-    assert_eq!(usage.prompt_tokens, 7);
+    assert_eq!(usage.prompt_tokens, 15);
+    assert_eq!(usage.completion_tokens, 4);
+    assert_eq!(usage.total_tokens, 19);
     assert_eq!(usage.requests, Some(1));
+    assert_eq!(usage.cost, Some(0.0));
+}
+
+/// Cas nominal, celui de la passerelle publique : rien n'est réécrit.
+#[test]
+fn un_dernier_usage_complet_passe_intact() {
+    let mut acc = Accumulateur::default();
+    let mut premier = chunk(serde_json::json!({"content": "x"}));
+    premier.usage = Some(Usage {
+        prompt_tokens: 16,
+        completion_tokens: 12,
+        total_tokens: 28,
+        cost: None,
+        carbon: None,
+        requests: None,
+    });
+    let mut second = chunk(serde_json::json!({}));
+    second.choices.clear();
+    second.usage = Some(Usage {
+        prompt_tokens: 16,
+        completion_tokens: 31,
+        total_tokens: 47,
+        cost: Some(0.0),
+        carbon: None,
+        requests: Some(1),
+    });
+
+    acc.absorber(premier);
+    acc.absorber(second);
+
+    let usage = acc.en_reponse().usage.expect("usage attendu");
+    assert_eq!(usage.prompt_tokens, 16);
+    assert_eq!(usage.total_tokens, 47);
 }
 
 /// Le nom du champ de raisonnement reçu doit être conservé, sans quoi un

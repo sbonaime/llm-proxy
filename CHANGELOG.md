@@ -15,6 +15,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - En-tête `User-Agent` sur les appels à Albert, de la forme `claude-cli/2.0.1 llm-proxy/0.10.0` : le client d'origine puis le proxy. Rien n'était envoyé jusqu'ici, Albert voyait des appels sans savoir de quel outil ils venaient ni qu'un proxy s'interposait. La valeur venant du client, elle est réduite à son premier jeton, tronquée à 60 caractères et filtrée aux seuls ASCII imprimables : un retour chariot y aurait ajouté un en-tête de son cru. Client inconnu, le proxy s'annonce seul.
 
 ### Corrigé
+- En flux, les jetons d'entrée retiennent le plus grand compte vu, et non le dernier. Une passerelle qui clôt le flux par un usage à zéro rendait la fenêtre TPM et l'occupation du contexte aveugles. Le cas est signalé sur une autre instance d'Albert, pas sur la passerelle publique, où le comportement ne change pas.
+
 - Le commentaire de `GET /v1/me/usage` annonçait une pagination par `page`. Albert ignore ce paramètre, seul `offset` décale les résultats.
 
 ## [0.10.0] - 2026-08-25

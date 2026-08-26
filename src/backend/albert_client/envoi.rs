@@ -47,7 +47,7 @@ impl AlbertBackend {
         let debut_appel = Instant::now();
 
         let response_body = self
-            .appeler_albert(&self.client, &url, prepare.corps, &request.model)
+            .appeler_albert(&self.client, &url, prepare.corps, &request.model, client)
             .await?
             .text()
             .await
@@ -105,7 +105,7 @@ impl AlbertBackend {
         self.metriques
             .enregistrer_corrections(client, &prepare.corrections);
 
-        self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model)
+        self.appeler_albert(&self.client_flux, &url, prepare.corps, &request.model, client)
             .await
     }
 
@@ -119,28 +119,32 @@ impl AlbertBackend {
     /// flux ne borne que les silences (voir [`AlbertBackend::new`]).
     async fn appeler_albert(
         &self,
-        client: &reqwest::Client,
+        http: &reqwest::Client,
         url: &str,
         body: bytes::Bytes,
         modele: &str,
+        client: &str,
     ) -> Result<reqwest::Response> {
+        let user_agent = user_agent_sortant(client);
+
         // Le garde tient la place dans la fenêtre jusqu'au retour d'Albert,
         // reprises comprises. Nommé, donc vivant jusqu'à la fin de la fonction.
         let _place = self.attendre_sa_place(modele, body.len()).await;
 
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
-                client,
+                http,
                 url,
                 &self.config.albert_api_key,
                 body,
                 modele,
                 &self.throttle,
                 &self.metriques,
+                &user_agent,
             )
             .await
         } else {
-            retry::execute_simple(client, url, &self.config.albert_api_key, body).await
+            retry::execute_simple(http, url, &self.config.albert_api_key, body, &user_agent).await
         };
 
         // Les deux modes reprennent le corps du refus dans leur erreur : c'est
@@ -153,5 +157,54 @@ impl AlbertBackend {
         }
 
         resultat
+    }
+}
+
+/// Étiquette annoncée à Albert : le client d'origine, puis le proxy.
+///
+/// Sans cet en-tête, Albert voyait passer des appels sans savoir de quel outil
+/// ils venaient ni qu'un proxy s'interposait.
+///
+/// La valeur vient du client, donc elle est filtrée : seuls les caractères
+/// ASCII imprimables passent, un en-tête n'en accepte pas d'autres. Ce qui
+/// reste est vide, le proxy s'annonce seul.
+fn user_agent_sortant(client: &str) -> String {
+    const PROXY: &str = concat!("llm-proxy/", env!("CARGO_PKG_VERSION"));
+
+    let origine: String = client
+        .chars()
+        .filter(|c| c.is_ascii_graphic())
+        .take(crate::metriques::LONGUEUR_CLIENT_MAX)
+        .collect();
+
+    if origine.is_empty() || origine == crate::metriques::CLIENT_INCONNU {
+        return PROXY.to_string();
+    }
+    format!("{} {}", origine, PROXY)
+}
+
+#[cfg(test)]
+mod tests_user_agent {
+    use super::user_agent_sortant;
+
+    #[test]
+    fn le_client_precede_le_proxy() {
+        let ua = user_agent_sortant("claude-cli/2.0.1");
+        assert!(ua.starts_with("claude-cli/2.0.1 llm-proxy/"), "reçu : {}", ua);
+    }
+
+    #[test]
+    fn un_client_inconnu_laisse_le_proxy_seul() {
+        assert!(!user_agent_sortant("inconnu").contains(' '));
+        assert!(!user_agent_sortant("").contains(' '));
+    }
+
+    /// Le client choisit son `User-Agent` : un retour chariot y ajouterait un
+    /// en-tête de son cru dans la requête vers Albert.
+    #[test]
+    fn les_caracteres_hors_ascii_imprimable_sont_retires() {
+        let ua = user_agent_sortant("mon-agent\r\nAuthorization:\u{a0}Bearer vol\u{0}");
+        assert_eq!(ua.split(' ').next(), Some("mon-agentAuthorization:Bearervol"));
+        assert!(!ua.contains('\r') && !ua.contains('\n'));
     }
 }

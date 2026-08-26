@@ -12,6 +12,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Part du proxy dans la consommation de la clé, sous la carte du quota. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Un appel par minute à `GET /v1/me/usage`, cent enregistrements au plus ; au-delà, la ligne dit que la part n'est pas calculable plutôt que d'avancer un chiffre faux.
 
+- En-tête `User-Agent` sur les appels à Albert, de la forme `claude-cli/2.0.1 llm-proxy/0.10.0` : le client d'origine puis le proxy. Rien n'était envoyé jusqu'ici, Albert voyait des appels sans savoir de quel outil ils venaient ni qu'un proxy s'interposait. La valeur venant du client, elle est réduite à son premier jeton, tronquée à 60 caractères et filtrée aux seuls ASCII imprimables : un retour chariot y aurait ajouté un en-tête de son cru. Client inconnu, le proxy s'annonce seul.
+
 ### Corrigé
 - Le commentaire de `GET /v1/me/usage` annonçait une pagination par `page`. Albert ignore ce paramètre, seul `offset` décale les résultats.
 

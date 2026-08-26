@@ -37,11 +37,13 @@ pub async fn execute_simple(
     url: &str,
     auth_token: &str,
     body: Bytes,
+    user_agent: &str,
 ) -> Result<Response> {
     let response = client
         .post(url)
         .header("Content-Type", "application/json")
         .header("Authorization", format!("Bearer {}", auth_token))
+        .header("User-Agent", user_agent)
         .body(body)
         .send()
         .await
@@ -82,6 +84,7 @@ pub async fn execute_with_retry(
     model: &str,
     throttle: &ThrottleState,
     metriques: &crate::metriques::Metriques,
+    user_agent: &str,
 ) -> Result<Response> {
     if let Some(restant) = throttle.cooldown_remaining(model) {
         return Err(refus_par_cooldown(model, restant));
@@ -95,6 +98,7 @@ pub async fn execute_with_retry(
             .post(url)
             .header("Content-Type", "application/json")
             .header("Authorization", format!("Bearer {}", auth_token))
+            .header("User-Agent", user_agent)
             .body(body.clone()) // Bytes::clone() est un Arc::clone(), pas de copie
             .send()
             .await

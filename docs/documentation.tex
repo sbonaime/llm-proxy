@@ -623,7 +623,7 @@ Le proxy écoute par défaut sur \verb|127.0.0.1:8080|, en HTTP. Il ne termine a
 Vers l'extérieur, quatre destinations et pas une de plus.
 
 \begin{itemize}
-\item L'API Albert, en HTTPS par rustls, certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL.
+\item L'API Albert, en HTTPS par rustls, certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL. L'appel s'annonce par un \verb|User-Agent| qui nomme le client d'origine puis le proxy, \verb|claude-cli/2.0.1 llm-proxy/0.10.0| par exemple : Albert apprend donc quel outil vous employez. Rien d'autre du client n'est recopié, et la valeur est filtrée aux seuls ASCII imprimables.
 \item L'API Anthropic si le passthrough est activé, clé en en-tête \verb|x-api-key|.
 \item Un collecteur OTLP si \verb|OTLP_ENABLED=true|, désactivé par défaut.
 \item La forge Codeberg, au clic sur le bouton \emph{màj} d'une page locale et après confirmation, par une requête anonyme sans jeton ni identifiant.

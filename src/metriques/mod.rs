@@ -32,14 +32,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Longueur maximale retenue d'un `User-Agent`, en caractères.
-const LONGUEUR_CLIENT_MAX: usize = 60;
+pub const LONGUEUR_CLIENT_MAX: usize = 60;
 
 /// Nombre maximal de clients distincts suivis. Le `User-Agent` vient de
 /// l'appelant : ce plafond évite que la table enfle sans fin.
 const CLIENTS_MAX: usize = 32;
 
 /// Étiquette des appels dont le client n'est pas identifiable.
-const CLIENT_INCONNU: &str = "inconnu";
+pub const CLIENT_INCONNU: &str = "inconnu";
 
 /// Étiquette collective au-delà de [`CLIENTS_MAX`] clients distincts.
 const CLIENT_AUTRES: &str = "autres";

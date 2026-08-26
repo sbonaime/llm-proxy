@@ -27,10 +27,10 @@ function afficher(etat) {
     document.querySelector(".titre").textContent = etat.proxy.nom;
   }
 
+  // Uptime et backend seulement : le bandeau montre ce qui bouge. La reprise
+  // 429 est un réglage figé au démarrage, la carte config le porte déjà.
   document.getElementById("meta").textContent =
-    "uptime " + duree(etat.fonctionne_depuis_secs)
-    + " · " + etat.backend.url
-    + " · reprise 429 " + (etat.backend.retry_actif ? "active" : "inactive");
+    "uptime " + duree(etat.fonctionne_depuis_secs) + " · " + etat.backend.url;
 
   const pouls = document.getElementById("pouls");
   pouls.className = "pouls";

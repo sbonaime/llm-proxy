@@ -501,12 +501,17 @@ Les cartes présentes dans la page d'état:
 \item requêtes par endpoint ;
 \item fenêtres de contexte connues, carte repliée par défaut ;
 \item config : les réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune ;
+\item empreinte : énergie et gaz à effet de serre du trafic servi ;
 \item bilan : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé.
 \end{itemize}
 
 Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul.
 
 Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé.
+
+La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.carbon|. Le proxy les cumule sans les recalculer, et indique sur combien d'appels porte le cumul : tous n'en portent pas.
+
+Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Elle demande \verb|GET /v1/me/usage| une fois par minute, cent enregistrements au plus ; au-delà, elle dit que la part n'est pas calculable plutôt que d'avancer un chiffre faux.
 
 La carte \emph{bilan} sépare deux niveaux de certitude. Les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long, portent sur des requêtes qui auraient échoué. Les autres seraient passées sans erreur HTTP, gênantes pour un agent à outils, sans effet pour les autres. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 

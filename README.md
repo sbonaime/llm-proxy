@@ -7,7 +7,7 @@ en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert
 utilisables par les clients agentiques du marché, qu'ils parlent le protocole
 OpenAI ou le protocole Anthropic.
 
-Il fait quatre choses :
+Fonctionnalités :
 
 - livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
   les a écrits en XML ou dans le fil du texte ;

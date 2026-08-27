@@ -35,8 +35,8 @@ enregistre la tâche et la démarre.
 
 ## Après une première installation
 
-Compléter `%LOCALAPPDATA%\llm-proxy\.env`, en particulier `ALBERT_API_KEY`,
-puis :
+Le script affiche en dernière ligne le chemin complet du `.env` et la commande
+pour l'ouvrir. Y compléter `ALBERT_API_KEY`, puis :
 
 ```powershell
 Stop-ScheduledTask -TaskName llm-proxy

@@ -213,5 +213,16 @@ if ($TacheExistante) {
         Get-ScheduledTaskInfo -TaskName $TaskName | Format-List
     } else {
         Write-Host 'Installation ignorée. Tâche inchangée.'
+        exit 0
     }
 }
+
+# Rappelé en dernier : le chemin défile sinon au milieu du déroulé, alors que
+# c'est la seule chose qui reste à faire.
+Write-Host ''
+Write-Host '=== Fichier de configuration ==='
+Write-Host "  $EnvFile"
+Write-Host '  Y renseigner ALBERT_API_KEY, puis relancer la tâche :'
+Write-Host "  Stop-ScheduledTask -TaskName $TaskName ; Start-ScheduledTask -TaskName $TaskName"
+Write-Host ''
+Write-Host "  notepad `"$EnvFile`""

@@ -129,15 +129,33 @@ if ($TacheExistante) {
         Copy-Item -Path $BinSrc -Destination $BinDest -Force
 
         Write-Host "-- Enregistrement de la tâche planifiée $TaskName --"
-        $action    = New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
-        $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-        $principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Limited
-        $settings  = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
+
+        # Nom qualifié (MACHINE\utilisateur, ou AzureAD\... sur un compte
+        # Microsoft). $env:USERNAME seul rend un 0x80070534, ERROR_NONE_MAPPED :
+        # le dossier de profil ne porte pas toujours le nom du compte.
+        $Compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+
+        $action   = New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
+        $settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
             -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
 
-        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
-            -Principal $principal -Settings $settings `
-            -Description 'Proxy local de correction des tool calls Albert (Qwen3-Coder)' | Out-Null
+        # Le SID sert de repli : il se résout toujours, là où un nom de compte
+        # dépend de l'annuaire interrogé.
+        $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+
+        foreach ($id in @($Compte, $Sid)) {
+            try {
+                $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $id
+                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType Interactive -RunLevel Limited
+                Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+                    -Principal $principal -Settings $settings `
+                    -Description 'Proxy local de correction des tool calls Albert (Qwen3-Coder)' | Out-Null
+                break
+            } catch {
+                if ($id -eq $Sid) { throw }
+                Write-Host "   $id refusé, seconde tentative avec le SID."
+            }
+        }
 
         Write-Host "-- Démarrage --"
         Start-ScheduledTask -TaskName $TaskName

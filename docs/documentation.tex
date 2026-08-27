@@ -203,6 +203,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
 \verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
+\verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & (aucun) \\
 \verb|PROXY_API_KEY| & Jeton exigé sur les routes de l'API, en \verb|Authorization: Bearer| ou en \verb|x-api-key| & (aucun) \\
 \verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
 \verb|PROXY_NOM| & Nom de l'instance, qui titre la page d'état & \verb|llm-proxy| \\

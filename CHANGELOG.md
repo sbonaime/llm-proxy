@@ -10,6 +10,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Fenêtre de contexte apprise du trafic. Le proxy retient le plus grand `usage.prompt_tokens` accepté par modèle, et un refus fixe la fenêtre à la plus petite valeur entre ce plancher et celle que le refus cite. Un refus que la sortie demandée explique ne change rien : un modèle honnête refuse aussi quand l'entrée plus le `max_tokens` dépassent sa fenêtre. `openweight-code` était annoncé à 262 144 jetons pour 126 098 servis : l'alerte à 85 % ne partait jamais.
 
+- Documentation du proxy sortant, pour les postes derrière un réseau filtré. Aucun code : reqwest lit `HTTPS_PROXY` et `NO_PROXY` dans l'environnement, où le `.env` les pose. La variable vaut pour les quatre connexions sortantes, non vérifié sur un vrai proxy CONNECT. Proxy injoignable, l'appel échoue sans repli en direct.
+
 - `PROXY_API_KEY` : jeton partagé exigé sur les routes de l'API, présenté en `Authorization: Bearer` ou en `x-api-key`. Absent, rien ne change. Un refus répond 401 sans dire si le jeton manquait ou était faux. Comble le tout ou rien entre la boucle locale et `PROXY_HOST=0.0.0.0`, qui servait la clé Albert à qui atteignait le port. Les pairs de la boucle locale passent sans jeton.
 
 - Carte `empreinte` sur la page d'état : énergie et gaz à effet de serre du trafic servi. Albert joint ces chiffres à chaque réponse dans `usage.carbon`, le proxy les désérialisait sans les lire. Ils sont cumulés tels quels et affichés avec le nombre d'appels qu'ils couvrent, tous n'en portant pas.

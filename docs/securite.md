@@ -73,7 +73,13 @@ vigilance principal :
   fait, la comparaison se faisant dans le proxy. Aucun appel au démarrage ni sur
   minuterie, et le proxy ne se met pas à jour lui-même : il signale, l'installation
   reste manuelle
+
 - **Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique**
+
+Sur un réseau filtré, ces destinations passent par le proxy sortant que désigne
+`HTTPS_PROXY`, variable lue par le client HTTP. Non vérifié sur un vrai proxy
+CONNECT. Ses identifiants vivent dans le `.env` comme la clé Albert, et
+appellent les mêmes droits de fichier, `chmod 600`.
 
 ### Pages locales
 

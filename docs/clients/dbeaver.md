@@ -38,6 +38,11 @@ Saisir le nom du modèle à la main contourne le filtre. Les alias
 `openweight-*` conviennent, leur nom commençant par `o` ; `deepseek-v4-flash`
 sera refusé par la même heuristique.
 
+Autre voie si vous n'utilisez pas Claude Code : poser `ANTHROPIC_MODELES_PREFIXE=false`
+dans le `.env` du proxy. Les alias sont alors servis nus et la liste déroulante
+se remplit. Le prix est la découverte automatique côté Claude Code, qui ne voit
+plus les modèles Albert dans son sélecteur.
+
 `openweight-large` donne les meilleurs résultats sur les questions qui
 appellent des outils. Posez `131072` dans `Context window size` en même temps
 que vous le choisissez : les deux champs vont ensemble, et la section suivante

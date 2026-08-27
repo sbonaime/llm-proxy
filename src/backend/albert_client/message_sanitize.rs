@@ -77,14 +77,12 @@ pub(super) fn sanitize_message(mut msg: Message) -> Message {
 /// Insère un tour assistant minimal entre un message `tool` et un message
 /// suivant qui n'est ni `tool` ni `assistant`.
 ///
-/// Albert valide l'ordre des rôles plus strictement que la spécification
-/// OpenAI : après un `tool`, il n'accepte qu'un `tool` ou un `assistant`. Or un
-/// client agentique produit `tool` puis `user` dès que l'utilisateur enchaîne
-/// une instruction, et Albert répond
-/// `400 Unexpected role 'user' after role 'tool'`.
+/// L'API Albert attend, après un `tool`, un `tool` ou un `assistant`. Un client
+/// agentique produit `tool` puis `user` dès que l'utilisateur enchaîne une
+/// instruction, d'où le `400 Unexpected role 'user' after role 'tool'`.
 ///
-/// Le message pont porte une simple espace : Albert refuse aussi un contenu
-/// vide, et une espace reste invisible pour le modèle.
+/// Le message pont porte une simple espace : un contenu vide n'est pas accepté
+/// non plus, et une espace reste invisible pour le modèle.
 pub(super) fn bridge_tool_to_user(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     for msg in messages {
@@ -117,8 +115,7 @@ fn bridge_message() -> Message {
 ///
 /// Cette version de Claude Code insère certains rappels système
 /// (`<system-reminder>`) comme messages `system` distincts au milieu des tours.
-/// Albert, plus strict que la spec OpenAI, rejette alors la requête avec
-/// `400 Unexpected role 'system' after role 'assistant'`. Plutôt que de
+/// D'où le `400 Unexpected role 'system' after role 'assistant'`. Plutôt que de
 /// rétrograder ces messages en `user` (deux tours `user` consécutifs sont un
 /// autre motif de rejet), on fusionne leur texte dans le message suivant, ou
 /// dans le précédent s'il n'y a pas de suivant. La séquence ne fait que

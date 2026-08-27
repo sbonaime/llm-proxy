@@ -56,7 +56,7 @@ Ce qui est écrit à la main l'emporte, mais champ par champ : une entrée parti
 }
 ```
 
-Ce drapeau est ce qui fait apparaître le réglage d'effort dans OpenCode. Il faut le déclarer soi-même parce qu'Albert n'annonce aucune capacité de ce genre : son `/v1/models` ne donne que l'identifiant, les alias, le type, la date, le propriétaire, la fenêtre de contexte et les coûts. Le proxy relaie ce qu'il reçoit et n'a donc rien à en déduire.
+Ce drapeau est ce qui fait apparaître le réglage d'effort dans OpenCode. Il faut le déclarer soi-même : `/v1/models` donne l'identifiant, les alias, le type, la date, le propriétaire, la fenêtre de contexte et les coûts, pas les capacités du modèle. Le proxy relaie ce qu'il reçoit et n'invente rien.
 
 Attention en revanche à ne pas le déclarer partout. Sondage du 27 août 2026 :
 

@@ -113,6 +113,18 @@ N = `fenêtre - max_tokens + 1`, quelle que soit la taille envoyée. La limite
 réelle se trouve par dichotomie, une sonde par minute pour ne pas la confondre
 avec les 429 du plafond TPM.
 
+Second cas, mesuré le 26 août 2026 : `openweight-code`, qui sert alors
+qwen3-coder, est déclaré à 262 144 jetons et refuse vers 131 072. Dichotomie :
+accepté à 126 098, refusé à 133 025. La correction par le refus ne mord pas ici,
+le modèle citant sa fenêtre déclarée et non celle qu'il sert. C'est le cas qui
+motive le plancher observé de la feuille de route.
+
+Ces deux mesures sont les seules valeurs de référence disponibles : la
+déclaration de `deepseek-v4-flash` est depuis passée seule à 131 072, sans que
+la limite servie change. C'est pourquoi une table de fenêtres écrite à la main
+dans le `.env` a été écartée : `plafonds_tpm` a déjà tranché ce débat pour les
+quotas, un chiffre recopié vieillit sans le dire.
+
 Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :
 
@@ -250,16 +262,16 @@ toute erreur était auparavant présentée comme un `api_error` en 502.
 
 ## Normalisation du couple `tools` / `tool_choice`
 
-Albert valide ces deux champs plus strictement que la spécification OpenAI ne
-l'exige. Les clients en mode agent envoient ce que la spécification tolère, et
-se font refuser. Le proxy fait le joint. La
+L'API Albert attend un couple `tools` / `tool_choice` bien formé : pas de
+tableau vide, pas de `tool_choice` sans les outils qui vont avec. Les clients en
+mode agent envoient pourtant l'un et l'autre. Le proxy fait le joint. La
 fonction `ajuster_outils` (`src/backend/albert_client/preparation.rs`) les met en
 conformité juste avant la sérialisation de la requête, donc pour les deux
 endpoints du proxy et non pour le seul `/v1/messages`.
 
 **Tableau `tools` vide.** Claude Code envoie `"tools": []` sur ses requêtes
-auxiliaires, par exemple la génération du titre de session. Albert refuse alors
-la requête entière :
+auxiliaires, par exemple la génération du titre de session. L'API répond alors,
+et la requête entière est perdue :
 
 ```
 400 Bad Request: `tools` must not be an empty array. Either provide at least
@@ -292,14 +304,14 @@ présence d'outils, et elle rend l'appel possible sans le forcer, un modèle
 restant libre de répondre du texte quand c'est pertinent. Le proxy ne remplace
 jamais un `tool_choice` fourni par le client.
 
-## Correction de l'ordre des rôles (tool puis user)
+## Mise en conformité de l'ordre des rôles (tool puis user)
 
-Albert valide l'ordre des rôles plus strictement que la spécification OpenAI : un message
-`tool` ne peut être suivi que d'un autre `tool` ou d'un message `assistant`,
-jamais directement d'un `user` (ou `system`). Les clients en mode agent
-(OpenCode, Claude Code via `/v1/messages`) produisent pourtant une séquence
-`tool` puis `user` dès que l'utilisateur envoie une nouvelle instruction juste
-après un tour d'outil. Albert rejette alors la requête :
+L'API Albert attend une séquence de rôles où un message `tool` n'est suivi que
+d'un autre `tool` ou d'un message `assistant`, jamais directement d'un `user`
+(ou `system`). Les clients en mode agent (OpenCode, Claude Code via
+`/v1/messages`) produisent pourtant une séquence `tool` puis `user` dès que
+l'utilisateur envoie une nouvelle instruction juste après un tour d'outil.
+L'API répond alors :
 
 ```
 400 Bad Request: Unexpected role 'user' after role 'tool'
@@ -308,8 +320,8 @@ après un tour d'outil. Albert rejette alors la requête :
 Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
 `src/backend/albert_client/message_sanitize.rs`) insère un message `assistant`
 minimal à chaque
-frontière de ce type. Son contenu est une simple espace `" "` : Albert refuse
-aussi un `content` vide, et l'espace reste invisible pour le modèle. Cette
+frontière de ce type. Son contenu est une simple espace `" "` : un `content`
+vide n'est pas accepté non plus, et l'espace reste invisible pour le modèle. Cette
 passe s'applique aux trois endpoints de conversation, car ils convergent
 vers le même envoi.
 

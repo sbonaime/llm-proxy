@@ -1,9 +1,9 @@
 //! # Préparation d'une requête pour Albert
 //!
 //! Deux étapes séparent la requête reçue du client de celle qu'Albert accepte :
-//! la normalisation du couple `tools` / `tool_choice`, dont Albert a une lecture
-//! plus stricte que la spécification OpenAI, et la mise en forme du corps, qui
-//! coupe le flux et sérialise le tout.
+//! la normalisation du couple `tools` / `tool_choice`, que les clients envoient
+//! mal formé, et la mise en forme du corps, qui coupe le flux et sérialise le
+//! tout.
 //!
 //! Les adaptations de messages, elles, vivent dans
 //! [`super::message_sanitize`] : ce module ne fait que les enchaîner.
@@ -132,7 +132,7 @@ pub(super) fn preparer_corps(
 ///   valeur `"auto"` rend l'appel possible sans le forcer, ce que la
 ///   spécification OpenAI prévoit déjà par défaut en présence d'outils :
 ///   l'expliciter ne change pas la requête du client, elle la fait respecter ;
-/// - **`tool_choice` sans `tools`** : Albert rejette là aussi la requête en 400
+/// - **`tool_choice` sans `tools`** : refusé là aussi en 400
 ///   ("When using `tool_choice`, `tools` must be set"), symétriquement du cas
 ///   de la liste vide. Le champ resté seul est donc retiré.
 pub(super) fn ajuster_outils(request: &mut ChatCompletionRequest) -> Vec<&'static str> {

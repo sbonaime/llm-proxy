@@ -11,6 +11,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
 
 ### Corrigé
+- `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments : la commande démarrait le proxy, et sur un poste où il tournait déjà, la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, et un argument inconnu rend le code 2.
+
 - Sous Windows, le lanceur termine une instance restée en place avant de démarrer. `Stop-ScheduledTask` ne tue que `wscript` : le proxy lui survivait, gardait le port 8080, et l'instance suivante mourait sans rien signaler. La tâche se disait réussie et le port répondait 200, si bien qu'un `.env` modifié n'était jamais rechargé.
 
 - Les réponses aux questions des scripts d'installation sont débarrassées de leurs espaces. Une saisie `o ` tombait dans la branche de refus. Le refus rend maintenant le code 2, que 0 ne distinguait pas d'une installation faite.

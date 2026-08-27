@@ -37,8 +37,46 @@ use tracing::info;
 /// finirait par envoyer un SIGKILL après `TimeoutStopSec`).
 const GRACE_SHUTDOWN_SECS: u64 = 10;
 
+/// Ligne de version, celle de la bannière de démarrage.
+fn ligne_version() -> String {
+    format!(
+        "llm-proxy v{} ({}, build {})",
+        env!("CARGO_PKG_VERSION"),
+        env!("GIT_SHA"),
+        env!("BUILD_DATE"),
+    )
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Traité avant tout le reste : `llm-proxy --version` démarrait le proxy,
+    // le binaire ignorant ses arguments. Sur un poste où il tourne déjà, la
+    // seconde instance échouait à prendre le port.
+    let mut args = std::env::args().skip(1);
+    if let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-V" | "--version" => {
+                println!("{}", ligne_version());
+                return Ok(());
+            }
+            "-h" | "--help" => {
+                println!("{}", ligne_version());
+                println!();
+                println!("Usage : llm-proxy");
+                println!();
+                println!("Le proxy ne prend aucun argument. Il se règle par des");
+                println!("variables d'environnement, lues dans le fichier .env de son");
+                println!("répertoire de travail. Voir .env.example et documentation.pdf.");
+                return Ok(());
+            }
+            autre => {
+                eprintln!("Argument inconnu : {autre}");
+                eprintln!("Le proxy n'en attend aucun. `llm-proxy --help` pour en savoir plus.");
+                std::process::exit(2);
+            }
+        }
+    }
+
     // Charge `.env` AVANT d'initialiser le subscriber tracing. Le module
     // telemetry lit RUST_LOG, OTLP_ENABLED et OTLP_ENDPOINT depuis
     // l'environnement à sa création ; charger `.env` plus tard (par exemple

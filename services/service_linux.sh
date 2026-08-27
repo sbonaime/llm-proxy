@@ -142,6 +142,17 @@ EOF
             ;;
         *)
             echo "Installation ignorée. Service inchangé."
+            exit 0
             ;;
     esac
 fi
+
+# Rappelé en dernier : le chemin défile sinon au milieu du déroulé, alors que
+# c'est la seule chose qui reste à faire.
+echo
+echo "=== Fichier de configuration ==="
+echo "  $SHARE_DIR/.env"
+echo "  Y renseigner ALBERT_API_KEY, puis relancer le service :"
+echo "  systemctl --user restart $SERVICE_NAME"
+echo
+echo "  \${EDITOR:-nano} $SHARE_DIR/.env"

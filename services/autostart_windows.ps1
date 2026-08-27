@@ -39,13 +39,24 @@ param([string]$Binaire)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Le chemin donné en argument est relatif au répertoire de l'appelant : le
+# rendre absolu avant de se déplacer, sinon il serait cherché dans services\.
+$BinSrc = if ($Binaire) {
+    if (Test-Path -LiteralPath $Binaire) {
+        (Resolve-Path -LiteralPath $Binaire).Path
+    } else {
+        $Binaire
+    }
+} else {
+    Join-Path $PSScriptRoot 'llm-proxy.exe'
+}
+
 Set-Location $PSScriptRoot
 
 $TaskName   = 'llm-proxy'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'llm-proxy'
 $BinDest    = Join-Path $InstallDir 'llm-proxy.exe'
 $EnvFile    = Join-Path $InstallDir '.env'
-$BinSrc     = if ($Binaire) { $Binaire } else { Join-Path $PSScriptRoot 'llm-proxy.exe' }
 
 if (-not (Test-Path $BinSrc)) {
     Write-Error @"

@@ -13,6 +13,14 @@
 set -euo pipefail
 
 ICI="$(cd "$(dirname "$0")" && pwd)"
+
+# Le chemin donné en argument est relatif au répertoire de l'appelant : le
+# rendre absolu avant de se déplacer, sinon il serait cherché dans services/.
+BIN_ARG="${1:-}"
+if [ -n "$BIN_ARG" ] && [ -e "$BIN_ARG" ]; then
+    BIN_ARG="$(cd "$(dirname "$BIN_ARG")" && pwd)/$(basename "$BIN_ARG")"
+fi
+
 cd "$ICI"
 
 SERVICE_NAME="llm-proxy.service"
@@ -21,7 +29,7 @@ SERVICE_FILE="$SERVICE_DIR/$SERVICE_NAME"
 SHARE_DIR="$HOME/.local/share/llm-proxy"
 BIN_DIR="$HOME/.local/bin"
 BIN_DEST="$BIN_DIR/llm-proxy"
-BIN_SRC="${1:-$ICI/llm-proxy}"
+BIN_SRC="${BIN_ARG:-$ICI/llm-proxy}"
 
 if [ ! -f "$BIN_SRC" ]; then
     echo "ERREUR : binaire introuvable ($BIN_SRC)." >&2

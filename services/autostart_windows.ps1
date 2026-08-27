@@ -1,22 +1,25 @@
 ﻿# ======================================================================
 # autostart_windows.ps1 - Miroir Windows de service_linux.sh
 #
-# Recompile le proxy (cargo build --release) puis l'enregistre comme
-# tâche planifiée "llm-proxy" : démarrage à l'ouverture de session de
-# l'utilisateur courant, redémarrage automatique en cas d'échec. Windows
-# n'offre pas d'équivalent direct à "systemd --user" : un simple exe
-# console ne peut pas s'enregistrer comme vrai service SCM (sc.exe create)
-# sans implémenter l'API Service Control Manager, ce que llm-proxy ne fait
-# pas. Le Planificateur de tâches avec déclencheur "à l'ouverture de
-# session" reproduit le même comportement (démarrage automatique par
-# utilisateur, sans droits administrateur) sans dépendance externe
-# (pas de NSSM, pas de PM2/Node.js).
+# Enregistre le proxy comme tâche planifiée "llm-proxy" : démarrage à
+# l'ouverture de session de l'utilisateur courant, redémarrage automatique
+# en cas d'échec.
+#
+# Il installe le binaire qu'on lui donne : celui de l'archive de release, ou
+# celui d'une compilation locale.
+#
+# Le Planificateur de tâches tient lieu de systemd --user. Un exe console
+# s'enregistre comme vrai service SCM à condition d'implémenter l'API Service
+# Control Manager, que llm-proxy laisse de côté ; un déclencheur "à l'ouverture
+# de session" donne le même résultat, par utilisateur et sans droits
+# administrateur.
 #
 # Si la tâche existe déjà : arrêt, mise à jour du binaire, redémarrage.
 # Sinon : proposition de création (copie du binaire, .env depuis
 # .env.example si absent, enregistrement de la tâche).
 #
-# Usage : .\services\autostart_windows.ps1
+# Usage : .\autostart_windows.ps1 [chemin du binaire]
+#         défaut : le llm-proxy.exe posé à côté du script
 #
 # Encodage : UTF-8 avec BOM, obligatoire pour PowerShell 5.1 (sans BOM, il
 # interprète un .ps1 en Windows-1252 et corrompt les caractères accentués) ;
@@ -27,20 +30,30 @@
 # Licence : Licence Ouverte 2.0 (Etalab)
 # ======================================================================
 
+param([string]$Binaire)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Se placer à la racine du dépôt (le script est dans services/).
-Set-Location (Join-Path $PSScriptRoot '..')
+Set-Location $PSScriptRoot
 
 $TaskName   = 'llm-proxy'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'llm-proxy'
 $BinDest    = Join-Path $InstallDir 'llm-proxy.exe'
 $EnvFile    = Join-Path $InstallDir '.env'
-$BinSrc     = 'target\release\llm-proxy.exe'
+$BinSrc     = if ($Binaire) { $Binaire } else { Join-Path $PSScriptRoot 'llm-proxy.exe' }
+
+if (-not (Test-Path $BinSrc)) {
+    Write-Error @"
+Binaire introuvable ($BinSrc).
+Poser le llm-proxy.exe de l'archive de release à côté de ce script, ou donner
+son chemin en argument.
+"@
+    exit 1
+}
 
 # Lit le champ Machine de l'en-tête PE (offset donné par e_lfanew à 0x3C)
-# pour vérifier que le binaire compilé correspond à l'architecture de la
+# pour vérifier que le binaire correspond à l'architecture de la
 # machine, même garde-fou que le contrôle "file -b" de service_linux.sh.
 function Get-ExeMachineType {
     param([string]$Path)
@@ -63,18 +76,11 @@ if (-not $ArchMachineMap.ContainsKey($Arch)) {
     exit 1
 }
 
-Write-Host "=== Compilation (cargo build --release) sur $Arch ==="
-cargo build --release
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-if (-not (Test-Path $BinSrc)) {
-    Write-Error "Binaire absent après compilation ($BinSrc)."
-    exit 1
-}
+Write-Host "=== Binaire à installer : $BinSrc ==="
 
 $MachineType = Get-ExeMachineType -Path $BinSrc
 if ($MachineType -ne $ArchMachineMap[$Arch]) {
-    $message = "Le binaire compilé (machine 0x{0:X4}) ne correspond pas à l'architecture de la machine ($Arch)." -f $MachineType
+    $message = "Le binaire (machine 0x{0:X4}) ne correspond pas à l'architecture de la machine ($Arch)." -f $MachineType
     Write-Error $message
     exit 1
 }
@@ -104,8 +110,19 @@ if ($TacheExistante) {
         New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
         if (-not (Test-Path $EnvFile)) {
-            Copy-Item -Path '.env.example' -Destination $EnvFile
-            Write-Host "ATTENTION : $EnvFile créé depuis .env.example, à compléter (ALBERT_API_KEY notamment)."
+            # À côté du script dans l'archive de release, un cran au-dessus
+            # dans le dépôt, où le script est sous services\.
+            $exemple = @(
+                (Join-Path $PSScriptRoot '.env.example'),
+                (Join-Path $PSScriptRoot '..\.env.example')
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+            if (-not $exemple) {
+                Write-Host "ATTENTION : .env.example introuvable, $EnvFile est à écrire à la main."
+            } else {
+                Copy-Item -Path $exemple -Destination $EnvFile
+                Write-Host "ATTENTION : $EnvFile créé depuis .env.example, à compléter (ALBERT_API_KEY notamment)."
+            }
         }
 
         Write-Host "-- Copie du binaire vers $BinDest --"
@@ -128,6 +145,6 @@ if ($TacheExistante) {
         Write-Host ''
         Get-ScheduledTaskInfo -TaskName $TaskName | Format-List
     } else {
-        Write-Host 'Installation ignorée. Binaire compilé mais tâche non modifiée.'
+        Write-Host 'Installation ignorée. Tâche inchangée.'
     }
 }

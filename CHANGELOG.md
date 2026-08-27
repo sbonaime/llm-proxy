@@ -7,6 +7,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
+
+### Corrigé
+- Les scripts de démarrage automatique installent le binaire posé à côté d'eux, ou celui dont on leur donne le chemin en argument. Ils s'utilisent donc depuis une archive de release extraite.
+
 ### Modifié
 - Carte config de la page d'état : ligne "accès par jeton" (exigé / aucun), qui dit si `PROXY_API_KEY` est posée. Renommée depuis "jeton d'accès".
 

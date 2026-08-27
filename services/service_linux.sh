@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
 #
-# service_linux.sh -- recompile le proxy et applique le binaire au service
-# systemd user llm-proxy.service : arrêt / mise à jour du binaire /
-# redémarrage s'il existe déjà, proposition d'installation sinon.
+# service_linux.sh -- installe un binaire llm-proxy en service systemd user :
+# arrêt / mise à jour / redémarrage si le service existe déjà, proposition
+# d'installation sinon.
 #
-# Usage : ./services/service_linux.sh
+# Il installe le binaire qu'on lui donne : celui de l'archive de release, ou
+# celui d'une compilation locale.
+#
+# Usage : ./service_linux.sh [chemin du binaire]
+#         défaut : le llm-proxy posé à côté du script
 #
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
-
-# Charge l'environnement Rust si présent. En exécution non interactive (SSH,
-# cron), le profil du shell n'est pas lu, donc `cargo` n'est pas dans le PATH :
-# sans ce garde-fou, la compilation échoue avec "cargo : commande introuvable".
-if [ -f "$HOME/.cargo/env" ]; then
-    # shellcheck source=/dev/null
-    source "$HOME/.cargo/env"
-fi
+ICI="$(cd "$(dirname "$0")" && pwd)"
+cd "$ICI"
 
 SERVICE_NAME="llm-proxy.service"
 SERVICE_DIR="$HOME/.config/systemd/user"
@@ -24,7 +21,14 @@ SERVICE_FILE="$SERVICE_DIR/$SERVICE_NAME"
 SHARE_DIR="$HOME/.local/share/llm-proxy"
 BIN_DIR="$HOME/.local/bin"
 BIN_DEST="$BIN_DIR/llm-proxy"
-BIN_SRC="target/release/llm-proxy"
+BIN_SRC="${1:-$ICI/llm-proxy}"
+
+if [ ! -f "$BIN_SRC" ]; then
+    echo "ERREUR : binaire introuvable ($BIN_SRC)." >&2
+    echo "        Poser le llm-proxy de l'archive de release à côté de ce" >&2
+    echo "        script, ou donner son chemin en argument." >&2
+    exit 1
+fi
 
 ARCH="$(uname -m)"
 case "$ARCH" in
@@ -36,22 +40,16 @@ case "$ARCH" in
         ;;
 esac
 
-echo "=== Compilation (cargo build --release) sur $ARCH ==="
-cargo build --release
+echo "=== Binaire à installer : $BIN_SRC ==="
 
-if [ ! -f "$BIN_SRC" ]; then
-    echo "ERREUR : binaire absent après compilation ($BIN_SRC)." >&2
-    exit 1
-fi
-
-# Garde-fou : le binaire compilé doit correspondre à l'architecture de la
-# machine (évite de déployer un binaire erroné en cas de config cargo/cross
-# inattendue, cf. releases.sh pour le même contrôle sur l'ARM64).
+# Garde-fou : le binaire doit correspondre à l'architecture de la machine
+# (évite d'installer l'archive d'une autre cible, cf. releases.sh pour le même
+# contrôle sur l'ARM64).
 FILETYPE=$(file -b "$BIN_SRC")
 case "$FILETYPE" in
     *"$ARCH_PATTERN"*) : ;;
     *)
-        echo "ERREUR : le binaire compilé ($FILETYPE) ne correspond pas" \
+        echo "ERREUR : le binaire ($FILETYPE) ne correspond pas" \
             "à l'architecture de la machine ($ARCH)." >&2
         exit 1
         ;;
@@ -86,10 +84,20 @@ else
             echo "-- Préparation de $SHARE_DIR --"
             mkdir -p "$SHARE_DIR" "$BIN_DIR" "$SERVICE_DIR"
 
-            if [ ! -f "$SHARE_DIR/.env" ]; then
-                cp .env.example "$SHARE_DIR/.env"
+            # À côté du script dans l'archive de release, un cran au-dessus
+            # dans le dépôt, où le script est sous services/.
+            EXEMPLE=""
+            for c in "$ICI/.env.example" "$ICI/../.env.example"; do
+                [ -f "$c" ] && EXEMPLE="$c" && break
+            done
+
+            if [ ! -f "$SHARE_DIR/.env" ] && [ -n "$EXEMPLE" ]; then
+                cp "$EXEMPLE" "$SHARE_DIR/.env"
                 echo "ATTENTION : $SHARE_DIR/.env créé depuis .env.example," \
                     "à compléter (ALBERT_API_KEY notamment)."
+            elif [ ! -f "$SHARE_DIR/.env" ]; then
+                echo "ATTENTION : .env.example introuvable," \
+                    "$SHARE_DIR/.env est à écrire à la main."
             fi
 
             echo "-- Copie du binaire vers $BIN_DEST --"
@@ -133,7 +141,7 @@ EOF
             systemctl --user status "$SERVICE_NAME" --no-pager
             ;;
         *)
-            echo "Installation ignorée. Binaire compilé mais service non modifié."
+            echo "Installation ignorée. Service inchangé."
             ;;
     esac
 fi

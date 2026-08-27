@@ -25,7 +25,8 @@ Ou lui donner le chemin du binaire :
 Il refuse de continuer si le binaire ne correspond pas à l'architecture de la
 machine, AMD64 ou ARM64.
 
-Tâche déjà installée : arrêt, remplacement du binaire, redémarrage.
+Tâche déjà installée : arrêt, remplacement du binaire, question sur la
+visibilité de la fenêtre, redémarrage.
 
 Tâche absente : il demande confirmation, puis si la fenêtre du proxy doit
 rester visible. Il crée ensuite `%LOCALAPPDATA%\llm-proxy`, y copie
@@ -62,11 +63,8 @@ Fenêtre masquée (`LogonType S4U`, le défaut) : la tâche tourne hors du burea
 le journal se lit sur la page `/log`. Fenêtre visible (`Interactive`) : la
 console affiche le journal en direct, et la fermer arrête le proxy.
 
-Pour changer d'avis, supprimer la tâche et relancer le script :
-
-```powershell
-Unregister-ScheduledTask -TaskName llm-proxy -Confirm:$false
-```
+Le script pose la question aux deux passages, création comme mise à jour :
+relancer le `.cmd` suffit pour changer d'avis.
 
 ## Journal
 

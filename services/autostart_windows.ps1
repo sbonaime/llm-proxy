@@ -89,6 +89,28 @@ if ($MachineType -ne $ArchMachineMap[$Arch]) {
     exit 1
 }
 
+# Identités tentées dans cet ordre pour désigner le compte. Le nom qualifié
+# (MACHINE\utilisateur) est lisible ; le SID sert de repli, il se résout
+# toujours. $env:USERNAME rend un 0x80070534, ERROR_NONE_MAPPED : le dossier de
+# profil ne porte pas toujours le nom du compte.
+$Compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$Sid    = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+
+# Demande si la console doit rester visible. Interactive l'affiche, S4U la
+# masque en faisant tourner la tâche hors du bureau.
+function Read-LogonType {
+    param([string]$Defaut)
+    $invite = if ($Defaut -eq 'Interactive') {
+        'Afficher la fenêtre du proxy au démarrage ? [O/n]'
+    } else {
+        'Afficher la fenêtre du proxy au démarrage ? [o/N]'
+    }
+    $reponse = Read-Host $invite
+    if ($reponse -match '^(o|oui)$') { return 'Interactive' }
+    if ($reponse -match '^(n|non)$') { return 'S4U' }
+    return $Defaut
+}
+
 $TacheExistante = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 
 if ($TacheExistante) {
@@ -100,6 +122,25 @@ if ($TacheExistante) {
     Write-Host "-- Copie du binaire vers $BinDest --"
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     Copy-Item -Path $BinSrc -Destination $BinDest -Force
+
+    $Actuel = $TacheExistante.Principal.LogonType.ToString()
+    $etat = if ($Actuel -eq 'Interactive') { 'visible' } else { 'masquée' }
+    Write-Host "   Fenêtre actuellement $etat ($Actuel)."
+    $Voulu = Read-LogonType -Defaut $Actuel
+
+    if ($Voulu -ne $Actuel) {
+        Write-Host "-- Passage en $Voulu --"
+        foreach ($id in @($Compte, $Sid)) {
+            try {
+                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType $Voulu -RunLevel Limited
+                Set-ScheduledTask -TaskName $TaskName -Principal $principal | Out-Null
+                break
+            } catch {
+                if ($id -eq $Sid) { throw }
+                Write-Host "   $id refusé, seconde tentative avec le SID."
+            }
+        }
+    }
 
     Write-Host "-- Redémarrage de la tâche --"
     Start-ScheduledTask -TaskName $TaskName
@@ -132,23 +173,13 @@ if ($TacheExistante) {
         Write-Host "-- Copie du binaire vers $BinDest --"
         Copy-Item -Path $BinSrc -Destination $BinDest -Force
 
-        $visible = Read-Host 'Afficher la fenêtre du proxy au démarrage ? [o/N]'
-        $LogonType = if ($visible -match '^(o|oui)$') { 'Interactive' } else { 'S4U' }
+        $LogonType = Read-LogonType -Defaut 'S4U'
 
         Write-Host "-- Enregistrement de la tâche planifiée $TaskName ($LogonType) --"
-
-        # Nom qualifié (MACHINE\utilisateur, ou AzureAD\... sur un compte
-        # Microsoft). $env:USERNAME seul rend un 0x80070534, ERROR_NONE_MAPPED :
-        # le dossier de profil ne porte pas toujours le nom du compte.
-        $Compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 
         $action   = New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
         $settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
             -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
-
-        # Le SID sert de repli : il se résout toujours, là où un nom de compte
-        # dépend de l'annuaire interrogé.
-        $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
         foreach ($id in @($Compte, $Sid)) {
             try {

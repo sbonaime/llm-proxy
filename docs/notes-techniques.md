@@ -113,17 +113,21 @@ N = `fenêtre - max_tokens + 1`, quelle que soit la taille envoyée. La limite
 réelle se trouve par dichotomie, une sonde par minute pour ne pas la confondre
 avec les 429 du plafond TPM.
 
+Le libellé Mistral, lui, donne l'entrée exacte : `You passed 139117 input
+tokens`. Le proxy la lit pour juger si le refus prouve une fenêtre plus étroite
+que déclarée. Sur le libellé vLLM, il se rabat sur le plus grand compte accepté,
+qui sous-estime la requête refusée.
+
 Second cas, mesuré le 26 août 2026 : `openweight-code`, qui sert alors
 qwen3-coder, est déclaré à 262 144 jetons et refuse vers 131 072. Dichotomie :
-accepté à 126 098, refusé à 133 025. La correction par le refus ne mord pas ici,
-le modèle citant sa fenêtre déclarée et non celle qu'il sert. C'est le cas qui
-motive le plancher observé de la feuille de route.
+accepté à 126 098, refusé à 133 025. La correction par le refus ne mord pas ici :
+le refus cite 262 144, la fenêtre déclarée, et non celle que le modèle sert.
+C'est le cas qui motive le plancher observé.
 
-Ces deux mesures sont les seules valeurs de référence disponibles : la
-déclaration de `deepseek-v4-flash` est depuis passée seule à 131 072, sans que
-la limite servie change. C'est pourquoi une table de fenêtres écrite à la main
-dans le `.env` a été écartée : `plafonds_tpm` a déjà tranché ce débat pour les
-quotas, un chiffre recopié vieillit sans le dire.
+Ce sont les seules valeurs de référence : la déclaration de
+`deepseek-v4-flash` est depuis passée seule à 131 072, sans que la limite servie
+change. D'où le refus d'une table de fenêtres écrite à la main dans le `.env` :
+un chiffre recopié vieillit sans le dire.
 
 Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :

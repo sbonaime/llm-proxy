@@ -56,16 +56,28 @@ pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_millis(50);
 
 /// Durée de validité d'un chargement abouti.
 ///
-/// Reprend sans redémarrage ce qu'aucun refus ne peut signaler, une fenêtre
-/// élargie ou un modèle ajouté. Le rechargement efface les corrections apprises
-/// des refus (voir [`fenetre_citee`]) : une fenêtre encore mal déclarée est
-/// réapprise au prix d'une requête refusée par heure.
+/// Reprend ce qu'aucun refus ne signale, une fenêtre élargie ou un modèle
+/// ajouté. Efface les rabattements, réappris au prochain refus. Les planchers
+/// observés, eux, survivent.
 const PEREMPTION: Duration = Duration::from_secs(3600);
 
 /// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
 /// `openweight-small`...). C'est sous ces noms que les clients sont configurés,
 /// ce sont donc eux que la page d'état doit nommer.
 const PREFIXE_ALIAS_STABLE: &str = "openweight-";
+
+/// Ce qu'un refus de contexte apprend, lu dans son message.
+///
+/// Les champs optionnels manquent selon le moteur qui a répondu.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Refus {
+    /// Fenêtre que le modèle oppose.
+    pub citee: u32,
+    /// Sortie que la requête demandait.
+    pub max_tokens: Option<u32>,
+    /// Entrée que la requête portait, quand le moteur la donne exactement.
+    pub entree: Option<u32>,
+}
 
 /// Contenu de la table, sous le verrou.
 #[derive(Default)]
@@ -93,6 +105,10 @@ struct Etat {
     /// Un rechargement les perd : la liste sert à le dire dans le journal, au
     /// lieu de laisser la fenêtre remonter en silence.
     corriges: HashSet<String>,
+    /// Plus grand `prompt_tokens` accepté par Albert, par nom canonique.
+    ///
+    /// Survit au rechargement : Albert a réellement traité cette taille.
+    planchers: HashMap<String, u32>,
     /// Instant de la dernière tentative, pour espacer les reprises.
     derniere_tentative: Option<Instant>,
 }
@@ -115,6 +131,48 @@ impl Etat {
             self.derniere_tentative = Some(Instant::now());
         }
         autorisee
+    }
+
+    /// Rang du modèle qui répond à ce nom, alias compris.
+    fn rang(&self, modele: &str) -> Option<usize> {
+        self.modeles.iter().position(|declare| {
+            declare.nom == modele || declare.autres_noms.iter().any(|nom| nom == modele)
+        })
+    }
+
+    /// Nom canonique d'un modèle, ou le nom demandé si la table l'ignore.
+    fn canonique(&self, modele: &str) -> String {
+        match self.rang(modele) {
+            Some(rang) => self.modeles[rang].nom.clone(),
+            None => modele.to_string(),
+        }
+    }
+
+    /// Écrit une fenêtre sous tous les noms du modèle et rend son nom canonique.
+    ///
+    /// L'écrire sous le seul nom demandé laisserait le pourcentage dépendre de
+    /// l'alias que le client a écrit.
+    fn ecrire_fenetre(&mut self, modele: &str, fenetre: u32) -> String {
+        let (canonique, noms) = match self.rang(modele).map(|rang| &mut self.modeles[rang]) {
+            Some(declare) => {
+                declare.fenetre = fenetre;
+                let mut noms = declare.autres_noms.clone();
+                noms.push(declare.nom.clone());
+                (declare.nom.clone(), noms)
+            }
+            // Modèle absent de la table : la valeur vaut mieux que rien, même
+            // sans les alias pour l'accompagner.
+            None => (modele.to_string(), vec![modele.to_string()]),
+        };
+        for nom in noms {
+            self.table.insert(nom, fenetre);
+        }
+
+        // La page d'état va de la plus grande fenêtre à la plus petite : une
+        // écriture peut déplacer la ligne.
+        self.modeles
+            .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
+        canonique
     }
 }
 
@@ -189,6 +247,20 @@ impl TableFenetres {
             .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
         etat.charge_le = Some(Instant::now());
 
+        // Un plancher appris table vide porte le nom que le client avait écrit.
+        // Le recaler, sinon `corriger` ne le retrouve pas.
+        let orphelins = std::mem::take(&mut etat.planchers);
+        for (nom, plancher) in orphelins {
+            let canonique = etat.canonique(&nom);
+            let retenu = etat
+                .planchers
+                .get(&canonique)
+                .copied()
+                .unwrap_or(0)
+                .max(plancher);
+            etat.planchers.insert(canonique, retenu);
+        }
+
         journaliser_rechargement(&precedents, &corriges, &etat.modeles);
     }
 
@@ -203,45 +275,73 @@ impl TableFenetres {
         }
     }
 
-    /// Remplace la fenêtre d'un modèle par celle qu'Albert oppose dans un refus.
+    /// Note un compte de jetons qu'Albert vient d'accepter.
     ///
-    /// La correction s'applique à tous les noms du modèle : la corriger sous le
-    /// seul nom demandé laisserait le pourcentage dépendre de l'alias que le
-    /// client a écrit.
+    /// Relève la fenêtre si elle est plus étroite : sinon l'occupation
+    /// dépasserait 100 % et un rabattement trop bas ne se rouvrirait jamais.
     ///
-    /// Rend `true` si la table a changé. Une divergence n'est donc signalée
-    /// qu'une fois, les refus suivants trouvant déjà la valeur corrigée.
-    pub(super) fn corriger(&self, modele: &str, fenetre: u32) -> bool {
+    /// Rend `true` si la fenêtre a été relevée.
+    pub(super) fn observer(&self, modele: &str, prompt_tokens: u32) -> bool {
         let Ok(mut etat) = self.etat.lock() else {
             return false;
         };
-        if etat.table.get(modele) == Some(&fenetre) {
-            return false;
+
+        let canonique = etat.canonique(modele);
+        let plancher = etat.planchers.get(&canonique).copied().unwrap_or(0);
+        if prompt_tokens > plancher {
+            etat.planchers.insert(canonique, prompt_tokens);
         }
 
-        let (canonique, noms) = match etat.modeles.iter_mut().find(|declare| {
-            declare.nom == modele || declare.autres_noms.iter().any(|nom| nom == modele)
-        }) {
-            Some(declare) => {
-                declare.fenetre = fenetre;
-                let mut noms = declare.autres_noms.clone();
-                noms.push(declare.nom.clone());
-                (declare.nom.clone(), noms)
+        match etat.table.get(modele).copied() {
+            Some(fenetre) if fenetre < prompt_tokens => {
+                etat.ecrire_fenetre(modele, prompt_tokens);
+                true
             }
-            // Modèle absent de la table : la valeur du refus vaut mieux que
-            // rien, même sans les alias pour l'accompagner.
-            None => (modele.to_string(), vec![modele.to_string()]),
-        };
-        for nom in noms {
-            etat.table.insert(nom, fenetre);
+            _ => false,
         }
-        etat.corriges.insert(canonique);
+    }
 
-        // La page d'état va de la plus grande fenêtre à la plus petite : une
-        // correction peut déplacer la ligne.
-        etat.modeles
-            .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
-        true
+    /// Fixe la fenêtre d'un modèle après un refus de contexte.
+    ///
+    /// Le plancher observé prime sur la valeur citée : `openweight-code` citait
+    /// 262 144 et servait 126 098. Exception : un refus que l'entrée plus la
+    /// sortie demandée expliquent ne change rien, un modèle honnête refuserait
+    /// aussi. `deepseek-v4-flash` (cité 131 072, servi 109 000) n'est donc plus
+    /// appris.
+    ///
+    /// Rend la valeur retenue si la table a changé, `None` sinon.
+    pub(super) fn corriger(&self, modele: &str, refus: Refus) -> Option<u32> {
+        let Ok(mut etat) = self.etat.lock() else {
+            return None;
+        };
+
+        let citee = refus.citee;
+        let canonique = etat.canonique(modele);
+        let plancher = etat.planchers.get(&canonique).copied();
+        let fenetre = match (plancher, refus.max_tokens) {
+            // Refus explicable par la sortie demandée : rien à apprendre.
+            // Au-dessus de la valeur citée, c'est la citation qui est fausse.
+            // Sans entrée citée, le plancher en tient lieu et sous-estime.
+            (Some(plancher), Some(sortie))
+                if plancher <= citee
+                    && refus.entree.unwrap_or(plancher).saturating_add(sortie) > citee =>
+            {
+                return None;
+            }
+            // Le minimum des deux : un alias réaffecté à un modèle plus petit
+            // garderait sinon l'ancien plancher.
+            (Some(plancher), Some(_)) => plancher.min(citee),
+            // Sans max_tokens lisible, le refus ne se juge pas.
+            _ => citee,
+        };
+
+        if etat.table.get(modele) == Some(&fenetre) {
+            return None;
+        }
+
+        let canonique = etat.ecrire_fenetre(modele, fenetre);
+        etat.corriges.insert(canonique);
+        Some(fenetre)
     }
 
     /// Renvoie la fenêtre connue pour un modèle, identifiant ou alias.
@@ -257,12 +357,7 @@ impl TableFenetres {
     /// les compteurs en font deux lignes.
     pub(super) fn nom_canonique(&self, modele: &str) -> Option<String> {
         let etat = self.etat.lock().ok()?;
-        etat.modeles
-            .iter()
-            .find(|declare| {
-                declare.nom == modele || declare.autres_noms.iter().any(|nom| nom == modele)
-            })
-            .map(|declare| declare.nom.clone())
+        etat.rang(modele).map(|rang| etat.modeles[rang].nom.clone())
     }
 
     /// Les modèles déclarés par Albert, un par entrée, de la plus grande
@@ -374,8 +469,38 @@ const AMORCE_FENETRE_REFUSEE: &str = "context length is ";
 /// valeur déclarée, l'alerte à 85 % ne part jamais, et le client bute sur le
 /// refus sans avertissement.
 ///
-/// C'est la seule correction qui vienne d'une observation plutôt que d'une
-/// déclaration ; [`PEREMPTION`] la remet en jeu toutes les heures.
+/// Ne sert plus qu'à reconnaître un refus de contexte. Sans lui, un 429 ou un
+/// 500 rabattrait la fenêtre.
+/// Amorce et suite qui encadrent le `max_tokens` de la requête refusée.
+///
+/// Présentes dans les deux libellés qui citent une fenêtre.
+const AMORCE_SORTIE_DEMANDEE: &str = "requested ";
+const SUITE_SORTIE_DEMANDEE: &str = " output tokens";
+
+/// Amorce et suite qui encadrent la taille d'entrée réellement envoyée.
+const AMORCE_ENTREE_ENVOYEE: &str = "You passed ";
+const SUITE_ENTREE_ENVOYEE: &str = " input tokens";
+
+/// Extrait la taille d'entrée que la requête refusée portait.
+///
+/// Ne lit que le libellé Mistral, "You passed 139117 input tokens". Ne jamais y
+/// ajouter le libellé vLLM, "at least N input tokens" : ce N est une borne
+/// calculée, pas une mesure, et tout refus paraîtrait alors explicable.
+pub(super) fn entree_citee(erreur: &str) -> Option<u32> {
+    let reste = erreur.split_once(AMORCE_ENTREE_ENVOYEE)?.1;
+    let nombre = reste.split_once(SUITE_ENTREE_ENVOYEE)?.0;
+    nombre.trim().parse().ok()
+}
+
+/// Extrait le `max_tokens` que la requête refusée demandait.
+///
+/// Sert à reconnaître un refus qu'un modèle honnête aurait opposé aussi.
+pub(super) fn max_tokens_cite(erreur: &str) -> Option<u32> {
+    let reste = erreur.split_once(AMORCE_SORTIE_DEMANDEE)?.1;
+    let nombre = reste.split_once(SUITE_SORTIE_DEMANDEE)?.0;
+    nombre.trim().parse().ok()
+}
+
 pub(super) fn fenetre_citee(erreur: &str) -> Option<u32> {
     let reste = erreur.split_once(AMORCE_FENETRE_REFUSEE)?.1;
     // "is 16384" ou "is only 128000" : un qualificatif peut s'intercaler. La

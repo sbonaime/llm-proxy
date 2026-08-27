@@ -198,14 +198,26 @@ impl AlbertBackend {
         let Some(reelle) = fenetres_contexte::fenetre_citee(erreur) else {
             return;
         };
-        if self.fenetres.corriger(modele, reelle) {
-            tracing::warn!(
-                "📊 Fenêtre de {} ramenée à {} tokens : Albert refuse au-delà, \
-                 quelle que soit la valeur annoncée par /v1/models.",
-                modele,
-                reelle
-            );
-        }
+        let refus = fenetres_contexte::Refus {
+            citee: reelle,
+            max_tokens: fenetres_contexte::max_tokens_cite(erreur),
+            entree: fenetres_contexte::entree_citee(erreur),
+        };
+        let Some(retenue) = self.fenetres.corriger(modele, refus) else {
+            return;
+        };
+        let source = if retenue == reelle {
+            "citée par le refus"
+        } else {
+            "plus grand compte accepté"
+        };
+        tracing::warn!(
+            "📊 Fenêtre de {} fixée à {} tokens ({}) : Albert refuse au-delà, \
+             quelle que soit la valeur annoncée par /v1/models.",
+            modele,
+            retenue,
+            source
+        );
     }
 
     /// Lance un rechargement de la table en tâche de fond, si les conditions
@@ -241,11 +253,6 @@ impl AlbertBackend {
         reponse: &ChatCompletionResponse,
         duree: Duration,
     ) {
-        let fenetre = self
-            .fenetres
-            .fenetre_de(modele_demande)
-            .or_else(|| self.fenetres.fenetre_de(&reponse.model));
-
         // Inconditionnel : c'est `reclamer_chargement` qui juge, sur la
         // fraîcheur de la table et la cadence des tentatives.
         self.relancer_chargement_fenetres();
@@ -259,6 +266,23 @@ impl AlbertBackend {
             .nom_canonique(modele_demande)
             .or_else(|| self.fenetres.nom_canonique(&reponse.model));
         let nom_compte = nom_compte.as_deref().unwrap_or(modele_demande);
+
+        // Observer avant de lire la fenêtre, sinon la requête qui fait monter
+        // le plancher afficherait plus de 100 % sur sa propre ligne.
+        if let Some(usage) = &reponse.usage {
+            if self.fenetres.observer(nom_compte, usage.prompt_tokens) {
+                tracing::info!(
+                    "📊 Fenêtre de {} relevée à {} tokens : accepté par Albert.",
+                    nom_compte,
+                    usage.prompt_tokens
+                );
+            }
+        }
+
+        let fenetre = self
+            .fenetres
+            .fenetre_de(modele_demande)
+            .or_else(|| self.fenetres.fenetre_de(&reponse.model));
 
         // Les compteurs sont alimentés ici, au même endroit que la ligne de
         // journal : les deux décrivent le même appel et ne peuvent donc pas

@@ -14,7 +14,7 @@
 \newcommand{\sousTitre}{Adapter les harnais agentiques du marché aux modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Adapter les harnais agentiques aux modèles Albert}
-\newcommand{\version}{v0.11.0}
+\newcommand{\version}{v0.11.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -167,6 +167,12 @@ cargo run --release       # depuis les sources
 \end{bash_code}
 
 La bannière de démarrage donne la version, l'empreinte git, la date de compilation et les réglages retenus.
+
+\subsection{Démarrer le proxy avec la session}
+
+Deux scripts du dépôt installent le proxy en démarrage automatique, sans droits administrateur : \code{services/service_linux.sh} en service systemd utilisateur, \code{services/autostart_windows.ps1} en tâche planifiée Windows. Ils installent le binaire posé à côté d'eux, ou celui dont on leur donne le chemin.
+
+Ils ne sont pas livrés dans les archives de release : les prendre sur la forge et les poser dans l'archive extraite. Chacun a sa notice à côté de lui, \code{service_linux.md} et \code{autostart_windows.md}.
 
 %
 % Configuration

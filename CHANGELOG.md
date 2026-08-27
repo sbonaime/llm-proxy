@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.11.0] - 2026-08-27
 
 ### Ajouté
 - Fenêtre de contexte apprise du trafic. Le proxy retient le plus grand `usage.prompt_tokens` accepté par modèle, et un refus fixe la fenêtre à la plus petite valeur entre ce plancher et celle que le refus cite. Un refus que la sortie demandée explique ne change rien : un modèle honnête refuse aussi quand l'entrée plus le `max_tokens` dépassent sa fenêtre. `openweight-code` était annoncé à 262 144 jetons pour 126 098 servis : l'alerte à 85 % ne partait jamais.
@@ -308,7 +308,7 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.8.0...master
+[0.11.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.11.0
 [0.4.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.4.0
 [0.3.4]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.4
 [0.3.3]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.3

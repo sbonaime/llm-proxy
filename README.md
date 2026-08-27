@@ -115,7 +115,7 @@ Puis lancez `llm-proxy`, et pointez votre client sur l'adresse locale.
 
 ## Licence
 
-Licence Ouverte 2.0 (Etalab). Texte complet dans [LICENSE.md](LICENSE.md), ou
+Licence Ouverte 2.0 (Etalab). Texte complet dans [LICENSE.md](LICENSE.md) et
 sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 
 ## Remerciements

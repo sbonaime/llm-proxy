@@ -162,8 +162,12 @@ function New-ActionTache {
     # plantage la fait échouer, ce qui déclenche le redémarrage automatique.
     # Avec False, wscript rendait la main aussitôt : la tâche se terminait avec
     # succès et plus rien ne surveillait le proxy.
+    # Le taskkill préalable rend Start-ScheduledTask capable de redémarrer.
+    # Stop-ScheduledTask ne termine que wscript : le proxy lui survit, garde le
+    # port 8080, et l'instance suivante meurt sans que rien ne le signale.
     Set-Content -Path $VbsPath -Encoding ASCII -Value @"
 ' Lance llm-proxy sans fenêtre de console. Écrit par autostart_windows.ps1.
+CreateObject("WScript.Shell").Run "taskkill /F /IM llm-proxy.exe", 0, True
 CreateObject("WScript.Shell").Run """$BinDest""", 0, True
 "@
     return New-ScheduledTaskAction -Execute 'wscript.exe' `

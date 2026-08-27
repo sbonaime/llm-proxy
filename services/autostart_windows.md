@@ -41,7 +41,14 @@ pour l'ouvrir. Y compléter `ALBERT_API_KEY`, puis :
 ```powershell
 Stop-ScheduledTask -TaskName llm-proxy
 Start-ScheduledTask -TaskName llm-proxy
+Get-Process llm-proxy | Select-Object Id, StartTime
 ```
+
+Le troisième appel est le contrôle : l'heure de démarrage doit être celle de
+l'instant. Ni `LastTaskResult` ni une réponse HTTP ne disent si le redémarrage
+a eu lieu. `Stop-ScheduledTask` ne termine que `wscript`, et une instance
+laissée en place garderait le port 8080 en répondant 200, tâche marquée
+réussie.
 
 ## Emplacements utilisés
 

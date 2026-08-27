@@ -59,9 +59,10 @@ Démarrage à l'ouverture de session, sous le seul compte qui l'a installée et
 sans élévation. Trois tentatives à une minute d'intervalle après un échec,
 lancement différé si l'heure prévue a été manquée, pas de limite de durée.
 
-Fenêtre masquée (`LogonType S4U`, le défaut) : la tâche tourne hors du bureau,
-le journal se lit sur la page `/log`. Fenêtre visible (`Interactive`) : la
-console affiche le journal en direct, et la fermer arrête le proxy.
+Fenêtre masquée, le défaut : la tâche lance le binaire par `wscript`, qui
+n'ouvre pas de console, et le journal se lit sur la page `/log`. Fenêtre
+visible : la console affiche le journal en direct, et la fermer arrête le
+proxy.
 
 Le script pose la question aux deux passages, création comme mise à jour :
 relancer le `.cmd` suffit pour changer d'avis.

@@ -18,9 +18,9 @@
 # Sinon : proposition de création (copie du binaire, .env depuis
 # .env.example si absent, enregistrement de la tâche).
 #
-# À la création, il demande si la fenêtre du proxy doit rester visible.
-# Interactive l'affiche, S4U la masque en faisant tourner la tâche hors du
-# bureau. Une console visible se ferme d'un clic, et le proxy avec elle.
+# Il demande si la fenêtre du proxy doit rester visible. Masquée, la tâche
+# lance le binaire par wscript, qui n'ouvre pas de console. Une console visible
+# se ferme d'un clic, et le proxy avec elle.
 #
 # Usage : .\autostart_windows.ps1 [chemin du binaire]
 #         défaut : le llm-proxy.exe posé à côté du script
@@ -96,19 +96,39 @@ if ($MachineType -ne $ArchMachineMap[$Arch]) {
 $Compte = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $Sid    = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
-# Demande si la console doit rester visible. Interactive l'affiche, S4U la
-# masque en faisant tourner la tâche hors du bureau.
-function Read-LogonType {
-    param([string]$Defaut)
-    $invite = if ($Defaut -eq 'Interactive') {
+$VbsPath = Join-Path $InstallDir 'lancer-cache.vbs'
+
+# Demande si la console doit rester visible. Rend $true ou $false.
+function Read-Visible {
+    param([bool]$Defaut)
+    $invite = if ($Defaut) {
         'Afficher la fenêtre du proxy au démarrage ? [O/n]'
     } else {
         'Afficher la fenêtre du proxy au démarrage ? [o/N]'
     }
     $reponse = Read-Host $invite
-    if ($reponse -match '^(o|oui)$') { return 'Interactive' }
-    if ($reponse -match '^(n|non)$') { return 'S4U' }
+    if ($reponse -match '^(o|oui)$') { return $true }
+    if ($reponse -match '^(n|non)$') { return $false }
     return $Defaut
+}
+
+# L'action de la tâche. Fenêtre visible : le binaire directement. Fenêtre
+# masquée : wscript le lance avec un mode d'affichage nul, sans console.
+#
+# LogonType reste Interactive dans les deux cas. S4U ferait tourner la tâche
+# hors du bureau, mais échoue en 0x80070534 sur un compte Microsoft, Windows ne
+# sachant pas mapper le compte pour ce mode.
+function New-ActionTache {
+    param([bool]$Visible)
+    if ($Visible) {
+        return New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
+    }
+    Set-Content -Path $VbsPath -Encoding ASCII -Value @"
+' Lance llm-proxy sans fenêtre de console. Écrit par autostart_windows.ps1.
+CreateObject("WScript.Shell").Run """$BinDest""", 0, False
+"@
+    return New-ScheduledTaskAction -Execute 'wscript.exe' `
+        -Argument "//nologo `"$VbsPath`"" -WorkingDirectory $InstallDir
 }
 
 $TacheExistante = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -123,23 +143,14 @@ if ($TacheExistante) {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     Copy-Item -Path $BinSrc -Destination $BinDest -Force
 
-    $Actuel = $TacheExistante.Principal.LogonType.ToString()
-    $etat = if ($Actuel -eq 'Interactive') { 'visible' } else { 'masquée' }
-    Write-Host "   Fenêtre actuellement $etat ($Actuel)."
-    $Voulu = Read-LogonType -Defaut $Actuel
+    # La tâche lance wscript quand la fenêtre est masquée, le binaire sinon.
+    $Actuel = -not ($TacheExistante.Actions[0].Execute -match 'wscript')
+    Write-Host "   Fenêtre actuellement $(if ($Actuel) { 'visible' } else { 'masquée' })."
+    $Voulu = Read-Visible -Defaut $Actuel
 
     if ($Voulu -ne $Actuel) {
-        Write-Host "-- Passage en $Voulu --"
-        foreach ($id in @($Compte, $Sid)) {
-            try {
-                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType $Voulu -RunLevel Limited
-                Set-ScheduledTask -TaskName $TaskName -Principal $principal | Out-Null
-                break
-            } catch {
-                if ($id -eq $Sid) { throw }
-                Write-Host "   $id refusé, seconde tentative avec le SID."
-            }
-        }
+        Write-Host "-- Passage en fenêtre $(if ($Voulu) { 'visible' } else { 'masquée' }) --"
+        Set-ScheduledTask -TaskName $TaskName -Action (New-ActionTache -Visible $Voulu) | Out-Null
     }
 
     Write-Host "-- Redémarrage de la tâche --"
@@ -173,18 +184,18 @@ if ($TacheExistante) {
         Write-Host "-- Copie du binaire vers $BinDest --"
         Copy-Item -Path $BinSrc -Destination $BinDest -Force
 
-        $LogonType = Read-LogonType -Defaut 'S4U'
+        $Visible = Read-Visible -Defaut $false
 
-        Write-Host "-- Enregistrement de la tâche planifiée $TaskName ($LogonType) --"
+        Write-Host "-- Enregistrement de la tâche planifiée $TaskName --"
 
-        $action   = New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
+        $action   = New-ActionTache -Visible $Visible
         $settings = New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) `
             -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero)
 
         foreach ($id in @($Compte, $Sid)) {
             try {
                 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $id
-                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType $LogonType -RunLevel Limited
+                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType Interactive -RunLevel Limited
                 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
                     -Principal $principal -Settings $settings `
                     -Description 'Proxy local de correction des tool calls Albert (Qwen3-Coder)' | Out-Null

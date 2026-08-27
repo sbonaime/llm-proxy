@@ -56,7 +56,13 @@ Ce qui est écrit à la main l'emporte, mais champ par champ : une entrée parti
 
 Ce drapeau est ce qui fait apparaître le réglage d'effort dans OpenCode. Il faut le déclarer soi-même parce qu'Albert n'annonce aucune capacité de ce genre : son `/v1/models` ne donne que l'identifiant, les alias, le type, la date, le propriétaire, la fenêtre de contexte et les coûts. Le proxy relaie ce qu'il reçoit et n'a donc rien à en déduire.
 
-Attention en revanche à ne pas le déclarer partout. Sondés le 19 août 2026, `openweight-code`, `deepseek-v4-flash` et `openweight-large` acceptent l'option de raisonnement et renvoient un champ `reasoning`, tandis que `openweight-medium` et `openweight-small` la refusent par un 400 explicite, `chat_template is not supported for Mistral tokenizers`. Comme le proxy transmet les champs qu'il ne connaît pas, ce refus parvient tel quel au client : une requête vers un modèle Mistral portant cette option échoue, là où l'ancien proxy l'aurait ignorée en silence.
+Attention en revanche à ne pas le déclarer partout. Sondage du 27 août 2026 :
+
+- `openweight-large` et `deepseek-v4-flash` renvoient un champ `reasoning`.
+- `openweight-code` accepte l'option mais ne renvoie jamais ce champ, ni avec `thinking` ni avec `enable_thinking`. Il sert Qwen3-Coder, qui ne raisonne pas. Lui déclarer `reasoning: true` affiche un réglage d'effort sans effet.
+- `openweight-medium` et `openweight-small` répondent 400, `chat_template is not supported for Mistral tokenizers`.
+
+Le proxy transmet les champs qu'il ne connaît pas, donc ce 400 arrive tel quel au client. Une requête vers un modèle Mistral portant cette option échoue, là où l'ancien proxy l'aurait ignorée en silence.
 
 Si le proxy est arrêté, la découverte est abandonnée au bout de deux secondes et seuls les modèles déclarés apparaissent : OpenCode démarre dans tous les cas.
 

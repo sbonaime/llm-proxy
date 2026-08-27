@@ -117,7 +117,9 @@ function Read-Visible {
     } else {
         'Afficher la fenêtre du proxy au démarrage ? [o/N]'
     }
-    $reponse = Read-Host $invite
+    # Trim : la réponse peut porter un espace parasite, au clavier comme par
+    # une redirection. Le test étant ancré, "o " tomberait sinon en défaut.
+    $reponse = (Read-Host $invite).Trim()
     if ($reponse -match '^(o|oui)$') { return $true }
     if ($reponse -match '^(n|non)$') { return $false }
     return $Defaut
@@ -197,7 +199,7 @@ if ($TacheExistante) {
     Get-ScheduledTaskInfo -TaskName $TaskName | Format-List
 } else {
     Write-Host "=== Aucune tâche $TaskName installée ==="
-    $reponse = Read-Host 'Installer et démarrer la tâche maintenant ? [o/N]'
+    $reponse = (Read-Host 'Installer et démarrer la tâche maintenant ? [o/N]').Trim()
     if ($reponse -match '^(o|oui)$') {
         Write-Host "-- Préparation de $InstallDir --"
         New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -249,8 +251,10 @@ if ($TacheExistante) {
         Write-Host ''
         Get-ScheduledTaskInfo -TaskName $TaskName | Format-List
     } else {
+        # Code distinct de 0 : un appelant automatisé doit pouvoir séparer
+        # l'installation faite du refus, sans lire la sortie.
         Write-Host 'Installation ignorée. Tâche inchangée.'
-        exit 0
+        exit 2
     }
 }
 

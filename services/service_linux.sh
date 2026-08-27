@@ -87,6 +87,9 @@ if service_existe; then
 else
     echo "=== Aucun service $SERVICE_NAME installé ==="
     read -rp "Installer et démarrer le service maintenant ? [o/N] " reponse
+    # Espaces retirés : la réponse peut en porter, au clavier comme par une
+    # redirection, et les motifs ci-dessous sont exacts.
+    reponse="$(printf '%s' "$reponse" | tr -d '[:space:]')"
     case "$reponse" in
         o|O|oui|Oui|OUI)
             echo "-- Préparation de $SHARE_DIR --"
@@ -149,8 +152,10 @@ EOF
             systemctl --user status "$SERVICE_NAME" --no-pager
             ;;
         *)
+            # Code distinct de 0 : un appelant automatisé doit pouvoir séparer
+            # l'installation faite du refus, sans lire la sortie.
             echo "Installation ignorée. Service inchangé."
-            exit 0
+            exit 2
             ;;
     esac
 fi

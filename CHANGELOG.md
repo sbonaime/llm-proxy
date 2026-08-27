@@ -11,6 +11,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
 
 ### Corrigé
+- Les réponses aux questions des scripts d'installation sont débarrassées de leurs espaces. Une saisie `o ` tombait dans la branche de refus. Le refus rend maintenant le code 2, que 0 ne distinguait pas d'une installation faite.
+
 - Les scripts de démarrage automatique installent le binaire posé à côté d'eux, ou celui dont on leur donne le chemin en argument. Ils s'utilisent donc depuis une archive de release extraite.
 
 ### Modifié

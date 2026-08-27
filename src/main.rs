@@ -111,6 +111,10 @@ async fn main() -> anyhow::Result<()> {
         );
     }
 
+    if config.proxy_api_key.is_some() {
+        info!("🔐 Jeton d'accès exigé sur l'API (PROXY_API_KEY)");
+    }
+
     let state = AppState {
         backend,
         pipeline,
@@ -121,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
         proxy_nom: config.proxy_nom.clone(),
         stream_enabled: config.stream_enabled,
         anthropic_modeles_prefixe: config.anthropic_modeles_prefixe,
+        proxy_api_key: config.proxy_api_key.clone(),
     };
 
     let app = http::build_router(state);

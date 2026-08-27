@@ -63,6 +63,7 @@ fn test_backend_creation() {
     let config = Config {
         proxy_host: "127.0.0.1".to_string(),
         proxy_port: 8080,
+        proxy_api_key: None,
         albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
         albert_api_key: "test_key".to_string(),
         retry_enabled: true,

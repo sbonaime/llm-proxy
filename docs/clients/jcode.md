@@ -32,7 +32,8 @@ Les identifiants portent le préfixe `anthropic-albert/` que sert `/v1/models`
 pour le sélecteur de Claude Code. Le proxy le retire à la réception, ils
 fonctionnent donc tels quels.
 
-La clé reste factice, le proxy détient la vraie. Une valeur doit néanmoins être
+La clé reste factice, le proxy détient la vraie. Si le proxy porte
+`PROXY_API_KEY`, mettre ce jeton. Une valeur doit néanmoins être
 présente : `jcode provider add --no-api-key` produit un profil que
 `provider-doctor` refuse ensuite avec un "no API key found".
 

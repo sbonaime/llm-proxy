@@ -28,7 +28,7 @@ Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajout
 },
 ```
 
-La clé `apiKey` reste vide : c'est le proxy qui détient la clé Albert. Le modèle de départ est `openweight-large` ; on bascule vers un autre avec la commande `/model`.
+La clé `apiKey` reste vide : c'est le proxy qui détient la clé Albert. Si le proxy porte `PROXY_API_KEY`, mettre ce jeton ici. Le modèle de départ est `openweight-large` ; on bascule vers un autre avec la commande `/model`.
 
 ## Découvrir les modèles automatiquement
 

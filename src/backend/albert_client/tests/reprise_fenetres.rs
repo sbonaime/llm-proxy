@@ -33,6 +33,7 @@ fn config_vers(uri: &str) -> Config {
     Config {
         proxy_host: "127.0.0.1".to_string(),
         proxy_port: 8080,
+        proxy_api_key: None,
         albert_api_url: format!("{uri}/v1"),
         albert_api_key: "cle_de_test".to_string(),
         retry_enabled: false,

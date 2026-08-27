@@ -65,6 +65,10 @@ fn abreger_home(chemin: &Path, home: Option<&str>) -> String {
 pub struct Config {
     pub proxy_host: String,
     pub proxy_port: u16,
+    /// Jeton partagé exigé sur les routes de l'API (`PROXY_API_KEY`).
+    ///
+    /// Absent, aucun contrôle.
+    pub proxy_api_key: Option<String>,
     pub albert_api_url: String,
     pub albert_api_key: String,
     /// Active la gestion des erreurs 429 (retry, backoff adaptatif, cooldown).
@@ -158,6 +162,11 @@ impl Config {
                 .unwrap_or_else(|_| "8080".to_string())
                 .parse()
                 .context("PROXY_PORT doit être un nombre valide")?,
+            // Vide vaut absente : sinon `PROXY_API_KEY=` poserait un jeton vide.
+            proxy_api_key: env::var("PROXY_API_KEY")
+                .ok()
+                .map(|jeton| jeton.trim().to_string())
+                .filter(|jeton| !jeton.is_empty()),
             albert_api_url: env_ou_defaut("ALBERT_API_URL", "https://albert.api.etalab.gouv.fr/v1"),
             albert_api_key: env::var("ALBERT_API_KEY")
                 .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,

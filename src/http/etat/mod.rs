@@ -80,6 +80,7 @@ pub(super) async fn status_handler(
             "flux": state.stream_enabled,
             "prefixe_modeles": state.anthropic_modeles_prefixe,
             "passthrough": state.passthrough.is_some(),
+            "jeton_api": state.proxy_api_key.is_some(),
             "repli_defaut": state.paliers.defaut().modele,
             "raisonnement": state.paliers.defaut().raisonnement.to_string(),
             "timeout_secs": state.backend.timeout_secs(),

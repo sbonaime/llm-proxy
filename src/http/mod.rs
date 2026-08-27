@@ -14,6 +14,7 @@ pub mod anthropic;
 pub mod count_tokens;
 mod erreurs;
 mod etat;
+mod jeton;
 mod maj;
 mod me;
 pub mod models;
@@ -79,6 +80,8 @@ pub(crate) struct AppState {
     /// Nom de l'instance affiché par la page d'état (`PROXY_NOM`), vide si
     /// aucun n'est configuré.
     pub(crate) proxy_nom: String,
+    /// Jeton exigé sur les routes de l'API (`PROXY_API_KEY`).
+    pub(crate) proxy_api_key: Option<String>,
 }
 
 /// Assemble le routeur axum avec ses quatre routes et l'état partagé.
@@ -94,12 +97,22 @@ pub(crate) fn build_router(state: AppState) -> Router {
     // Les routes de l'API portent le CORS permissif ; celles de la page d'état
     // sont montées à part, sans lui, pour qu'une page web tierce ouverte dans
     // le navigateur ne puisse pas lire l'état du proxy (voir `etat`).
-    let api = routes_api().layer(
-        CorsLayer::new()
-            .allow_origin(Any)
-            .allow_methods(Any)
-            .allow_headers(Any),
-    );
+    // Le jeton sous le CORS, sinon le préflight OPTIONS se prend le 401.
+    // `route_layer` et non `layer`, pour ne pas répondre 401 sur un 404.
+    let api = routes_api()
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            jeton::verifier_jeton,
+        ))
+        .layer(
+            CorsLayer::new()
+                .allow_origin(Any)
+                .allow_methods(Any)
+                // `Any` émet `*`, que Fetch n'étend pas à `Authorization` :
+                // un client web ne pourrait pas présenter son jeton. Non
+                // vérifié en navigateur.
+                .allow_headers(tower_http::cors::AllowHeaders::mirror_request()),
+        );
 
     let mut routeur = Router::new().merge(api);
 

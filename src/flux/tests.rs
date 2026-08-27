@@ -62,6 +62,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
     let config = Config {
         proxy_host: "127.0.0.1".to_string(),
         proxy_port: 8080,
+        proxy_api_key: None,
         albert_api_url: format!("{}/v1", serveur.uri()),
         albert_api_key: "cle_de_test".to_string(),
         retry_enabled: false,

@@ -37,14 +37,20 @@ porter.
 
 ### Absence d'authentification cliente
 
-Le proxy **ne vérifie aucune identité entrante**. Toute requête qui atteint le
-port est servie avec la clé Albert de l'exploitant, quel que soit l'en-tête
-`Authorization` que le client envoie. C'est le point de vigilance principal :
+Sans `PROXY_API_KEY`, le proxy **ne vérifie aucune identité entrante** : toute
+requête qui atteint le port est servie avec la clé Albert de l'exploitant, quel
+que soit l'en-tête `Authorization` que le client envoie. C'est le point de
+vigilance principal :
 
 - l'écoute par défaut sur la boucle locale limite l'usage aux processus de la
   machine ;
 - `PROXY_HOST=0.0.0.0` ouvre la clé à tout le réseau accessible et demande donc
-  un contrôle d'accès en amont (reverse proxy authentifiant, filtrage réseau).
+  un contrôle d'accès ;
+- `PROXY_API_KEY` en pose un dans le proxy : les routes de l'API réclament ce
+  jeton, en `Authorization: Bearer` ou en `x-api-key`, et répondent 401 sinon.
+  Les pairs de la boucle locale passent sans. C'est un secret unique, sans
+  identité par poste : distinguer les appelants demande toujours un reverse
+  proxy authentifiant.
 
 ### Destinations sortantes
 
@@ -80,6 +86,7 @@ protections.
 | Public | les clients CLI et les agents | un navigateur, sur la machine elle-même |
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |
+| Jeton | `PROXY_API_KEY`, 401 sinon | aucun |
 | CORS | permissif | aucun |
 
 `STATUS_ENABLED` vaut `false` par défaut : sur une installation qui n'y touche

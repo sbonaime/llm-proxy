@@ -10,8 +10,8 @@ Il suffit de pointer Claude Code vers le proxy avec quelques variables d'environ
 # URL du proxy local (pas d'Anthropic distant)
 export ANTHROPIC_BASE_URL="http://127.0.0.1:8080"
 
-# Jeton ignoré par le proxy (c'est lui qui porte la clé Albert), mais
-# Claude Code exige qu'une valeur soit présente.
+# Jeton ignoré par le proxy, mais Claude Code exige une valeur.
+# Si le proxy porte PROXY_API_KEY, mettre ce jeton ici.
 export ANTHROPIC_AUTH_TOKEN="peu-importe"
 
 # Modèles Albert à utiliser

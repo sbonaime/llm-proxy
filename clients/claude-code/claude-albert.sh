@@ -22,7 +22,16 @@ URL_PROXY="http://127.0.0.1:8080"
 # Le `|| MODELE=""` évite que `set -e`/`pipefail` ne fassent avorter le script
 # quand /v1/models ne renvoie rien (proxy indisponible ou trop ancien) : dans ce
 # cas MODELE reste vide et Claude Code utilise son défaut (repli du proxy).
-MODELES="$(curl -s --max-time 5 "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
+# Pas d'en-tête si l'environnement ne pose aucun jeton.
+OPTIONS_CURL=()
+if [ -n "${PROXY_API_KEY:-}" ]; then
+  OPTIONS_CURL=(-H "x-api-key: $PROXY_API_KEY")
+fi
+# La forme `${tableau[@]+...}` est requise sous `set -u` : le bash 3.2 de macOS
+# traite un tableau vide comme une variable non définie.
+MODELES="$(curl -s --max-time 5 \
+  ${OPTIONS_CURL[@]+"${OPTIONS_CURL[@]}"} \
+  "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
 
 # Les deux valeurs sont tirées de la même entrée, la première de la liste : le
 # proxy omet `max_context_length` quand Albert ne le déclare pas, et les lire
@@ -72,6 +81,6 @@ fi
 echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}, contexte ${FENETRE:-inconnu}, compactage à ${COMPACTAGE:-défaut}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
-  ANTHROPIC_AUTH_TOKEN="llm-proxy" \
+  ANTHROPIC_AUTH_TOKEN="${PROXY_API_KEY:-llm-proxy}" \
   "${VARS_MODELE[@]}" \
   claude --disallowedTools WebSearch "$@"

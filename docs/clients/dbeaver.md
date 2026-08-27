@@ -11,7 +11,7 @@ renseigner :
 
 | Champ | Valeur |
 |-------|--------|
-| API token | n'importe quoi de non vide, le proxy ne le vérifie pas |
+| API token | n'importe quoi de non vide, ou `PROXY_API_KEY` si le proxy en porte un |
 | Model | `openweight-large`, saisi à la main |
 | Context window size | `131072`, la fenêtre d'`openweight-large` |
 | API base URL | `http://127.0.0.1:8080/v1/` |

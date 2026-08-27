@@ -41,7 +41,12 @@ try {
 # est passé sous forme aliasée (anthropic-albert/<modele>, préfixe correspondant
 # à ALIAS_MODELE_ALBERT côté proxy) pour coïncider avec une entrée de /v1/models.
 $env:ANTHROPIC_BASE_URL         = $UrlProxy
-$env:ANTHROPIC_AUTH_TOKEN       = 'albert-proxy'
+# Le jeton du proxy s'il est posé, sinon une valeur factice.
+if ($env:PROXY_API_KEY) {
+  $env:ANTHROPIC_AUTH_TOKEN     = $env:PROXY_API_KEY
+} else {
+  $env:ANTHROPIC_AUTH_TOKEN     = 'albert-proxy'
+}
 $env:ANTHROPIC_SMALL_FAST_MODEL = 'openweight-small'
 $env:CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = '1'
 

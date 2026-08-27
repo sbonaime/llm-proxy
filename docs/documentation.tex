@@ -2,8 +2,13 @@
 % docs/documentation.tex
 %
 % Documentation générale du projet LLM Proxy.
-% Compilation : lualatex deux passes (table des matières).
-%   lualatex documentation.tex && lualatex documentation.tex
+% Compilation : lualatex trois passes, puis contrôle des débordements.
+%   cd docs && for p in 1 2 3; do lualatex -interaction=nonstopmode documentation.tex; done
+%   grep -c "Overfull" documentation.log     # doit rendre 0
+%
+% Un Overfull \hbox est du texte qui sort de la marge, souvent un \verb long et
+% insécable. Le réécrire ou passer par \code, qui autorise la coupure. Les
+% Underfull sont des lignes lâches, sans conséquence.
 %
 % Auteurs : J. Bousquié ; O. Booklage
 % Licence : Licence Ouverte 2.0 (Etalab)
@@ -648,7 +653,7 @@ Une seule chose survit à la requête, en mémoire : les 300 dernières lignes d
 
 C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête qui atteint le port est servie avec la clé Albert de l'exploitant. L'écoute par défaut sur la boucle locale réserve l'usage aux processus de la machine, et \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau joignable.
 
-\verb|PROXY_API_KEY| pose un jeton partagé sur les routes de l'API. Le client le présente en \verb|Authorization: Bearer| ou en \verb|x-api-key|, et tout le reste reçoit un 401. Les pairs de la boucle locale passent sans, les pages locales appelant ces routes depuis le navigateur. C'est un secret unique, sans identité par poste : distinguer les appelants demande toujours un reverse proxy authentifiant.
+\verb|PROXY_API_KEY| pose un jeton partagé sur les routes de l'API. Le client le présente en \code{Authorization: Bearer} ou en \verb|x-api-key|, et tout le reste reçoit un 401. Les pairs de la boucle locale passent sans, les pages locales appelant ces routes depuis le navigateur. C'est un secret unique, sans identité par poste : distinguer les appelants demande toujours un reverse proxy authentifiant.
 
 Le proxy sert deux familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont les seules qu'un client branche : toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}), et le CORS permissif ne les couvre pas.
 

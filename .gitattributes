@@ -1,11 +1,14 @@
 # Fins de ligne par type de fichier.
 #
-# Les lanceurs Windows doivent conserver des fins de ligne CRLF (cmd.exe et
-# PowerShell 5.1 les attendent) ; sans cette règle, l'autocrlf de Git peut les
-# convertir en LF au commit et casser l'exécution sous Windows.
-*.cmd text eol=crlf
-*.bat text eol=crlf
-*.ps1 text eol=crlf
+# Les lanceurs Windows sont stockés tels quels, en CRLF, et Git n'y touche pas.
+#
+# `text eol=crlf` ne convertit qu'au checkout : l'objet reste en LF dans le
+# dépôt, et un fichier téléchargé depuis la forge arrive donc en LF. cmd.exe
+# décale alors sa lecture et exécute des fragments de mots. `-text` fait servir
+# les octets committés, CRLF compris.
+*.cmd -text
+*.bat -text
+*.ps1 -text
 
 # Les scripts Unix restent en LF quel que soit le poste.
 *.sh text eol=lf

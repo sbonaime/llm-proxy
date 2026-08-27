@@ -1,8 +1,7 @@
 # jcode
 
 [jcode](https://jcode.sh) parle OpenAI natif : il vise `/v1/chat/completions`,
-sans passer par la traduction Anthropic. Testé en v0.80.0, version toujours en
-place au 27 août 2026.
+sans passer par la traduction Anthropic. Testé en v0.80.0.
 
 ## Déclarer le provider, en découverte automatique
 

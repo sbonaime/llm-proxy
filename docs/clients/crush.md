@@ -3,6 +3,8 @@
 [Crush](https://github.com/charmbracelet/crush) parle OpenAI natif : il vise
 `/v1/chat/completions`, sans passer par la traduction Anthropic.
 
+Version en place au 27 août 2026 : v0.91.2.
+
 ## Déclarer le provider, en découverte automatique
 
 Dans `~/.config/crush/crushrc` :

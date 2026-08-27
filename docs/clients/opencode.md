@@ -1,5 +1,7 @@
 # OpenCode CLI
 
+Testé avec OpenCode 1.18.23 le 27 août 2026.
+
 ## Déclarer le provider
 
 Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajoutez les lignes suivantes :

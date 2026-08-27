@@ -2,6 +2,8 @@
 
 Claude Code parle le format Anthropic (`/v1/messages`), pas le format OpenAI. Le proxy le prend en charge via son endpoint `/v1/messages`, qui traduit automatiquement vers Albert : aucune configuration de traduction supplémentaire n'est nécessaire.
 
+Version en place au 27 août 2026 : 2.1.247.
+
 Il suffit de pointer Claude Code vers le proxy avec quelques variables d'environnement :
 
 ```bash

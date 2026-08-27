@@ -2,6 +2,8 @@
 
 [Pi](https://pi.dev/docs/latest) parle OpenAI natif via `/v1/chat/completions`.
 
+Version en place au 27 août 2026 : 0.84.2.
+
 ## Déclarer le provider
 
 Une extension lit la liste des modèles sur le proxy au démarrage.

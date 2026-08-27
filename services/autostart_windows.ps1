@@ -18,6 +18,10 @@
 # Sinon : proposition de création (copie du binaire, .env depuis
 # .env.example si absent, enregistrement de la tâche).
 #
+# À la création, il demande si la fenêtre du proxy doit rester visible.
+# Interactive l'affiche, S4U la masque en faisant tourner la tâche hors du
+# bureau. Une console visible se ferme d'un clic, et le proxy avec elle.
+#
 # Usage : .\autostart_windows.ps1 [chemin du binaire]
 #         défaut : le llm-proxy.exe posé à côté du script
 #
@@ -128,7 +132,10 @@ if ($TacheExistante) {
         Write-Host "-- Copie du binaire vers $BinDest --"
         Copy-Item -Path $BinSrc -Destination $BinDest -Force
 
-        Write-Host "-- Enregistrement de la tâche planifiée $TaskName --"
+        $visible = Read-Host 'Afficher la fenêtre du proxy au démarrage ? [o/N]'
+        $LogonType = if ($visible -match '^(o|oui)$') { 'Interactive' } else { 'S4U' }
+
+        Write-Host "-- Enregistrement de la tâche planifiée $TaskName ($LogonType) --"
 
         # Nom qualifié (MACHINE\utilisateur, ou AzureAD\... sur un compte
         # Microsoft). $env:USERNAME seul rend un 0x80070534, ERROR_NONE_MAPPED :
@@ -143,14 +150,10 @@ if ($TacheExistante) {
         # dépend de l'annuaire interrogé.
         $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
-        # S4U plutôt qu'Interactive : la tâche tourne hors du bureau, donc sans
-        # fenêtre de console. Une console visible resterait ouverte en
-        # permanence, et la fermer arrêterait le proxy. Le journal se lit alors
-        # sur la page /log.
         foreach ($id in @($Compte, $Sid)) {
             try {
                 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $id
-                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType S4U -RunLevel Limited
+                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType $LogonType -RunLevel Limited
                 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
                     -Principal $principal -Settings $settings `
                     -Description 'Proxy local de correction des tool calls Albert (Qwen3-Coder)' | Out-Null

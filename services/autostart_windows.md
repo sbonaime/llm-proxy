@@ -27,8 +27,9 @@ machine, AMD64 ou ARM64.
 
 Tâche déjà installée : arrêt, remplacement du binaire, redémarrage.
 
-Tâche absente : il demande confirmation, puis crée `%LOCALAPPDATA%\llm-proxy`,
-y copie `.env.example` sous le nom `.env` s'il le trouve, installe le binaire,
+Tâche absente : il demande confirmation, puis si la fenêtre du proxy doit
+rester visible. Il crée ensuite `%LOCALAPPDATA%\llm-proxy`, y copie
+`.env.example` sous le nom `.env` s'il le trouve, installe le binaire,
 enregistre la tâche et la démarre.
 
 ## Après une première installation
@@ -57,8 +58,15 @@ Démarrage à l'ouverture de session, sous le seul compte qui l'a installée et
 sans élévation. Trois tentatives à une minute d'intervalle après un échec,
 lancement différé si l'heure prévue a été manquée, pas de limite de durée.
 
-Elle tourne hors du bureau (`LogonType S4U`), donc sans fenêtre de console. Le
-journal se lit sur la page `/log`, voir plus bas.
+Fenêtre masquée (`LogonType S4U`, le défaut) : la tâche tourne hors du bureau,
+le journal se lit sur la page `/log`. Fenêtre visible (`Interactive`) : la
+console affiche le journal en direct, et la fermer arrête le proxy.
+
+Pour changer d'avis, supprimer la tâche et relancer le script :
+
+```powershell
+Unregister-ScheduledTask -TaskName llm-proxy -Confirm:$false
+```
 
 ## Journal
 

@@ -118,6 +118,27 @@ function Read-Visible {
 # LogonType reste Interactive dans les deux cas. S4U ferait tourner la tâche
 # hors du bureau, mais échoue en 0x80070534 sur un compte Microsoft, Windows ne
 # sachant pas mapper le compte pour ce mode.
+# Arrête le proxy puis installe le binaire.
+#
+# Stop-ScheduledTask ne termine que l'action lancée. En mode masqué, wscript a
+# détaché llm-proxy et rendu la main : le proxy survit à l'arrêt de la tâche et
+# garde son exécutable ouvert. On le termine donc par son nom, et la copie
+# réessaie le temps que Windows libère le handle.
+function Copy-Binaire {
+    Get-Process -Name 'llm-proxy' -ErrorAction SilentlyContinue |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+
+    foreach ($essai in 1..10) {
+        try {
+            Copy-Item -Path $BinSrc -Destination $BinDest -Force
+            return
+        } catch {
+            if ($essai -eq 10) { throw }
+            Start-Sleep -Milliseconds 300
+        }
+    }
+}
+
 function New-ActionTache {
     param([bool]$Visible)
     if ($Visible) {
@@ -141,7 +162,7 @@ if ($TacheExistante) {
 
     Write-Host "-- Copie du binaire vers $BinDest --"
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-    Copy-Item -Path $BinSrc -Destination $BinDest -Force
+    Copy-Binaire
 
     # La tâche lance wscript quand la fenêtre est masquée, le binaire sinon.
     $Actuel = -not ($TacheExistante.Actions[0].Execute -match 'wscript')
@@ -182,7 +203,7 @@ if ($TacheExistante) {
         }
 
         Write-Host "-- Copie du binaire vers $BinDest --"
-        Copy-Item -Path $BinSrc -Destination $BinDest -Force
+        Copy-Binaire
 
         $Visible = Read-Visible -Defaut $false
 

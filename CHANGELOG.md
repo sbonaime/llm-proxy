@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+- Carte config de la page d'état : ligne "accès par jeton" (exigé / aucun), qui dit si `PROXY_API_KEY` est posée. Renommée depuis "jeton d'accès".
+
 ## [0.11.0] - 2026-08-27
 
 ### Ajouté
@@ -308,6 +313,7 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.11.0...master
 [0.11.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.11.0
 [0.4.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.4.0
 [0.3.4]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.4

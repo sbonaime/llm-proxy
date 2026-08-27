@@ -204,7 +204,7 @@ function afficherConfig(config, backend) {
     ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)),
     ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif)),
     ligne("info", "↪️", "passthrough", oui(config.passthrough)),
-    ligne("info", "🔐", "jeton d'accès",
+    ligne("info", "🔐", "accès par jeton",
           config.jeton_api ? "exigé" : "aucun"),
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
           "raisonnement " + texte(config.raisonnement)),

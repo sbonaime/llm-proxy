@@ -50,6 +50,15 @@ a eu lieu. `Stop-ScheduledTask` ne termine que `wscript`, et une instance
 laissée en place garderait le port 8080 en répondant 200, tâche marquée
 réussie.
 
+Les deux commandes sont nécessaires. La tâche est réglée sur
+`MultipleInstances: IgnoreNew` : tant qu'elle est `Running`, un `Start` seul est
+ignoré et rend pourtant un succès. Le `Stop` la fait retomber en `Ready`, ce qui
+rend le `Start` effectif.
+
+C'est le lancement de la tâche qui termine l'instance précédente, par un
+`taskkill` placé dans le `.vbs`. Il vise le nom de l'exécutable : une instance
+lancée à la main, hors tâche, est donc terminée elle aussi.
+
 ## Emplacements utilisés
 
 | Chemin | Contenu |

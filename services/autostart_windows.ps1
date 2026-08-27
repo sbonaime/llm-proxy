@@ -120,10 +120,10 @@ function Read-Visible {
 # sachant pas mapper le compte pour ce mode.
 # Arrête le proxy puis installe le binaire.
 #
-# Stop-ScheduledTask ne termine que l'action lancée. En mode masqué, wscript a
-# détaché llm-proxy et rendu la main : le proxy survit à l'arrêt de la tâche et
-# garde son exécutable ouvert. On le termine donc par son nom, et la copie
-# réessaie le temps que Windows libère le handle.
+# Stop-ScheduledTask termine l'action lancée, pas toujours ce qu'elle a
+# elle-même démarré : en mode masqué, llm-proxy est un fils de wscript et peut
+# survivre. On le termine donc par son nom, et la copie réessaie le temps que
+# Windows libère le handle du binaire.
 function Copy-Binaire {
     Get-Process -Name 'llm-proxy' -ErrorAction SilentlyContinue |
         Stop-Process -Force -ErrorAction SilentlyContinue
@@ -144,9 +144,14 @@ function New-ActionTache {
     if ($Visible) {
         return New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
     }
+    # Le troisième argument à True fait attendre wscript jusqu'à la fin du
+    # proxy. La tâche reste donc "en cours d'exécution" tant qu'il tourne, et un
+    # plantage la fait échouer, ce qui déclenche le redémarrage automatique.
+    # Avec False, wscript rendait la main aussitôt : la tâche se terminait avec
+    # succès et plus rien ne surveillait le proxy.
     Set-Content -Path $VbsPath -Encoding ASCII -Value @"
 ' Lance llm-proxy sans fenêtre de console. Écrit par autostart_windows.ps1.
-CreateObject("WScript.Shell").Run """$BinDest""", 0, False
+CreateObject("WScript.Shell").Run """$BinDest""", 0, True
 "@
     return New-ScheduledTaskAction -Execute 'wscript.exe' `
         -Argument "//nologo `"$VbsPath`"" -WorkingDirectory $InstallDir

@@ -59,6 +59,9 @@ Démarrage à l'ouverture de session, sous le seul compte qui l'a installée et
 sans élévation. Trois tentatives à une minute d'intervalle après un échec,
 lancement différé si l'heure prévue a été manquée, pas de limite de durée.
 
+La tâche reste en cours d'exécution tant que le proxy tourne, dans les deux
+modes d'affichage : c'est ce qui permet le redémarrage après un plantage.
+
 Fenêtre masquée, le défaut : la tâche lance le binaire par `wscript`, qui
 n'ouvre pas de console, et le journal se lit sur la page `/log`. Fenêtre
 visible : la console affiche le journal en direct, et la fermer arrête le

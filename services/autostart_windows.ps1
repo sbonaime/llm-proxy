@@ -143,10 +143,14 @@ if ($TacheExistante) {
         # dépend de l'annuaire interrogé.
         $Sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 
+        # S4U plutôt qu'Interactive : la tâche tourne hors du bureau, donc sans
+        # fenêtre de console. Une console visible resterait ouverte en
+        # permanence, et la fermer arrêterait le proxy. Le journal se lit alors
+        # sur la page /log.
         foreach ($id in @($Compte, $Sid)) {
             try {
                 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $id
-                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType Interactive -RunLevel Limited
+                $principal = New-ScheduledTaskPrincipal -UserId $id -LogonType S4U -RunLevel Limited
                 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
                     -Principal $principal -Settings $settings `
                     -Description 'Proxy local de correction des tool calls Albert (Qwen3-Coder)' | Out-Null

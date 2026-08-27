@@ -57,6 +57,9 @@ Démarrage à l'ouverture de session, sous le seul compte qui l'a installée et
 sans élévation. Trois tentatives à une minute d'intervalle après un échec,
 lancement différé si l'heure prévue a été manquée, pas de limite de durée.
 
+Elle tourne hors du bureau (`LogonType S4U`), donc sans fenêtre de console. Le
+journal se lit sur la page `/log`, voir plus bas.
+
 ## Journal
 
 Le proxy n'écrit aucun fichier de log, et la tâche n'a pas de console : sa

@@ -1,20 +1,9 @@
 /*
  * albert-modeles.js
- * Découverte automatique des modèles Albert exposés par le proxy llm-proxy.
+ * Ajoute au provider llm-proxy les modèles Albert annoncés par GET /v1/models,
+ * qu'OpenCode ne sait pas découvrir seul sur un provider openai-compatible.
  *
- * OpenCode ne découvre pas les modèles d'un provider "openai-compatible" : il
- * n'affiche dans /model que ceux déclarés à la main dans opencode.json. Chaque
- * nouveau modèle Albert (openweight-ocr, openweight-code...) devait donc être
- * ajouté au fichier pour devenir visible.
- *
- * Ce plugin interroge GET /v1/models du proxy au démarrage et complète la
- * configuration avec ce qu'Albert annonce, fenêtre de contexte comprise : le
- * proxy relaie le champ max_context_length d'Albert sur cet endpoint. Un proxy
- * qui ne le relaierait pas encore fait retomber sur FENETRE_PAR_DEFAUT.
- *
- * Installation : ce fichier suffit, OpenCode charge les plugins de
- * ~/.config/opencode/plugin/ au démarrage. Il faut relancer OpenCode après
- * l'avoir modifié.
+ * A copier dans ~/.config/opencode/plugin/, relancer OpenCode ensuite.
  *
  * Auteur : O. Booklage
  * Date : Juillet 2026
@@ -24,29 +13,18 @@
 /* Nom du provider à compléter, tel qu'il figure dans opencode.json. */
 const PROVIDER = "llm-proxy";
 
-/* Délai maximal accordé au proxy. Un proxy arrêté ne doit pas retarder le
-   démarrage d'OpenCode : au-delà, on garde les modèles déjà déclarés. */
+/* Un proxy arrêté ne doit pas retarder le démarrage d'OpenCode. */
 const DELAI_MAX_MS = 2000;
 
-/* Plafond de jetons de sortie déclaré à OpenCode. Albert n'annonce pas cette
-   limite, seulement la fenêtre d'entrée ; cette valeur est celle de la
-   configuration OpenCode publiée par l'équipe Albert. */
+/* Albert n'annonce pas la limite de sortie. Valeur reprise de la configuration
+   OpenCode publiée par l'équipe Albert. */
 const SORTIE_MAX = 32768;
 
-/* Fenêtre repliée quand Albert n'en déclare aucune pour un modèle. Volontairement
-   basse : mieux vaut sous-estimer que laisser OpenCode dépasser la fenêtre réelle. */
+/* Repli quand Albert ne déclare pas de fenêtre. Bas exprès : sous-estimer vaut
+   mieux que dépasser. */
 const FENETRE_PAR_DEFAUT = 32768;
 
-/* Préfixe que le proxy ajoute aux identifiants pour Claude Code, qui ignore les
-   modèles dont l'id ne commence pas par "claude" ou "anthropic". Les clients
-   OpenAI, eux, doivent envoyer l'alias court. */
-const PREFIXE_PROXY = "anthropic-albert/";
-
-/*
-Interroge le proxy et renvoie la liste des modèles annoncés.
-Renvoie un tableau vide en cas d'échec : le plugin ne doit jamais empêcher
-OpenCode de démarrer.
-*/
+/* Tableau vide en cas d'échec : le plugin ne doit jamais bloquer le démarrage. */
 async function lireModelesDuProxy(baseUrl) {
   const url = `${baseUrl.replace(/\/$/, "")}/models`;
   const signal = AbortSignal.timeout(DELAI_MAX_MS);
@@ -65,15 +43,12 @@ async function lireModelesDuProxy(baseUrl) {
   }
 }
 
-/*
-Transforme une entrée de /v1/models en couple [alias, description OpenCode].
-L'alias est l'identifiant à envoyer à Albert, donc sans le préfixe du proxy.
-*/
+/* Une entrée de /v1/models vers le couple [alias, modèle OpenCode]. */
 function versModeleOpenCode(entree) {
   const identifiant = entree.id ?? "";
-  const alias = identifiant.startsWith(PREFIXE_PROXY)
-    ? identifiant.slice(PREFIXE_PROXY.length)
-    : identifiant;
+  // L'id porte le préfixe destiné à Claude Code, les clients OpenAI veulent
+  // l'alias court. C'est celui des aliases qui termine l'id.
+  const alias = entree.aliases?.find((a) => identifiant.endsWith(a)) ?? identifiant;
 
   const fenetre = entree.max_context_length ?? FENETRE_PAR_DEFAUT;
 
@@ -114,10 +89,8 @@ export const AlbertModeles = async () => {
         return;
       }
 
-      // Fusion champ par champ, et non modèle par modèle : une entrée écrite à la
-      // main peut ainsi n'ajouter qu'un réglage, `reasoning: true` par exemple,
-      // sans perdre le nom ni la fenêtre que la découverte apporte. Ce qui est
-      // écrit à la main l'emporte toujours, champ par champ.
+      // Fusion champ par champ, pas modèle par modèle : une entrée écrite à la
+      // main peut n'ajouter que `reasoning: true` sans perdre le reste.
       const decouverts = Object.fromEntries(entrees.map(versModeleOpenCode));
       const declares = provider.models ?? {};
       const fusionnes = {};
@@ -125,8 +98,7 @@ export const AlbertModeles = async () => {
       for (const [alias, decouvert] of Object.entries(decouverts)) {
         fusionnes[alias] = { ...decouvert, ...(declares[alias] ?? {}) };
       }
-      // Un modèle déclaré mais absent de la découverte est conservé tel quel :
-      // il peut viser un routeur que le proxy n'expose pas.
+      // Un modèle déclaré mais absent de la découverte est gardé tel quel.
       for (const [alias, declare] of Object.entries(declares)) {
         if (!fusionnes[alias]) {
           fusionnes[alias] = declare;

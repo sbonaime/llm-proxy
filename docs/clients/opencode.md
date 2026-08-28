@@ -56,18 +56,7 @@ llm-proxy/openweight-small
 
 ## Le raisonnement
 
-`albert-modeles.js` trouve les modèles, mais pas ce qu'ils savent faire. Le raisonnement se déclare à la main dans `~/.config/opencode/opencode.json`, sous la clé `models` de votre provider, une ligne par modèle :
-
-```json
-...
-"models": {
-  "deepseek-v4-flash": { "reasoning": true },
-  "openweight-large": { "reasoning": true }
-}
-...
-```
-
-Vérifiez la compatibilité du modèle avec le raisonnement avant de l'ajouter.
+`albert-modeles.js` ne peut pas le découvrir : ni Albert ni `llm-proxy` n'annoncent les capacités des modèles. Déclarez-le vous-même, comme le décrit la documentation d'OpenCode.
 
 ## Connexion directe
 

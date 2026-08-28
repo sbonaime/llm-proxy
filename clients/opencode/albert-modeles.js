@@ -22,7 +22,7 @@
  */
 
 /* Nom du provider à compléter, tel qu'il figure dans opencode.json. */
-const PROVIDER = "ProxyLLM";
+const PROVIDER = "llm-proxy";
 
 /* Délai maximal accordé au proxy. Un proxy arrêté ne doit pas retarder le
    démarrage d'OpenCode : au-delà, on garde les modèles déjà déclarés. */

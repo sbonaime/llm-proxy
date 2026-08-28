@@ -4,11 +4,11 @@ Testé avec OpenCode 1.18.23 le 27 août 2026.
 
 ## Déclarer le provider
 
-Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajoutez les lignes suivantes :
+Dans le fichier `~/.config/opencode/opencode.json`, dans l'objet `provider`, ajoutez les lignes suivantes :
 ```json
-"ProxyLLM": {
+"llm-proxy": {
   "npm": "@ai-sdk/openai-compatible",
-  "name": "ProxyLLM Etalab",
+  "name": "llm-proxy",
   "options": {
     "baseURL": "http://127.0.0.1:8080/v1",
     "apiKey": ""
@@ -21,7 +21,7 @@ Dans le fichier `.config/opencode/opencode.json`, dans l'objet `provider`, ajout
   }
 }
 },
-"model": "ProxyLLM/openweight-large",
+"model": "llm-proxy/openweight-large",
 "tools": {
   "webSearch": true,
   "webFetch":  true
@@ -44,7 +44,7 @@ cp clients/opencode/albert-modeles.js ~/.config/opencode/plugin/
 Au démarrage, il interroge `GET /v1/models` du proxy et complète la liste des modèles du provider avec ce qu'Albert annonce, fenêtre de contexte comprise (le proxy relaie le champ `max_context_length`). Vérification :
 
 ```bash
-opencode models ProxyLLM
+opencode models llm-proxy
 ```
 
 Ce qui est écrit à la main l'emporte, mais champ par champ : une entrée partielle ajoute son réglage sans perdre le nom ni la fenêtre que la découverte apporte. C'est ainsi qu'on active le raisonnement sur les modèles qui le gèrent, en deux lignes et sans rien recopier :
@@ -71,7 +71,7 @@ Si le proxy est arrêté, la découverte est abandonnée au bout de deux seconde
 > [!TIP]
 > La clé `contextWindow`, que la version précédente de cette page utilisait, n'existe pas dans le schéma d'OpenCode : une entrée qui la porte se retrouve avec une fenêtre nulle et le client ne sait plus quand compacter. La forme attendue est `limit: { context, output }`. Le plus simple reste de laisser la découverte fournir ces valeurs. Pour vérifier ce qu'OpenCode a retenu : `curl -s http://127.0.0.1:4096/config/providers` sur un `opencode serve --port 4096`.
 
-Le plugin est lu au démarrage, comme la configuration : relancez OpenCode après l'avoir installé ou modifié. Le nom du provider qu'il complète est en tête du fichier (constante `PROVIDER`), à changer si vous n'appelez pas le vôtre `ProxyLLM`.
+Le plugin est lu au démarrage, comme la configuration : relancez OpenCode après l'avoir installé ou modifié. Le nom du provider qu'il complète est en tête du fichier (constante `PROVIDER`), à changer si vous n'appelez pas le vôtre `llm-proxy`.
 
 ## Se connecter à Albert sans le proxy
 

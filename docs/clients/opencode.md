@@ -42,7 +42,9 @@ mkdir -p ~/.config/opencode/plugin
 cp clients/opencode/albert-modeles.js ~/.config/opencode/plugin/
 ```
 
-Le plugin et la configuration sont lus au démarrage : relancez OpenCode après les avoir modifiés. Pour vérifier le bon fonctionnement, lancez la commande suivante :
+Le plugin et la configuration sont lus au démarrage : relancez OpenCode après les avoir modifiés. Il vise le provider nommé dans sa constante `PROVIDER`, à changer si le vôtre ne s'appelle pas `llm-proxy`. Si `llm-proxy` ne répond pas, OpenCode démarre avec les seuls modèles déclarés.
+
+Pour vérifier le bon fonctionnement, lancez la commande suivante :
 
 ```bash
 $ opencode models llm-proxy

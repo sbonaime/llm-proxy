@@ -57,9 +57,10 @@ flowchart TD
 
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
 ```
+## Endpoints
 
 Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose huit
-endpoints :
+endpoints.
 
 | endpoint | protocole | fonction |
 |---|---|---|
@@ -71,6 +72,8 @@ endpoints :
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 | `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
 | `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
+
+## Supervision
 
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).

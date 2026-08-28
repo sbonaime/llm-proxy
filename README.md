@@ -58,17 +58,22 @@ flowchart TD
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
 ```
 
-Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose six endpoints,
-trois pour le protocole OpenAI, trois pour le protocole Anthropic. Trois pages
-locales s'y ajoutent avec `STATUS_ENABLED=true` : l'état du proxy, un bac à
-sable et le journal en direct.
+Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose huit
+endpoints :
 
-Il n'annonce que les modèles de conversation d'Albert. Les embeddings, le
-reclassement et la transcription audio sont écartés de la liste.
+| endpoint | protocole | fonction |
+|---|---|---|
+| `/v1/chat/completions` | OpenAI | conversation, pour Vibe, OpenCode, QwenCode... |
+| `/v1/responses` | OpenAI | API Responses, pour les clients qui ne parlent qu'elle (DBeaver 26 et suivants) |
+| `/v1/messages` | Anthropic | conversation traduite vers OpenAI et retour, pour Claude Code |
+| `/v1/messages/count_tokens` | Anthropic | estimation du nombre de jetons d'une requête |
+| `/v1/models` | découverte | les modèles Albert disponibles |
+| `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
+| `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
+| `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
 
-La page d'état montre ce qui transite : consommation du quota par minute, débit
-et latences par modèle, trafic par client, corrections appliquées et refus
-essuyés.
+Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
+(`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
 ![Page d'état du proxy : dix cartes montrant la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct](docs/images/page-etat-sombre.png)
 

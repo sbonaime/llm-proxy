@@ -258,7 +258,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 \begin{center}
 \captionsetup{type=table}
-\caption{Les six endpoints du proxy, le protocole attendu sur chacun, et les pages locales.}
+\caption{Les huit endpoints du proxy, le protocole attendu sur chacun, et les pages locales.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -397,7 +397,7 @@ Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Ant
 \section{Les routes de compte}
 \label{sec:endpoints:compte}
 
-\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|page|.
+\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|offset|.
 
 Deux points à connaître avant de s'en servir. L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant sert au contrôle d'accès s'il y en a un, il n'est jamais relayé. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
 
@@ -563,7 +563,7 @@ Deux bornes. Le tampon garde les 300 dernières lignes, coupées à 1000 caract�
 Le proxy s'organise en trois couches :
 
 \begin{itemize}
-\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les six endpoints vers un cœur commun ;
+\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les huit endpoints vers un cœur commun ;
 \item un pipeline d'\textbf{intercepteurs} qui transforme les réponses, selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec Albert et, en passthrough, avec l'API Anthropic.
 \end{itemize}
@@ -572,7 +572,7 @@ Le proxy s'organise en trois couches :
 
 \begin{itemize}
 \item \code{src/main.rs} : amorçage seulement, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
-\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic.rs}, \code{count_tokens.rs}, \code{models.rs}).
+\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{models/}, \code{me.rs}).
 \item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
 \item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens, et \code{responses.rs} pour l'API Responses.

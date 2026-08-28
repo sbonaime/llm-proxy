@@ -216,6 +216,10 @@ impl<E: Emetteur> EtatFlux<E> {
             }
         };
 
+        self.contexte
+            .backend
+            .compter_outils(&self.contexte.modele_demande, &corrigee);
+
         self.contexte.backend.journaliser(
             &self.contexte.modele_demande,
             &self.contexte.client,

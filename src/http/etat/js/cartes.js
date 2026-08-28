@@ -233,7 +233,14 @@ function rendreEnGardantLesPlis(cible, html) {
    quoi `openweight-medium`, le repli par défaut du proxy, passait sous le pli. */
 const FENETRES_VISIBLES = 5;
 
-function afficherFenetres(fenetres) {
+function afficherFenetres(fenetres, modeles) {
+  // Les outils se constatent, ils ne se déclarent pas : Albert n'annonce rien à
+  // ce sujet, et la pastille ne vient donc pas de la même source que `vision`
+  // mais des appels déjà servis. Les deux listes partagent le nom canonique.
+  const outils = new Set((modeles || [])
+    .filter(function (m) { return m.reponses_outils > 0; })
+    .map(function (m) { return m.modele; }));
+
   const cible = document.getElementById("fenetres");
   // Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
   // l'essentiel, et c'est le chiffre qu'on vient y chercher.
@@ -255,10 +262,15 @@ function afficherFenetres(fenetres) {
      la conversation. Vaut pour n'importe quel modèle. */
   function ligneFenetre(f) {
     const ecart = f.declaree !== undefined && f.declaree !== f.fenetre;
-    const valeur = ecart
+    const badge =
+      (outils.has(f.modele)
+        ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
+        : "")
+      + (f.vision ? '<span class="badge">vision</span>' : "");
+    const valeur = badge + (ecart
       ? '<span class="ecart" title="annoncé ' + nombre(f.declaree) + '">'
         + nombre(f.fenetre) + "</span>"
-      : nombre(f.fenetre);
+      : nombre(f.fenetre));
     const suffixe = ecart
       ? "annoncé " + nombre(f.declaree)
       : (f.conversation === false ? "hors conversation" : undefined);

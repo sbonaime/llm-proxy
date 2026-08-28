@@ -144,7 +144,7 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
             liste.push(ModeleExpose {
                 alias,
                 fenetre: plafonner(modele.max_context_length, corrigee),
-                vision: modele.model_type == "image-text-to-text",
+                vision: est_modele_vision(&modele.model_type),
                 noms_amont: std::iter::once(modele.id.clone())
                     .chain(modele.aliases.iter().cloned())
                     .collect(),
@@ -213,6 +213,11 @@ fn alias_prefere(modele: &ModelEntry) -> String {
 /// on écarte les embeddings, le reclassement et la transcription audio.
 pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
     matches!(type_modele, "text-generation" | "image-text-to-text")
+}
+
+/// Indique si un type de modèle Albert accepte une image en entrée.
+pub(crate) fn est_modele_vision(type_modele: &str) -> bool {
+    type_modele == "image-text-to-text"
 }
 
 /// Construit une entrée de modèle pour `/v1/models` : id aliasé

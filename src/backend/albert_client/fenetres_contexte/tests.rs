@@ -246,6 +246,7 @@ fn declare(nom: &str, fenetre: u32) -> ModeleDeclare {
         fenetre,
         declaree: fenetre,
         conversation: true,
+        vision: false,
     }
 }
 

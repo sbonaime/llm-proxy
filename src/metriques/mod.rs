@@ -149,6 +149,19 @@ impl Metriques {
         });
     }
 
+    /// Note qu'un modèle a rendu une réponse portant des appels d'outils.
+    ///
+    /// Séparée de [`Self::enregistrer_appel`] : l'appel d'outil ne se constate
+    /// qu'à la sortie du pipeline de correction, une fois la réponse comptée.
+    pub fn enregistrer_outils(&self, modele: &str) {
+        self.modifier(|etat, _| {
+            etat.modeles
+                .entry(modele.to_string())
+                .or_default()
+                .enregistrer_outils();
+        });
+    }
+
     /// Cumule l'empreinte d'un appel, telle qu'Albert la rend.
     ///
     /// Séparée de [`Self::enregistrer_appel`] : le cumul est global là où le

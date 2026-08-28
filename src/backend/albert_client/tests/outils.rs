@@ -194,3 +194,59 @@ async fn send_request_retire_le_tool_choice_orphelin() {
         corps
     );
 }
+
+/// Réponse d'un tour, avec les appels d'outils fournis.
+fn reponse_avec(
+    tool_calls: Option<Vec<crate::models::openai::ToolCall>>,
+) -> ChatCompletionResponse {
+    let mut message = msg_txt("assistant", "x");
+    message.tool_calls = tool_calls;
+    ChatCompletionResponse {
+        id: "id".to_string(),
+        object: "chat.completion".to_string(),
+        created: 0,
+        model: "openweight-code".to_string(),
+        choices: vec![crate::models::openai::Choice {
+            index: 0,
+            message,
+            finish_reason: Some("tool_calls".to_string()),
+            logprobs: None,
+        }],
+        usage: None,
+        system_fingerprint: None,
+        service_tier: None,
+    }
+}
+
+fn appel_outil() -> crate::models::openai::ToolCall {
+    crate::models::openai::ToolCall {
+        id: "abc123def".to_string(),
+        tool_type: "function".to_string(),
+        function: crate::models::openai::FunctionCall {
+            name: "lire".to_string(),
+            arguments: "{}".to_string(),
+        },
+    }
+}
+
+/// La pastille "outils" de la page d'état vient de ce compteur. Un tableau vide
+/// ne doit pas la faire apparaître : Albert renvoie parfois `tool_calls: []` sur
+/// une réponse purement textuelle, et le modèle passerait pour avoir appelé un
+/// outil qu'il n'a jamais appelé.
+#[test]
+fn seuls_les_vrais_appels_d_outils_sont_comptes() {
+    let backend = AlbertBackend::new(config_vers("http://127.0.0.1:1/v1")).expect("backend");
+
+    backend.compter_outils("openweight-code", &reponse_avec(None));
+    backend.compter_outils("openweight-code", &reponse_avec(Some(Vec::new())));
+    assert!(
+        backend.metriques().instantane().modeles.is_empty(),
+        "ni l'absence de champ ni un tableau vide ne comptent pour un appel"
+    );
+
+    backend.compter_outils("openweight-code", &reponse_avec(Some(vec![appel_outil()])));
+    let modeles = backend.metriques().instantane().modeles;
+    assert_eq!(modeles.len(), 1);
+    assert_eq!(modeles[0].modele, "openweight-code");
+    assert_eq!(modeles[0].reponses_outils, 1);
+}

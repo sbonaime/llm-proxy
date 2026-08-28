@@ -227,7 +227,7 @@ const fenetres = [
     autres_noms: ["Qwen/Qwen3-Coder-30B-A3B-Instruct", "qwen3-coder-30b-A3b-instruct"] },
   { modele: "openweight-large", fenetre: 131072, autres_noms: ["openai/gpt-oss-120b"], conversation: true },
   { modele: "openweight-medium", fenetre: 128000, autres_noms: ["mistral-small"], conversation: true },
-  { modele: "openweight-small", fenetre: 262144, autres_noms: ["ministral-3-8b"], conversation: true },
+  { modele: "openweight-small", fenetre: 262144, autres_noms: ["ministral-3-8b"], conversation: true, vision: true },
   { modele: "openweight-ocr", fenetre: 16384, autres_noms: ["lightonocr-2-1b"], conversation: true },
   { modele: "openweight-embeddings", fenetre: 8192, autres_noms: ["bge-m3"], conversation: false },
   { modele: "sans-autre-nom", fenetre: 4096, autres_noms: [], conversation: true },
@@ -247,6 +247,12 @@ assert.strictEqual(
 );
 assert.match(cartes.fenetres.innerHTML, /openweight-embeddings/);
 assert.match(cartes.fenetres.innerHTML, /hors conversation/);
+// Seul le modèle multimodal porte la pastille, la capacité ne se devinant pas
+// au nom.
+assert.strictEqual(
+  (cartes.fenetres.innerHTML.match(/class="badge">vision</g) || []).length, 1,
+  "seul le modèle vision devrait porter la pastille"
+);
 
 // Une fenêtre servie qui n'est pas celle annoncée passe en rouge, avec la
 // valeur annoncée à côté. Vaut pour n'importe quel modèle, pas seulement celui
@@ -399,4 +405,50 @@ assert.doesNotMatch(partCompte(60, 50), /part ailleurs/);
 // Rien à rapporter tant que la clé ne montre aucun appel.
 assert.strictEqual(partCompte(3, 0), "");
 
-console.log("page d'état : 45 états vérifiés");
+// 46. La pastille "outils" vient des appels servis, pas d'une déclaration : la
+//     carte des fenêtres la lit dans les compteurs par modèle, sur le nom
+//     canonique que les deux listes partagent.
+afficherFenetres(
+  [
+    { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true },
+    { modele: "openweight-medium", fenetre: 128000, autres_noms: [], conversation: true },
+  ],
+  [
+    { modele: "openweight-code", reponses_outils: 3 },
+    { modele: "openweight-medium", reponses_outils: 0 },
+  ]
+);
+assert.strictEqual(
+  (cartes.fenetres.innerHTML.match(/>tools</g) || []).length, 1,
+  "seul le modèle ayant servi des outils devrait porter la pastille"
+);
+// Sans compteurs, aucune pastille inventée : la page d'un proxy qui vient de
+// démarrer ne doit pas prétendre savoir.
+afficherFenetres([{ modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true }]);
+assert.doesNotMatch(cartes.fenetres.innerHTML, />tools</);
+
+// 47. La bascule de thème tourne sur trois états et revient au système. Le
+//     script du bandeau vit à part, chargé dans l'en-tête des trois pages.
+const ecouteurs = {};
+document.addEventListener = (type, f) => { (ecouteurs[type] = ecouteurs[type] || []).push(f); };
+document.documentElement = { style: {} };
+eval(fs.readFileSync(path.join(__dirname, "..", "src", "http", "etat", "bandeau.js"), "utf8"));
+
+function cliquerBascule() {
+  ecouteurs.click.forEach((f) => f({ target: { id: "bascule" } }));
+  return document.documentElement.style.colorScheme;
+}
+
+// Sans choix mémorisé, la page suit le système et le bouton l'annonce.
+assert.strictEqual(document.documentElement.style.colorScheme, "");
+assert.strictEqual(cartes.bascule.textContent, "◐");
+// Système, puis clair, puis sombre, puis retour au système.
+assert.strictEqual(cliquerBascule(), "light");
+assert.strictEqual(localStorage.theme, "light");
+assert.strictEqual(cliquerBascule(), "dark");
+assert.strictEqual(cliquerBascule(), "");
+// Retour au système : le choix mémorisé disparaît, sans quoi le poste resterait
+// figé sur le thème de la veille.
+assert.strictEqual(localStorage.theme, undefined);
+
+console.log("page d'état : 47 états vérifiés");

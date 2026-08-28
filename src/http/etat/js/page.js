@@ -44,7 +44,7 @@ function afficher(etat) {
   afficherTraduction(etat);
   afficherRetry(etat);
   afficherEndpoints(etat.endpoints);
-  afficherFenetres(etat.fenetres_contexte);
+  afficherFenetres(etat.fenetres_contexte, etat.modeles);
   afficherConfig(etat.config, etat.backend);
   afficherEmpreinte(etat);
   afficherBilan(etat);

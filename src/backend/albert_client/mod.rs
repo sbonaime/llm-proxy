@@ -242,6 +242,34 @@ impl AlbertBackend {
     /// Chaque appel abouti est aussi l'occasion de recharger la table, si elle
     /// a échoué au démarrage ou si elle a dépassé sa durée de validité.
     ///
+    /// Compte les appels d'outils d'une réponse, sous le nom canonique du
+    /// modèle.
+    ///
+    /// Appelée à la sortie du pipeline de correction, et non depuis
+    /// [`Self::journaliser`] : le chemin direct journalise la réponse brute
+    /// d'Albert, corrigée seulement après. Compter ici donne le même sens aux
+    /// deux chemins, celui de ce que le client a reçu, tool calls redressés
+    /// compris.
+    pub fn compter_outils(&self, modele_demande: &str, reponse: &ChatCompletionResponse) {
+        let porte_des_outils = reponse.choices.iter().any(|choix| {
+            choix
+                .message
+                .tool_calls
+                .as_ref()
+                .is_some_and(|t| !t.is_empty())
+        });
+        if !porte_des_outils {
+            return;
+        }
+
+        let nom = self
+            .fenetres
+            .nom_canonique(modele_demande)
+            .or_else(|| self.fenetres.nom_canonique(&reponse.model));
+        self.metriques
+            .enregistrer_outils(nom.as_deref().unwrap_or(modele_demande));
+    }
+
     /// Publique parce que le chemin streamé ne connaît la réponse complète qu'à
     /// la fin du flux : il assemble les deltas puis appelle cette méthode, pour
     /// que les deux chemins produisent la même ligne de journal et les mêmes

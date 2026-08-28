@@ -207,6 +207,9 @@ async fn run_core(
     request: ChatCompletionRequest,
     client: &str,
 ) -> Result<ChatCompletionResponse, AppError> {
+    // Retenu avant l'envoi, qui consomme la requête : les compteurs rangent le
+    // modèle sous le nom demandé, pas sous celui qu'Albert renvoie.
+    let modele_demande = request.model.clone();
     let response = state.backend.send_request(request, client).await?;
     info!("📤 Réponse reçue du backend");
 
@@ -218,6 +221,9 @@ async fn run_core(
         .backend
         .metriques()
         .enregistrer_corrections(client, &interception.corrections);
+    state
+        .backend
+        .compter_outils(&modele_demande, &interception.reponse);
 
     Ok(interception.reponse)
 }

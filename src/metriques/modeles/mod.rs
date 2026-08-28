@@ -67,6 +67,12 @@ pub(super) struct StatsModele {
     /// vue par modèle, qui partage cette structure : les corrections sont
     /// observées là où l'appelant est connu, pas le modèle retenu.
     corrections: u64,
+    /// Réponses de ce modèle qui portaient au moins un appel d'outil, comptées
+    /// après le pipeline de correction : ce que le client a vraiment reçu.
+    ///
+    /// Une réponse est comptée une fois, quel que soit le nombre d'outils
+    /// qu'elle appelle. Le zéro veut dire "jamais observé", pas "incapable".
+    reponses_outils: u64,
 }
 
 /// Instantané d'un modèle, destiné à la sérialisation par la page d'état.
@@ -100,6 +106,9 @@ pub struct InstantaneModele {
     /// certaines réponses traînent, ce qu'une session agentique subit de plein
     /// fouet sans que la moyenne le montre.
     pub debit_creux: Option<u64>,
+    /// Réponses portant au moins un appel d'outil, corrections comprises.
+    /// Zéro veut dire "jamais observé", pas "le modèle n'en est pas capable".
+    pub reponses_outils: u64,
 }
 
 /// Instantané d'un client, pour la page d'état.
@@ -125,6 +134,14 @@ pub struct InstantaneClient {
 
 impl StatsModele {
     /// Prend en compte un appel.
+    /// Note une réponse portant au moins un appel d'outil.
+    ///
+    /// À part de [`Self::enregistrer`] : l'appel d'outil se constate à la sortie
+    /// du pipeline de correction, quand [`AppelAlbert`] a déjà été compté.
+    pub(super) fn enregistrer_outils(&mut self) {
+        self.reponses_outils += 1;
+    }
+
     pub(super) fn enregistrer(&mut self, appel: &AppelAlbert, maintenant: Instant) {
         self.requetes += 1;
         self.jetons_entree += appel.jetons_entree as u64;
@@ -193,6 +210,7 @@ impl StatsModele {
             requetes_minute: self.recents.len() as u64,
             latence_p50_ms: centile(&durees, 50),
             latence_p95_ms: centile(&durees, 95),
+            reponses_outils: self.reponses_outils,
         }
     }
 

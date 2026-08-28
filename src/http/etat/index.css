@@ -189,6 +189,13 @@ body {
 .ligne .cle { flex: 1 1 auto; min-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 .ligne .val { flex: none; font-weight: 700; }
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
+/* Capacité du modèle en pastille, devant la fenêtre. Deux couleurs pour deux
+   origines : `vision` est déclaré par Albert, `tools` est constaté ici. */
+.ligne .badge {
+  margin-right: 0.4rem; padding: 0 0.4em; border-radius: 0.7em;
+  background: var(--info); color: var(--fond); font-size: 0.85em; font-weight: 600;
+}
+.ligne .badge.outils { background: var(--ok); }
 /* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
 .ligne .cle[title], .ligne .suffixe[title] { cursor: help; }
 

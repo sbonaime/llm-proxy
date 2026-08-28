@@ -106,6 +106,7 @@ fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
         fenetre: 131_072,
         declaree: 524_288,
         conversation: true,
+        vision: false,
     }]);
 
     // Tous les noms du modèle mènent à la valeur corrigée.
@@ -137,6 +138,7 @@ fn repli_depuis_table_conserve_les_fenetres() {
             fenetre: 262_144,
             declaree: 262_144,
             conversation: true,
+            vision: false,
         },
         ModeleDeclare {
             nom: "openweight-small".to_string(),
@@ -144,6 +146,7 @@ fn repli_depuis_table_conserve_les_fenetres() {
             fenetre: 128_000,
             declaree: 128_000,
             conversation: true,
+            vision: false,
         },
     ];
 

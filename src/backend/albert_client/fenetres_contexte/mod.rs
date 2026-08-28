@@ -35,6 +35,9 @@ pub(crate) struct ModeleDeclare {
     /// `automatic-speech-recognition`...). La page d'état atténue les modèles
     /// qui ne conversent pas : ils sont connus, mais le proxy ne les sert pas.
     pub conversation: bool,
+    /// Vrai pour les modèles qui acceptent une image en entrée. La page d'état
+    /// le signale, la capacité ne se devinant pas au nom du modèle.
+    pub vision: bool,
 }
 
 /// Délai minimal entre deux tentatives de chargement.
@@ -240,6 +243,7 @@ impl TableFenetres {
                     conversation: crate::http::models::est_modele_conversationnel(
                         &modele.model_type,
                     ),
+                    vision: crate::http::models::est_modele_vision(&modele.model_type),
                 });
             }
         }

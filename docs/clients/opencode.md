@@ -42,7 +42,7 @@ mkdir -p ~/.config/opencode/plugin
 cp clients/opencode/albert-modeles.js ~/.config/opencode/plugin/
 ```
 
-Le plugin et la configuration sont lus au démarrage : relancez OpenCode après les avoir modifiés. Pour vérifiez le fonctionnement correct :
+Le plugin et la configuration sont lus au démarrage : relancez OpenCode après les avoir modifiés. Pour vérifier le bon fonctionnement, lancez la commande suivante :
 
 ```bash
 $ opencode models llm-proxy
@@ -54,7 +54,7 @@ llm-proxy/openweight-ocr
 llm-proxy/openweight-small
 ```
 
-## Reasoning
+## Le raisonnement
 
 `albert-modeles.js` trouve les modèles, mais pas ce qu'ils savent faire. Le raisonnement se déclare à la main dans `~/.config/opencode/opencode.json`, sous la clé `models` de votre provider, une ligne par modèle :
 
@@ -67,7 +67,7 @@ llm-proxy/openweight-small
 ...
 ```
 
-Vérifier la compatibilité du modèle avec le raisonnement avant de l'ajouter.
+Vérifiez la compatibilité du modèle avec le raisonnement avant de l'ajouter.
 
 ## Connexion directe
 

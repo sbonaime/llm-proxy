@@ -128,6 +128,11 @@ impl AlbertBackend {
     }
 
     /// Vrai si `SPREADER_MESSAGE` demande d'annoncer la retenue au client.
+    /// Seuil d'occupation du lissage, en pourcentage. Zéro, il est coupé.
+    pub fn spreader_lissage(&self) -> u8 {
+        self.config.spreader_lissage
+    }
+
     pub fn spreader_message(&self) -> bool {
         self.config.spreader_message
     }

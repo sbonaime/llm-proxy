@@ -153,7 +153,7 @@ pub struct Config {
     pub spreader_message: bool,
 
     /// `SPREADER_LISSAGE` : occupation de la fenêtre, en pourcentage, au-delà
-    /// de laquelle le spreader étale la cadence. Défaut 0, qui le coupe.
+    /// de laquelle le spreader étale la cadence. Défaut 25, 0 le coupe.
     pub spreader_lissage: u8,
 
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
@@ -206,7 +206,7 @@ impl Config {
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
-            spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 0),
+            spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }
@@ -396,7 +396,7 @@ mod tests {
     /// Un seuil hors bornes ou illisible ne doit pas armer un lissage arbitraire.
     #[test]
     fn parse_pourcentage_env_borne_et_revient_au_defaut() {
-        assert_eq!(parse_pourcentage_env("TEST_PCT_ABSENT", 7), 7);
+        assert_eq!(parse_pourcentage_env("TEST_PCT_ABSENT", 25), 25);
 
         env::set_var("TEST_PCT", " 50 ");
         assert_eq!(parse_pourcentage_env("TEST_PCT", 0), 50);

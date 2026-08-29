@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Le spreader étale la cadence au-dessus d'un taux d'occupation de la fenêtre, réglé par `SPREADER_LISSAGE`, défaut 0 qui le coupe. Un agent à rafales remplissait la fenêtre en dix secondes, puis subissait une minute de pause.
+- Le spreader étale la cadence au-dessus d'un taux d'occupation de la fenêtre, réglé par `SPREADER_LISSAGE`, défaut 25 %. Un agent en rafale remplissait la fenêtre en dix secondes, puis subissait la pause d'un bloc. Sur un agent qui lit des fichiers, la pause la plus longue tombe de 54 à 19 secondes, sans refus dans les deux cas. `SPREADER_LISSAGE=0` rend la conduite d'avant.
 
 ## [0.12.0] - 2026-08-29
 

@@ -3,6 +3,7 @@
 use super::fenetre::FenetreModele;
 use super::plafonds::{plafond_unique, rpm_cite, tpm_declares};
 use super::prediction::Prediction;
+use super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use super::*;
 use crate::models::openai::{Message, MessageContent};
 use std::time::{Duration, Instant};
@@ -18,12 +19,17 @@ fn sluicer_de_test() -> Sluicer {
 
 /// Idem, en choisissant l'état de l'interrupteur du spreader.
 fn sluicer_avec_spreader(spreader: bool) -> Sluicer {
+    sluicer_avec_lissage(spreader, 0)
+}
+
+fn sluicer_avec_lissage(spreader: bool, lissage: u8) -> Sluicer {
     Sluicer::depuis(
         Client::new(),
         "http://127.0.0.1:1/v1".to_string(),
         "cle_de_test".to_string(),
         false,
         spreader,
+        lissage,
     )
 }
 
@@ -598,6 +604,77 @@ fn le_spreader_coupe_ne_retient_rien() {
 
     let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
     assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Le lissage ne s'arme qu'au-dessus du seuil : en dessous, la conduite reste
+/// celle du spreader seul.
+#[test]
+fn sous_le_seuil_le_lissage_ne_retient_rien() {
+    let sluicer = sluicer_avec_lissage(true, 50);
+    sluicer.plafonds.poser_tpm(1_000_000);
+
+    // 200 000 jetons dans la fenêtre, soit 20 % du plafond.
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Au-dessus du seuil, un tour qui tiendrait encore est retenu quand même : la
+/// rafale s'étale au lieu de saturer la fenêtre d'un coup.
+#[test]
+fn au_dessus_du_seuil_le_lissage_retient_la_part_du_tour_suivant() {
+    let sluicer = sluicer_avec_lissage(true, 15);
+    sluicer.plafonds.poser_tpm(1_000_000);
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    let (retenue, cause) = sluicer.retenue(&place).expect("lissage armé");
+    assert_eq!(cause, CAUSE_LISSAGE);
+
+    // Tour suivant prédit vers 115 000 jetons, soit 11 % de la minute.
+    assert!(
+        retenue > Duration::from_secs(5) && retenue < Duration::from_secs(9),
+        "retenue de {:?}",
+        retenue
+    );
+}
+
+/// Le lissage n'attend jamais plus que le temps qu'il faut pour repasser sous
+/// le seuil : au-delà, il retiendrait pour rien.
+#[test]
+fn le_lissage_ne_depasse_pas_le_temps_de_retour_sous_le_seuil() {
+    let sluicer = sluicer_avec_lissage(true, 20);
+    sluicer.plafonds.poser_tpm(100_000);
+
+    // Grosse entrée qui sort de la fenêtre dans deux secondes : sans elle,
+    // l'occupation retombe sous le seuil.
+    sluicer
+        .fenetres
+        .compte_a("m", 60_000, Instant::now() - Duration::from_secs(58));
+    let place = conversation(&sluicer, 2, 20_000, 5_000, 500);
+
+    let (retenue, cause) = sluicer.retenue(&place).expect("lissage armé");
+    assert_eq!(cause, CAUSE_LISSAGE);
+    // Sans la borne, la part du tour suivant ferait près de quatre secondes.
+    assert!(
+        retenue <= Duration::from_secs(2),
+        "retenue de {:?}",
+        retenue
+    );
+}
+
+/// Le seuil à zéro rend exactement la conduite d'avant le lissage.
+#[test]
+fn le_lissage_a_zero_ne_change_rien() {
+    let sluicer = sluicer_avec_lissage(true, 0);
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    let (_, cause) = sluicer.retenue(&place).expect("fenêtre pleine");
+    assert_eq!(cause, CAUSE_FENETRE);
+
+    let libre = sluicer_avec_lissage(true, 0);
+    libre.plafonds.poser_tpm(10_000_000);
+    let place = conversation(&libre, 2, 400_000, 100_000, 5_000);
+    assert_eq!(libre.retenue(&place), None);
 }
 
 /// Sans plafond connu, aucune fenêtre ne peut être pleine.

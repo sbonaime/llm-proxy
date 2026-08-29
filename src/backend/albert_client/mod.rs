@@ -123,11 +123,16 @@ impl AlbertBackend {
 
     /// Temps pendant lequel retenir la fin d'une réponse, pour que la requête
     /// suivante trouve la place libre. Voir `crate::sluicer::spreader`.
-    pub fn retenue(&self, place: &Reservation) -> Option<Duration> {
+    pub fn retenue(&self, place: &Reservation) -> Option<(Duration, &'static str)> {
         self.sluicer.retenue(place)
     }
 
     /// Vrai si `SPREADER_MESSAGE` demande d'annoncer la retenue au client.
+    /// Seuil d'occupation du lissage, en pourcentage. Zéro, il est coupé.
+    pub fn spreader_lissage(&self) -> u8 {
+        self.config.spreader_lissage
+    }
+
     pub fn spreader_message(&self) -> bool {
         self.config.spreader_message
     }

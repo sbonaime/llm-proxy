@@ -9,7 +9,7 @@
 
 use super::{
     anthropic::EmetteurAnthropic, openai::EmetteurOpenAi, relayer, responses::EmetteurResponses,
-    Contexte, Emetteur, Evenement,
+    reste_retenue, Contexte, Emetteur, Evenement,
 };
 use crate::backend::albert_client::AlbertBackend;
 use crate::config::Config;
@@ -19,8 +19,10 @@ use crate::interceptors::{
     traits::InterceptorPipeline,
 };
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
+use crate::sluicer::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use serde_json::Map;
 use std::sync::Arc;
+use std::time::Duration;
 use std::time::Instant;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -82,6 +84,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         tpm_auto: false,
         spreader_enabled: false,
         spreader_message: false,
+        spreader_lissage: 0,
         proxy_nom: String::new(),
     };
     AlbertBackend::new(config).expect("backend de test")
@@ -351,4 +354,39 @@ async fn l_annonce_de_retenue_precede_les_appels_d_outils() {
         String::from_utf8(emetteur.rendre(Evenement::Texte(ligne))).expect("SSE en UTF-8");
     assert!(anthropic.contains("content_block_start"));
     assert!(anthropic.contains("quota Albert atteint"));
+}
+
+/// Le sluicer propose une part neuve tant que la fenêtre est au-dessus du
+/// seuil. Sans échéance, le décompte repartait à chaque tick et la retenue
+/// durait jusqu'à la pause qu'elle devait éviter.
+#[tokio::test(start_paused = true)]
+async fn l_echeance_du_lissage_est_posee_une_fois() {
+    let part = Some((Duration::from_secs(7), CAUSE_LISSAGE));
+    let mut echeance = None;
+
+    let (reste, cause) = reste_retenue(&mut echeance, part).expect("retenue ouverte");
+    assert_eq!(cause, CAUSE_LISSAGE);
+    assert_eq!(reste, Duration::from_secs(7));
+
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let (reste, _) = reste_retenue(&mut echeance, part).expect("retenue en cours");
+    assert_eq!(reste, Duration::from_secs(4));
+
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    assert_eq!(reste_retenue(&mut echeance, part), None);
+}
+
+/// La fenêtre pleine est un refus à éviter : sa valeur du moment fait foi, même
+/// si le lissage a déjà posé son échéance.
+#[tokio::test(start_paused = true)]
+async fn la_fenetre_pleine_prime_sur_l_echeance_du_lissage() {
+    let mut echeance = None;
+    reste_retenue(&mut echeance, Some((Duration::from_secs(7), CAUSE_LISSAGE)));
+
+    let pleine = Some((Duration::from_secs(40), CAUSE_FENETRE));
+    assert_eq!(reste_retenue(&mut echeance, pleine), pleine);
+
+    // Échéance dépassée : la fenêtre libérée relâche sans attendre.
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    assert_eq!(reste_retenue(&mut echeance, None), None);
 }

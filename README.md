@@ -69,7 +69,9 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 - Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
   retient la requête tant que la fenêtre d'une minute est pleine, le spreader
   retient la fin d'une réponse pour que le tour suivant trouve la place, et le
-  coût de ce tour est prédit depuis le précédent de la même conversation.
+  coût de ce tour est prédit depuis le précédent de la même conversation. Il
+  lisse aussi la cadence d'un agent en rafale, pour que la pause ne tombe pas
+  d'un bloc.
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres

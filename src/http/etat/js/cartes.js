@@ -301,6 +301,9 @@ function afficherConfig(config, backend) {
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
           "raisonnement " + texte(config.raisonnement)),
     ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
+    ligne("info", "🪣", "lissage",
+          config.lissage ? config.lissage + " %" : "coupé",
+          config.lissage ? "seuil d'occupation de la fenêtre" : null),
   ].join("");
 }
 

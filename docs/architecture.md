@@ -79,7 +79,7 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
   - `fenetre.rs` : fenêtre glissante par modèle, jetons et requêtes
   - `plafonds.rs` : relevé sur le compte (`GET /v1/me/info`) et plafonds appris des refus
   - `prediction.rs` : coût prédit d'une requête, appris du tour précédent de la même conversation
-  - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`)
+  - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`), et lissage de la cadence au-dessus d'un seuil d'occupation (`SPREADER_LISSAGE`, défaut 25 %)
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`

@@ -84,6 +84,7 @@ pub(super) async fn status_handler(
             "repli_defaut": state.paliers.defaut().modele,
             "raisonnement": state.paliers.defaut().raisonnement.to_string(),
             "timeout_secs": state.backend.timeout_secs(),
+            "lissage": state.backend.spreader_lissage(),
             // Nul si aucun `.env` n'a été trouvé.
             "fichier": crate::config::fichier_config_affiche(),
         }),

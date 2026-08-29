@@ -248,6 +248,13 @@ l'arrivée.
 refus 429 sans le sluicer contre 1 avec, et la prédiction du coût est restée sous
 5 % d'écart avec le compte réel.
 
+Au-dessus de 25 % d'occupation de la fenêtre (`SPREADER_LISSAGE`), le spreader
+retient chaque fin de réponse de la part que le tour suivant représente dans la
+minute, au lieu de laisser la rafale saturer puis de bloquer d'un coup. Mesuré le
+29 août 2026 sur un agent qui lit des fichiers, la pause la plus longue tombe de
+54 à 19 secondes, sans refus dans les deux cas ; `SPREADER_LISSAGE=0` rend la
+conduite d'avant.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

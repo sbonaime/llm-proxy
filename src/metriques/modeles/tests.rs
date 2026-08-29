@@ -182,6 +182,11 @@ fn la_fenetre_pleine_donne_le_temps_a_attendre() {
     // sortie des deux, soit 50 s.
     let attente = stats.attente_sous_limite(500, maintenant).unwrap();
     assert_eq!(attente.as_secs(), 50);
+
+    // La fenêtre est sous le plafond de 2000, mais une requête de 900 jetons
+    // le dépasserait. L'appelant retire sa place du plafond : 2000 - 900.
+    // Sans ça, la requête partait vers un 429 certain.
+    assert!(stats.attente_sous_limite(1100, maintenant).is_some());
 }
 
 /// La course que la réservation existe pour fermer : sans elle, deux requêtes

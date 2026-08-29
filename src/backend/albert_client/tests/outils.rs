@@ -6,29 +6,7 @@ use super::msg_txt;
 use crate::models::openai::{ChatCompletionRequest, FunctionDefinition, Tool, ToolChoice};
 use serde_json::Map;
 
-/// Construit une config de test pointant vers un serveur de mock.
-fn config_vers(url_albert: &str) -> Config {
-    Config {
-        proxy_host: "127.0.0.1".to_string(),
-        proxy_port: 8080,
-        proxy_api_key: None,
-        albert_api_url: url_albert.to_string(),
-        albert_api_key: "test_key".to_string(),
-        retry_enabled: false,
-        passthrough_enabled: false,
-        anthropic_api_url: "https://api.anthropic.com".to_string(),
-        anthropic_api_key: None,
-        passthrough_prefix: "claude".to_string(),
-        anthropic_version: "2023-06-01".to_string(),
-        paliers: crate::paliers::PaliersRepli::from_env(),
-        albert_timeout_secs: 300,
-        status_enabled: false,
-        anthropic_modeles_prefixe: true,
-        stream_enabled: true,
-        tpm_auto: false,
-        proxy_nom: String::new(),
-    }
-}
+use super::config_vers;
 
 /// Requête minimale d'un tour utilisateur, avec les outils fournis.
 fn requete_avec_outils(

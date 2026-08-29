@@ -18,6 +18,30 @@ use super::*;
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
 use serde_json::Map;
 
+/// Config de test pointant vers l'URL donnée, mock ou adresse morte.
+pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config {
+    Config {
+        proxy_host: "127.0.0.1".to_string(),
+        proxy_port: 8080,
+        proxy_api_key: None,
+        albert_api_url: url_albert.to_string(),
+        albert_api_key: "test_key".to_string(),
+        retry_enabled: false,
+        passthrough_enabled: false,
+        anthropic_api_url: "https://api.anthropic.com".to_string(),
+        anthropic_api_key: None,
+        passthrough_prefix: "claude".to_string(),
+        anthropic_version: "2023-06-01".to_string(),
+        paliers: crate::paliers::PaliersRepli::from_env(),
+        albert_timeout_secs: 300,
+        status_enabled: false,
+        anthropic_modeles_prefixe: true,
+        stream_enabled: true,
+        tpm_auto: false,
+        proxy_nom: String::new(),
+    }
+}
+
 #[tokio::test]
 #[ignore] // Test d'intégration, nécessite ALBERT_API_KEY
 async fn test_real_request_to_albert() {

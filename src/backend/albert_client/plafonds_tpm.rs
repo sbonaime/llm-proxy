@@ -117,7 +117,14 @@ impl AlbertBackend {
         let Some(limite) = self.tpm_plafond() else {
             return self.metriques.reserver_tpm(nom, estimation);
         };
-        let Some(attente) = self.metriques.attente_tpm(nom, limite) else {
+
+        // La place de la requête est retirée du plafond : attendre d'être sous
+        // le plafond ne suffit pas, Albert compte aussi les jetons qui partent.
+        // Une requête plus grosse que le plafond ne gagne rien à attendre.
+        let Some(plafond_utile) = limite.checked_sub(estimation as u64) else {
+            return self.metriques.reserver_tpm(nom, estimation);
+        };
+        let Some(attente) = self.metriques.attente_tpm(nom, plafond_utile) else {
             return self.metriques.reserver_tpm(nom, estimation);
         };
 
@@ -250,5 +257,32 @@ mod tests {
     #[test]
     fn le_seuil_d_attente_couvre_la_fenetre_glissante() {
         assert!(ATTENTE_TPM_MAX >= crate::metriques::modeles::FENETRE_QUOTA);
+    }
+
+    /// Le cas relevé en charge : la fenêtre est sous le plafond, mais la
+    /// requête qui part le dépasserait. Sans déduire sa propre place, elle
+    /// partait vers un 429 qui arrivait en 100 ms.
+    #[tokio::test(start_paused = true)]
+    async fn la_requete_deduit_sa_propre_place_du_plafond() {
+        let backend = AlbertBackend::new(super::super::tests::config_vers("http://127.0.0.1:1/v1"))
+            .expect("backend");
+        *backend.tpm_releve.lock().unwrap() = Some(246_000);
+
+        backend
+            .metriques
+            .enregistrer_appel(crate::metriques::modeles::AppelAlbert {
+                modele: "m",
+                client: "test",
+                jetons_entree: 191_000,
+                jetons_sortie: 0,
+                duree: Duration::from_secs(1),
+                occupation_contexte_pct: None,
+            });
+
+        // 220 000 octets, soit 55 000 jetons estimés : 191 000 + 55 000 passe
+        // le plafond, la requête doit attendre.
+        let depart = tokio::time::Instant::now();
+        let _garde = backend.attendre_place_tpm("m", 220_000).await;
+        assert!(depart.elapsed() > Duration::from_secs(1));
     }
 }

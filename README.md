@@ -9,11 +9,13 @@ OpenAI ou le protocole Anthropic.
 
 Fonctionnalités :
 
+- rester sous le quota d'Albert sans refus : le régulateur de débit retient une
+  requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
+  et prédit le coût du tour suivant ;
 - livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
   les a écrits en XML ou dans le fil du texte ;
 - mettre ses requêtes en conformité avec ce qu'attend l'API Albert ;
-- traduire le format Anthropic vers OpenAI et retour, pour Claude Code ;
-- encaisser les dépassements de quota au lieu de les relayer aussitôt.
+- traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 > [!NOTE]
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>

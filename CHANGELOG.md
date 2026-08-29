@@ -59,14 +59,14 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Plafond de requêtes par minute appris du refus d'Albert, par modèle. Le compte déclare ses `rpm` par routeur, à 50, 100 ou 2000 sans dire lequel sert quel modèle ; le refus, lui, cite le chiffre et désigne le modèle. Même source et même raisonnement que la fenêtre de contexte apprise depuis la 0.9.0. Il faut un premier 429 pour apprendre : ce contrôle évite les suivants, pas le premier.
 
-- Le plafond est appris de chaque refus vu, et non du seul abandon. La reprise absorbe les 429 et rend une réponse valide : le corps citant le chiffre était perdu, et le plafond n'était retenu qu'après quatre reprises ratées. Mesuré sur 70 requêtes en rafale, les 429 tombent de 33 à 12, tous dans le laps qui précède l'apprentissage.
+- Le plafond est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
 
-- La requête retient sa propre place avant d'attendre la fenêtre de jetons. Attendre de repasser sous le plafond ne suffisait pas, Albert comptant aussi les jetons qui partent : le proxy patientait puis se faisait refuser. C'était l'un des deux angles morts annoncés à la 0.10.0.
+- La requête déduit sa propre place du plafond avant d'attendre. Passer sous le plafond ne suffit pas, Albert compte aussi les jetons qui partent. Premier des deux angles morts annoncés à la 0.10.0.
 
-- L'attente devant une fenêtre pleine, jetons comme requêtes, va jusqu'à 65 secondes au lieu de 20. Le seuil coupait l'attente là où elle sert : la fenêtre glissante fait 60 secondes, et une saturation venue d'ailleurs ne passe pas par ce calcul. Une requête retenue 50 secondes remplace quatre allers-retours refusés.
+- L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
 
 ### Modifié
-- Les attentes devant une fenêtre pleine sont comptées et affichées sur la carte `retry` de la page d'état, avec leur temps cumulé. La carte restait vide alors que le proxy avait retenu des requêtes : les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert, comme un travail fait et non comme un incident.
+- La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert.
 
 - La page d'état distingue un quota du jour épuisé, qui tient jusqu'au reset UTC, d'un filet de sécurité de trente secondes. Les deux affichaient la même ligne, à la durée près, charge au lecteur de trancher.
 

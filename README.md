@@ -62,10 +62,9 @@ style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
 style trad fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
-## Ce qu'Albert API ne fait pas
+## Ce que le proxy fait de plus
 
-Un serveur voit des requêtes ; le proxy voit une conversation. Tout ce qu'il
-ajoute vient de là.
+Un serveur voit des requêtes, le proxy voit une conversation.
 
 - Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
   retient la requête tant que la fenêtre d'une minute est pleine, le spreader

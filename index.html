@@ -48,18 +48,18 @@
       <p>Anthropic ou OpenAI, le proxy les traduit automatiquement. La réponse fera le chemin inverse.</p>
     </section>
 
-    <section class="etape warn">
+    <section class="etape ok">
       <div class="ligne">
-        <span class="niv w">WARN</span>
-        <span class="prefixe"><b>proxy::retry</b>: 429 TPM, nouvelle tentative dans 6 s</span>
+        <span class="niv o">INFO</span>
+        <span class="prefixe">🪣 <b>[spreader]</b> fin de réponse de deepseek-v4-flash retenue, fenêtre pleine, relâchement dans ~27 s</span>
         <span class="horo">+0.3 s</span>
       </div>
-      <h2>Le quota est atteint ?</h2>
-<pre><span class="gris">Retry-After &lt;= 120 s</span>      attendre, puis réessayer
-<span class="gris">Retry-After &gt; 120 s</span>       rendre la main
-<span class="gris">per minute, per second</span>    6 s, 12 s, 24 s, 48 s
-<span class="gris">per hour, per day</span>         rendre la main, délai de garde</pre>
-      <p>Le proxy prend en charge la résilience aux quotas avec un backoff exponentiel et les délais de garde par modèle pour les dépassements de tokens par jour.</p>
+      <h2>Le quota approche ?</h2>
+<pre><span class="gris">fenêtre pleine avant l'envoi</span>      la requête attend la place
+<span class="gris">fenêtre pleine après la réponse</span>   la fin de réponse attend, avec un ping toutes les 15 s
+<span class="gris">429 malgré tout</span>                   reprise après la réouverture de la fenêtre, 6 s au moins
+<span class="gris">quota par jour</span>                    rendre la main jusqu'au reset</pre>
+      <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, prédit le coût du tour suivant et retient juste ce qu'il faut. Mesuré sur la même conversation : 8 refus sans lui, 0 avec.</p>
     </section>
 
     <section class="etape warn">
@@ -116,7 +116,7 @@
         <div class="r"><span>/v1/models</span><span>modèles de conversation d'Albert</span></div>
         <div class="r"><span>/api/v1/models</span><span>la même liste, forme LM Studio</span></div>
         <header style="border-top:1px solid var(--trait)">servi si <b>STATUS_ENABLED=true</b>, interface locale seulement</header>
-        <div class="r opt"><span>/</span><span>page d'état, rafraîchie toutes les 5 s</span></div>
+        <div class="r opt"><span>/</span><span>page d'état, rafraîchie toutes les 2 s</span></div>
         <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
         <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
         <div class="r opt"><span>/log</span><span>le journal en direct, et /journal en JSON</span></div>
@@ -128,13 +128,13 @@
       <div class="ligne">
         <span class="niv i">INFO</span>
         <span class="prefixe"><b>proxy::status</b>: page d'état servie sur /</span>
-        <span class="horo">toutes les 5 s</span>
+        <span class="horo">toutes les 2 s</span>
       </div>
       <h2>Ce que le proxy a vu passer</h2>
-      <p>La page d'état montre les modèles disponibles, leur débit et leur fenêtre de contexte, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels aboutis par modèle et par client, les corrections appliquées et les refus 429. Elle n'accepte que l'interface locale.</p>
+      <p>La page d'état montre ce que le régulateur retient à l'instant et les plafonds qu'il applique, les modèles disponibles avec leur débit et leur fenêtre de contexte, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels aboutis par modèle et par client, les corrections appliquées et les refus 429. Elle n'accepte que l'interface locale.</p>
       <figure class="capture">
-        <img src="page-etat.png" loading="lazy" width="1600" height="1420"
-             alt="Page d'état du proxy : dix cartes montrant la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct">
+        <img src="page-etat.png" loading="lazy" width="1600" height="1330"
+             alt="Page d'état du proxy : douze cartes, le régulateur de débit en tête avec ses attentes et ses plafonds, puis la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct">
       </figure>
     </section>
 

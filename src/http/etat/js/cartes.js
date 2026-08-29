@@ -101,7 +101,7 @@ function afficherSluicer(etat) {
   // le moins important.
   // "en cours" distingue la ligne du décompte cumulé plus bas, qui portait
   // les mêmes mots au pluriel.
-  const LIBELLE = { portillon: "pause en cours", spreader: "pause en cours", reprise: "reprise en cours" };
+  const LIBELLE = { portillon: "retenue en cours", spreader: "retenue en cours", reprise: "reprise en cours" };
   const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
 
   if (s.en_cours.length === 0) {

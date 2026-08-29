@@ -105,7 +105,9 @@ function afficherSluicer(etat) {
   const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
 
   if (s.en_cours.length === 0) {
-    html += ligne("ok", "✅", "aucune retenue", "en ce moment", "les requêtes partent sans délai");
+    // Valeur vide : la page se rafraîchit toutes les deux secondes, dire que
+    // c'est l'instant présent n'apprend rien.
+    html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
     // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
     // requête repart, pas depuis combien de temps elle patiente.

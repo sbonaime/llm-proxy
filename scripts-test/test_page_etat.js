@@ -189,8 +189,8 @@ assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
 afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
 assert.strictEqual(cartes["carte-retry"].hidden, false);
 
-// 13 ter. La carte du sluicer : la durée écoulée occupe la colonne des
-//     valeurs, qui ne rétrécit pas ; le modèle et l'échéance vont au
+// 13 ter. La carte du régulateur : le décompte occupe la colonne des valeurs,
+//     qui ne rétrécit pas, la clé tient sans troncature, et le modèle va au
 //     complément, qui se coupe proprement.
 afficherSluicer({
   ...base,
@@ -202,9 +202,11 @@ afficherSluicer({
     }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /<span class="val">31 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="val">~9 s<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /réponse retenue/);
-assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, encore ~9 s/);
+assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash/);
+// Le temps déjà écoulé n'est plus affiché : seul le décompte compte.
+assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 // Le mot technique reste consultable sans occuper la ligne.
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 

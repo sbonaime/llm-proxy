@@ -283,7 +283,10 @@ impl<E: Emetteur> EtatFlux<E> {
     /// ne montre rien pendant toute la retenue, qui est justement le moment où
     /// le lecteur se demande ce que le proxy fabrique.
     fn ouvrir_retenue(&mut self, reste: std::time::Duration) {
-        if self.depart_retenue.is_some() {
+        if let Some(garde) = &self.garde_retenue {
+            // La retenue se recalcule à chaque tick : le décompte de la page
+            // d'état suit cette valeur-là, pas la première estimation.
+            garde.ajuster(reste);
             return;
         }
         self.depart_retenue = Some(Instant::now());

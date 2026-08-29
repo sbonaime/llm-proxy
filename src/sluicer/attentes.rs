@@ -82,6 +82,18 @@ impl Attentes {
         }
     }
 
+    /// Repousse ou avance la fin prévue d'une attente en cours.
+    ///
+    /// Le spreader recalcule sa retenue à chaque tick : sans cette mise à
+    /// jour, le décompte de la page resterait celui de la première estimation.
+    fn ajuster(&self, id: u64, reste: Duration) {
+        if let Ok(mut etat) = self.etat.lock() {
+            if let Some(attente) = etat.en_cours.get_mut(&id) {
+                attente.fin_prevue = Instant::now() + reste;
+            }
+        }
+    }
+
     /// Retire une attente et la compte, avec sa durée réelle.
     fn fermer(&self, id: u64) {
         let Ok(mut etat) = self.etat.lock() else {
@@ -151,6 +163,14 @@ pub(super) struct Compteurs {
 pub struct GardeAttente {
     attentes: Attentes,
     id: u64,
+}
+
+impl GardeAttente {
+    /// Met à jour le temps qu'il reste à attendre, quand l'appelant le
+    /// recalcule.
+    pub fn ajuster(&self, reste: Duration) {
+        self.attentes.ajuster(self.id, reste);
+    }
 }
 
 impl Drop for GardeAttente {

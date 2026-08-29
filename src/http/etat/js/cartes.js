@@ -93,11 +93,11 @@ function afficherSluicer(etat) {
   if (s.en_cours.length === 0) {
     html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
   } else {
+    // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
+    // requête repart, pas depuis combien de temps elle patiente.
     html += s.en_cours.map(function (a) {
       return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
-                   duree(a.depuis_secs, true),
-                   a.modele + ", encore ~" + duree(a.reste_secs, true),
-                   a.nature);
+                   "~" + duree(a.reste_secs, true), a.modele, a.nature);
     }).join("");
   }
 

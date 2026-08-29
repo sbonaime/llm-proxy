@@ -713,6 +713,23 @@ async fn une_attente_en_cours_paraît_dans_l_instantane() {
     assert_eq!(apres.compteurs.portillon, 1);
 }
 
+/// Le décompte affiché est la seule valeur visible d'une attente : il doit
+/// suivre la retenue, que le spreader recalcule à chaque tick.
+#[test]
+fn le_decompte_d_une_attente_suit_les_reevaluations() {
+    let sluicer = sluicer_de_test();
+    let garde = sluicer.retenir_spreader("m", Duration::from_secs(40));
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 39);
+
+    // La fenêtre s'est vidée plus vite que prévu.
+    garde.ajuster(Duration::from_secs(5));
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 4);
+
+    // Passée l'échéance, le décompte tombe à zéro sans repartir en arrière.
+    garde.ajuster(Duration::ZERO);
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 0);
+}
+
 /// Le compteur des retenues du spreader tourne aussi, et l'écart de prédiction
 /// se lit après la première confirmation.
 #[test]

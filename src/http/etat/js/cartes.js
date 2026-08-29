@@ -77,6 +77,14 @@ function afficherRetry(etat) {
     return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
   }).join("");
 
+  // L'envers des 429 : les requêtes que le portillon a retenues. Sans cette
+  // ligne, une carte vide se lit comme "rien ne s'est passé" alors que le
+  // proxy a évité autant d'allers-retours refusés.
+  if (etat.attentes_tpm > 0) {
+    html += ligne("ok", "⏳", "attentes TPM", nombre(etat.attentes_tpm),
+                  duree(Math.round(etat.attente_tpm_totale_ms / 1000), true) + " retenues");
+  }
+
   // Une seule information par ligne : quand un cooldown est armé, c'est lui
   // qui compte, l'icône et la couleur le nomment déjà. Sinon, c'est
   // l'ancienneté du dernier abandon.
@@ -110,7 +118,7 @@ function afficherRetry(etat) {
   // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
   // un cooldown ou une erreur rendue la font revenir d'elle-même.
   const carte = document.getElementById("carte-retry");
-  carte.hidden = html === "" && etat.reprises_coupees === 0;
+  carte.hidden = html === "" && etat.reprises_coupees === 0 && etat.attentes_tpm === 0;
   if (carte.hidden) {
     return;
   }

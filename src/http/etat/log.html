@@ -22,6 +22,10 @@
 .log.warn { color: var(--warn); }
 .log.err { color: var(--erreur); }
 .log.debut { color: var(--info); }
+
+/* Une attente au portillon est un 429 évité, pas un incident. Même vert que
+   la ligne "attentes TPM" de la carte retry. */
+.log.attente { color: var(--ok); }
 </style>
 <script>/*BANDEAU*/</script>
 </head>
@@ -58,6 +62,8 @@ function classe(texte) {
   if (/\bERROR\b/.test(texte)) return "log err";
   if (/\bWARN\b/.test(texte)) return "log warn";
   if (/\bTRACE\b|\bDEBUG\b/.test(texte)) return "log debut";
+  // Le sablier ne marque que les portillons TPM et RPM.
+  if (texte.includes("⏳")) return "log attente";
   return "log";
 }
 

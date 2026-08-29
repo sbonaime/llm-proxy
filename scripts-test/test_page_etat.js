@@ -62,6 +62,8 @@ const base = {
   refus_429: [],
   erreurs_client: [],
   passes_traduction: 0,
+  attentes_tpm: 0,
+  attente_tpm_totale_ms: 0,
   fonctionne_depuis_secs: 3600,
 };
 
@@ -181,6 +183,16 @@ assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
 // 14. Une reprise coupée compte aussi, même sans 429 listé.
 afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
 assert.strictEqual(cartes["carte-retry"].hidden, false);
+
+// 14 bis. Une attente au portillon suffit à faire revenir la carte : c'est du
+//     travail fait, pas un incident, et il ne se lisait nulle part.
+afficherRetry({
+  ...base, throttle: [], reprises_coupees: 0,
+  attentes_tpm: 3, attente_tpm_totale_ms: 92_000,
+});
+assert.strictEqual(cartes["carte-retry"].hidden, false);
+assert.match(cartes.retry.innerHTML, /attentes TPM/);
+assert.match(cartes.retry.innerHTML, /1 min 32 s retenues/);
 
 // 15. La traduction revient dès la première passe.
 afficherTraduction({
@@ -447,4 +459,4 @@ assert.strictEqual(cliquerBascule(), "");
 // Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
-console.log("page d'état : 47 états vérifiés");
+console.log("page d'état : 48 états vérifiés");

@@ -28,6 +28,10 @@ pub struct Instantane {
     pub refus_429: Vec<InstantaneCompteur>,
     pub erreurs_client: Vec<InstantaneCompteur>,
     pub reprises_coupees: u64,
+    /// Requêtes retenues devant une fenêtre TPM pleine, et temps cumulé.
+    /// Zéro veut dire "jamais retenu", pas "portillon inactif".
+    pub attentes_tpm: u64,
+    pub attente_tpm_totale_ms: u64,
     pub endpoints: Vec<InstantaneCompteur>,
 
     /// Pertes de traduction, par type. Ne concerne que `/v1/messages` : sur
@@ -65,6 +69,8 @@ impl Metriques {
                 refus_429: Vec::new(),
                 erreurs_client: Vec::new(),
                 reprises_coupees: 0,
+                attentes_tpm: 0,
+                attente_tpm_totale_ms: 0,
                 endpoints: Vec::new(),
                 pertes_traduction: Vec::new(),
                 fidelite_pct: None,
@@ -102,6 +108,8 @@ impl Metriques {
             refus_429: etat.refus_429.instantane(),
             erreurs_client: etat.erreurs_client.instantane(),
             reprises_coupees: etat.reprises_coupees,
+            attentes_tpm: etat.attentes_tpm,
+            attente_tpm_totale_ms: etat.attente_tpm_totale_ms,
             endpoints: etat.endpoints.instantane(),
             pertes_traduction: etat.pertes_traduction.instantane(),
             fidelite_pct: part(etat.passes_sans_perte, etat.passes_traduction),

@@ -144,6 +144,7 @@ impl AlbertBackend {
             limite,
             attente.as_secs_f32()
         );
+        self.metriques.enregistrer_attente_tpm(attente);
         tokio::time::sleep(attente).await;
 
         // Réservation après l'attente, pas avant : la place se prend au moment

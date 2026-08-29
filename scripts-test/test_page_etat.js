@@ -203,8 +203,8 @@ afficherSluicer({
   },
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="val">31 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /pause avant le tour suivant/);
-assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, relâche dans ~9 s/);
+assert.match(cartes.sluicer.innerHTML, /réponse retenue/);
+assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, encore ~9 s/);
 // Le mot technique reste consultable sans occuper la ligne.
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 

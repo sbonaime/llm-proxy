@@ -81,20 +81,22 @@ function afficherSluicer(etat) {
   // La colonne des valeurs est en gras et ne rétrécit pas : elle ne porte
   // qu'une durée. Le modèle et l'échéance vont au complément, qui se coupe
   // proprement, et le mot technique reste en info-bulle.
+  // Clés courtes : dans une colonne de trois cartes, un libellé de plus de
+  // vingt caractères se coupe. Le complément, lui, peut l'être : il finit par
+  // le moins important.
   const LIBELLE = {
-    portillon: ["requête retenue avant envoi", "part dans"],
-    spreader: ["pause avant le tour suivant", "relâche dans"],
-    reprise: ["reprise après un refus", "repart dans"],
+    portillon: "requête retenue",
+    spreader: "réponse retenue",
+    reprise: "reprise retardée",
   };
 
   if (s.en_cours.length === 0) {
     html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
   } else {
     html += s.en_cours.map(function (a) {
-      const libelle = LIBELLE[a.nature] || LIBELLE.portillon;
-      return ligne("warn", ICONE[a.nature] || "⏳", libelle[0],
+      return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
                    duree(a.depuis_secs, true),
-                   a.modele + ", " + libelle[1] + " ~" + duree(a.reste_secs, true),
+                   a.modele + ", encore ~" + duree(a.reste_secs, true),
                    a.nature);
     }).join("");
   }
@@ -117,9 +119,11 @@ function afficherSluicer(etat) {
     html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
                   s.plafonds.tpm.source + " " + anciennete(s.plafonds.tpm.depuis_secs));
   }
+  // Le modèle est au complément et non dans la clé : plusieurs modèles font
+  // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
   html += s.plafonds.rpm.map(function (p) {
-    return ligne("ok", "🚦", "plafond RPM " + p.modele, nombre(p.valeur),
-                 p.source + " " + anciennete(p.depuis_secs));
+    return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
+                 p.modele + ", " + p.source + " " + anciennete(p.depuis_secs));
   }).join("");
 
   cible.innerHTML = html;

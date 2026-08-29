@@ -8,6 +8,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Le spreader peut annoncer sa retenue au client par une ligne de texte, quand elle dépasse 15 secondes. Expérimental, désactivé par défaut, interrupteur `SPREADER_MESSAGE` : la ligne entre dans la transcription du client, donc dans le contexte qu'il renverra.
+
 - La page d'état montre ce que le sluicer fait : ce qui est retenu à l'instant, les attentes du portillon, les reprises retardées et les retenues du spreader, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Le journal en direct colore ces lignes et se filtre sur elles.
 
 - Le spreader retient la fin d'une réponse le temps que la fenêtre d'une minute ait la place pour la requête suivante de la même conversation, en gardant la connexion vivante par des pings. L'attente a lieu de toute façon : là elle est prise sur une connexion ouverte, au lieu d'être subie muette avant l'envoi suivant. Interrupteur `SPREADER_ENABLED`, défaut true.

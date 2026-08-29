@@ -39,6 +39,7 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         stream_enabled: true,
         tpm_auto: false,
         spreader_enabled: false,
+        spreader_message: false,
         proxy_nom: String::new(),
     }
 }
@@ -104,6 +105,7 @@ fn test_backend_creation() {
         stream_enabled: true,
         tpm_auto: false,
         spreader_enabled: false,
+        spreader_message: false,
         proxy_nom: String::new(),
     };
 

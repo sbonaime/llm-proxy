@@ -32,7 +32,7 @@ mod tests;
 
 pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
 
-use crate::sluicer::{GardeAttente, TICK_PING};
+use crate::sluicer::{annonce_visible, GardeAttente, TICK_PING};
 use accumulateur::Accumulateur;
 use amont::DecodeurSse;
 use axum::http::{header, StatusCode};
@@ -79,7 +79,12 @@ where
             if etat.fin_retenue.is_some() {
                 match etat.contexte.backend.retenue(&etat.contexte.place) {
                     Some(reste) => {
-                        etat.ouvrir_retenue(reste);
+                        // L'annonce part avant le premier ping, sinon le client
+                        // patiente quinze secondes avant de la lire.
+                        let annonce = etat.ouvrir_retenue(reste);
+                        if !annonce.is_empty() {
+                            return Some((Ok(annonce.into()), etat));
+                        }
                         tokio::time::sleep(reste.min(TICK_PING)).await;
                         let ping = etat.emetteur.rendre(Evenement::Ping);
                         return Some((Ok::<Bytes, std::convert::Infallible>(ping.into()), etat));
@@ -282,12 +287,13 @@ impl<E: Emetteur> EtatFlux<E> {
     /// La ligne part au début et non à la fin : sans elle, le journal en direct
     /// ne montre rien pendant toute la retenue, qui est justement le moment où
     /// le lecteur se demande ce que le proxy fabrique.
-    fn ouvrir_retenue(&mut self, reste: std::time::Duration) {
+    /// Rend la ligne à envoyer au client, vide dans le cas ordinaire.
+    fn ouvrir_retenue(&mut self, reste: std::time::Duration) -> Vec<u8> {
         if let Some(garde) = &self.garde_retenue {
             // La retenue se recalcule à chaque tick : le décompte de la page
             // d'état suit cette valeur-là, pas la première estimation.
             garde.ajuster(reste);
-            return;
+            return Vec::new();
         }
         self.depart_retenue = Some(Instant::now());
         self.garde_retenue = Some(
@@ -300,6 +306,13 @@ impl<E: Emetteur> EtatFlux<E> {
             self.contexte.modele_demande,
             reste.as_secs_f32()
         );
+
+        // Émise comme du texte de l'assistant, une seule fois, et sans passer
+        // par l'accumulateur : elle ne fait pas partie de la réponse d'Albert.
+        match annonce_visible(self.contexte.backend.spreader_message(), reste) {
+            Some(ligne) => self.emetteur.rendre(Evenement::Texte(ligne)),
+            None => Vec::new(),
+        }
     }
 
     /// Relâche l'événement terminal et clôt le flux.

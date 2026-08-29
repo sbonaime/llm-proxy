@@ -81,6 +81,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         stream_enabled: true,
         tpm_auto: false,
         spreader_enabled: false,
+        spreader_message: false,
         proxy_nom: String::new(),
     };
     AlbertBackend::new(config).expect("backend de test")
@@ -324,4 +325,30 @@ fn le_ping_est_rendu_dans_les_trois_protocoles() {
     let anthropic = String::from_utf8(anthropic).expect("SSE en UTF-8");
     assert!(anthropic.contains("event: ping"));
     assert!(anthropic.contains(r#"{"type":"ping"}"#));
+}
+
+/// L'annonce de retenue part comme du texte de l'assistant, avant les appels
+/// d'outils que la clôture porte. Les trois protocoles l'émettent, et le
+/// premier morceau de texte ouvre le bloc là où il en faut un.
+#[tokio::test]
+async fn l_annonce_de_retenue_precede_les_appels_d_outils() {
+    let ligne = crate::sluicer::annonce_visible(true, std::time::Duration::from_secs(20))
+        .expect("annonce attendue");
+
+    let openai = EmetteurOpenAi::default().rendre(Evenement::Texte(ligne));
+    assert!(String::from_utf8(openai)
+        .expect("SSE en UTF-8")
+        .contains("quota Albert atteint"));
+
+    let responses = EmetteurResponses::default().rendre(Evenement::Texte(ligne));
+    assert!(String::from_utf8(responses)
+        .expect("SSE en UTF-8")
+        .contains("quota Albert atteint"));
+
+    // Côté Anthropic, un bloc de contenu doit s'ouvrir avant le delta.
+    let mut emetteur = EmetteurAnthropic::nouveau(crate::metriques::Metriques::new());
+    let anthropic =
+        String::from_utf8(emetteur.rendre(Evenement::Texte(ligne))).expect("SSE en UTF-8");
+    assert!(anthropic.contains("content_block_start"));
+    assert!(anthropic.contains("quota Albert atteint"));
 }

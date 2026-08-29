@@ -26,7 +26,7 @@ pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;
 pub use instantane::InstantaneSluicer;
 pub use prediction::empreinte_conversation;
-pub(crate) use spreader::{retenue_bornee, TICK_PING};
+pub(crate) use spreader::{annonce_visible, retenue_bornee, TICK_PING};
 
 use crate::config::Config;
 use attentes::{Attentes, Nature};

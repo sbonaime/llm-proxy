@@ -127,6 +127,11 @@ impl AlbertBackend {
         self.sluicer.retenue(place)
     }
 
+    /// Vrai si `SPREADER_MESSAGE` demande d'annoncer la retenue au client.
+    pub fn spreader_message(&self) -> bool {
+        self.config.spreader_message
+    }
+
     /// Inscrit une retenue au registre du sluicer, pour la page d'état.
     pub fn retenir_spreader(&self, modele: &str, prevue: Duration) -> GardeAttente {
         self.sluicer.retenir_spreader(modele, prevue)

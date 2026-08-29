@@ -30,6 +30,22 @@ pub(crate) const BUDGET_SANS_FLUX: Duration = Duration::from_secs(280);
 /// Tours connus avant de retenir quoi que ce soit.
 const TOURS_MIN: u32 = 2;
 
+/// En deçà, la retenue passe inaperçue et l'annonce dérangerait plus qu'elle
+/// n'informerait.
+const ANNONCE_MIN: Duration = Duration::from_secs(15);
+
+/// Ce que le client lit quand la retenue s'annonce. Sans chiffre : le décompte
+/// bouge, le texte reste tel qu'il est parti.
+const ANNONCE: &str = "\n[llm-proxy : quota Albert atteint, reprise dans moins d'une minute]";
+
+/// La ligne à émettre au début d'une retenue, s'il y a lieu.
+///
+/// `actif` vient de `SPREADER_MESSAGE`. La ligne entre dans la transcription du
+/// client, donc dans le contexte qu'il renverra : elle reste une option d'essai.
+pub(crate) fn annonce_visible(actif: bool, reste: Duration) -> Option<&'static str> {
+    (actif && reste > ANNONCE_MIN).then_some(ANNONCE)
+}
+
 /// Retenue tenable hors flux, une fois retiré ce que l'appel a déjà consommé du
 /// budget de silence. `None` quand il n'en reste rien.
 pub(crate) fn retenue_bornee(retenue: Duration, ecoule: Duration) -> Option<Duration> {

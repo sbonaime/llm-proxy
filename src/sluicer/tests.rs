@@ -748,6 +748,24 @@ fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
     assert!((ecart - 5.0).abs() < 0.01, "reçu {}", ecart);
 }
 
+/// L'annonce au client est une option d'essai : coupée par défaut, et muette
+/// sur les retenues courtes, qui passent inaperçues.
+#[test]
+fn l_annonce_ne_part_qu_active_et_sur_une_retenue_longue() {
+    assert_eq!(annonce_visible(false, Duration::from_secs(40)), None);
+    assert_eq!(annonce_visible(true, Duration::from_secs(5)), None);
+    assert_eq!(annonce_visible(true, Duration::from_secs(15)), None);
+
+    let ligne = annonce_visible(true, Duration::from_secs(20)).expect("annonce attendue");
+    assert!(
+        ligne.starts_with('\n'),
+        "la ligne s'isole du texte précédent"
+    );
+    assert!(ligne.contains("quota Albert atteint"));
+    // Sans chiffre : le décompte bouge, le texte déjà émis ne se corrige pas.
+    assert!(!ligne.contains("20"));
+}
+
 /// Hors flux, la connexion reste muette : la retenue est bornée par ce qui
 /// reste du budget de silence, que l'appel a déjà entamé.
 #[test]

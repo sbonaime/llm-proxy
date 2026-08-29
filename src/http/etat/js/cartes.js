@@ -99,11 +99,10 @@ function afficherSluicer(etat) {
   // Clés courtes : dans une colonne de trois cartes, un libellé de plus de
   // vingt caractères se coupe. Le complément, lui, peut l'être : il finit par
   // le moins important.
-  const LIBELLE = {
-    portillon: "requête retenue",
-    spreader: "réponse retenue",
-    reprise: "reprise retardée",
-  };
+  // "en cours" distingue la ligne du décompte cumulé plus bas, qui portait
+  // les mêmes mots au pluriel.
+  const LIBELLE = { portillon: "pause en cours", spreader: "pause en cours", reprise: "reprise en cours" };
+  const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
 
   if (s.en_cours.length === 0) {
     html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
@@ -112,18 +111,19 @@ function afficherSluicer(etat) {
     // requête repart, pas depuis combien de temps elle patiente.
     html += s.en_cours.map(function (a) {
       return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
-                   "~" + duree(a.reste_secs, true), a.modele, a.nature);
+                   "~" + duree(a.reste_secs, true),
+                   (OBJET[a.nature] || OBJET.portillon) + texte(a.modele), a.nature);
     }).join("");
   }
 
   const c = s.compteurs;
   const cumul = duree(Math.round(c.total_ms / 1000), true);
-  // Mêmes mots que les lignes d'attente au-dessus : le compteur se lit comme
-  // le cumul de ce qui s'y affiche une fois à la fois.
+  // "depuis le démarrage" marque le cumul, que les lignes d'attente ci-dessus
+  // ne portent pas.
   html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
-                cumul + " au total", "portillon");
-  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), null, "reprise");
-  html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), null, "spreader");
+                "depuis le démarrage, " + cumul + " au total", "portillon");
+  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
+  html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
 
   // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
   // les attentes ci-dessus se comparent.

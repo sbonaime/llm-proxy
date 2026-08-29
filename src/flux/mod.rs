@@ -310,7 +310,15 @@ impl<E: Emetteur> EtatFlux<E> {
         // Émise comme du texte de l'assistant, une seule fois, et sans passer
         // par l'accumulateur : elle ne fait pas partie de la réponse d'Albert.
         match annonce_visible(self.contexte.backend.spreader_message(), reste) {
-            Some(ligne) => self.emetteur.rendre(Evenement::Texte(ligne)),
+            Some(ligne) => {
+                // Journalisée : le client peut très bien recevoir la ligne sans
+                // l'afficher, et le journal tranche entre les deux.
+                tracing::info!(
+                    "🪣 [spreader] annonce envoyée au client, retenue prévue ~{:.0} s",
+                    reste.as_secs_f32()
+                );
+                self.emetteur.rendre(Evenement::Texte(ligne))
+            }
             None => Vec::new(),
         }
     }

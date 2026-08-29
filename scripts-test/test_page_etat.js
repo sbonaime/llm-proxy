@@ -203,8 +203,10 @@ afficherSluicer({
   },
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="val">~9 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /réponse retenue/);
-assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash/);
+assert.match(cartes.sluicer.innerHTML, /pause en cours/);
+assert.match(cartes.sluicer.innerHTML, /réponse, deepseek-v4-flash/);
+// La ligne d'attente ne porte pas les mots du compteur cumulé.
+assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
 // Le temps déjà écoulé n'est plus affiché : seul le décompte compte.
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 // Le mot technique reste consultable sans occuper la ligne.
@@ -214,10 +216,12 @@ assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 afficherSluicer(base);
 assert.match(cartes.sluicer.innerHTML, /rien en attente/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
-// Les compteurs reprennent les mots des lignes d'attente.
+// Les compteurs cumulent depuis le démarrage, ce que leur complément dit.
 for (const libelle of ["requêtes retenues", "reprises retardées", "réponses retenues"]) {
   assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
 }
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 3);
+assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
 
 // 13 quinquies. Les plafonds : source abrégée dans le complément, libellé
 //     complet au survol, le modèle en tête pour le RPM.

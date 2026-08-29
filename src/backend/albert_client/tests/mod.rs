@@ -40,6 +40,7 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         tpm_auto: false,
         spreader_enabled: false,
         spreader_message: false,
+        spreader_lissage: 0,
         proxy_nom: String::new(),
     }
 }
@@ -106,6 +107,7 @@ fn test_backend_creation() {
         tpm_auto: false,
         spreader_enabled: false,
         spreader_message: false,
+        spreader_lissage: 0,
         proxy_nom: String::new(),
     };
 

@@ -144,7 +144,7 @@ impl AlbertBackend {
     /// client coupe vers 300 s. La retenue est donc bornée par ce qui reste du
     /// budget, l'appel lui-même en ayant déjà consommé une part.
     async fn retenir_hors_flux(&self, modele: &str, place: &Reservation, debut_appel: Instant) {
-        let Some(retenue) = self.sluicer.retenue(place) else {
+        let Some((retenue, cause)) = self.sluicer.retenue(place) else {
             return;
         };
         let Some(attente) = sluicer::retenue_bornee(retenue, debut_appel.elapsed()) else {
@@ -152,9 +152,10 @@ impl AlbertBackend {
         };
 
         tracing::info!(
-            "🪣 [spreader] réponse de {} retenue {:.0} s, fenêtre pleine pour la requête suivante",
+            "🪣 [spreader] réponse de {} retenue {:.0} s, {} pour la requête suivante",
             modele,
-            attente.as_secs_f32()
+            attente.as_secs_f32(),
+            cause
         );
         let _garde = self.sluicer.retenir_spreader(modele, attente);
         tokio::time::sleep(attente).await;

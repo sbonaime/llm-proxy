@@ -50,6 +50,7 @@ fn config_vers(uri: &str) -> Config {
         tpm_auto: false,
         spreader_enabled: false,
         spreader_message: false,
+        spreader_lissage: 0,
         proxy_nom: String::new(),
     }
 }

@@ -152,6 +152,10 @@ pub struct Config {
     /// dans le contexte qu'il renverra au tour suivant. Réservé aux essais.
     pub spreader_message: bool,
 
+    /// `SPREADER_LISSAGE` : occupation de la fenêtre, en pourcentage, au-delà
+    /// de laquelle le spreader étale la cadence. Défaut 0, qui le coupe.
+    pub spreader_lissage: u8,
+
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
     /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
@@ -202,6 +206,7 @@ impl Config {
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
+            spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 0),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }
@@ -246,6 +251,27 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
 /// le délai chez `reqwest`, il le rend immédiat, si bien qu'une faute de frappe
 /// ferait échouer toutes les requêtes. Une valeur invalide est signalée, pour
 /// qu'un réglage silencieusement ignoré ne se transforme pas en mystère.
+/// Lit un pourcentage entier, de 0 à 100. Hors bornes ou illisible, le défaut
+/// est conservé et la valeur signalée.
+pub(crate) fn parse_pourcentage_env(name: &str, defaut: u8) -> u8 {
+    let Ok(brut) = env::var(name) else {
+        return defaut;
+    };
+
+    match brut.trim().parse::<u8>() {
+        Ok(pourcent) if pourcent <= 100 => pourcent,
+        _ => {
+            tracing::warn!(
+                "⚠  {}='{}' ignoré (attendu : un entier de 0 à 100), valeur par défaut de {} conservée",
+                name,
+                brut,
+                defaut
+            );
+            defaut
+        }
+    }
+}
+
 pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {
     let Ok(brut) = env::var(name) else {
         return defaut;
@@ -365,5 +391,24 @@ mod tests {
         assert!(parse_bool_env("TEST_BOOL_INVALID", true));
         assert!(!parse_bool_env("TEST_BOOL_INVALID", false));
         env::remove_var("TEST_BOOL_INVALID");
+    }
+
+    /// Un seuil hors bornes ou illisible ne doit pas armer un lissage arbitraire.
+    #[test]
+    fn parse_pourcentage_env_borne_et_revient_au_defaut() {
+        assert_eq!(parse_pourcentage_env("TEST_PCT_ABSENT", 7), 7);
+
+        env::set_var("TEST_PCT", " 50 ");
+        assert_eq!(parse_pourcentage_env("TEST_PCT", 0), 50);
+        for invalide in ["101", "-1", "beaucoup", ""] {
+            env::set_var("TEST_PCT", invalide);
+            assert_eq!(
+                parse_pourcentage_env("TEST_PCT", 0),
+                0,
+                "valeur '{}'",
+                invalide
+            );
+        }
+        env::remove_var("TEST_PCT");
     }
 }

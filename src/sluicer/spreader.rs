@@ -15,8 +15,13 @@
 //! aucune conversation d'un seul tour n'est retenue, un client qui n'enchaîne
 //! pas n'ayant rien à attendre.
 
+use super::fenetre::FENETRE_QUOTA;
 use super::{Reservation, Sluicer};
 use std::time::Duration;
+
+/// Ce qui commande la retenue, pour la ligne de journal qui l'ouvre.
+pub(crate) const CAUSE_FENETRE: &str = "fenêtre pleine";
+pub(crate) const CAUSE_LISSAGE: &str = "lissage";
 
 /// Cadence des pings pendant une retenue.
 pub(crate) const TICK_PING: Duration = Duration::from_secs(15);
@@ -61,7 +66,9 @@ impl Sluicer {
     /// `None` quand il n'y a rien à gagner : spreader coupé, conversation d'un
     /// seul tour, ou fenêtre déjà assez libre. À appeler après `confirmer`, le
     /// calcul portant sur la fenêtre telle que ce tour la laisse.
-    pub fn retenue(&self, place: &Reservation) -> Option<Duration> {
+    ///
+    /// La chaîne rendue nomme ce qui commande, pour la ligne de journal.
+    pub fn retenue(&self, place: &Reservation) -> Option<(Duration, &'static str)> {
         if !self.spreader {
             return None;
         }
@@ -79,6 +86,33 @@ impl Sluicer {
             .predire(place.cle(), place.modele(), octets_suivants);
 
         let (requetes, jetons) = self.attentes(place.modele(), predit, None);
-        requetes.max(jetons)
+        let fenetre = requetes.max(jetons);
+        let lissage = self.lissage(place.modele(), predit);
+
+        // La fenêtre l'emporte à égalité : elle évite un refus, le lissage
+        // ne fait qu'étaler.
+        match (fenetre, lissage) {
+            (Some(f), Some(l)) if l > f => Some((l, CAUSE_LISSAGE)),
+            (Some(f), _) => Some((f, CAUSE_FENETRE)),
+            (None, Some(l)) => Some((l, CAUSE_LISSAGE)),
+            (None, None) => None,
+        }
+    }
+
+    /// Part de la minute que le tour suivant représente, rendue au
+    /// compte-goutte plutôt qu'en une pause unique une fois la fenêtre pleine.
+    ///
+    /// `None` sous le seuil, ou sans plafond connu. Pas de marge de trois
+    /// secondes : le lissage n'évite aucun refus.
+    fn lissage(&self, nom: &str, predit: u32) -> Option<Duration> {
+        let seuil = (self.lissage > 0).then_some(self.lissage)?;
+        let plafond = self.plafonds.tpm()?;
+        let seuil_jetons = plafond * seuil as u64 / 100;
+
+        // Un seul appel pour deux réponses : rien sous le seuil, sinon le temps
+        // qu'il faut pour y repasser, qui borne la retenue.
+        let borne = self.fenetres.attente_jetons(nom, seuil_jetons, None)?;
+        let part = FENETRE_QUOTA.mul_f64(predit as f64 / plafond as f64);
+        Some(part.min(borne))
     }
 }

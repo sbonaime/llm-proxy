@@ -56,6 +56,9 @@ pub struct Sluicer {
     prediction: Prediction,
     /// `SPREADER_ENABLED` : retenir ou non la fin d'une réponse.
     spreader: bool,
+    /// `SPREADER_LISSAGE` : occupation de la fenêtre au-delà de laquelle la
+    /// cadence est étalée. Zéro coupe le lissage.
+    lissage: u8,
     /// Ce qui est retenu à l'instant, et ce qui l'a été : l'envers des 429, que
     /// rien d'autre ne montre. Nommé registre pour ne pas se confondre avec le
     /// calcul d'attente juste à côté.
@@ -72,6 +75,7 @@ impl Sluicer {
             config.albert_api_key.clone(),
             config.tpm_auto,
             config.spreader_enabled,
+            config.spreader_lissage,
         )
     }
 
@@ -84,6 +88,7 @@ impl Sluicer {
             "cle_de_test".to_string(),
             false,
             true,
+            0,
         )
     }
 
@@ -93,12 +98,14 @@ impl Sluicer {
         cle: String,
         tpm_auto: bool,
         spreader: bool,
+        lissage: u8,
     ) -> Self {
         Sluicer {
             plafonds: Plafonds::new(client, url_base, cle, tpm_auto),
             fenetres: Fenetres::default(),
             prediction: Prediction::default(),
             spreader,
+            lissage,
             registre: Attentes::default(),
         }
     }

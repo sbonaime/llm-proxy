@@ -78,10 +78,10 @@ where
             // chaque tour, jamais figé.
             if etat.fin_retenue.is_some() {
                 match etat.contexte.backend.retenue(&etat.contexte.place) {
-                    Some(reste) => {
+                    Some((reste, cause)) => {
                         // L'annonce part avant le premier ping, sinon le client
                         // patiente quinze secondes avant de la lire.
-                        let annonce = etat.ouvrir_retenue(reste);
+                        let annonce = etat.ouvrir_retenue(reste, cause);
                         if !annonce.is_empty() {
                             return Some((Ok(annonce.into()), etat));
                         }
@@ -288,7 +288,7 @@ impl<E: Emetteur> EtatFlux<E> {
     /// ne montre rien pendant toute la retenue, qui est justement le moment où
     /// le lecteur se demande ce que le proxy fabrique.
     /// Rend la ligne à envoyer au client, vide dans le cas ordinaire.
-    fn ouvrir_retenue(&mut self, reste: std::time::Duration) -> Vec<u8> {
+    fn ouvrir_retenue(&mut self, reste: std::time::Duration, cause: &str) -> Vec<u8> {
         if let Some(garde) = &self.garde_retenue {
             // La retenue se recalcule à chaque tick : le décompte de la page
             // d'état suit cette valeur-là, pas la première estimation.
@@ -302,8 +302,9 @@ impl<E: Emetteur> EtatFlux<E> {
                 .retenir_spreader(&self.contexte.modele_demande, reste),
         );
         tracing::info!(
-            "🪣 [spreader] fin de réponse de {} retenue, fenêtre pleine, relâchement dans ~{:.0} s",
+            "🪣 [spreader] fin de réponse de {} retenue, {}, relâchement dans ~{:.0} s",
             self.contexte.modele_demande,
+            cause,
             reste.as_secs_f32()
         );
 

@@ -189,6 +189,30 @@ assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
 afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
 assert.strictEqual(cartes["carte-retry"].hidden, false);
 
+// 13 ter. La carte du sluicer : la durée écoulée occupe la colonne des
+//     valeurs, qui ne rétrécit pas ; le modèle et l'échéance vont au
+//     complément, qui se coupe proprement.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{
+      modele: "deepseek-v4-flash", nature: "spreader",
+      depuis_secs: 31, reste_secs: 9,
+    }],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /<span class="val">31 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /pause avant le tour suivant/);
+assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, relâche dans ~9 s/);
+// Le mot technique reste consultable sans occuper la ligne.
+assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
+
+// 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
+afficherSluicer(base);
+assert.match(cartes.sluicer.innerHTML, /rien en attente/);
+assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
+
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
@@ -459,4 +483,4 @@ assert.strictEqual(cliquerBascule(), "");
 // Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
-console.log("page d'état : 48 états vérifiés");
+console.log("page d'état : 50 états vérifiés");

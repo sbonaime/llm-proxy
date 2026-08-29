@@ -78,16 +78,24 @@ function afficherSluicer(etat) {
   const ICONE = { portillon: "⏳", reprise: "🔁", spreader: "🪣" };
   let html = "";
 
+  // La colonne des valeurs est en gras et ne rétrécit pas : elle ne porte
+  // qu'une durée. Le modèle et l'échéance vont au complément, qui se coupe
+  // proprement, et le mot technique reste en info-bulle.
+  const LIBELLE = {
+    portillon: ["requête retenue avant envoi", "part dans"],
+    spreader: ["pause avant le tour suivant", "relâche dans"],
+    reprise: ["reprise après un refus", "repart dans"],
+  };
+
   if (s.en_cours.length === 0) {
     html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
   } else {
     html += s.en_cours.map(function (a) {
-      const quoi = a.nature === "spreader"
-        ? "fin de réponse de " + a.modele + " retenue"
-        : a.modele + " retenu";
-      return ligne("warn", ICONE[a.nature] || "⏳", a.nature,
-                   quoi + " depuis " + duree(a.depuis_secs, true),
-                   "part dans ~" + duree(a.reste_secs, true));
+      const libelle = LIBELLE[a.nature] || LIBELLE.portillon;
+      return ligne("warn", ICONE[a.nature] || "⏳", libelle[0],
+                   duree(a.depuis_secs, true),
+                   a.modele + ", " + libelle[1] + " ~" + duree(a.reste_secs, true),
+                   a.nature);
     }).join("");
   }
 

@@ -214,6 +214,10 @@ assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 afficherSluicer(base);
 assert.match(cartes.sluicer.innerHTML, /rien en attente/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
+// Les compteurs reprennent les mots des lignes d'attente.
+for (const libelle of ["requêtes retenues", "reprises retardées", "réponses retenues"]) {
+  assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
+}
 
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.

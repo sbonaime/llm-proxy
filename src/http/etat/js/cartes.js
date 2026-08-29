@@ -103,9 +103,12 @@ function afficherSluicer(etat) {
 
   const c = s.compteurs;
   const cumul = duree(Math.round(c.total_ms / 1000), true);
-  html += ligne("ok", "⏳", "attentes au portillon", nombre(c.portillon), cumul + " au total");
-  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise));
-  html += ligne("ok", "🪣", "retenues du spreader", nombre(c.spreader));
+  // Mêmes mots que les lignes d'attente au-dessus : le compteur se lit comme
+  // le cumul de ce qui s'y affiche une fois à la fois.
+  html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
+                cumul + " au total", "portillon");
+  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), null, "reprise");
+  html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), null, "spreader");
 
   // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
   // les attentes ci-dessus se comparent.

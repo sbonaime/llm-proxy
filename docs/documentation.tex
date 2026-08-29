@@ -259,6 +259,9 @@ Dans l'autre sens, le proxy relaie au client le raisonnement d'Albert, champ \ve
 Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 \begin{center}
+% Le titre et le tableau tiennent dans une boîte insécable : hors flottant,
+% une coupure de page pouvait les séparer.
+\begin{minipage}{\textwidth}
 \captionsetup{type=table}
 \caption{Les huit endpoints du proxy, le protocole attendu sur chacun, et les pages locales.}
 \label{tab:endpoints}
@@ -277,6 +280,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
 \end{tabularx}
+\end{minipage}
 \end{center}
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
@@ -286,6 +290,9 @@ Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
 \begin{center}
+% Le titre et le tableau tiennent dans une boîte insécable : hors flottant,
+% une coupure de page pouvait les séparer.
+\begin{minipage}{\textwidth}
 \captionsetup{type=table}
 \caption{Noms des modèles de conversation exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
 \label{tab:modeles}
@@ -302,6 +309,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \verb|openweight-ocr| & LightOnOCR-2-1B & OCR, pas de conversation & 16384 \\
 \hline
 \end{tabularx}
+\end{minipage}
 \end{center}
 
 \verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que ses modèles multimodaux : il transcrit une image et, sur du texte seul, recopie l'entrée.
@@ -424,25 +432,28 @@ Chaque protocole client a son émetteur, qui traduit les mêmes événements int
 \section{La résilience aux quotas}
 \label{sec:quotas}
 
-La couche \code{src/backend/retry/} encaisse les 429 d'Albert au lieu de les remonter au client. Elle classe l'erreur selon sa nature, limite par minute, par jour ou en jetons par jour, puis réessaie à 6, 12, 24 et 48 secondes. Depuis que le proxy tient sa propre fenêtre, la reprise ne dort jamais moins longtemps qu'elle : elle retient la plus longue des deux durées, son backoff ou le temps restant avant la réouverture. \verb|RETRY_ENABLED=false| ramène le proxy à une tentative unique, l'erreur repartant telle quelle.
+La couche \code{src/backend/retry/} encaisse les 429 d'Albert au lieu de les remonter au client. Elle classe l'erreur selon sa nature : limite par minute, par jour, ou en jetons par jour. Elle réessaie à 6, 12, 24 et 48 secondes. Avant de dormir, elle compare ce délai au temps qui reste avant la réouverture de la fenêtre. Elle retient le plus long des deux. \verb|RETRY_ENABLED=false| ramène le proxy à une tentative unique. L'erreur repart alors telle quelle.
 
-Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain minuit UTC et refuse lui-même les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle : Albert applique ses quotas par routeur.
+Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain minuit UTC. Il refuse lui-même les requêtes suivantes, avec un 429 et le temps restant en \verb|Retry-After|. Le cooldown ne vise que ce modèle. Albert applique ses quotas par routeur.
 
-Tout ce qui règle le débit avant l'envoi vit dans \code{src/sluicer/}, dont le nom dit la fonction, celle d'une vanne : retenir à l'entrée, relâcher quand la place est là. Le sluicer tient par modèle une fenêtre glissante de soixante secondes et, quand elle est pleine, garde la requête jusqu'à sa réouverture, soixante secondes au plus, plus trois secondes de marge. Cette marge tient au décalage des points de comptage, Albert comptant les jetons à l'admission là où le proxy date sa fenêtre au départ : relâcher au plus juste ramenait un refus une seconde trop tôt.
+Tout ce qui règle le débit avant l'envoi vit dans \code{src/sluicer/}. Le sluicer est une vanne : il retient à l'entrée et relâche quand la place est là. Le sluicer tient une fenêtre glissante de soixante secondes par modèle. Fenêtre pleine, il garde la requête jusqu'à la réouverture, soixante secondes au plus. Il y ajoute trois secondes de marge. Cette marge tient au décalage des points de comptage : Albert compte les jetons à l'admission, le proxy date sa fenêtre au départ. Relâcher au plus juste ramenait un refus une seconde trop tôt.
 
-Une requête refusée reste comptée une minute entière. La mesure du 29 août 2026 montre qu'un 429 coûte autant qu'une requête servie, Albert comptant les jetons qu'il reçoit et non ceux auxquels il répond. La fenêtre retient donc toute requête partie, qu'elle aboutisse, qu'elle soit refusée ou qu'elle se perde en route.
+Une requête refusée reste comptée une minute entière. La mesure du 29 août 2026 donne un 429 aussi coûteux qu'une requête servie. Albert compte les jetons qu'il reçoit, pas ceux auxquels il répond. La fenêtre retient donc toute requête partie, qu'elle aboutisse, qu'elle soit refusée ou qu'elle se perde en route.
 
-Le coût d'une requête se déduit du tour précédent de la même conversation : les jetons comptés par Albert au tour N, ceux de sa réponse, puis ce que le corps a gagné depuis, converti par un ratio appris modèle par modèle. Le total prend 5 \% de marge. Sur cinq tours mesurés, la prédiction s'est tenue entre 1 et 5 \% au-dessus du compte réel. La taille du corps divisée par quatre ne sert plus que de repli, faute de tour précédent : juste sur du texte, elle se trompe d'un facteur 2,7 sur du base64.
+Le coût d'une requête se déduit du tour précédent de la même conversation. Le calcul additionne les jetons comptés par Albert au tour N, ceux de sa réponse, et ce que le corps a gagné depuis. Ce dernier terme passe par un ratio appris modèle par modèle. Le total prend 5 \% de marge. Sur cinq tours mesurés, la prédiction s'est tenue entre 1 et 5 \% au-dessus du compte réel. La taille du corps divisée par quatre sert de repli au premier tour d'une conversation. Cette division vaut sur du texte et se trompe d'un facteur 2,7 sur du base64.
 
-Le spreader prolonge le sluicer côté sortie, en étalant les tours de l'agent dans le temps. Un client n'envoyant sa requête suivante qu'après avoir reçu la fin de la précédente, retenir cet événement terminal suffit à décaler tout le reste. Quand la fenêtre n'a pas la place pour le tour suivant, la fin de la réponse attend et la connexion est entretenue par un ping toutes les quinze secondes ; le tour suivant part alors sans rien attendre. Une conversation d'un seul tour n'est jamais retenue, rien ne disant que le client enchaînera. Hors flux, où aucun ping n'est possible, la retenue tient dans les 280 secondes de silence que le client tolère. \verb|SPREADER_ENABLED=false| la coupe.
+Le spreader prolonge le sluicer côté sortie. Il étale les tours de l'agent dans le temps. Un client n'envoie sa requête suivante qu'après avoir reçu la fin de la précédente. Retenir cet événement terminal décale donc tout le reste. Quand la fenêtre n'a pas la place pour le tour suivant, la fin de la réponse attend. Un ping toutes les quinze secondes entretient la connexion pendant ce temps. Le tour suivant part ensuite immédiatement. Une conversation d'un seul tour n'est jamais retenue : le proxy ignore encore si le client enchaînera. Hors flux, aucun ping n'est possible, et la retenue tient dans les 280 secondes de silence que le client tolère. \verb|SPREADER_ENABLED=false| la coupe.
 
-\verb|TPM_LIMITES=auto| ne commande plus que le relevé sur \verb|/v1/me/info|, au démarrage puis toutes les six heures, et le compte ne nommant pas les modèles, la valeur n'est retenue que s'il en donne une seule. Le plafond s'apprend aussi des refus, avec ou sans ce réglage : un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse, et un total accepté au-dessus du plafond connu le relève d'autant. Il sert par ailleurs de dénominateur aux jauges de la page d'état.
+\verb|TPM_LIMITES=auto| commande le relevé sur \verb|/v1/me/info|, au démarrage puis toutes les six heures. Le compte ne nomme pas les modèles : la valeur n'est retenue que s'il en donne une seule. Le plafond s'apprend aussi des refus, avec ou sans ce réglage. Un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
 
-Le plafond de requêtes par minute, lui, ne s'apprend que du refus, qui nomme le modèle et cite le chiffre là où le compte reste muet. Retenu à la première réponse 429 qui le mentionne et valable une heure, il fait attendre les envois suivants. Le premier refus reste nécessaire pour l'apprendre.
+Le plafond de requêtes par minute, lui, ne s'apprend que du refus. Le compte reste muet là où le refus nomme le modèle et cite le chiffre. Il est retenu à la première réponse 429 qui le mentionne, et vaut une heure. Il fait attendre les envois suivants. Le premier refus reste nécessaire pour l'apprendre.
 
-Aucune de ces valeurs n'est définitive : Albert change ses quotas sans préavis, et rien n'est écrit sur disque, donc un redémarrage du proxy les remet toutes en jeu.
+Aucune de ces valeurs n'est définitive. Albert change ses quotas sans préavis. Rien n'est écrit sur disque : un redémarrage du proxy les remet toutes en jeu.
 
 \begin{center}
+% Le titre et le tableau tiennent dans une boîte insécable : hors flottant,
+% une coupure de page pouvait les séparer.
+\begin{minipage}{\textwidth}
 \captionsetup{type=table}
 \caption{Durée de validité des valeurs apprises.}
 \label{tab:peremptions}
@@ -458,6 +469,7 @@ Plafond TPM & Cité par un refus 429 & Jusqu'au relevé suivant \\
 Dernier tour d'une conversation & Compté par Albert & 1 heure \\
 \hline
 \end{tabularx}
+\end{minipage}
 \end{center}
 
 Les cooldowns du \code{src/backend/retry/} n'y figurent pas : ils ne retiennent rien, ils expirent. Un 429 cesse d'influencer le backoff après trente secondes, deux abandons ne comptent comme rapprochés que dans la même minute, et le cooldown court dure cinq minutes.

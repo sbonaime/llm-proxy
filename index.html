@@ -57,6 +57,7 @@
       <h2>Le quota approche ?</h2>
 <pre><span class="gris">fenêtre pleine avant l'envoi</span>      la requête attend la place
 <span class="gris">fenêtre pleine après la réponse</span>   la fin de réponse attend, avec un ping toutes les 15 s
+<span class="gris">rafale d'un agent</span>                 la cadence est lissée, pause maximale d'une quinzaine de secondes
 <span class="gris">429 malgré tout</span>                   reprise après la réouverture de la fenêtre, 6 s au moins
 <span class="gris">quota par jour</span>                    rendre la main jusqu'au reset</pre>
       <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, prédit le coût du tour suivant et retient juste ce qu'il faut. Mesuré sur la même conversation : 8 refus sans lui, 0 avec.</p>

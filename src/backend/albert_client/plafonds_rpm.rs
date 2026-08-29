@@ -21,9 +21,9 @@ use std::time::{Duration, Instant};
 
 /// Attente maximale avant l'envoi quand la fenêtre RPM est pleine.
 ///
-/// Même valeur et même raison que pour les jetons : au-delà, la saturation
-/// vient d'ailleurs et attendre plus ne garantit rien.
-const ATTENTE_RPM_MAX: Duration = Duration::from_secs(20);
+/// Même valeur et même raison que pour les jetons : un peu plus que la fenêtre
+/// glissante de 60 s, au-delà de laquelle la saturation vient d'ailleurs.
+const ATTENTE_RPM_MAX: Duration = Duration::from_secs(65);
 
 /// Durée de validité d'un plafond appris. Albert change ses quotas sans
 /// préavis ; passé ce délai, la valeur est remise en jeu.
@@ -207,5 +207,62 @@ mod tests {
         let plafonds = PlafondsRpm::default();
         plafonds.retenir("openweight-code", 50);
         assert_eq!(plafonds.connu("openweight-large"), None);
+    }
+
+    /// En deçà de la fenêtre, l'attente est tronquée et la requête part vers
+    /// un 429 certain.
+    #[test]
+    fn le_seuil_d_attente_couvre_la_fenetre_glissante() {
+        assert!(ATTENTE_RPM_MAX >= crate::metriques::modeles::FENETRE_QUOTA);
+    }
+
+    /// Une requête pèse exactement 1 : contrairement aux jetons, sa place est
+    /// couverte par le `total < limite` du calcul d'attente, rien à déduire.
+    #[tokio::test(start_paused = true)]
+    async fn la_fenetre_rpm_pleine_retient_la_requete() {
+        let backend = AlbertBackend::new(super::super::tests::config_vers("http://127.0.0.1:1/v1"))
+            .expect("backend");
+        backend.plafonds_rpm.retenir("m", 2);
+
+        for _ in 0..2 {
+            backend
+                .metriques
+                .enregistrer_appel(crate::metriques::modeles::AppelAlbert {
+                    modele: "m",
+                    client: "test",
+                    jetons_entree: 1,
+                    jetons_sortie: 0,
+                    duree: Duration::from_secs(1),
+                    occupation_contexte_pct: None,
+                });
+        }
+
+        let depart = tokio::time::Instant::now();
+        backend.attendre_place_rpm("m").await;
+        assert!(depart.elapsed() > Duration::from_secs(1));
+    }
+
+    /// Une place libre ne retient rien : sans ça le portillon ajouterait une
+    /// attente à chaque requête.
+    #[tokio::test(start_paused = true)]
+    async fn une_fenetre_rpm_libre_laisse_passer() {
+        let backend = AlbertBackend::new(super::super::tests::config_vers("http://127.0.0.1:1/v1"))
+            .expect("backend");
+        backend.plafonds_rpm.retenir("m", 2);
+
+        backend
+            .metriques
+            .enregistrer_appel(crate::metriques::modeles::AppelAlbert {
+                modele: "m",
+                client: "test",
+                jetons_entree: 1,
+                jetons_sortie: 0,
+                duree: Duration::from_secs(1),
+                occupation_contexte_pct: None,
+            });
+
+        let depart = tokio::time::Instant::now();
+        backend.attendre_place_rpm("m").await;
+        assert_eq!(depart.elapsed(), Duration::ZERO);
     }
 }

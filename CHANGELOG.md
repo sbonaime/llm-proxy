@@ -7,8 +7,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.13.0] - 2026-08-29
+
 ### Ajouté
 - Le spreader étale la cadence au-dessus d'un taux d'occupation de la fenêtre, réglé par `SPREADER_LISSAGE`, défaut 25 %. Un agent en rafale remplissait la fenêtre en dix secondes, puis subissait la pause d'un bloc. Sur un agent qui lit des fichiers, la pause la plus longue tombe de 54 à 19 secondes, sans refus dans les deux cas. `SPREADER_LISSAGE=0` rend la conduite d'avant.
+
+- La carte config de la page d'état montre le seuil de lissage, ou "coupé" quand il vaut zéro.
+
+### Modifié
+- `releases.sh` compile lui-même le binaire ARM64 sur le Raspberry Pi, sur le commit ciblé, avant de poser le tag. Il refusait jusque-là un binaire déposé à la main venant d'un autre commit, sans savoir le fabriquer.
 
 ## [0.12.0] - 2026-08-29
 
@@ -354,7 +361,8 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.12.0...master
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.13.0...master
+[0.13.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.13.0
 [0.12.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.12.0
 [0.11.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.11.0
 [0.10.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.10.0

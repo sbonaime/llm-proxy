@@ -7,6 +7,11 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- La part de lissage se calcule sur le budget restant de la fenêtre et non sur le plafond entier. Viser le rythme d'une fenêtre vide laissait la dette de la rafale se solder par une dernière pause, celle-là même que le lissage doit éviter.
+
+- Carte du régulateur au repos : "aucune retenue en ce moment" à la place de "libre, rien en attente".
+
 ## [0.13.0] - 2026-08-29
 
 ### Ajouté

@@ -629,23 +629,80 @@ fn au_dessus_du_seuil_le_lissage_retient_la_part_du_tour_suivant() {
     let (retenue, cause) = sluicer.retenue(&place).expect("lissage armé");
     assert_eq!(cause, CAUSE_LISSAGE);
 
-    // Tour suivant prédit vers 115 000 jetons, soit 11 % de la minute.
+    // Tour suivant prédit vers 115 000 jetons, pour 800 000 de budget restant
+    // et une minute entière devant : environ 9 secondes.
     assert!(
-        retenue > Duration::from_secs(5) && retenue < Duration::from_secs(9),
+        retenue > Duration::from_secs(7) && retenue < Duration::from_secs(11),
         "retenue de {:?}",
         retenue
     );
 }
 
-/// Le lissage n'attend jamais plus que le temps qu'il faut pour repasser sous
-/// le seuil : au-delà, il retiendrait pour rien.
+/// Le cas mesuré le 2026-08-29 : la rafale a rempli la fenêtre, le rythme se
+/// calcule sur ce qu'il en reste et non sur le plafond entier.
 #[test]
-fn le_lissage_ne_depasse_pas_le_temps_de_retour_sous_le_seuil() {
+fn la_part_de_lissage_se_calcule_sur_le_budget_restant() {
+    let sluicer = sluicer_avec_lissage(true, 25);
+    sluicer.plafonds.poser_tpm(246_000);
+    for (jetons, age) in [(50_000, 8), (50_000, 5), (50_000, 2)] {
+        sluicer
+            .fenetres
+            .compte_a("m", jetons, Instant::now() - Duration::from_secs(age));
+    }
+
+    // Budget 96 000, la plus ancienne entrée sort dans 52 s :
+    // 52 x 30 000 / 96 000 vaut environ 16 s.
+    let part = sluicer.lissage("m", 30_000).expect("lissage armé");
+    assert!(
+        part > Duration::from_secs(15) && part < Duration::from_secs(17),
+        "part de {:?}",
+        part
+    );
+}
+
+/// Moins la fenêtre est chargée, plus le budget est large et plus le rythme
+/// est rapide.
+#[test]
+fn une_fenetre_moins_chargee_donne_une_part_plus_courte() {
+    let sluicer = sluicer_avec_lissage(true, 25);
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer
+        .fenetres
+        .compte_a("m", 70_000, Instant::now() - Duration::from_secs(8));
+
+    let legere = sluicer.lissage("m", 30_000).expect("lissage armé");
+
+    let charge = sluicer_avec_lissage(true, 25);
+    charge.plafonds.poser_tpm(246_000);
+    charge
+        .fenetres
+        .compte_a("m", 150_000, Instant::now() - Duration::from_secs(8));
+    let lourde = charge.lissage("m", 30_000).expect("lissage armé");
+
+    assert!(legere < lourde, "{:?} contre {:?}", legere, lourde);
+}
+
+/// Le tour suivant ne tient plus dans le budget : le lissage n'a rien de mieux
+/// à proposer que la fenêtre, qui prendra la main.
+#[test]
+fn un_budget_plus_petit_que_le_tour_suivant_coupe_le_lissage() {
+    let sluicer = sluicer_avec_lissage(true, 25);
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer
+        .fenetres
+        .compte_a("m", 230_000, Instant::now() - Duration::from_secs(8));
+
+    assert_eq!(sluicer.lissage("m", 30_000), None);
+}
+
+/// Le lissage n'attend jamais au-delà de la place qui se libère : retenir plus
+/// longtemps ne servirait à rien.
+#[test]
+fn le_lissage_ne_depasse_pas_la_sortie_de_la_plus_ancienne_entree() {
     let sluicer = sluicer_avec_lissage(true, 20);
     sluicer.plafonds.poser_tpm(100_000);
 
-    // Grosse entrée qui sort de la fenêtre dans deux secondes : sans elle,
-    // l'occupation retombe sous le seuil.
+    // La plus ancienne entrée sort dans deux secondes.
     sluicer
         .fenetres
         .compte_a("m", 60_000, Instant::now() - Duration::from_secs(58));
@@ -653,7 +710,6 @@ fn le_lissage_ne_depasse_pas_le_temps_de_retour_sous_le_seuil() {
 
     let (retenue, cause) = sluicer.retenue(&place).expect("lissage armé");
     assert_eq!(cause, CAUSE_LISSAGE);
-    // Sans la borne, la part du tour suivant ferait près de quatre secondes.
     assert!(
         retenue <= Duration::from_secs(2),
         "retenue de {:?}",

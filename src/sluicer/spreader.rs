@@ -99,12 +99,18 @@ impl Sluicer {
         }
     }
 
-    /// Part de la minute que le tour suivant représente, rendue au
-    /// compte-goutte plutôt qu'en une pause unique une fois la fenêtre pleine.
+    /// Part que le tour suivant représente dans ce qu'il reste de la fenêtre,
+    /// rendue au compte-goutte plutôt qu'en une pause unique une fois pleine.
     ///
-    /// `None` sous le seuil, ou sans plafond connu. Pas de marge de trois
-    /// secondes : le lissage n'évite aucun refus.
-    fn lissage(&self, nom: &str, predit: u32) -> Option<Duration> {
+    /// Le rythme se calcule sur le budget restant et non sur le plafond : au
+    /// moment où le lissage commence, la rafale a déjà rempli le seuil, et
+    /// viser le rythme d'une fenêtre vide laissait cette dette se solder par
+    /// une dernière pause.
+    ///
+    /// `None` sous le seuil, sans plafond connu, ou quand le tour suivant ne
+    /// tient plus dans le budget : la fenêtre fait mieux. Pas de marge de trois
+    /// secondes, le lissage n'évite aucun refus.
+    pub(super) fn lissage(&self, nom: &str, predit: u32) -> Option<Duration> {
         let seuil = (self.lissage > 0).then_some(self.lissage)?;
         let plafond = self.plafonds.tpm()?;
         let seuil_jetons = plafond * seuil as u64 / 100;
@@ -112,7 +118,19 @@ impl Sluicer {
         // Un seul appel pour deux réponses : rien sous le seuil, sinon le temps
         // qu'il faut pour y repasser, qui borne la retenue.
         let borne = self.fenetres.attente_jetons(nom, seuil_jetons, None)?;
-        let part = FENETRE_QUOTA.mul_f64(predit as f64 / plafond as f64);
+
+        let (total, plus_ancien) = self.fenetres.charge(nom);
+        let budget = plafond.saturating_sub(total);
+        if budget < predit as u64 {
+            return None;
+        }
+
+        // Ce budget doit tenir jusqu'à ce que la plus ancienne entrée sorte de
+        // la minute et rende sa place.
+        let delai = plus_ancien.map_or(Duration::ZERO, |depart| {
+            FENETRE_QUOTA.saturating_sub(depart.elapsed())
+        });
+        let part = delai.mul_f64(predit as f64 / budget as f64);
         Some(part.min(borne))
     }
 }

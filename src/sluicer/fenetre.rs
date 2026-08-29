@@ -105,6 +105,20 @@ impl Fenetres {
         vues
     }
 
+    /// Jetons portés par la minute, réservations comprises, et départ de la
+    /// plus ancienne entrée. Sert au lissage, qui raisonne sur ce qu'il reste
+    /// de budget et sur la place qui se libérera en premier.
+    pub(super) fn charge(&self, modele: &str) -> (u64, Option<Instant>) {
+        let Ok(mut modeles) = self.modeles.lock() else {
+            return (0, None);
+        };
+        let Some(fenetre) = modeles.get_mut(modele) else {
+            return (0, None);
+        };
+        fenetre.purger(Instant::now());
+        (fenetre.charge().0, fenetre.plus_ancien())
+    }
+
     /// Note des jetons comptés par Albert sans réservation à confirmer.
     pub(super) fn compte(&self, modele: &str, jetons: u32) {
         if let Ok(mut modeles) = self.modeles.lock() {
@@ -208,6 +222,16 @@ impl FenetreModele {
                 .map(|(_, jetons, _)| *jetons as u64)
                 .sum::<u64>();
         (jetons, (self.comptes.len() + self.reserves.len()) as u64)
+    }
+
+    /// Départ de l'entrée la plus ancienne encore dans la minute. C'est elle
+    /// qui rendra sa place en premier.
+    pub(super) fn plus_ancien(&self) -> Option<Instant> {
+        self.comptes
+            .iter()
+            .map(|(instant, _)| *instant)
+            .chain(self.reserves.iter().map(|(instant, _, _)| *instant))
+            .min()
     }
 
     /// Temps à attendre pour que la fenêtre repasse sous `limite` jetons

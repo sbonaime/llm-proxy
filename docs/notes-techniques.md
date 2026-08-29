@@ -249,8 +249,11 @@ refus 429 sans le sluicer contre 1 avec, et la prédiction du coût est restée 
 5 % d'écart avec le compte réel.
 
 Au-dessus de 25 % d'occupation de la fenêtre (`SPREADER_LISSAGE`), le spreader
-retient chaque fin de réponse de la part que le tour suivant représente dans la
-minute, au lieu de laisser la rafale saturer puis de bloquer d'un coup. Mesuré le
+retient chaque fin de réponse de la part que le tour suivant représente dans ce
+qu'il reste de la fenêtre, au lieu de laisser la rafale saturer puis de bloquer
+d'un coup. Le budget restant sert de dénominateur, non le plafond entier : la
+rafale a déjà rempli le seuil, et le rythme d'une fenêtre vide laissait cette
+dette se solder par une dernière pause. Mesuré le
 29 août 2026 sur un agent qui lit des fichiers, la pause la plus longue tombe de
 54 à 19 secondes, sans refus dans les deux cas ; `SPREADER_LISSAGE=0` rend la
 conduite d'avant.

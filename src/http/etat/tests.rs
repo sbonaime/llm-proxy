@@ -105,6 +105,7 @@ fn corps_de_reference() -> CorpsStatus {
             "timeout_secs": 0,
         }),
         tpm_plafond: json!(null),
+        sluicer: crate::sluicer::Sluicer::pour_test().instantane(),
         throttle: Vec::new(),
         fenetres_contexte: Vec::new(),
         activite: crate::metriques::Metriques::new().instantane(),

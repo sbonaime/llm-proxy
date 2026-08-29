@@ -24,7 +24,6 @@ fn sluicer_avec_spreader(spreader: bool) -> Sluicer {
         "cle_de_test".to_string(),
         false,
         spreader,
-        Metriques::new(),
     )
 }
 
@@ -639,6 +638,97 @@ fn la_marge_s_ajoute_a_l_attente_mais_n_en_cree_pas() {
     large.fenetres.compte("m", 2_000);
     let place = large.fenetres.reserver("m", 0, 0, CLE);
     assert_eq!(large.attente_reprise(&place), None);
+}
+
+/// La page d'état ne calcule rien : tout ce qu'elle montre du portillon vient
+/// de cet instantané, plafonds datés compris.
+#[test]
+fn l_instantane_porte_les_plafonds_avec_leur_source() {
+    let sluicer = sluicer_de_test();
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"50 requests per minute exceeded (remaining: 0)."}"#,
+    );
+
+    let vue = sluicer.instantane();
+    let tpm = vue.plafonds.tpm.expect("plafond appris du refus");
+    assert_eq!(tpm.valeur, 246_000);
+    assert_eq!(tpm.source, "cité par un refus");
+    assert_eq!(vue.plafonds.rpm.len(), 1);
+    assert_eq!(vue.plafonds.rpm[0].modele, "m");
+    assert_eq!(vue.plafonds.rpm[0].valeur, 50);
+    assert!(vue.en_cours.is_empty(), "rien ne devrait attendre");
+}
+
+/// Une fenêtre vivante paraît avec sa part du plafond ; sans plafond connu, la
+/// part reste nulle plutôt que fausse.
+#[test]
+fn l_instantane_montre_les_fenetres_et_leur_occupation() {
+    let sluicer = sluicer_de_test();
+    sluicer.fenetres.compte("m", 60_000);
+
+    assert_eq!(sluicer.instantane().fenetres[0].occupation_pct, None);
+
+    sluicer.plafonds.poser_tpm(240_000);
+    let vue = sluicer.instantane();
+    assert_eq!(vue.fenetres.len(), 1);
+    assert_eq!(vue.fenetres[0].modele, "m");
+    assert_eq!(vue.fenetres[0].jetons_minute, 60_000);
+    assert_eq!(vue.fenetres[0].requetes_minute, 1);
+    assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
+}
+
+/// Pendant qu'une requête attend au portillon, la page doit pouvoir le dire.
+/// C'est le seul endroit où une attente se voit : elle n'est ni un refus ni
+/// une erreur.
+#[tokio::test(start_paused = true)]
+async fn une_attente_en_cours_paraît_dans_l_instantane() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer.fenetres.compte("m", 191_000);
+
+    let observateur = sluicer.clone();
+    let guet = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        observateur.instantane()
+    });
+
+    let _place = sluicer.attendre_sa_place("m", 220_000, CLE).await;
+    let vue = guet.await.expect("le guet a fini");
+
+    assert_eq!(vue.en_cours.len(), 1);
+    assert_eq!(vue.en_cours[0].nature, "portillon");
+    assert_eq!(vue.en_cours[0].modele, "m");
+    assert!(vue.en_cours[0].reste_secs > 0);
+
+    // L'attente achevée quitte le registre et rejoint les compteurs. Le temps
+    // cumulé, lui, se mesure sur l'horloge réelle, que `start_paused` ne
+    // déplace pas : il reste nul ici.
+    let apres = sluicer.instantane();
+    assert!(apres.en_cours.is_empty());
+    assert_eq!(apres.compteurs.portillon, 1);
+}
+
+/// Le compteur des retenues du spreader tourne aussi, et l'écart de prédiction
+/// se lit après la première confirmation.
+#[test]
+fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
+    let sluicer = sluicer_de_test();
+    drop(sluicer.retenir_spreader("m", Duration::from_secs(10)));
+
+    let place = sluicer.fenetres.reserver("m", 105, 400, CLE);
+    sluicer.confirmer(&place, 100, 5);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.compteurs.spreader, 1);
+    assert_eq!(vue.prediction.tours_connus, 1);
+    // 105 prédits pour 100 comptés, soit 5 % de trop.
+    let ecart = vue.prediction.derniere_ecart_pct.expect("écart connu");
+    assert!((ecart - 5.0).abs() < 0.01, "reçu {}", ecart);
 }
 
 /// Hors flux, la connexion reste muette : la retenue est bornée par ce qui

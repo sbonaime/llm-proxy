@@ -8,6 +8,7 @@
 mod refus;
 
 use super::throttle::ThrottleState;
+use crate::sluicer::GardeAttente;
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
@@ -53,6 +54,9 @@ pub struct SuiviModele<'a> {
     /// Réévalué à chaque refus : le backoff seul renvoie la requête vers un
     /// 429 certain quand la fenêtre est encore pleine.
     pub attente: &'a (dyn Fn() -> Option<std::time::Duration> + Sync),
+    /// Inscrit le sommeil qui suit au registre des attentes, le temps qu'il
+    /// dure. Sans lui, une requête endormie ici ne se voit nulle part.
+    pub retenir: &'a (dyn Fn(std::time::Duration) -> GardeAttente + Sync),
 }
 
 /// Envoie une requête HTTP unique sans retry ni cooldown.

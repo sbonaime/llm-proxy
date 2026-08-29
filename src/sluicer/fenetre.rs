@@ -86,6 +86,25 @@ impl Fenetres {
         }
     }
 
+    /// Ce que chaque fenêtre vivante porte : jetons et requêtes de la minute,
+    /// réservations comprises. Trié par jetons décroissants.
+    pub(super) fn instantane(&self) -> Vec<(String, u64, u64)> {
+        let Ok(mut modeles) = self.modeles.lock() else {
+            return Vec::new();
+        };
+        let maintenant = Instant::now();
+        let mut vues: Vec<(String, u64, u64)> = modeles
+            .iter_mut()
+            .filter_map(|(nom, fenetre)| {
+                fenetre.purger(maintenant);
+                let (jetons, requetes) = fenetre.charge();
+                (requetes > 0).then(|| (nom.clone(), jetons, requetes))
+            })
+            .collect();
+        vues.sort_by_key(|(_, jetons, _)| std::cmp::Reverse(*jetons));
+        vues
+    }
+
     /// Note des jetons comptés par Albert sans réservation à confirmer.
     pub(super) fn compte(&self, modele: &str, jetons: u32) {
         if let Ok(mut modeles) = self.modeles.lock() {
@@ -177,6 +196,18 @@ impl FenetreModele {
     /// Jetons comptés par Albert dans la minute, réservations exclues.
     pub(super) fn total_compte(&self) -> u64 {
         self.comptes.iter().map(|(_, jetons)| *jetons as u64).sum()
+    }
+
+    /// Ce que la minute porte, jetons puis requêtes, réservations comprises :
+    /// c'est le poids que voit le calcul d'attente.
+    pub(super) fn charge(&self) -> (u64, u64) {
+        let jetons = self.total_compte()
+            + self
+                .reserves
+                .iter()
+                .map(|(_, jetons, _)| *jetons as u64)
+                .sum::<u64>();
+        (jetons, (self.comptes.len() + self.reserves.len()) as u64)
     }
 
     /// Temps à attendre pour que la fenêtre repasse sous `limite` jetons

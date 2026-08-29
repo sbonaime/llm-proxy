@@ -62,9 +62,14 @@ const base = {
   refus_429: [],
   erreurs_client: [],
   passes_traduction: 0,
-  attentes_tpm: 0,
-  attente_tpm_totale_ms: 0,
   fonctionne_depuis_secs: 3600,
+  sluicer: {
+    plafonds: { tpm: null, rpm: [] },
+    fenetres: [],
+    en_cours: [],
+    compteurs: { portillon: 0, reprise: 0, spreader: 0, total_ms: 0 },
+    prediction: { derniere_ecart_pct: null, tours_connus: 0 },
+  },
 };
 
 // 1. Aucun trafic : rien à comparer, et la carte ne fabrique pas de verdict.
@@ -184,15 +189,10 @@ assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
 afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
 assert.strictEqual(cartes["carte-retry"].hidden, false);
 
-// 14 bis. Une attente au portillon suffit à faire revenir la carte : c'est du
-//     travail fait, pas un incident, et il ne se lisait nulle part.
-afficherRetry({
-  ...base, throttle: [], reprises_coupees: 0,
-  attentes_tpm: 3, attente_tpm_totale_ms: 92_000,
-});
-assert.strictEqual(cartes["carte-retry"].hidden, false);
-assert.match(cartes.retry.innerHTML, /attentes TPM/);
-assert.match(cartes.retry.innerHTML, /1 min 32 s retenues/);
+// 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
+//     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
+afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
+assert.strictEqual(cartes["carte-retry"].hidden, true);
 
 // 15. La traduction revient dès la première passe.
 afficherTraduction({

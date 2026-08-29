@@ -24,6 +24,12 @@ fn sans_attente() -> Option<std::time::Duration> {
     None
 }
 
+/// Le registre d'un sluicer isolé : la reprise y inscrit son sommeil, personne
+/// ne le relit ici.
+fn retenir_de_test(prevue: std::time::Duration) -> crate::sluicer::GardeAttente {
+    crate::sluicer::Sluicer::pour_test().retenir_reprise("test", prevue)
+}
+
 fn en_tetes() -> EnTetes<'static> {
     EnTetes {
         auth_token: "tok",
@@ -53,6 +59,7 @@ async fn execute_with_retry_success_first_try() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -92,6 +99,7 @@ async fn execute_with_retry_retry_then_success() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -135,6 +143,7 @@ async fn la_reprise_dort_le_maximum_du_backoff_et_de_la_fenetre() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &|| Some(std::time::Duration::from_secs(45)),
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -182,6 +191,7 @@ async fn le_corps_du_429_est_rendu_meme_quand_la_reprise_reussit() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|corps| corps_vus.lock().unwrap().push(corps.to_string()),
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -221,6 +231,7 @@ async fn execute_with_retry_exhausted() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -258,6 +269,7 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -293,6 +305,7 @@ async fn execute_with_retry_cooldown_pre_flight_blocks() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;
@@ -336,6 +349,7 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
             metriques: &crate::metriques::Metriques::new(),
             sur_refus: &|_| {},
             attente: &sans_attente,
+            retenir: &retenir_de_test,
         },
     )
     .await;

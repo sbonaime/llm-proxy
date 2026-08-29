@@ -157,10 +157,10 @@ async fn handle_429_decision(
             // avant la réouverture ne ramène qu'un autre 429.
             let fenetre = (suivi.attente)();
             let sommeil = fenetre.map_or(delay, |a| a.max(delay));
+            // Inscrite au registre du sluicer le temps du sommeil : c'est ce
+            // qui la rend visible sur la page d'état.
+            let _garde = (suivi.retenir)(sommeil);
             if sommeil > delay {
-                // Comptée comme une attente devant le portillon : la page
-                // d'état montre tout ce que la fenêtre a fait patienter.
-                suivi.metriques.enregistrer_attente_tpm(sommeil);
                 tracing::warn!(
                     "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s (fenêtre de quota, backoff {}s)",
                     refus.kind,

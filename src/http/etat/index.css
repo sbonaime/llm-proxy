@@ -60,6 +60,8 @@ body {
 
 /* Signature : le préfixe de span, repris tel quel des lignes de journal. */
 .prefixe { color: var(--attenue); }
+/* Poussée à droite de l'en-tête, elle ne coupe pas le titre. */
+.filtre { float: right; cursor: pointer; user-select: none; }
 .prefixe b { color: var(--texte); font-weight: 700; }
 
 .bandeau {

@@ -37,6 +37,7 @@ function afficher(etat) {
   pouls.textContent = "● relevé à l'instant";
 
   PLAFOND = etat.tpm_plafond || null;
+  afficherSluicer(etat);
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);

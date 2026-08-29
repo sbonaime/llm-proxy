@@ -11,7 +11,9 @@
 //! Un 429 coûte un aller-retour et un backoff plus long que l'attente réelle :
 //! mieux vaut attendre avant de partir que se faire refuser après.
 
+mod attentes;
 mod fenetre;
+mod instantane;
 mod plafonds;
 mod prediction;
 mod spreader;
@@ -19,13 +21,15 @@ mod spreader;
 #[cfg(test)]
 mod tests;
 
+pub use attentes::GardeAttente;
 pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;
+pub use instantane::InstantaneSluicer;
 pub use prediction::empreinte_conversation;
 pub(crate) use spreader::{retenue_bornee, TICK_PING};
 
 use crate::config::Config;
-use crate::metriques::Metriques;
+use attentes::{Attentes, Nature};
 use fenetre::Fenetres;
 use plafonds::{Plafonds, ATTENTE_RPM_MAX, ATTENTE_TPM_MAX, RELEVE_PLAFONDS};
 use prediction::Prediction;
@@ -52,22 +56,34 @@ pub struct Sluicer {
     prediction: Prediction,
     /// `SPREADER_ENABLED` : retenir ou non la fin d'une réponse.
     spreader: bool,
-    /// Les attentes imposées sont comptées pour la page d'état : l'envers des
-    /// 429, ce que le portillon a évité ne se voit nulle part ailleurs.
-    metriques: Metriques,
+    /// Ce qui est retenu à l'instant, et ce qui l'a été : l'envers des 429, que
+    /// rien d'autre ne montre. Nommé registre pour ne pas se confondre avec le
+    /// calcul d'attente juste à côté.
+    registre: Attentes,
 }
 
 impl Sluicer {
     /// `client` est celui du backend : `reqwest` partage son pool de connexions
     /// derrière un `Arc`, en cloner un ici n'en ouvre pas d'autre.
-    pub fn new(config: &Config, client: Client, metriques: Metriques) -> Self {
+    pub fn new(config: &Config, client: Client) -> Self {
         Self::depuis(
             client,
             config.albert_api_url.clone(),
             config.albert_api_key.clone(),
             config.tpm_auto,
             config.spreader_enabled,
-            metriques,
+        )
+    }
+
+    /// Un portillon sans compte joignable, pour les tests d'autres modules.
+    #[cfg(test)]
+    pub fn pour_test() -> Self {
+        Self::depuis(
+            Client::new(),
+            "http://127.0.0.1:1/v1".to_string(),
+            "cle_de_test".to_string(),
+            false,
+            true,
         )
     }
 
@@ -77,14 +93,13 @@ impl Sluicer {
         cle: String,
         tpm_auto: bool,
         spreader: bool,
-        metriques: Metriques,
     ) -> Self {
         Sluicer {
             plafonds: Plafonds::new(client, url_base, cle, tpm_auto),
             fenetres: Fenetres::default(),
             prediction: Prediction::default(),
             spreader,
-            metriques,
+            registre: Attentes::default(),
         }
     }
 
@@ -129,7 +144,7 @@ impl Sluicer {
             }
         }
         if let Some(plafond) = plafonds::tpm_cite(corps) {
-            self.plafonds.retenir_tpm(plafond, "cité par un refus");
+            self.plafonds.retenir_tpm(plafond, plafonds::SOURCE_REFUS);
         }
     }
 
@@ -152,7 +167,7 @@ impl Sluicer {
             .confirmer(place.modele(), place.id(), prompt_tokens);
 
         if self.plafonds.tpm().is_some_and(|plafond| total > plafond) {
-            self.plafonds.retenir_tpm(total, "accepté par Albert");
+            self.plafonds.retenir_tpm(total, plafonds::SOURCE_TRAFIC);
         }
 
         tracing::debug!(
@@ -163,6 +178,7 @@ impl Sluicer {
             place.octets()
         );
 
+        self.prediction.noter_ecart(place.jetons(), prompt_tokens);
         self.prediction.apprendre(
             place.cle(),
             place.modele(),
@@ -170,6 +186,19 @@ impl Sluicer {
             prompt_tokens,
             completion_tokens,
         );
+    }
+
+    /// Inscrit au registre l'attente que la reprise s'apprête à dormir.
+    ///
+    /// La couche de reprise dort elle-même, dans son propre module : elle
+    /// prend ce garde et le lâche au réveil, sans rien savoir de plus.
+    pub fn retenir_reprise(&self, nom: &str, prevue: Duration) -> GardeAttente {
+        self.registre.ouvrir(nom, Nature::Reprise, prevue)
+    }
+
+    /// Inscrit au registre la retenue d'une fin de réponse.
+    pub fn retenir_spreader(&self, nom: &str, prevue: Duration) -> GardeAttente {
+        self.registre.ouvrir(nom, Nature::Spreader, prevue)
     }
 
     /// Temps à attendre avant de renvoyer une requête déjà partie, la plus
@@ -249,7 +278,7 @@ impl Sluicer {
                     nom,
                     attente.as_secs_f32()
                 );
-                self.metriques.enregistrer_attente_tpm(attente);
+                let _garde = self.registre.ouvrir(nom, Nature::Portillon, attente);
                 tokio::time::sleep(attente).await;
             }
         }

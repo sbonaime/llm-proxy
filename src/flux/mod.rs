@@ -32,7 +32,7 @@ mod tests;
 
 pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
 
-use crate::sluicer::TICK_PING;
+use crate::sluicer::{GardeAttente, TICK_PING};
 use accumulateur::Accumulateur;
 use amont::DecodeurSse;
 use axum::http::{header, StatusCode};
@@ -64,6 +64,7 @@ where
         fini: false,
         fin_retenue: None,
         depart_retenue: None,
+        garde_retenue: None,
     };
 
     let flux = futures_util::stream::unfold(etat, |mut etat| async move {
@@ -78,7 +79,7 @@ where
             if etat.fin_retenue.is_some() {
                 match etat.contexte.backend.retenue(&etat.contexte.place) {
                     Some(reste) => {
-                        etat.depart_retenue.get_or_insert_with(Instant::now);
+                        etat.ouvrir_retenue(reste);
                         tokio::time::sleep(reste.min(TICK_PING)).await;
                         let ping = etat.emetteur.rendre(Evenement::Ping);
                         return Some((Ok::<Bytes, std::convert::Infallible>(ping.into()), etat));
@@ -148,6 +149,8 @@ struct EtatFlux<E> {
     fin_retenue: Option<Vec<u8>>,
     /// Début de la retenue effective, pour en journaliser la durée réelle.
     depart_retenue: Option<Instant>,
+    /// Inscrit la retenue au registre du sluicer le temps qu'elle dure.
+    garde_retenue: Option<GardeAttente>,
 }
 
 impl<E: Emetteur> EtatFlux<E> {
@@ -274,21 +277,39 @@ impl<E: Emetteur> EtatFlux<E> {
         sortie
     }
 
+    /// Ouvre la retenue au premier tour où elle s'impose.
+    ///
+    /// La ligne part au début et non à la fin : sans elle, le journal en direct
+    /// ne montre rien pendant toute la retenue, qui est justement le moment où
+    /// le lecteur se demande ce que le proxy fabrique.
+    fn ouvrir_retenue(&mut self, reste: std::time::Duration) {
+        if self.depart_retenue.is_some() {
+            return;
+        }
+        self.depart_retenue = Some(Instant::now());
+        self.garde_retenue = Some(
+            self.contexte
+                .backend
+                .retenir_spreader(&self.contexte.modele_demande, reste),
+        );
+        tracing::info!(
+            "🪣 [spreader] fin de réponse de {} retenue, fenêtre pleine, relâchement dans ~{:.0} s",
+            self.contexte.modele_demande,
+            reste.as_secs_f32()
+        );
+    }
+
     /// Relâche l'événement terminal et clôt le flux.
     fn relacher(&mut self) -> Vec<u8> {
         self.fini = true;
+        self.garde_retenue = None;
 
         if let Some(depart) = self.depart_retenue {
-            let retenue = depart.elapsed();
             tracing::info!(
-                "🪣 [spreader] fin de réponse de {} retenue {:.0} s, fenêtre pleine pour la requête suivante",
+                "🪣 [spreader] fin de réponse de {} relâchée après {:.0} s",
                 self.contexte.modele_demande,
-                retenue.as_secs_f32()
+                depart.elapsed().as_secs_f32()
             );
-            self.contexte
-                .backend
-                .metriques()
-                .enregistrer_attente_tpm(retenue);
         }
 
         self.fin_retenue.take().unwrap_or_default()

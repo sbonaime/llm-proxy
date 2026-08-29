@@ -65,6 +65,11 @@ const TPM_VRAISEMBLABLE: std::ops::RangeInclusive<u64> = 1_000..=100_000_000;
 /// même corps à chaque tentative.
 static SIGNALER_INVRAISEMBLABLE: std::sync::Once = std::sync::Once::new();
 
+/// D'où vient un plafond retenu. Repris tel quel par la page d'état.
+pub(super) const SOURCE_COMPTE: &str = "relevé sur le compte";
+pub(super) const SOURCE_REFUS: &str = "cité par un refus";
+pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
+
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
     client: Client,
@@ -74,15 +79,28 @@ struct Compte {
     auto: bool,
 }
 
+/// Un plafond retenu, avec d'où il vient et depuis quand.
+///
+/// La source et la date accompagnent la valeur jusqu'à la page d'état : un
+/// chiffre relevé sur le compte et un chiffre lu dans un refus ne se lisent pas
+/// pareil, et un plafond posé il y a six heures se discute.
+#[derive(Clone, Copy)]
+pub(super) struct Pose {
+    pub(super) valeur: u64,
+    pub(super) source: &'static str,
+    pub(super) depuis: Instant,
+}
+
 /// Plafonds connus : celui du compte pour les jetons, ceux appris des refus
 /// pour les requêtes.
 #[derive(Clone)]
 pub(super) struct Plafonds {
     /// `None` tant qu'il n'a pas été relevé, ou quand le compte en déclare
     /// plusieurs.
-    tpm: Arc<Mutex<Option<u64>>>,
-    /// Par nom canonique de modèle, avec la date de pose.
-    rpm: Arc<Mutex<HashMap<String, (u32, Instant)>>>,
+    tpm: Arc<Mutex<Option<Pose>>>,
+    /// Par nom canonique de modèle. La source est toujours le refus, seul à
+    /// nommer le modèle.
+    rpm: Arc<Mutex<HashMap<String, Pose>>>,
     compte: Arc<Compte>,
 }
 
@@ -111,13 +129,36 @@ impl Plafonds {
     /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas
     /// la liste des modèles auxquels il s'applique.
     pub(super) fn tpm(&self) -> Option<u64> {
-        self.tpm.lock().ok().and_then(|v| *v)
+        self.tpm_pose().map(|pose| pose.valeur)
+    }
+
+    /// Le plafond de jetons avec sa provenance, pour la page d'état.
+    pub(super) fn tpm_pose(&self) -> Option<Pose> {
+        *self.tpm.lock().ok()?
+    }
+
+    /// Les plafonds de requêtes connus, par modèle, pour la page d'état.
+    pub(super) fn rpm_poses(&self) -> Vec<(String, Pose)> {
+        let Ok(table) = self.rpm.lock() else {
+            return Vec::new();
+        };
+        let mut poses: Vec<(String, Pose)> = table
+            .iter()
+            .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
+            .map(|(modele, pose)| (modele.clone(), *pose))
+            .collect();
+        poses.sort_by(|a, b| a.0.cmp(&b.0));
+        poses
     }
 
     /// Pose un plafond de jetons sans passer par le compte, pour les tests.
     #[cfg(test)]
     pub(super) fn poser_tpm(&self, valeur: u64) {
-        *self.tpm.lock().expect("verrou des plafonds") = Some(valeur);
+        *self.tpm.lock().expect("verrou des plafonds") = Some(Pose {
+            valeur,
+            source: "posé en test",
+            depuis: Instant::now(),
+        });
     }
 
     /// Retient un plafond de jetons observé, à la hausse comme à la baisse.
@@ -126,7 +167,7 @@ impl Plafonds {
     /// qu'Albert applique maintenant, un appel accepté au-dessus du plafond
     /// prouve que la valeur connue est fausse. `source` nomme d'où vient le
     /// chiffre, pour la ligne de journal.
-    pub(super) fn retenir_tpm(&self, valeur: u64, source: &str) {
+    pub(super) fn retenir_tpm(&self, valeur: u64, source: &'static str) {
         if !TPM_VRAISEMBLABLE.contains(&valeur) {
             SIGNALER_INVRAISEMBLABLE.call_once(|| {
                 tracing::warn!(
@@ -141,11 +182,15 @@ impl Plafonds {
         let Ok(mut courant) = self.tpm.lock() else {
             return;
         };
-        if *courant == Some(valeur) {
+        if courant.is_some_and(|pose| pose.valeur == valeur) {
             return;
         }
         tracing::warn!("📉 Plafond TPM fixé à {} jetons/min ({}).", valeur, source);
-        *courant = Some(valeur);
+        *courant = Some(Pose {
+            valeur,
+            source,
+            depuis: Instant::now(),
+        });
     }
 
     /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
@@ -174,7 +219,7 @@ impl Plafonds {
         let Ok(mut courant) = self.tpm.lock() else {
             return;
         };
-        if *courant != retenu {
+        if courant.map(|pose| pose.valeur) != retenu {
             match retenu {
                 Some(valeur) => tracing::info!(
                     "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
@@ -182,7 +227,11 @@ impl Plafonds {
                 ),
                 None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
             }
-            *courant = retenu;
+            *courant = retenu.map(|valeur| Pose {
+                valeur,
+                source: SOURCE_COMPTE,
+                depuis: Instant::now(),
+            });
         }
     }
 
@@ -216,10 +265,17 @@ impl Plafonds {
         };
         let connu = table
             .get(modele)
-            .filter(|(_, pose)| pose.elapsed() < PEREMPTION)
-            .map(|(valeur, _)| *valeur);
-        table.insert(modele.to_string(), (plafond, Instant::now()));
-        connu != Some(plafond)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .map(|pose| pose.valeur);
+        table.insert(
+            modele.to_string(),
+            Pose {
+                valeur: plafond as u64,
+                source: SOURCE_REFUS,
+                depuis: Instant::now(),
+            },
+        );
+        connu != Some(plafond as u64)
     }
 
     /// Plafond RPM connu et encore valide pour ce modèle.
@@ -227,8 +283,8 @@ impl Plafonds {
         let table = self.rpm.lock().ok()?;
         table
             .get(modele)
-            .filter(|(_, pose)| pose.elapsed() < PEREMPTION)
-            .map(|(valeur, _)| *valeur)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .map(|pose| pose.valeur as u32)
     }
 }
 

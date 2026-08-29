@@ -20,7 +20,13 @@
 
 <div class="grille">
   <section class="flux">
-    <header class="prefixe" id="entete-quota"><b>quota</b>: fenêtre glissante de 60 s</header>
+    <header class="prefixe" title="sluicer, spreader"><b>en ce moment</b></header>
+    <div class="corps" id="sluicer"></div>
+    <p class="commentaire" id="note-sluicer"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe" id="entete-quota"><b>quota</b>: jetons de la dernière minute</header>
     <div class="corps" id="quota"></div>
     <figure class="courbe" id="courbe-quota" hidden>
       <div class="barres" id="trace-quota" aria-hidden="true"></div>
@@ -31,48 +37,54 @@
   </section>
 
   <section class="flux">
-    <header class="prefixe"><b>albert_send</b>: appels aboutis, par modèle</header>
-    <div class="corps" id="modeles"></div>
-    <p class="commentaire" id="note-modeles"></p>
+    <header class="prefixe" title="bilan"><b>ce que le proxy a évité</b></header>
+    <div class="corps" id="bilan"></div>
+    <p class="commentaire" id="note-bilan"></p>
   </section>
 
   <section class="flux">
-    <header class="prefixe"><b>clients</b>: appels et corrections, par agent</header>
+    <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
     <div class="corps" id="clients"></div>
   </section>
 
   <section class="flux">
-    <header class="prefixe"><b>pipeline</b>: corrections appliquées</header>
-    <div class="corps" id="corrections"></div>
-    <p class="commentaire" id="note-corrections"></p>
-  </section>
-
-  <section class="flux" id="carte-traduction" hidden>
-    <header class="prefixe"><b>translate</b>: Anthropic ↔ OpenAI</header>
-    <div class="corps" id="traduction"></div>
-    <p class="commentaire" id="note-traduction"></p>
-  </section>
-
-  <section class="flux" id="carte-retry" hidden>
-    <header class="prefixe"><b>retry</b>: attentes, refus, abandons et cooldowns</header>
-    <div class="corps" id="retry"></div>
-    <p class="commentaire" id="note-retry"></p>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe"><b>http</b>: requêtes par endpoint</header>
-    <div class="corps" id="endpoints"></div>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe" id="entete-fenetres"><b>models</b>: fenêtres de contexte connues</header>
+    <header class="prefixe" id="entete-fenetres" title="models"><b>modèles</b>: fenêtres réellement servies</header>
     <div class="corps" id="fenetres"></div>
     <p class="commentaire">Les lignes atténuées sont des modèles que le proxy ne
     sert pas. La pastille <i>tools</i> apparaît dès un appel sur un modèle.</p>
   </section>
 
   <section class="flux">
-    <header class="prefixe" id="entete-config"><b>config</b>: réglages du proxy</header>
+    <header class="prefixe" title="pipeline"><b>corrections appliquées</b></header>
+    <div class="corps" id="corrections"></div>
+    <p class="commentaire" id="note-corrections"></p>
+  </section>
+
+  <section class="flux" id="carte-retry" hidden>
+    <header class="prefixe" title="retry"><b>refus d'Albert</b>: attentes, abandons et cooldowns</header>
+    <div class="corps" id="retry"></div>
+    <p class="commentaire" id="note-retry"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe" title="albert_send"><b>appels aboutis</b>, par modèle</header>
+    <div class="corps" id="modeles"></div>
+    <p class="commentaire" id="note-modeles"></p>
+  </section>
+
+  <section class="flux" id="carte-traduction" hidden>
+    <header class="prefixe" title="translate"><b>traduction</b> Anthropic ↔ OpenAI</header>
+    <div class="corps" id="traduction"></div>
+    <p class="commentaire" id="note-traduction"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe" title="http"><b>routes</b>: requêtes par endpoint</header>
+    <div class="corps" id="endpoints"></div>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe" id="entete-config" title="config"><b>réglages du proxy</b></header>
     <div class="corps" id="config"></div>
   </section>
 
@@ -80,12 +92,6 @@
     <header class="prefixe"><b>empreinte</b>: énergie et carbone du trafic servi</header>
     <div class="corps" id="empreinte"></div>
     <p class="commentaire" id="note-empreinte"></p>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe"><b>bilan</b>: ce qu'un branchement direct aurait coûté</header>
-    <div class="corps" id="bilan"></div>
-    <p class="commentaire" id="note-bilan"></p>
   </section>
 </div>
 

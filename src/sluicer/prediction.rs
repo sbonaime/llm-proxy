@@ -50,6 +50,9 @@ struct Dernier {
 
 #[derive(Default)]
 struct Tables {
+    /// Écart de la dernière prédiction au compte réel, en pourcent. Positif
+    /// quand la prédiction majore, ce qu'elle doit faire.
+    dernier_ecart_pct: Option<f32>,
     /// Dernier tour connu, par conversation.
     derniers: HashMap<u64, Dernier>,
     /// Jetons par octet observés, par nom canonique de modèle. Les
@@ -162,6 +165,28 @@ impl Prediction {
         let tables = self.tables.lock().ok()?;
         let dernier = tables.derniers.get(&cle)?;
         Some((dernier.tours, dernier.completion_tokens))
+    }
+
+    /// Retient l'écart entre ce qui était prédit et ce qu'Albert a compté.
+    ///
+    /// Ni la prédiction ni le compte ne vivent ici, seul leur rapport intéresse
+    /// la page d'état : il dit d'un coup d'oeil si la prédiction suit.
+    pub(super) fn noter_ecart(&self, predits: u32, comptes: u32) {
+        if comptes == 0 {
+            return;
+        }
+        if let Ok(mut tables) = self.tables.lock() {
+            tables.dernier_ecart_pct =
+                Some((predits as f32 - comptes as f32) / comptes as f32 * 100.0);
+        }
+    }
+
+    /// Le dernier écart et le nombre de conversations suivies.
+    pub(super) fn instantane(&self) -> (Option<f32>, usize) {
+        let Ok(tables) = self.tables.lock() else {
+            return (None, 0);
+        };
+        (tables.dernier_ecart_pct, tables.derniers.len())
     }
 }
 

@@ -68,6 +68,66 @@ function afficherCorrections(etat) {
     + " Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
 }
 
+/* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
+   aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
+   et une carte absente se lit comme un non. */
+function afficherSluicer(etat) {
+  const s = etat.sluicer;
+  const cible = document.getElementById("sluicer");
+  const note = document.getElementById("note-sluicer");
+  const ICONE = { portillon: "⏳", reprise: "🔁", spreader: "🪣" };
+  let html = "";
+
+  if (s.en_cours.length === 0) {
+    html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
+  } else {
+    html += s.en_cours.map(function (a) {
+      const quoi = a.nature === "spreader"
+        ? "fin de réponse de " + a.modele + " retenue"
+        : a.modele + " retenu";
+      return ligne("warn", ICONE[a.nature] || "⏳", a.nature,
+                   quoi + " depuis " + duree(a.depuis_secs, true),
+                   "part dans ~" + duree(a.reste_secs, true));
+    }).join("");
+  }
+
+  const c = s.compteurs;
+  const cumul = duree(Math.round(c.total_ms / 1000), true);
+  html += ligne("ok", "⏳", "attentes au portillon", nombre(c.portillon), cumul + " au total");
+  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise));
+  html += ligne("ok", "🪣", "retenues du spreader", nombre(c.spreader));
+
+  // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
+  // les attentes ci-dessus se comparent.
+  const refus = etat.refus_429.reduce(function (t, r) { return t + r.total; }, 0);
+  html += ligne(refus > 0 ? "warn" : "ok", "⚠️", "429 reçus", nombre(refus),
+                refus === 0 ? "aucun refus d'Albert" : null);
+
+  if (s.plafonds.tpm === null) {
+    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
+  } else {
+    html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
+                  s.plafonds.tpm.source + " " + anciennete(s.plafonds.tpm.depuis_secs));
+  }
+  html += s.plafonds.rpm.map(function (p) {
+    return ligne("ok", "🚦", "plafond RPM " + p.modele, nombre(p.valeur),
+                 p.source + " " + anciennete(p.depuis_secs));
+  }).join("");
+
+  cible.innerHTML = html;
+
+  // La prédiction ne se voit nulle part ailleurs : sans cette ligne, rien ne
+  // dit qu'elle tourne ni si elle vise juste.
+  note.textContent = s.prediction.tours_connus === 0
+    ? "Aucune conversation suivie : le coût des requêtes est estimé sur leur taille."
+    : nombre(s.prediction.tours_connus) + " conversation(s) suivie(s), "
+      + (s.prediction.derniere_ecart_pct === null
+          ? "aucune prédiction encore comparée."
+          : "dernier écart de prédiction "
+            + (s.prediction.derniere_ecart_pct >= 0 ? "+" : "")
+            + s.prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.");
+}
+
 function afficherRetry(etat) {
   const cible = document.getElementById("retry");
   const note = document.getElementById("note-retry");
@@ -77,14 +137,8 @@ function afficherRetry(etat) {
     return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
   }).join("");
 
-  // L'envers des 429 : les requêtes que le portillon a retenues. Sans cette
-  // ligne, une carte vide se lit comme "rien ne s'est passé" alors que le
-  // proxy a évité autant d'allers-retours refusés.
-  if (etat.attentes_tpm > 0) {
-    html += ligne("ok", "⏳", "attentes TPM", nombre(etat.attentes_tpm),
-                  duree(Math.round(etat.attente_tpm_totale_ms / 1000), true) + " retenues");
-  }
-
+  // Ce que le portillon a retenu vit dans la carte du sluicer, qui est
+  // toujours visible : c'est l'envers de ces refus.
   // Une seule information par ligne : quand un cooldown est armé, c'est lui
   // qui compte, l'icône et la couleur le nomment déjà. Sinon, c'est
   // l'ancienneté du dernier abandon.
@@ -118,7 +172,7 @@ function afficherRetry(etat) {
   // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
   // un cooldown ou une erreur rendue la font revenir d'elle-même.
   const carte = document.getElementById("carte-retry");
-  carte.hidden = html === "" && etat.reprises_coupees === 0 && etat.attentes_tpm === 0;
+  carte.hidden = html === "" && etat.reprises_coupees === 0;
   if (carte.hidden) {
     return;
   }

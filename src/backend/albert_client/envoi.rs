@@ -156,7 +156,7 @@ impl AlbertBackend {
             modele,
             attente.as_secs_f32()
         );
-        self.metriques.enregistrer_attente_tpm(attente);
+        let _garde = self.sluicer.retenir_spreader(modele, attente);
         tokio::time::sleep(attente).await;
     }
 
@@ -212,6 +212,7 @@ impl AlbertBackend {
         // celle-ci est plus longue. La place déjà posée est exclue du calcul :
         // c'est celle de la requête qu'on s'apprête à renvoyer.
         let attente = || self.sluicer.attente_reprise(&place);
+        let retenir = |prevue| self.sluicer.retenir_reprise(canonique, prevue);
 
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
@@ -225,6 +226,7 @@ impl AlbertBackend {
                     metriques: &self.metriques,
                     sur_refus: &sur_refus,
                     attente: &attente,
+                    retenir: &retenir,
                 },
             )
             .await

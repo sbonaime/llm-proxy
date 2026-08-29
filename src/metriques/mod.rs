@@ -89,11 +89,6 @@ struct Etat {
     endpoints: Compteurs,
     /// Erreurs renvoyées avec `x-should-retry: false`, donc les abandons.
     reprises_coupees: u64,
-    /// Requêtes retenues devant une fenêtre TPM pleine, et le temps cumulé.
-    /// L'envers des 429 : ce que le portillon a évité ne se voit nulle part
-    /// ailleurs, la carte reste vide alors que le proxy a travaillé.
-    attentes_tpm: u64,
-    attente_tpm_totale_ms: u64,
     /// Requêtes préparées pour Albert, abouties ou non.
     ///
     /// Dénominateur du taux de correction. Le compte des appels aboutis, tenu
@@ -227,14 +222,6 @@ impl Metriques {
             if reprise_coupee {
                 etat.reprises_coupees += 1;
             }
-        });
-    }
-
-    /// Note une requête retenue devant une fenêtre TPM pleine.
-    pub fn enregistrer_attente_tpm(&self, attente: Duration) {
-        self.modifier(|etat, _| {
-            etat.attentes_tpm += 1;
-            etat.attente_tpm_totale_ms += attente.as_millis() as u64;
         });
     }
 

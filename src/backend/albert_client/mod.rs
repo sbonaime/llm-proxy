@@ -28,7 +28,7 @@ use crate::config::Config;
 use crate::metriques::modeles::AppelAlbert;
 use crate::metriques::Metriques;
 use crate::models::openai::{ChatCompletionResponse, ModelEntry, ModelList};
-use crate::sluicer::{Reservation, Sluicer};
+use crate::sluicer::{GardeAttente, Reservation, Sluicer};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use context_log::journaliser_cout;
@@ -97,7 +97,7 @@ impl AlbertBackend {
         let metriques = Metriques::new();
         // Le sluicer reprend le client du backend : `reqwest` partage son pool
         // derrière un `Arc`, aucune connexion de plus n'est ouverte.
-        let sluicer = Sluicer::new(&config, client.clone(), metriques.clone());
+        let sluicer = Sluicer::new(&config, client.clone());
 
         Ok(Self {
             client,
@@ -125,6 +125,16 @@ impl AlbertBackend {
     /// suivante trouve la place libre. Voir `crate::sluicer::spreader`.
     pub fn retenue(&self, place: &Reservation) -> Option<Duration> {
         self.sluicer.retenue(place)
+    }
+
+    /// Inscrit une retenue au registre du sluicer, pour la page d'état.
+    pub fn retenir_spreader(&self, modele: &str, prevue: Duration) -> GardeAttente {
+        self.sluicer.retenir_spreader(modele, prevue)
+    }
+
+    /// L'état du portillon, pour la page d'état.
+    pub fn instantane_sluicer(&self) -> crate::sluicer::InstantaneSluicer {
+        self.sluicer.instantane()
     }
 
     /// Compteurs d'activité, pour la page d'état.

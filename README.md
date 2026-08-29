@@ -2,27 +2,20 @@
 
 _Adapter les harnais agentiques du marché aux modèles de l'API Albert_
 
-llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client
-en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert
-utilisables par les clients agentiques du marché, qu'ils parlent le protocole
-OpenAI ou le protocole Anthropic.
-
-Fonctionnalités :
-
-- rester sous le quota d'Albert sans refus : le régulateur de débit retient une
-  requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
-  et prédit le coût du tour suivant ;
-- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
-  les a écrits en XML ou dans le fil du texte ;
-- mettre ses requêtes en conformité avec ce qu'attend l'API Albert ;
-- traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
+llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert utilisables par les clients agentiques du marché, qu'ils parlent le protocole OpenAI ou le protocole Anthropic.
 
 > [!NOTE]
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>
 >
 > Documentation complète, en PDF : [docs/documentation.pdf](docs/documentation.pdf)
-
+> 
 ## Fonctionnement
+
+- rester sous le quota d'Albert sans refus : le régulateur de débit (sluicer + spreader) retient une requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
+  et prédit le coût du tour suivant ;
+- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle les a écrits en XML ou dans le fil du texte ;
+- mettre ses requêtes en conformité avec ce qu'attend l'API Albert ;
+- traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 ```mermaid
 %%{init: {"theme": "forest", "themeVariables": {
@@ -68,7 +61,7 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 
 - Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
   retient la requête tant que la fenêtre d'une minute est pleine, le spreader
-  retient la fin d'une réponse pour que le tour suivant trouve la place, et le
+  retient la fin d'une réponse pour que le tour suivant trouve la place et le
   coût de ce tour est prédit depuis le précédent de la même conversation. Il
   lisse aussi la cadence d'un agent en rafale, pour que la pause ne tombe pas
   d'un bloc.
@@ -124,7 +117,7 @@ sur le modèle du `.env.example` fourni :
 ALBERT_API_KEY=votre_clé_api_ici
 ```
 
-Puis lancez `llm-proxy`, et pointez votre client sur l'adresse locale.
+Puis lancez `llm-proxy` et pointez votre client sur l'adresse locale.
 
 ## Documentation
 
@@ -135,7 +128,7 @@ Puis lancez `llm-proxy`, et pointez votre client sur l'adresse locale.
   Crush, DBeaver, Hermes Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode.
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),
   [tests](docs/tests.md). Les variables d'environnement sont commentées une à
-  une dans [.env.example](.env.example), et récapitulées dans le PDF.
+  une dans [.env.example](.env.example) et récapitulées dans le PDF.
 - [CONTRIBUTING.md](CONTRIBUTING.md) pour contribuer.
 
 ## Auteurs

@@ -8,13 +8,14 @@ llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>
 >
 > Documentation complète, en PDF : [docs/documentation.pdf](docs/documentation.pdf)
-> 
-## Fonctionnement
+>
+
+## Objectifs
 
 - rester sous le quota d'Albert sans refus : le régulateur de débit (sluicer + spreader) retient une requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
   et prédit le coût du tour suivant ;
 - livrer au client les tool calls dans le JSON qu'il attend, quand le modèle les a écrits en XML ou dans le fil du texte ;
-- mettre ses requêtes en conformité avec ce qu'attend l'API Albert ;
+- mettre les requêtes en conformité avec ce qu'attend l'API Albert ;
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 ```mermaid

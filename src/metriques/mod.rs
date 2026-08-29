@@ -151,8 +151,8 @@ impl Metriques {
 
     /// Note qu'un modèle a rendu une réponse portant des appels d'outils.
     ///
-    /// Séparée de [`Self::enregistrer_appel`] : l'appel d'outil ne se constate
-    /// qu'à la sortie du pipeline de correction, une fois la réponse comptée.
+    /// Séparée de [`Self::enregistrer_appel`] : l'outil se constate après le
+    /// pipeline de correction, une fois la réponse comptée.
     pub fn enregistrer_outils(&self, modele: &str) {
         self.modifier(|etat, _| {
             etat.modeles

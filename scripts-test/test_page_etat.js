@@ -405,9 +405,8 @@ assert.doesNotMatch(partCompte(60, 50), /part ailleurs/);
 // Rien à rapporter tant que la clé ne montre aucun appel.
 assert.strictEqual(partCompte(3, 0), "");
 
-// 46. La pastille "outils" vient des appels servis, pas d'une déclaration : la
-//     carte des fenêtres la lit dans les compteurs par modèle, sur le nom
-//     canonique que les deux listes partagent.
+// 46. La pastille "outils" vient des compteurs par modèle, pas d'une
+//     déclaration.
 afficherFenetres(
   [
     { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true },
@@ -422,13 +421,11 @@ assert.strictEqual(
   (cartes.fenetres.innerHTML.match(/>tools</g) || []).length, 1,
   "seul le modèle ayant servi des outils devrait porter la pastille"
 );
-// Sans compteurs, aucune pastille inventée : la page d'un proxy qui vient de
-// démarrer ne doit pas prétendre savoir.
+// Sans compteurs, aucune pastille : un proxy qui démarre ne sait rien encore.
 afficherFenetres([{ modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true }]);
 assert.doesNotMatch(cartes.fenetres.innerHTML, />tools</);
 
-// 47. La bascule de thème tourne sur trois états et revient au système. Le
-//     script du bandeau vit à part, chargé dans l'en-tête des trois pages.
+// 47. La bascule de thème tourne sur trois états et revient au système.
 const ecouteurs = {};
 document.addEventListener = (type, f) => { (ecouteurs[type] = ecouteurs[type] || []).push(f); };
 document.documentElement = { style: {} };
@@ -447,8 +444,7 @@ assert.strictEqual(cliquerBascule(), "light");
 assert.strictEqual(localStorage.theme, "light");
 assert.strictEqual(cliquerBascule(), "dark");
 assert.strictEqual(cliquerBascule(), "");
-// Retour au système : le choix mémorisé disparaît, sans quoi le poste resterait
-// figé sur le thème de la veille.
+// Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
 console.log("page d'état : 47 états vérifiés");

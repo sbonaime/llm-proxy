@@ -234,9 +234,8 @@ function rendreEnGardantLesPlis(cible, html) {
 const FENETRES_VISIBLES = 5;
 
 function afficherFenetres(fenetres, modeles) {
-  // Les outils se constatent, ils ne se déclarent pas : Albert n'annonce rien à
-  // ce sujet, et la pastille ne vient donc pas de la même source que `vision`
-  // mais des appels déjà servis. Les deux listes partagent le nom canonique.
+  // Albert n'annonce rien sur les outils : la pastille vient des appels déjà
+  // servis. Les deux listes partagent le nom canonique.
   const outils = new Set((modeles || [])
     .filter(function (m) { return m.reponses_outils > 0; })
     .map(function (m) { return m.modele; }));

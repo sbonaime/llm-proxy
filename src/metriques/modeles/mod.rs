@@ -67,11 +67,8 @@ pub(super) struct StatsModele {
     /// vue par modèle, qui partage cette structure : les corrections sont
     /// observées là où l'appelant est connu, pas le modèle retenu.
     corrections: u64,
-    /// Réponses de ce modèle qui portaient au moins un appel d'outil, comptées
-    /// après le pipeline de correction : ce que le client a vraiment reçu.
-    ///
-    /// Une réponse est comptée une fois, quel que soit le nombre d'outils
-    /// qu'elle appelle. Le zéro veut dire "jamais observé", pas "incapable".
+    /// Réponses portant au moins un appel d'outil, comptées une fois chacune.
+    /// Zéro veut dire "jamais observé", pas "incapable".
     reponses_outils: u64,
 }
 
@@ -133,15 +130,15 @@ pub struct InstantaneClient {
 }
 
 impl StatsModele {
-    /// Prend en compte un appel.
     /// Note une réponse portant au moins un appel d'outil.
     ///
-    /// À part de [`Self::enregistrer`] : l'appel d'outil se constate à la sortie
-    /// du pipeline de correction, quand [`AppelAlbert`] a déjà été compté.
+    /// À part de [`Self::enregistrer`] : l'outil se constate après le pipeline
+    /// de correction, quand l'appel est déjà compté.
     pub(super) fn enregistrer_outils(&mut self) {
         self.reponses_outils += 1;
     }
 
+    /// Prend en compte un appel.
     pub(super) fn enregistrer(&mut self, appel: &AppelAlbert, maintenant: Instant) {
         self.requetes += 1;
         self.jetons_entree += appel.jetons_entree as u64;

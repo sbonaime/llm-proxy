@@ -4,16 +4,12 @@
 // Le style écrit ses couleurs en `light-dark()` : forcer `color-scheme` sur la
 // racine suffit à changer de thème, aucune classe ni variable à réécrire.
 //
-// Trois états, dans cet ordre au clic : le système décide, clair, sombre. Une
-// bascule à deux états ne sait pas revenir au réglage du système, et le poste
-// qui bascule à la nuit tombée restait figé sur le choix de la veille. La
-// valeur mémorisée est celle de `color-scheme` ; absente, la page suit le
-// système.
+// Trois états au clic : système, clair, sombre. À deux états, impossible de
+// revenir au réglage du système. Sans valeur mémorisée, la page le suit.
 //
-// Le fichier est chargé dans l'en-tête, avant le premier rendu, pour qu'un
-// thème mémorisé s'applique sans que la page clignote dans l'autre. Le bouton
-// n'existe donc pas encore : son libellé est posé au chargement du document, et
-// le clic est écouté sur le document.
+// Chargé dans l'en-tête, avant le premier rendu, pour éviter le clignotement.
+// Le bouton n'existe donc pas encore : libellé posé au DOMContentLoaded, clic
+// écouté sur le document.
 const THEMES = [
   ["", "◐", "Thème : réglage du système"],
   ["light", "☀", "Thème : clair"],

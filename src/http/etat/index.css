@@ -1,12 +1,9 @@
-/* Le poste de contrôle : la page reprend la forme du journal du proxy, ses
-   icônes et ses préfixes de span, en version agrégée. Sombre comme le terminal
-   d'où elle vient, clair si le système le demande ou si le bouton de bascule
-   l'impose ; la palette est sémantique et non décorative, elle suit les
-   niveaux que le proxy journalise déjà.
+/*
+   Styles du poste de contrôle (status).
+   `light-dark()` choisit selon le `color-scheme` en vigueur,
+   que le bouton force sur la racine.
+   Les contrôles de formulaire et les ascenseurs suivent. */
 
-   Les deux versions tiennent dans une seule déclaration : `light-dark()` choisit
-   selon le `color-scheme` en vigueur, que le bouton force sur la racine. Les
-   contrôles de formulaire et les ascenseurs du navigateur suivent au passage. */
 :root {
   color-scheme: light dark;
   --fond: light-dark(#f7f8fa, #10131a);
@@ -19,11 +16,18 @@
   --ok: light-dark(#1c7c43, #5ec27a);
   --warn: light-dark(#8a5c00, #e6b450);
   --erreur: light-dark(#c02626, #ff6b6b);
+
+  /* Capacités des modèles, hors palette sémantique : le vert dirait "état
+     sain", le bleu "lien". Violet et orange restent séparables en daltonisme. */
+  --capacite-vision: light-dark(#6b3fa0, #c39bf0);
+  --capacite-outils: light-dark(#b1500a, #f2994a);
 }
 * { box-sizing: border-box; }
+
 /* Gouttière réservée, qu'une page défile ou non : sinon le bandeau saute
    d'une douzaine de pixels en passant de l'une à l'autre. */
 html { scrollbar-gutter: stable; }
+
 /* Les liens ont le même aspect sur les trois pages : la règle vit ici, dans la
    feuille commune, et non dans le style propre au bac à sable. */
 a { color: var(--info); }
@@ -35,6 +39,7 @@ body {
   color: var(--texte);
   font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+
   /* Réserve la hauteur du pied fixe, sous lequel le contenu passerait sinon.
      ponytail: valeur fixe, à revoir si le pied gagne une troisième ligne. */
   padding-bottom: 3.5rem;
@@ -63,11 +68,13 @@ body {
   background: var(--creux); border-left: 3px solid var(--info);
 }
 .bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
+
 /* À gauche l'identité et les commandes, à droite l'état : c'est cette marge
    automatique qui sépare les deux groupes. */
 .bandeau .meta { margin-left: auto; color: var(--attenue); font-size: 0.85em; }
 .pouls { color: var(--ok); font-size: 0.85em; white-space: nowrap; }
 .pouls.perdu { color: var(--erreur); }
+
 /* Les trois pages locales, même forme que le bouton de bascule : ce sont des
    commandes, pas des liens de texte. */
 .nav { display: flex; gap: 0.35rem; }
@@ -77,12 +84,15 @@ body {
   border: 1px solid var(--trait); border-radius: 3px;
 }
 .bandeau .onglet:hover { color: var(--texte); }
+
 /* Onglet à l'oeil, bouton pour le navigateur : sans ça il hériterait de sa
    police et de son fond. */
 .bandeau button.onglet { font: inherit; font-size: 0.85em; background: none; cursor: pointer; }
 .bandeau button.onglet[disabled] { cursor: progress; }
+
 /* Une version plus récente appelle une action, elle se signale. */
 .bandeau a.onglet.maj { color: var(--warn); border-color: var(--warn); }
+
 /* La question posée avant de contacter la forge, à la place du bouton. */
 .demande-maj { display: flex; gap: 0.35rem; align-items: baseline; }
 .demande-maj .avertissement { color: var(--warn); font-size: 0.85em; }
@@ -97,10 +107,8 @@ body {
 }
 .bascule:hover { color: var(--texte); }
 
-/* 390 px de plancher, et non 340 : à 340 un écran de 1900 px fabrique cinq
-   colonnes de 358 px, trop étroites pour la ligne la plus chargée, dont le
-   complément se coupait. À 390 le même écran donne quatre colonnes de 450 px,
-   et un portable de 1280 px garde ses trois colonnes, ce que 420 lui retirait. */
+/* 390 px de plancher : donne quatre colonnes de 450 px,
+   et un portable de 1280 px garde ses trois colonnes. */
 .grille { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr)); }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
 .flux > header {
@@ -109,6 +117,7 @@ body {
   border-bottom: 1px solid var(--trait);
   font-size: 0.85em;
 }
+
 /* Pli de fin de liste : discret comme une ligne de repos, le triangle natif
    annonçant seul qu'il reste quelque chose dessous. */
 .corps summary {
@@ -118,6 +127,7 @@ body {
   font-size: 0.85em;
   padding: 0.18rem 0;
 }
+
 /* Le pli d'un modèle porte une ligne ordinaire et doit lui ressembler. Le
    triangle natif se pose au-dessus d'un contenu en flex : on le remplace. */
 .corps details.modele > summary {
@@ -138,6 +148,7 @@ body {
 }
 .corps details.modele[open] > summary::before { content: "▾"; }
 .corps details.modele > summary > .ligne { flex: 1 1 auto; min-width: 0; }
+
 /* Modèle connu mais non servi : embeddings, reclassement, transcription. */
 .corps .attenue { opacity: 0.55; }
 
@@ -152,13 +163,14 @@ body {
 .flux > .corps { padding: 0.6rem 0.75rem; overflow-x: auto; }
 
 .ligne { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.18rem 0; white-space: nowrap; }
+
 /* La colonne de marque est large quand elle porte un mot de niveau (INFO,
    WARN, ERROR), étroite quand elle porte une marque de gravité d'un seul
-   caractère. Sans cette distinction, la marque laissait deux caractères et
-   demi de vide avant le libellé. La largeur reste fixe dans les deux cas,
-   pour que les libellés d'une même carte s'alignent. */
+   caractère. La largeur reste fixe dans les deux cas pour que les libellés
+   d'une même carte s'alignent. */
 .ligne .niv { width: 3.4em; flex: none; font-size: 0.82em; letter-spacing: 0.04em; }
 .ligne .niv.icone {
+
   /* Boîte carrée, glyphe centré : l'alignement ne dépend plus de la chasse de
      l'emoji, qui varie d'un bloc Unicode à l'autre. */
   width: 1.5em;
@@ -167,6 +179,7 @@ body {
   justify-content: center;
   line-height: 1;
 }
+
 /* Correction optique. À corps égal, les emoji ne couvrent pas la même surface
    d'encre : un 🛑 remplit son cadratin quand un 🧹 n'est qu'un trait en
    diagonale. On compense donc au dessin, pas au code. */
@@ -177,25 +190,29 @@ body {
 .ligne .niv.ok { color: var(--ok); }
 .ligne .niv.warn { color: var(--warn); }
 .ligne .niv.err { color: var(--erreur); }
+
 /* Fenêtre servie qui n'est pas celle annoncée : la valeur qui fait foi. */
 .ligne .val .ecart { color: var(--erreur); font-weight: 600; }
+
 /* Ordre de sacrifice quand la ligne est trop large pour la carte : le
    complément cède en premier, le libellé ensuite mais jamais en deçà d'un
-   plancher lisible, la valeur jamais. Sans ce plancher, un nom de modèle se
-   réduisait à "o...", alors que c'est la seule information de la ligne qui ne
-   se déduise pas du contexte. */
+   plancher lisible, la valeur jamais. */
+
 /* 11em, la longueur des noms de modèles d'Albert : `openweight-medium` et ses
    voisins tombaient à "openweight-co...", où plus rien ne les distingue. */
 .ligne .cle { flex: 1 1 auto; min-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 .ligne .val { flex: none; font-weight: 700; }
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
-/* Capacité du modèle en pastille, devant la fenêtre. Deux couleurs pour deux
-   origines : `vision` est déclaré par Albert, `tools` est constaté ici. */
+
+/* Capacité du modèle en pastille :
+   `vision` est déclaré par Albert,
+   `tools` est constaté à l'usage. */
 .ligne .badge {
   margin-right: 0.4rem; padding: 0 0.4em; border-radius: 0.7em;
-  background: var(--info); color: var(--fond); font-size: 0.85em; font-weight: 600;
+  background: var(--capacite-vision); color: var(--fond); font-size: 0.85em; font-weight: 600;
 }
-.ligne .badge.outils { background: var(--ok); }
+.ligne .badge.outils { background: var(--capacite-outils); }
+
 /* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
 .ligne .cle[title], .ligne .suffixe[title] { cursor: help; }
 
@@ -208,9 +225,8 @@ body {
    double la hauteur au lieu de la remplacer, une barre restant lisible sans
    distinguer les teintes.
 
-   Palette du Nutri-Score, éclaircie en thème sombre : ses teintes sont
-   calibrées sur fond blanc, et le vert foncé d'origine ne se détache pas
-   du fond de carte. */
+   Vert vers rouge, éclairci en thème sombre : les teintes d'origine sont
+   calibrées sur fond blanc et le vert foncé ne s'y détache pas. */
 :root {
   --quota-a: light-dark(#038141, #12a35c);
   --quota-b: light-dark(#85bb2f, #a3d247);
@@ -223,9 +239,11 @@ body {
   display: flex; align-items: flex-end; gap: 1px;
   height: 34px; padding: 2px; box-sizing: border-box; background: var(--creux);
 }
+
 /* Un relevé à zéro garde un trait de base : une barre absente se lit comme un
    trou dans la mesure, alors que c'est une minute sans appel. */
 .courbe .barres span { flex: 1 1 0; min-height: 1px; background: var(--quota-a); }
+
 /* Emplacement réservé, pas encore relevé : il tient la largeur des barres. */
 .courbe .barres span.vide { background: none; min-height: 0; }
 .courbe .barres span.b { background: var(--quota-b); }

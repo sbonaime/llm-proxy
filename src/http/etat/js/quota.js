@@ -58,10 +58,9 @@ function quotaRestaurer(maintenant) {
   quotaDernierPoint = repris.t;
 }
 
-/* Cinq tranches de vingt points, dans l'ordre du Nutri-Score : A au repos,
-   E contre le plafond. Les seuils de la carte, 60 et 85, restent ceux du
-   verdict et des barres par modèle ; ils ne servent pas ici, où l'oeil compte
-   des barres rouges plutôt qu'il ne lit un chiffre. */
+/* Cinq tranches de vingt points, de A au repos à E contre le plafond. Les
+   seuils 60 et 85 de la carte ne servent pas ici : l'oeil compte des barres
+   rouges, il ne lit pas un chiffre. */
 function quotaTranche(part) {
   if (part >= 80) { return "e"; }
   if (part >= 60) { return "d"; }

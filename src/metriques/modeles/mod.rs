@@ -14,7 +14,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 /// Largeur de la fenêtre glissante, calée sur celle des quotas d'Albert.
-pub(super) const FENETRE_QUOTA: Duration = Duration::from_secs(60);
+pub const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 
 /// Appels mesurés avant de publier un débit de référence. En deçà, un modèle
 /// interrogé deux fois passerait pour ralenti à la moindre réponse laborieuse.

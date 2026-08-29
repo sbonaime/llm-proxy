@@ -14,9 +14,9 @@ use std::time::Duration;
 
 /// Attente maximale avant l'envoi quand la fenêtre TPM est pleine.
 ///
-/// Au-delà, la requête part quand même : la saturation vient alors d'ailleurs
-/// (un autre client sur la même clé) et attendre plus ne garantit rien.
-const ATTENTE_TPM_MAX: Duration = Duration::from_secs(20);
+/// Un peu plus que la fenêtre glissante de 60 s. À 20 s, la requête partait
+/// vers un 429 certain et brûlait les quatre tentatives de reprise.
+const ATTENTE_TPM_MAX: Duration = Duration::from_secs(65);
 
 /// Intervalle du relevé des plafonds sur le compte.
 ///
@@ -243,5 +243,12 @@ mod tests {
         assert_eq!(plafond_unique(&[246000]), Some(246000));
         assert_eq!(plafond_unique(&[]), None);
         assert_eq!(plafond_unique(&[128000, 246000]), None);
+    }
+
+    /// En deçà de la fenêtre, l'attente est tronquée et la requête part vers
+    /// un 429 certain.
+    #[test]
+    fn le_seuil_d_attente_couvre_la_fenetre_glissante() {
+        assert!(ATTENTE_TPM_MAX >= crate::metriques::modeles::FENETRE_QUOTA);
     }
 }

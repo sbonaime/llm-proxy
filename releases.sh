@@ -12,13 +12,12 @@
 #   sudo apt install -y gcc-mingw-w64-x86-64
 #   tea connecté à Codeberg  (tea login list -> login "codeberg")
 #
-# Binaire Linux ARM64 (optionnel) : le cross-compilé via `cross`/Docker lié à
-# une glibc trop récente pour tourner sur un Raspberry Pi OS/Debian stable
-# (`GLIBC_2.38 not found`). Le binaire doit donc être compilé nativement sur une
-# machine ARM64 (ex: le Raspberry Pi, `cargo build --release` sur le MÊME commit
-# que la cible), puis rapatrié ici avant de lancer ce script :
-#   scp pi4:.../target/release/llm-proxy dist-arm64/llm-proxy
-# S'il est absent, la release se fait sans lui (x86_64 + Windows uniquement).
+# Binaire Linux ARM64 : le cross-compilé via `cross`/Docker est lié à une glibc
+# trop récente pour un Raspberry Pi OS/Debian stable (`GLIBC_2.38 not found`),
+# il se compile donc nativement sur une machine ARM64.
+# Le script s'en charge : il compile sur $ARM64_HOST, sur le commit ciblé, et
+# rapatrie le binaire avant le tag. ARM64_HOST vide, il se contente du fichier
+# déposé à la main en $ARM64_STAGING, et publie sans lui s'il est absent.
 #
 # Usage :
 #   ./releases.sh [TAG] [REF_CIBLE]
@@ -34,7 +33,9 @@ REPO="jbousquie/llm-proxy"
 TEA_LOGIN="codeberg"
 REMOTE="origin"                        # doit pointer sur jbousquie/llm-proxy
 WIN_TARGET="x86_64-pc-windows-gnu"
-ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 pré-compilé, voir en-tête
+ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 rapatrié, voir en-tête
+ARM64_HOST="pi4"                       # machine de compilation aarch64, vide pour ne pas compiler
+ARM64_CLONE="~/Documents/CodeBerg/llm-proxy"   # clone permanent sur $ARM64_HOST
 NOTES_DIR="docs/notes-de-version"      # notes rédigées à la main, une par tag
 
 # Se placer à la racine du dépôt (le script y est versionné).
@@ -199,10 +200,44 @@ make_archive() {
 make_archive llm-proxy-linux-x86_64   "$WT/target/release/llm-proxy"                 tar
 make_archive llm-proxy-windows-x86_64 "$WT/target/$WIN_TARGET/release/llm-proxy.exe" zip
 
-# Binaire ARM64 optionnel : inclus seulement s'il est présent et valide (voir
-# en-tête du script pour comment le produire). Un fichier absent n'est pas une
-# erreur ; un fichier présent mais invalide en est une, pour ne jamais publier
-# silencieusement un mauvais binaire.
+SHA_ATTENDU="$(git rev-parse --short=9 "$COMMIT")"
+
+# SHA gravé dans la bannière d'un binaire (voir build.rs), vide s'il est absent
+# ou muet.
+# Le `|| true` final est indispensable : `grep -m1` ferme le tube dès le
+# premier résultat, `strings` reçoit alors SIGPIPE et sort en 141. Sous
+# `set -o pipefail` le pipeline hérite de ce code et `set -e` interrompt la
+# release sans le moindre message, y compris quand le binaire est valide.
+sha_grave() {
+    [ -f "$1" ] || return 0
+    strings "$1" | grep -m1 -oE 'llm-proxy v[0-9.]+ \([0-9a-f]+' | sed -E 's/.*\(//' || true
+}
+
+# Le binaire ARM64 est le seul que ce script ne compile pas ici. Il se fabrique
+# sur $ARM64_HOST, sur le commit ciblé, et se rapatrie avant le tag : le
+# déposer à la main revenait à publier le binaire d'un autre commit.
+if [ -n "$ARM64_HOST" ] && [ "$(sha_grave "$ARM64_STAGING")" != "$SHA_ATTENDU" ]; then
+    echo "-- Compilation du binaire ARM64 sur $ARM64_HOST ($SHA_ATTENDU) --"
+    # `source $HOME/.cargo/env` est obligatoire : en ssh non interactif, le
+    # profil qui pose cargo dans le PATH n'est pas lu.
+    # Le retour sur master évite de laisser le clone détaché, la procédure de
+    # déploiement du pi4 faisant un `pull --ff-only`.
+    if ! ssh "$ARM64_HOST" "cd $ARM64_CLONE && git fetch -q origin \
+        && git checkout -q --detach $SHA_ATTENDU \
+        && source \$HOME/.cargo/env && cargo build --release \
+        && git checkout -q master"; then
+        echo "ERREUR : compilation ARM64 impossible sur $ARM64_HOST." >&2
+        echo "        Vider ARM64_HOST pour publier sans le binaire ARM64." >&2
+        exit 1
+    fi
+    mkdir -p "$(dirname "$ARM64_STAGING")"
+    scp -q "$ARM64_HOST:$ARM64_CLONE/target/release/llm-proxy" "$ARM64_STAGING"
+fi
+
+# Inclus seulement s'il est présent et valide. Un fichier absent n'est pas une
+# erreur quand aucune machine ARM64 n'est déclarée ; un fichier présent mais
+# invalide en est une, pour ne jamais publier silencieusement un mauvais
+# binaire.
 if [ -f "$ARM64_STAGING" ]; then
     FILETYPE=$(file -b "$ARM64_STAGING")
     case "$FILETYPE" in
@@ -210,22 +245,11 @@ if [ -f "$ARM64_STAGING" ]; then
         *) echo "ERREUR : $ARM64_STAGING n'est pas un binaire ELF aarch64 ($FILETYPE)." >&2; exit 1 ;;
     esac
 
-    # Contrôle de provenance. Ce binaire est le seul à ne pas être compilé par
-    # ce script : il vient d'une autre machine et se dépose à la main, donc
-    # rien ne garantit qu'il corresponde au commit publié. Un binaire oublié
-    # d'une release précédente a exactement la bonne architecture et passerait
-    # le contrôle ci-dessus, pour finir publié sous un numéro de version qui
-    # n'est pas le sien. On compare donc le SHA gravé dans sa bannière (voir
-    # build.rs) à celui du commit ciblé.
-    # Le `|| true` final est indispensable : `grep -m1` ferme le tube dès le
-    # premier résultat, `strings` reçoit alors SIGPIPE et sort en 141. Sous
-    # `set -o pipefail` le pipeline hérite de ce code et `set -e` interrompt la
-    # release sans le moindre message, y compris quand le binaire est valide.
-    # Un résultat vide reste correctement traité par le test ci-dessous.
-    SHA_ATTENDU="$(git rev-parse --short=9 "$COMMIT")"
-    SHA_BINAIRE="$(strings "$ARM64_STAGING" \
-        | grep -m1 -oE 'llm-proxy v[0-9.]+ \([0-9a-f]+' \
-        | sed -E 's/.*\(//' || true)"
+    # Contrôle de provenance, le seul qui garantisse le résultat. Un binaire
+    # oublié d'une release précédente a exactement la bonne architecture et
+    # passerait le contrôle ci-dessus, pour finir publié sous un numéro de
+    # version qui n'est pas le sien.
+    SHA_BINAIRE="$(sha_grave "$ARM64_STAGING")"
     if [ "$SHA_BINAIRE" != "$SHA_ATTENDU" ]; then
         echo "ERREUR : le binaire ARM64 vient du commit ${SHA_BINAIRE:-introuvable}," \
             "or la release cible $SHA_ATTENDU." >&2
@@ -236,6 +260,9 @@ if [ -f "$ARM64_STAGING" ]; then
 
     make_archive llm-proxy-linux-aarch64 "$ARM64_STAGING" tar
     echo "-- Binaire ARM64 détecté et inclus ($ARM64_STAGING) --"
+elif [ -n "$ARM64_HOST" ]; then
+    echo "ERREUR : aucun binaire ARM64 en $ARM64_STAGING alors que $ARM64_HOST est déclaré." >&2
+    exit 1
 else
     echo "-- Pas de binaire ARM64 en $ARM64_STAGING, release limitée à x86_64 + Windows --"
 fi

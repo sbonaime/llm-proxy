@@ -9,11 +9,13 @@ OpenAI ou le protocole Anthropic.
 
 Fonctionnalités :
 
+- rester sous le quota d'Albert sans refus : le régulateur de débit retient une
+  requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
+  et prédit le coût du tour suivant ;
 - livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
   les a écrits en XML ou dans le fil du texte ;
 - mettre ses requêtes en conformité avec ce qu'attend l'API Albert ;
-- traduire le format Anthropic vers OpenAI et retour, pour Claude Code ;
-- encaisser les dépassements de quota au lieu de les relayer aussitôt.
+- traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 > [!NOTE]
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>
@@ -44,6 +46,7 @@ flowchart TD
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
+        coeur <--> reg["Régulateur de débit <br/>sluicer, spreader"]
     end
 
     subgraph clients["Clients"]
@@ -52,11 +55,29 @@ flowchart TD
     claude <--> trad
     end
 
-    coeur <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
+    reg <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
     coeur <-.-> pages
 
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
+style trad fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
+## Ce qu'Albert API ne fait pas
+
+Un serveur voit des requêtes ; le proxy voit une conversation. Tout ce qu'il
+ajoute vient de là.
+
+- Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
+  retient la requête tant que la fenêtre d'une minute est pleine, le spreader
+  retient la fin d'une réponse pour que le tour suivant trouve la place, et le
+  coût de ce tour est prédit depuis le précédent de la même conversation.
+- Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
+  par palier qui associe chaque modèle Claude demandé à un modèle Albert.
+- Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
+  de contexte réellement servies, consommation par client.
+- Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille
+  reconfigurer le client, en apprenant ces valeurs des réponses reçues.
+
 ## Endpoints
 
 Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose huit
@@ -78,7 +99,7 @@ endpoints.
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
-![Page d'état du proxy : dix cartes montrant la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct](docs/images/page-etat-sombre.png)
+![Page d'état du proxy : douze cartes montrant ce que le régulateur de débit retient à l'instant, la saturation du quota par minute et son histogramme sur une demi-heure, le gain face à un branchement direct, les appels par agent puis par modèle, les fenêtres de contexte réellement servies, les corrections appliquées, les refus 429 et cooldowns, la fidélité de la traduction, les requêtes par endpoint, les réglages du proxy et l'empreinte du trafic servi](docs/images/page-etat-sombre.png)
 
 ## Démarrage
 

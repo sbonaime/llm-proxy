@@ -1,0 +1,180 @@
+//! # Ce que le sluicer retient à l'instant, et ce qu'il a retenu
+//!
+//! Une requête retenue ne laisse aucune trace ailleurs : elle n'est ni un refus
+//! ni une erreur, et la page d'état ne montrerait rien pendant qu'elle attend.
+//! Ce registre existe pour ça, et le garde qui l'alimente tombe sur tous les
+//! chemins de sortie, y compris l'abandon du client.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Compteur des identifiants d'attente, unique au processus.
+static PROCHAINE_ATTENTE: AtomicU64 = AtomicU64::new(0);
+
+/// Là où une requête attend. Les trois chemins calculent la même fenêtre, mais
+/// ne se lisent pas pareil sur la page d'état.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Nature {
+    /// Avant l'envoi : la requête n'est pas encore partie.
+    Portillon,
+    /// Après un 429 : la requête repart quand la fenêtre rouvre.
+    Reprise,
+    /// Après la réponse : la fin est retenue pour le tour suivant.
+    Spreader,
+}
+
+impl Nature {
+    pub(super) fn nom(self) -> &'static str {
+        match self {
+            Nature::Portillon => "portillon",
+            Nature::Reprise => "reprise",
+            Nature::Spreader => "spreader",
+        }
+    }
+}
+
+/// Une attente en cours.
+pub(super) struct Attente {
+    pub(super) modele: String,
+    pub(super) nature: Nature,
+    pub(super) debut: Instant,
+    pub(super) fin_prevue: Instant,
+}
+
+#[derive(Default)]
+struct Etat {
+    /// Les attentes en cours, par identifiant.
+    en_cours: HashMap<u64, Attente>,
+    /// Attentes achevées, par nature, et leur temps cumulé.
+    portillon: u64,
+    reprise: u64,
+    spreader: u64,
+    total_ms: u64,
+}
+
+/// Le registre des attentes, partagé avec le reste du sluicer.
+#[derive(Clone, Default)]
+pub(super) struct Attentes {
+    etat: Arc<Mutex<Etat>>,
+}
+
+impl Attentes {
+    /// Inscrit une attente et rend le garde qui la retirera.
+    pub(super) fn ouvrir(&self, modele: &str, nature: Nature, prevue: Duration) -> GardeAttente {
+        let id = PROCHAINE_ATTENTE.fetch_add(1, Ordering::Relaxed);
+        let maintenant = Instant::now();
+        if let Ok(mut etat) = self.etat.lock() {
+            etat.en_cours.insert(
+                id,
+                Attente {
+                    modele: modele.to_string(),
+                    nature,
+                    debut: maintenant,
+                    fin_prevue: maintenant + prevue,
+                },
+            );
+        }
+        GardeAttente {
+            attentes: self.clone(),
+            id,
+        }
+    }
+
+    /// Repousse ou avance la fin prévue d'une attente en cours.
+    ///
+    /// Le spreader recalcule sa retenue à chaque tick : sans cette mise à
+    /// jour, le décompte de la page resterait celui de la première estimation.
+    fn ajuster(&self, id: u64, reste: Duration) {
+        if let Ok(mut etat) = self.etat.lock() {
+            if let Some(attente) = etat.en_cours.get_mut(&id) {
+                attente.fin_prevue = Instant::now() + reste;
+            }
+        }
+    }
+
+    /// Retire une attente et la compte, avec sa durée réelle.
+    fn fermer(&self, id: u64) {
+        let Ok(mut etat) = self.etat.lock() else {
+            return;
+        };
+        let Some(attente) = etat.en_cours.remove(&id) else {
+            return;
+        };
+        etat.total_ms += attente.debut.elapsed().as_millis() as u64;
+        match attente.nature {
+            Nature::Portillon => etat.portillon += 1,
+            Nature::Reprise => etat.reprise += 1,
+            Nature::Spreader => etat.spreader += 1,
+        }
+    }
+
+    /// Les attentes en cours, la plus ancienne d'abord, et les compteurs.
+    pub(super) fn instantane(&self) -> (Vec<EnCours>, Compteurs) {
+        let Ok(etat) = self.etat.lock() else {
+            return (Vec::new(), Compteurs::default());
+        };
+        let maintenant = Instant::now();
+        let mut en_cours: Vec<EnCours> = etat
+            .en_cours
+            .values()
+            .map(|a| EnCours {
+                modele: a.modele.clone(),
+                nature: a.nature,
+                depuis: maintenant.saturating_duration_since(a.debut),
+                reste: a.fin_prevue.saturating_duration_since(maintenant),
+            })
+            .collect();
+        en_cours.sort_by_key(|a| std::cmp::Reverse(a.depuis));
+        (
+            en_cours,
+            Compteurs {
+                portillon: etat.portillon,
+                reprise: etat.reprise,
+                spreader: etat.spreader,
+                total_ms: etat.total_ms,
+            },
+        )
+    }
+}
+
+/// Une attente telle que la page la lira.
+pub(super) struct EnCours {
+    pub(super) modele: String,
+    pub(super) nature: Nature,
+    pub(super) depuis: Duration,
+    pub(super) reste: Duration,
+}
+
+/// Ce qui a été retenu depuis le démarrage, par nature.
+#[derive(Default)]
+pub(super) struct Compteurs {
+    pub(super) portillon: u64,
+    pub(super) reprise: u64,
+    pub(super) spreader: u64,
+    pub(super) total_ms: u64,
+}
+
+/// Tient une attente inscrite au registre le temps qu'elle dure.
+///
+/// Publique parce que la couche de reprise en tient une pendant son sommeil,
+/// sans rien savoir d'autre du sluicer.
+pub struct GardeAttente {
+    attentes: Attentes,
+    id: u64,
+}
+
+impl GardeAttente {
+    /// Met à jour le temps qu'il reste à attendre, quand l'appelant le
+    /// recalcule.
+    pub fn ajuster(&self, reste: Duration) {
+        self.attentes.ajuster(self.id, reste);
+    }
+}
+
+impl Drop for GardeAttente {
+    fn drop(&mut self) {
+        self.attentes.fermer(self.id);
+    }
+}

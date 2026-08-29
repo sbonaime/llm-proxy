@@ -41,7 +41,9 @@
 
 <div class="grille">
   <section class="flux">
-    <header class="prefixe"><b>journal</b>: dernières lignes du proxy</header>
+    <header class="prefixe"><b>journal</b>: dernières lignes du proxy
+      <label class="filtre"><input type="checkbox" id="filtre-sluicer"> sluicer seulement</label>
+    </header>
     <div class="corps" id="lignes"><p class="rien">connexion...</p></div>
     <p class="commentaire">Les dernières lignes, gardées en mémoire, niveau
     <code>info</code>. Le détail (<code>debug</code>, <code>trace</code>) reste
@@ -54,16 +56,36 @@
 <script>
 const cible = document.getElementById("lignes");
 const pouls = document.getElementById("pouls");
+const filtre = document.getElementById("filtre-sluicer");
 let dernierRang = null;
+
+// Le choix survit au rechargement, comme les plis de la carte des modèles :
+// on ne coche pas une case à chaque fois qu'on revient voir.
+filtre.checked = localStorage.getItem("filtre-sluicer") === "1";
+filtre.addEventListener("change", function () {
+  localStorage.setItem("filtre-sluicer", filtre.checked ? "1" : "0");
+  Array.prototype.forEach.call(cible.children, function (div) {
+    div.hidden = filtre.checked && !estSluicer(div.textContent);
+  });
+});
 
 /* Sert seulement à colorer : une ligne non reconnue garde la couleur du
    texte. */
+/* Les marques du sluicer : portillon, retenue du spreader, reprise, plafonds
+   appris. Toutes en vert, ce sont autant de 429 évités. */
+const MARQUES_SLUICER = ["⏳", "🪣", "🔁", "🚦", "📉", "🔮"];
+
+function estSluicer(texte) {
+  return MARQUES_SLUICER.some(function (m) { return texte.includes(m); });
+}
+
 function classe(texte) {
+  // Avant les niveaux : un plafond appris part en WARN, une prédiction en
+  // DEBUG, et ces lignes-là disent le travail du proxy, pas un incident.
+  if (estSluicer(texte)) return "log attente";
   if (/\bERROR\b/.test(texte)) return "log err";
   if (/\bWARN\b/.test(texte)) return "log warn";
   if (/\bTRACE\b|\bDEBUG\b/.test(texte)) return "log debut";
-  // Le sablier ne marque que les portillons TPM et RPM.
-  if (texte.includes("⏳")) return "log attente";
   return "log";
 }
 
@@ -76,6 +98,7 @@ function ajouter(lignes) {
     const div = document.createElement("div");
     div.className = classe(l.texte);
     div.textContent = l.texte;
+    div.hidden = filtre.checked && !estSluicer(l.texte);
     fragment.appendChild(div);
   });
   cible.appendChild(fragment);

@@ -48,6 +48,8 @@ fn config_vers(uri: &str) -> Config {
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
         tpm_auto: false,
+        spreader_enabled: false,
+        spreader_message: false,
         proxy_nom: String::new(),
     }
 }

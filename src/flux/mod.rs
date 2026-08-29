@@ -32,6 +32,7 @@ mod tests;
 
 pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
 
+use crate::sluicer::{annonce_visible, GardeAttente, TICK_PING};
 use accumulateur::Accumulateur;
 use amont::DecodeurSse;
 use axum::http::{header, StatusCode};
@@ -39,6 +40,7 @@ use axum::response::Response;
 use bytes::Bytes;
 use futures_util::StreamExt;
 use std::pin::Pin;
+use std::time::Instant;
 
 /// Construit la réponse HTTP streamée à partir de la réponse d'Albert.
 pub(crate) fn relayer<E>(
@@ -60,6 +62,9 @@ where
         texte_emis: 0,
         raisonnement_emis: 0,
         fini: false,
+        fin_retenue: None,
+        depart_retenue: None,
+        garde_retenue: None,
     };
 
     let flux = futures_util::stream::unfold(etat, |mut etat| async move {
@@ -67,6 +72,30 @@ where
             if etat.fini {
                 return None;
             }
+
+            // La fin est prête mais la fenêtre de quota ne l'est pas : on la
+            // retient en faisant signe, le temps qu'elle rouvre. Recalculé à
+            // chaque tour, jamais figé.
+            if etat.fin_retenue.is_some() {
+                match etat.contexte.backend.retenue(&etat.contexte.place) {
+                    Some(reste) => {
+                        // L'annonce part avant le premier ping, sinon le client
+                        // patiente quinze secondes avant de la lire.
+                        let annonce = etat.ouvrir_retenue(reste);
+                        if !annonce.is_empty() {
+                            return Some((Ok(annonce.into()), etat));
+                        }
+                        tokio::time::sleep(reste.min(TICK_PING)).await;
+                        let ping = etat.emetteur.rendre(Evenement::Ping);
+                        return Some((Ok::<Bytes, std::convert::Infallible>(ping.into()), etat));
+                    }
+                    None => {
+                        let fin = etat.relacher();
+                        return Some((Ok(fin.into()), etat));
+                    }
+                }
+            }
+
             match etat.corps.next().await {
                 Some(Ok(octets)) => {
                     let sortie = etat.progresser(&octets);
@@ -83,6 +112,12 @@ where
                 }
                 None => {
                     let sortie = etat.clore();
+                    // Rien à dire tout de suite : l'ouverture avait déjà eu
+                    // lieu et le texte est déjà parti. On passe à la retenue
+                    // sans envoyer un morceau vide.
+                    if sortie.is_empty() {
+                        continue;
+                    }
                     return Some((Ok(sortie.into()), etat));
                 }
             }
@@ -114,6 +149,13 @@ struct EtatFlux<E> {
     texte_emis: usize,
     raisonnement_emis: usize,
     fini: bool,
+    /// Octets de l'événement terminal, prêts mais retenus le temps que la
+    /// fenêtre de quota rouvre pour la requête suivante.
+    fin_retenue: Option<Vec<u8>>,
+    /// Début de la retenue effective, pour en journaliser la durée réelle.
+    depart_retenue: Option<Instant>,
+    /// Inscrit la retenue au registre du sluicer le temps qu'elle dure.
+    garde_retenue: Option<GardeAttente>,
 }
 
 impl<E: Emetteur> EtatFlux<E> {
@@ -184,8 +226,12 @@ impl<E: Emetteur> EtatFlux<E> {
 
     /// Clôt le flux : correction des appels d'outils, journalisation, dernier
     /// événement. C'est ici que le chemin streamé rejoint le chemin complet.
+    ///
+    /// Rend ce qui part tout de suite ; l'événement terminal est mis de côté
+    /// dans `fin_retenue`, le spreader pouvant vouloir le retenir. Le retenir
+    /// d'un bloc, texte restant et appels d'outils compris, ne prive le client
+    /// de rien : il ne peut rien en faire avant d'avoir la fin.
     fn clore(&mut self) -> Vec<u8> {
-        self.fini = true;
         let duree = self.contexte.debut.elapsed();
 
         // L'ouverture d'abord : une réponse qui n'est qu'un appel d'outil n'a
@@ -206,8 +252,9 @@ impl<E: Emetteur> EtatFlux<E> {
             Err(erreur) => {
                 // Le pipeline n'échoue que sur une réponse inexploitable. Le
                 // client a déjà reçu du texte : mieux vaut clore proprement que
-                // couper net.
+                // couper net. Rien à retenir, la conversation s'arrête là.
                 tracing::error!("Pipeline de correction en échec sur un flux : {:#}", erreur);
+                self.fini = true;
                 sortie.extend(
                     self.emetteur
                         .rendre(Evenement::Erreur(&format!("{:#}", erreur))),
@@ -225,13 +272,71 @@ impl<E: Emetteur> EtatFlux<E> {
             &self.contexte.client,
             &corrigee,
             duree,
+            &self.contexte.place,
         );
 
-        sortie.extend(self.emetteur.rendre(Evenement::Fin {
+        self.fin_retenue = Some(self.emetteur.rendre(Evenement::Fin {
             reponse: &corrigee,
             texte_emis: self.texte_emis,
         }));
         sortie
+    }
+
+    /// Ouvre la retenue au premier tour où elle s'impose.
+    ///
+    /// La ligne part au début et non à la fin : sans elle, le journal en direct
+    /// ne montre rien pendant toute la retenue, qui est justement le moment où
+    /// le lecteur se demande ce que le proxy fabrique.
+    /// Rend la ligne à envoyer au client, vide dans le cas ordinaire.
+    fn ouvrir_retenue(&mut self, reste: std::time::Duration) -> Vec<u8> {
+        if let Some(garde) = &self.garde_retenue {
+            // La retenue se recalcule à chaque tick : le décompte de la page
+            // d'état suit cette valeur-là, pas la première estimation.
+            garde.ajuster(reste);
+            return Vec::new();
+        }
+        self.depart_retenue = Some(Instant::now());
+        self.garde_retenue = Some(
+            self.contexte
+                .backend
+                .retenir_spreader(&self.contexte.modele_demande, reste),
+        );
+        tracing::info!(
+            "🪣 [spreader] fin de réponse de {} retenue, fenêtre pleine, relâchement dans ~{:.0} s",
+            self.contexte.modele_demande,
+            reste.as_secs_f32()
+        );
+
+        // Émise comme du texte de l'assistant, une seule fois, et sans passer
+        // par l'accumulateur : elle ne fait pas partie de la réponse d'Albert.
+        match annonce_visible(self.contexte.backend.spreader_message(), reste) {
+            Some(ligne) => {
+                // Journalisée : le client peut très bien recevoir la ligne sans
+                // l'afficher, et le journal tranche entre les deux.
+                tracing::info!(
+                    "🪣 [spreader] annonce envoyée au client, retenue prévue ~{:.0} s",
+                    reste.as_secs_f32()
+                );
+                self.emetteur.rendre(Evenement::Texte(ligne))
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// Relâche l'événement terminal et clôt le flux.
+    fn relacher(&mut self) -> Vec<u8> {
+        self.fini = true;
+        self.garde_retenue = None;
+
+        if let Some(depart) = self.depart_retenue {
+            tracing::info!(
+                "🪣 [spreader] fin de réponse de {} relâchée après {:.0} s",
+                self.contexte.modele_demande,
+                depart.elapsed().as_secs_f32()
+            );
+        }
+
+        self.fin_retenue.take().unwrap_or_default()
     }
 
     /// Interrompt le flux après une erreur de transport.

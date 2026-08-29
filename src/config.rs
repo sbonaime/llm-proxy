@@ -137,6 +137,21 @@ pub struct Config {
     /// `AlbertBackend::resoudre_plafonds`.
     pub tpm_auto: bool,
 
+    /// Retient la fin d'une réponse le temps que la fenêtre de quota ait la
+    /// place pour la requête suivante de la même conversation.
+    ///
+    /// Défaut : true. L'attente a lieu de toute façon ; là elle est prise sur
+    /// une connexion ouverte et entretenue, plutôt que subie muette avant
+    /// l'envoi suivant. Voir `crate::sluicer::spreader`.
+    pub spreader_enabled: bool,
+
+    /// `SPREADER_MESSAGE` : annoncer la retenue au client, par une ligne de
+    /// texte dans la réponse.
+    ///
+    /// Défaut : false. La ligne entre dans la transcription du client, donc
+    /// dans le contexte qu'il renverra au tour suivant. Réservé aux essais.
+    pub spreader_message: bool,
+
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
     /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
@@ -185,6 +200,8 @@ impl Config {
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
+            spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
+            spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
         })
     }

@@ -8,11 +8,28 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Le spreader peut annoncer sa retenue au client par une ligne de texte, quand elle dépasse 15 secondes. Expérimental, désactivé par défaut, interrupteur `SPREADER_MESSAGE` : la ligne entre dans la transcription du client, donc dans le contexte qu'il renverra.
+
+- La page d'état montre ce que le sluicer fait : ce qui est retenu à l'instant, les attentes du portillon, les reprises retardées et les retenues du spreader, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Le journal en direct colore ces lignes et se filtre sur elles.
+
+- Le spreader retient la fin d'une réponse le temps que la fenêtre d'une minute ait la place pour la requête suivante de la même conversation, en gardant la connexion vivante par des pings. L'attente a lieu de toute façon : là elle est prise sur une connexion ouverte, au lieu d'être subie muette avant l'envoi suivant. Interrupteur `SPREADER_ENABLED`, défaut true.
+
 - `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
 
 - La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert.
 
+### Modifié
+- Le coût d'une requête est prédit depuis le compte réel du tour précédent de la même conversation, plus la réponse d'Albert et ce que l'agent a ajouté. La division de la taille du corps par quatre ne sert plus que de repli : juste sur du texte, elle se trompe d'un facteur 2,7 sur du base64.
+
 ### Corrigé
+- Une requête refusée par un 429 reste comptée dans la fenêtre d'une minute. Albert compte les jetons à l'admission : le refus a coûté son volume, et la reprise repartait en croyant la fenêtre plus libre qu'elle ne l'est.
+
+- La reprise après un 429 attend la réouverture de la fenêtre quand celle-ci dure plus longtemps que son backoff. Doubler à l'aveugle renvoyait la requête vers un refus certain.
+
+- Toute attente calculée sur la fenêtre est relâchée trois secondes plus tard. Albert compte les jetons à l'admission là où le proxy date sa fenêtre au départ : relâcher au plus juste ramenait un refus une seconde trop tôt.
+
+- Le plafond de jetons cité par un refus s'applique, à la hausse comme à la baisse et sans `TPM_LIMITES=auto`. Un total accepté au-dessus du plafond connu le relève : inutile de retenir les requêtes sur une valeur que le trafic vient de démentir.
+
 - Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
 
 - La requête déduit sa propre place du plafond avant d'attendre la fenêtre de jetons. Passer sous le plafond ne suffit pas, Albert compte aussi les jetons qui partent. Premier des deux angles morts annoncés à la 0.10.0.

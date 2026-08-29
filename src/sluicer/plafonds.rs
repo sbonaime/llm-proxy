@@ -1,0 +1,362 @@
+//! # Les deux plafonds d'Albert, et d'où ils viennent
+//!
+//! Les jetons par minute se relèvent sur le compte : `/v1/me/info` en donne la
+//! valeur, et une seule suffit tant qu'elle vaut pour tous les modèles.
+//!
+//! Les requêtes par minute, non. Le compte les déclare par `router_id`, sans
+//! dire quel routeur sert quel modèle, et leurs valeurs diffèrent (50, 100,
+//! 2000 sur le compte observé le 2026-08-25). Impossible d'en attribuer une
+//! sans risquer de brimer un modèle d'un facteur quarante. Le refus, lui, est
+//! sans ambiguïté : il répond à un modèle précis et cite son plafond. Même
+//! raisonnement que la fenêtre de contexte apprise dans
+//! [`crate::backend::albert_client`] : la déclaration ne suffit pas,
+//! l'observation tranche.
+//!
+//! Conséquence assumée côté requêtes : il faut un premier 429 pour apprendre.
+//! Ce contrôle évite les refus suivants, pas le premier.
+
+use anyhow::{Context, Result};
+use reqwest::Client;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// Attente maximale avant l'envoi quand la fenêtre de jetons est pleine.
+///
+/// Un peu plus que la fenêtre glissante de 60 s. À 20 s, la requête partait
+/// vers un 429 certain et brûlait les quatre tentatives de reprise.
+pub(super) const ATTENTE_TPM_MAX: Duration = Duration::from_secs(65);
+
+/// Même valeur et même raison pour les requêtes : au-delà de la fenêtre, la
+/// saturation vient d'ailleurs.
+pub(super) const ATTENTE_RPM_MAX: Duration = Duration::from_secs(65);
+
+/// Intervalle du relevé des plafonds sur le compte.
+///
+/// Albert change ses quotas sans préavis. Six heures suffisent : le proxy sert
+/// une machine, pas une flotte, et un plafond faux ne coûte au pire qu'une
+/// attente de [`ATTENTE_TPM_MAX`] par requête.
+pub(super) const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
+
+/// Délai de l'appel à `/v1/me/info`, court : la réponse tient en un objet et
+/// le relevé ne doit pas retarder le démarrage.
+const TIMEOUT_ME_INFO: Duration = Duration::from_secs(10);
+
+/// Durée de validité d'un plafond RPM appris. Albert change ses quotas sans
+/// préavis ; passé ce délai, la valeur est remise en jeu.
+const PEREMPTION: Duration = Duration::from_secs(3600);
+
+/// Ce qu'Albert écrit avant le chiffre dans un refus de requêtes par minute :
+/// `"10 requests per minute exceeded (remaining: 0)."`.
+const MOTIF_RPM: &str = " requests per minute";
+
+/// Et dans un refus de jetons : `"246000 input tokens per minute exceeded
+/// (remaining: 0)."`. Le libellé nomme bien l'entrée : la sortie ne compte pas
+/// (mesure du 2026-08-29).
+const MOTIF_TPM: &str = " input tokens per minute";
+
+/// Bornes de vraisemblance d'un plafond TPM cité par un refus.
+///
+/// Un chiffre hors de ces bornes vient d'une phrase mal découpée, pas d'un
+/// quota : le retenir bloquerait le modèle ou désarmerait le contrôle.
+const TPM_VRAISEMBLABLE: std::ops::RangeInclusive<u64> = 1_000..=100_000_000;
+
+/// Le refus invraisemblable n'est signalé qu'une fois : la reprise rejoue le
+/// même corps à chaque tentative.
+static SIGNALER_INVRAISEMBLABLE: std::sync::Once = std::sync::Once::new();
+
+/// D'où vient un plafond retenu. Repris tel quel par la page d'état.
+pub(super) const SOURCE_COMPTE: &str = "relevé sur le compte";
+pub(super) const SOURCE_REFUS: &str = "cité par un refus";
+pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
+
+/// De quoi interroger le compte, sans dépendre du backend.
+struct Compte {
+    client: Client,
+    url_base: String,
+    cle: String,
+    /// Le relevé n'a lieu qu'avec `TPM_LIMITES=auto`.
+    auto: bool,
+}
+
+/// Un plafond retenu, avec d'où il vient et depuis quand.
+///
+/// La source et la date accompagnent la valeur jusqu'à la page d'état : un
+/// chiffre relevé sur le compte et un chiffre lu dans un refus ne se lisent pas
+/// pareil, et un plafond posé il y a six heures se discute.
+#[derive(Clone, Copy)]
+pub(super) struct Pose {
+    pub(super) valeur: u64,
+    pub(super) source: &'static str,
+    pub(super) depuis: Instant,
+}
+
+/// Plafonds connus : celui du compte pour les jetons, ceux appris des refus
+/// pour les requêtes.
+#[derive(Clone)]
+pub(super) struct Plafonds {
+    /// `None` tant qu'il n'a pas été relevé, ou quand le compte en déclare
+    /// plusieurs.
+    tpm: Arc<Mutex<Option<Pose>>>,
+    /// Par nom canonique de modèle. La source est toujours le refus, seul à
+    /// nommer le modèle.
+    rpm: Arc<Mutex<HashMap<String, Pose>>>,
+    compte: Arc<Compte>,
+}
+
+impl Plafonds {
+    pub(super) fn new(client: Client, url_base: String, cle: String, auto: bool) -> Self {
+        Plafonds {
+            tpm: Arc::new(Mutex::new(None)),
+            rpm: Arc::new(Mutex::new(HashMap::new())),
+            compte: Arc::new(Compte {
+                client,
+                url_base,
+                cle,
+                auto,
+            }),
+        }
+    }
+
+    /// Vrai si le relevé automatique est demandé.
+    pub(super) fn auto(&self) -> bool {
+        self.compte.auto
+    }
+
+    /// Plafond de jetons relevé sur le compte, ou `None` tant qu'il n'y en a
+    /// pas.
+    ///
+    /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas
+    /// la liste des modèles auxquels il s'applique.
+    pub(super) fn tpm(&self) -> Option<u64> {
+        self.tpm_pose().map(|pose| pose.valeur)
+    }
+
+    /// Le plafond de jetons avec sa provenance, pour la page d'état.
+    pub(super) fn tpm_pose(&self) -> Option<Pose> {
+        *self.tpm.lock().ok()?
+    }
+
+    /// Les plafonds de requêtes connus, par modèle, pour la page d'état.
+    pub(super) fn rpm_poses(&self) -> Vec<(String, Pose)> {
+        let Ok(table) = self.rpm.lock() else {
+            return Vec::new();
+        };
+        let mut poses: Vec<(String, Pose)> = table
+            .iter()
+            .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
+            .map(|(modele, pose)| (modele.clone(), *pose))
+            .collect();
+        poses.sort_by(|a, b| a.0.cmp(&b.0));
+        poses
+    }
+
+    /// Pose un plafond de jetons sans passer par le compte, pour les tests.
+    #[cfg(test)]
+    pub(super) fn poser_tpm(&self, valeur: u64) {
+        *self.tpm.lock().expect("verrou des plafonds") = Some(Pose {
+            valeur,
+            source: "posé en test",
+            depuis: Instant::now(),
+        });
+    }
+
+    /// Retient un plafond de jetons observé, à la hausse comme à la baisse.
+    ///
+    /// Remplace la valeur connue plutôt que de la borner : un refus dit ce
+    /// qu'Albert applique maintenant, un appel accepté au-dessus du plafond
+    /// prouve que la valeur connue est fausse. `source` nomme d'où vient le
+    /// chiffre, pour la ligne de journal.
+    pub(super) fn retenir_tpm(&self, valeur: u64, source: &'static str) {
+        if !TPM_VRAISEMBLABLE.contains(&valeur) {
+            SIGNALER_INVRAISEMBLABLE.call_once(|| {
+                tracing::warn!(
+                    "⚠  Plafond TPM invraisemblable ({}) {}, ignoré",
+                    valeur,
+                    source
+                );
+            });
+            return;
+        }
+
+        let Ok(mut courant) = self.tpm.lock() else {
+            return;
+        };
+        if courant.is_some_and(|pose| pose.valeur == valeur) {
+            return;
+        }
+        tracing::warn!("📉 Plafond TPM fixé à {} jetons/min ({}).", valeur, source);
+        *courant = Some(Pose {
+            valeur,
+            source,
+            depuis: Instant::now(),
+        });
+    }
+
+    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
+    ///
+    /// Limite connue : le compte rend ses limites par `router_id`, sans nom de
+    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
+    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
+    /// hasard.
+    pub(super) async fn resoudre_tpm(&self) {
+        let declares = match self.lire_limites_compte().await {
+            Ok(valeurs) => valeurs,
+            Err(e) => {
+                tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
+                return;
+            }
+        };
+
+        let retenu = plafond_unique(&declares);
+        if retenu.is_none() && declares.len() > 1 {
+            tracing::warn!(
+                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles, aucun contrôle appliqué",
+                declares
+            );
+        }
+
+        let Ok(mut courant) = self.tpm.lock() else {
+            return;
+        };
+        if courant.map(|pose| pose.valeur) != retenu {
+            match retenu {
+                Some(valeur) => tracing::info!(
+                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
+                    valeur
+                ),
+                None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
+            }
+            *courant = retenu.map(|valeur| Pose {
+                valeur,
+                source: SOURCE_COMPTE,
+                depuis: Instant::now(),
+            });
+        }
+    }
+
+    /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
+    async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
+        let url = crate::utils::joindre_url(&self.compte.url_base, "me/info");
+
+        let corps = self
+            .compte
+            .client
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", self.compte.cle))
+            .timeout(TIMEOUT_ME_INFO)
+            .send()
+            .await
+            .context("Appel de /me/info")?
+            .error_for_status()
+            .context("Statut de /me/info")?
+            .text()
+            .await
+            .context("Lecture de /me/info")?;
+
+        tpm_declares(&corps)
+    }
+
+    /// Retient un plafond RPM pour un modèle. Rend vrai si la valeur est
+    /// nouvelle.
+    pub(super) fn retenir_rpm(&self, modele: &str, plafond: u32) -> bool {
+        let Ok(mut table) = self.rpm.lock() else {
+            return false;
+        };
+        let connu = table
+            .get(modele)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .map(|pose| pose.valeur);
+        table.insert(
+            modele.to_string(),
+            Pose {
+                valeur: plafond as u64,
+                source: SOURCE_REFUS,
+                depuis: Instant::now(),
+            },
+        );
+        connu != Some(plafond as u64)
+    }
+
+    /// Plafond RPM connu et encore valide pour ce modèle.
+    pub(super) fn rpm_connu(&self, modele: &str) -> Option<u32> {
+        let table = self.rpm.lock().ok()?;
+        table
+            .get(modele)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .map(|pose| pose.valeur as u32)
+    }
+}
+
+/// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
+#[derive(serde::Deserialize)]
+struct InfoCompte {
+    limits: Vec<LimiteCompte>,
+}
+
+/// Une limite du compte. `value` est nul quand la limite n'est pas appliquée.
+#[derive(serde::Deserialize)]
+struct LimiteCompte {
+    #[serde(rename = "type")]
+    genre: String,
+    value: Option<u64>,
+}
+
+/// Le plafond applicable à tous les modèles, s'il n'y en a qu'un.
+///
+/// Deux valeurs ou plus, aucune attribution n'est possible : le compte ne dit
+/// pas quel routeur sert quel modèle.
+pub(super) fn plafond_unique(declares: &[u64]) -> Option<u64> {
+    match declares {
+        [unique] => Some(*unique),
+        _ => None,
+    }
+}
+
+/// Les plafonds TPM distincts déclarés par le compte, triés.
+pub(super) fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
+    let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
+
+    let mut valeurs: Vec<u64> = info
+        .limits
+        .into_iter()
+        .filter(|limite| limite.genre == "tpm")
+        .filter_map(|limite| limite.value)
+        .collect();
+    valeurs.sort_unstable();
+    valeurs.dedup();
+    Ok(valeurs)
+}
+
+/// Extrait le plafond de requêtes par minute cité par Albert dans un refus.
+pub(super) fn rpm_cite(erreur: &str) -> Option<u32> {
+    chiffre_avant(erreur, MOTIF_RPM)
+}
+
+/// Extrait le plafond de jetons d'entrée par minute cité par un refus.
+pub(super) fn tpm_cite(erreur: &str) -> Option<u64> {
+    chiffre_avant(erreur, MOTIF_TPM)
+}
+
+/// Lit le nombre qui précède `motif` dans le corps d'un refus.
+///
+/// Le corps a la forme `"10 requests per minute exceeded (remaining: 0)."` : le
+/// chiffre précède le motif, on remonte donc depuis celui-ci.
+fn chiffre_avant<T: std::str::FromStr + PartialOrd + From<u8>>(
+    erreur: &str,
+    motif: &str,
+) -> Option<T> {
+    let avant = erreur.split_once(motif)?.0;
+    let chiffres: String = avant
+        .chars()
+        .rev()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    chiffres
+        .chars()
+        .rev()
+        .collect::<String>()
+        .parse()
+        .ok()
+        .filter(|plafond| *plafond > T::from(0u8))
+}

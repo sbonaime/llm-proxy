@@ -1,0 +1,139 @@
+//! # Ce que le sluicer donne à voir
+//!
+//! La page d'état ne calcule rien : elle affiche ces valeurs telles quelles.
+//! Le portillon, la reprise et la retenue ne laissent aucune autre trace,
+//! n'étant ni des refus ni des erreurs.
+
+use super::Sluicer;
+
+/// L'état du sluicer à un instant, sérialisé dans `/status`.
+#[derive(serde::Serialize)]
+pub struct InstantaneSluicer {
+    pub plafonds: VuePlafonds,
+    /// Une entrée par modèle dont la fenêtre porte encore quelque chose.
+    pub fenetres: Vec<VueFenetre>,
+    /// Ce qui est retenu à cet instant précis.
+    pub en_cours: Vec<VueAttente>,
+    pub compteurs: VueCompteurs,
+    pub prediction: VuePrediction,
+}
+
+#[derive(serde::Serialize)]
+pub struct VuePlafonds {
+    /// Un seul plafond de jetons pour tous les modèles : le compte n'en nomme
+    /// aucun.
+    pub tpm: Option<VuePlafond>,
+    pub rpm: Vec<VuePlafondModele>,
+}
+
+#[derive(serde::Serialize)]
+pub struct VuePlafond {
+    pub valeur: u64,
+    /// D'où vient le chiffre : relevé, cité par un refus, ou constaté.
+    pub source: String,
+    pub depuis_secs: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct VuePlafondModele {
+    pub modele: String,
+    pub valeur: u64,
+    pub source: String,
+    pub depuis_secs: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct VueFenetre {
+    pub modele: String,
+    pub jetons_minute: u64,
+    pub requetes_minute: u64,
+    /// Part du plafond occupée. Nulle sans plafond connu : aucun contrôle ne
+    /// s'applique alors, et un pourcentage sans dénominateur tromperait.
+    pub occupation_pct: Option<u32>,
+}
+
+#[derive(serde::Serialize)]
+pub struct VueAttente {
+    pub modele: String,
+    /// `portillon`, `reprise` ou `spreader`.
+    pub nature: String,
+    pub depuis_secs: u64,
+    pub reste_secs: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct VueCompteurs {
+    pub portillon: u64,
+    pub reprise: u64,
+    pub spreader: u64,
+    pub total_ms: u64,
+}
+
+#[derive(serde::Serialize)]
+pub struct VuePrediction {
+    /// Écart de la dernière prédiction au compte d'Albert, en pourcent.
+    pub derniere_ecart_pct: Option<f32>,
+    pub tours_connus: usize,
+}
+
+impl Sluicer {
+    /// L'état du portillon, pour la page d'état.
+    pub fn instantane(&self) -> InstantaneSluicer {
+        let tpm = self.plafonds.tpm_pose();
+        let (attentes, compteurs) = self.registre.instantane();
+        let (derniere_ecart_pct, tours_connus) = self.prediction.instantane();
+
+        InstantaneSluicer {
+            plafonds: VuePlafonds {
+                tpm: tpm.map(|pose| VuePlafond {
+                    valeur: pose.valeur,
+                    source: pose.source.to_string(),
+                    depuis_secs: pose.depuis.elapsed().as_secs(),
+                }),
+                rpm: self
+                    .plafonds
+                    .rpm_poses()
+                    .into_iter()
+                    .map(|(modele, pose)| VuePlafondModele {
+                        modele,
+                        valeur: pose.valeur,
+                        source: pose.source.to_string(),
+                        depuis_secs: pose.depuis.elapsed().as_secs(),
+                    })
+                    .collect(),
+            },
+            fenetres: self
+                .fenetres
+                .instantane()
+                .into_iter()
+                .map(|(modele, jetons_minute, requetes_minute)| VueFenetre {
+                    modele,
+                    jetons_minute,
+                    requetes_minute,
+                    occupation_pct: tpm
+                        .filter(|pose| pose.valeur > 0)
+                        .map(|pose| (jetons_minute * 100 / pose.valeur) as u32),
+                })
+                .collect(),
+            en_cours: attentes
+                .into_iter()
+                .map(|a| VueAttente {
+                    modele: a.modele,
+                    nature: a.nature.nom().to_string(),
+                    depuis_secs: a.depuis.as_secs(),
+                    reste_secs: a.reste.as_secs(),
+                })
+                .collect(),
+            compteurs: VueCompteurs {
+                portillon: compteurs.portillon,
+                reprise: compteurs.reprise,
+                spreader: compteurs.spreader,
+                total_ms: compteurs.total_ms,
+            },
+            prediction: VuePrediction {
+                derniere_ecart_pct,
+                tours_connus,
+            },
+        }
+    }
+}

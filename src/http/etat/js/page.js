@@ -1,4 +1,4 @@
-// Assemblage de la page : relevé toutes les cinq secondes, répartition
+// Assemblage de la page : relevé toutes les deux secondes, répartition
 // de l'état dans les cartes.
 
 /* Pose une infobulle sur les seuls libellés que le CSS a coupés.
@@ -37,6 +37,7 @@ function afficher(etat) {
   pouls.textContent = "● relevé à l'instant";
 
   PLAFOND = etat.tpm_plafond || null;
+  afficherSluicer(etat);
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);
@@ -67,6 +68,8 @@ function rafraichir() {
 // précédente l'avait laissé, navigation entre les trois pages comprise.
 quotaRestaurer(Date.now());
 rafraichir();
-setInterval(rafraichir, 5000);
+// Deux secondes : assez pour suivre une retenue du régulateur, qui dure
+// quelques dizaines de secondes. Le relevé coûte 6 ms, tout en mémoire.
+setInterval(rafraichir, 2000);
 // Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse.
 window.addEventListener("resize", marquerTronques);

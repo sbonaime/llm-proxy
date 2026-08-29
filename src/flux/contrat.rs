@@ -5,6 +5,7 @@
 use crate::backend::albert_client::AlbertBackend;
 use crate::interceptors::traits::InterceptorPipeline;
 use crate::models::openai::ChatCompletionResponse;
+use crate::sluicer::Reservation;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -34,6 +35,9 @@ pub(crate) enum Evenement<'a> {
     },
     /// Un morceau de texte que le portillon a laissé passer.
     Texte(&'a str),
+    /// Rien à dire, mais la connexion doit rester vivante : le spreader retient
+    /// la fin de la réponse le temps que la fenêtre de quota rouvre.
+    Ping,
     /// Fin normale : la réponse assemblée puis corrigée par le pipeline, et le
     /// nombre d'octets de texte déjà partis, pour que l'émetteur n'envoie que
     /// ce qui manque.
@@ -62,4 +66,7 @@ pub(crate) struct Contexte {
     pub client: String,
     /// Instant d'envoi de la requête, pour mesurer la durée totale.
     pub debut: Instant,
+    /// Place tenue dans la fenêtre de quota, à confirmer avec le compte réel
+    /// à la clôture. Un flux abandonné avant sa fin laisse l'estimation.
+    pub place: Reservation,
 }

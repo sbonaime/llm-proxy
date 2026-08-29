@@ -79,6 +79,10 @@ impl Emetteur for EmetteurAnthropic {
                     json!({"type": "text_delta", "text": morceau}),
                 );
             }
+            // Le protocole Anthropic prévoit le ping, les clients le connaissent.
+            Evenement::Ping => {
+                ajouter_evenement(&mut flux, "ping", &json!({"type": "ping"}));
+            }
             Evenement::Fin {
                 reponse,
                 texte_emis,

@@ -62,9 +62,14 @@ const base = {
   refus_429: [],
   erreurs_client: [],
   passes_traduction: 0,
-  attentes_tpm: 0,
-  attente_tpm_totale_ms: 0,
   fonctionne_depuis_secs: 3600,
+  sluicer: {
+    plafonds: { tpm: null, rpm: [] },
+    fenetres: [],
+    en_cours: [],
+    compteurs: { portillon: 0, reprise: 0, spreader: 0, total_ms: 0 },
+    prediction: { derniere_ecart_pct: null, tours_connus: 0 },
+  },
 };
 
 // 1. Aucun trafic : rien à comparer, et la carte ne fabrique pas de verdict.
@@ -184,15 +189,62 @@ assert.match(cartes.retry.innerHTML, /429 \[TPM\]/);
 afficherRetry({ ...base, throttle: [], reprises_coupees: 2 });
 assert.strictEqual(cartes["carte-retry"].hidden, false);
 
-// 14 bis. Une attente au portillon suffit à faire revenir la carte : c'est du
-//     travail fait, pas un incident, et il ne se lisait nulle part.
-afficherRetry({
-  ...base, throttle: [], reprises_coupees: 0,
-  attentes_tpm: 3, attente_tpm_totale_ms: 92_000,
+// 13 ter. La carte du régulateur : le décompte occupe la colonne des valeurs,
+//     qui ne rétrécit pas, la clé tient sans troncature, et le modèle va au
+//     complément, qui se coupe proprement.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{
+      modele: "deepseek-v4-flash", nature: "spreader",
+      depuis_secs: 31, reste_secs: 9,
+    }],
+  },
 });
-assert.strictEqual(cartes["carte-retry"].hidden, false);
-assert.match(cartes.retry.innerHTML, /attentes TPM/);
-assert.match(cartes.retry.innerHTML, /1 min 32 s retenues/);
+assert.match(cartes.sluicer.innerHTML, /<span class="val">~9 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /pause en cours/);
+assert.match(cartes.sluicer.innerHTML, /réponse, deepseek-v4-flash/);
+// La ligne d'attente ne porte pas les mots du compteur cumulé.
+assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
+// Le temps déjà écoulé n'est plus affiché : seul le décompte compte.
+assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
+// Le mot technique reste consultable sans occuper la ligne.
+assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
+
+// 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
+afficherSluicer(base);
+assert.match(cartes.sluicer.innerHTML, /rien en attente/);
+assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
+// Les compteurs cumulent depuis le démarrage, ce que leur complément dit.
+for (const libelle of ["requêtes retenues", "reprises retardées", "réponses retenues"]) {
+  assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
+}
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 3);
+assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
+
+// 13 quinquies. Les plafonds : source abrégée dans le complément, libellé
+//     complet au survol, le modèle en tête pour le RPM.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 3720 },
+      rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "cité par un refus", depuis_secs: 1740 }],
+    },
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /compte il y a 1 h 2 min/);
+assert.match(cartes.sluicer.innerHTML, /title="relevé sur le compte"/);
+// Le modèle précède la source, que son info-bulle sépare dans le balisage.
+assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, <span[^>]*>refus il y a 29 min/);
+assert.match(cartes.sluicer.innerHTML, /title="cité par un refus"/);
+
+// 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
+//     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
+afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
+assert.strictEqual(cartes["carte-retry"].hidden, true);
 
 // 15. La traduction revient dès la première passe.
 afficherTraduction({
@@ -459,4 +511,4 @@ assert.strictEqual(cliquerBascule(), "");
 // Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
-console.log("page d'état : 48 états vérifiés");
+console.log("page d'état : 51 états vérifiés");

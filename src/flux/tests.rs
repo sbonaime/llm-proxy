@@ -7,7 +7,10 @@
 //! d'eux ne peut vérifier seul : qu'un appel d'outil écrit dans le texte par
 //! Albert n'atteint jamais le client en clair.
 
-use super::{anthropic::EmetteurAnthropic, openai::EmetteurOpenAi, relayer, Contexte};
+use super::{
+    anthropic::EmetteurAnthropic, openai::EmetteurOpenAi, relayer, responses::EmetteurResponses,
+    Contexte, Emetteur, Evenement,
+};
 use crate::backend::albert_client::AlbertBackend;
 use crate::config::Config;
 use crate::interceptors::{
@@ -77,6 +80,8 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         anthropic_modeles_prefixe: true,
         stream_enabled: true,
         tpm_auto: false,
+        spreader_enabled: false,
+        spreader_message: false,
         proxy_nom: String::new(),
     };
     AlbertBackend::new(config).expect("backend de test")
@@ -118,7 +123,7 @@ async fn relayer_flux(flux: String, anthropic: bool) -> String {
     let serveur = MockServer::start().await;
     let backend = backend_servant(&serveur, flux).await;
 
-    let reponse_amont = backend
+    let (reponse_amont, place) = backend
         .send_request_stream(requete(), "test")
         .await
         .expect("Albert répond");
@@ -129,6 +134,7 @@ async fn relayer_flux(flux: String, anthropic: bool) -> String {
         modele_demande: "openweight-code".to_string(),
         client: "test/1.0".to_string(),
         debut: Instant::now(),
+        place,
     };
 
     let reponse = if anthropic {
@@ -298,4 +304,51 @@ async fn le_raisonnement_ouvre_son_bloc_avant_le_texte() {
     let position_raisonnement = sortie.find("thinking_delta").expect("raisonnement");
     let position_texte = sortie.find("text_delta").expect("texte");
     assert!(position_raisonnement < position_texte);
+}
+
+/// Le ping tient la connexion ouverte pendant que le spreader retient la fin de
+/// la réponse. Il ne doit rien dire au client, mais rester lisible par son
+/// parseur : un commentaire SSE côté OpenAI, l'événement prévu côté Anthropic.
+#[test]
+fn le_ping_est_rendu_dans_les_trois_protocoles() {
+    assert_eq!(
+        EmetteurOpenAi::default().rendre(Evenement::Ping),
+        b": ping\n\n"
+    );
+    assert_eq!(
+        EmetteurResponses::default().rendre(Evenement::Ping),
+        b": ping\n\n"
+    );
+
+    let anthropic =
+        EmetteurAnthropic::nouveau(crate::metriques::Metriques::new()).rendre(Evenement::Ping);
+    let anthropic = String::from_utf8(anthropic).expect("SSE en UTF-8");
+    assert!(anthropic.contains("event: ping"));
+    assert!(anthropic.contains(r#"{"type":"ping"}"#));
+}
+
+/// L'annonce de retenue part comme du texte de l'assistant, avant les appels
+/// d'outils que la clôture porte. Les trois protocoles l'émettent, et le
+/// premier morceau de texte ouvre le bloc là où il en faut un.
+#[tokio::test]
+async fn l_annonce_de_retenue_precede_les_appels_d_outils() {
+    let ligne = crate::sluicer::annonce_visible(true, std::time::Duration::from_secs(20))
+        .expect("annonce attendue");
+
+    let openai = EmetteurOpenAi::default().rendre(Evenement::Texte(ligne));
+    assert!(String::from_utf8(openai)
+        .expect("SSE en UTF-8")
+        .contains("quota Albert atteint"));
+
+    let responses = EmetteurResponses::default().rendre(Evenement::Texte(ligne));
+    assert!(String::from_utf8(responses)
+        .expect("SSE en UTF-8")
+        .contains("quota Albert atteint"));
+
+    // Côté Anthropic, un bloc de contenu doit s'ouvrir avant le delta.
+    let mut emetteur = EmetteurAnthropic::nouveau(crate::metriques::Metriques::new());
+    let anthropic =
+        String::from_utf8(emetteur.rendre(Evenement::Texte(ligne))).expect("SSE en UTF-8");
+    assert!(anthropic.contains("content_block_start"));
+    assert!(anthropic.contains("quota Albert atteint"));
 }

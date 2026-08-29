@@ -146,7 +146,7 @@ async fn traiter_messages(
     if is_streaming && state.stream_enabled {
         let modele_demande = traduite.requete.model.clone();
         let debut = Instant::now();
-        let reponse_amont = state
+        let (reponse_amont, place) = state
             .backend
             .send_request_stream(traduite.requete, &client)
             .await?;
@@ -160,6 +160,7 @@ async fn traiter_messages(
                 modele_demande,
                 client,
                 debut,
+                place,
             },
         ));
     }

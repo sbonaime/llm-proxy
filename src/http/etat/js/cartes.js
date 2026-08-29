@@ -68,6 +68,96 @@ function afficherCorrections(etat) {
     + " Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
 }
 
+/* D'où vient un plafond et depuis quand, en abrégé : le libellé complet ne
+   tenait pas dans une colonne de trois cartes et se coupait sur l'ancienneté,
+   qui dit pourtant si le chiffre est frais. Il reste au survol. */
+const SOURCE_COURTE = {
+  "relevé sur le compte": "compte",
+  "cité par un refus": "refus",
+  "accepté par Albert": "accepté",
+};
+
+function provenance(plafond) {
+  const courte = SOURCE_COURTE[plafond.source] || plafond.source;
+  return '<span title="' + texte(plafond.source) + '">'
+    + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
+}
+
+/* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
+   aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
+   et une carte absente se lit comme un non. */
+function afficherSluicer(etat) {
+  const s = etat.sluicer;
+  const cible = document.getElementById("sluicer");
+  const note = document.getElementById("note-sluicer");
+  const ICONE = { portillon: "⏳", reprise: "🔁", spreader: "🪣" };
+  let html = "";
+
+  // La colonne des valeurs est en gras et ne rétrécit pas : elle ne porte
+  // qu'une durée. Le modèle et l'échéance vont au complément, qui se coupe
+  // proprement, et le mot technique reste en info-bulle.
+  // Clés courtes : dans une colonne de trois cartes, un libellé de plus de
+  // vingt caractères se coupe. Le complément, lui, peut l'être : il finit par
+  // le moins important.
+  // "en cours" distingue la ligne du décompte cumulé plus bas, qui portait
+  // les mêmes mots au pluriel.
+  const LIBELLE = { portillon: "pause en cours", spreader: "pause en cours", reprise: "reprise en cours" };
+  const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
+
+  if (s.en_cours.length === 0) {
+    html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
+  } else {
+    // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
+    // requête repart, pas depuis combien de temps elle patiente.
+    html += s.en_cours.map(function (a) {
+      return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
+                   "~" + duree(a.reste_secs, true),
+                   (OBJET[a.nature] || OBJET.portillon) + texte(a.modele), a.nature);
+    }).join("");
+  }
+
+  const c = s.compteurs;
+  const cumul = duree(Math.round(c.total_ms / 1000), true);
+  // "depuis le démarrage" marque le cumul, que les lignes d'attente ci-dessus
+  // ne portent pas.
+  html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
+                "depuis le démarrage, " + cumul + " au total", "portillon");
+  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
+  html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
+
+  // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
+  // les attentes ci-dessus se comparent.
+  const refus = etat.refus_429.reduce(function (t, r) { return t + r.total; }, 0);
+  html += ligne(refus > 0 ? "warn" : "ok", "⚠️", "429 reçus", nombre(refus),
+                refus === 0 ? "aucun refus d'Albert" : null);
+
+  if (s.plafonds.tpm === null) {
+    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
+  } else {
+    html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
+                  provenance(s.plafonds.tpm));
+  }
+  // Le modèle est au complément et non dans la clé : plusieurs modèles font
+  // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
+  html += s.plafonds.rpm.map(function (p) {
+    return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
+                 texte(p.modele) + ", " + provenance(p));
+  }).join("");
+
+  cible.innerHTML = html;
+
+  // La prédiction ne se voit nulle part ailleurs : sans cette ligne, rien ne
+  // dit qu'elle tourne ni si elle vise juste.
+  note.textContent = s.prediction.tours_connus === 0
+    ? "Aucune conversation suivie : le coût des requêtes est estimé sur leur taille."
+    : nombre(s.prediction.tours_connus) + " conversation(s) suivie(s), "
+      + (s.prediction.derniere_ecart_pct === null
+          ? "aucune prédiction encore comparée."
+          : "dernier écart de prédiction "
+            + (s.prediction.derniere_ecart_pct >= 0 ? "+" : "")
+            + s.prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.");
+}
+
 function afficherRetry(etat) {
   const cible = document.getElementById("retry");
   const note = document.getElementById("note-retry");
@@ -77,14 +167,8 @@ function afficherRetry(etat) {
     return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
   }).join("");
 
-  // L'envers des 429 : les requêtes que le portillon a retenues. Sans cette
-  // ligne, une carte vide se lit comme "rien ne s'est passé" alors que le
-  // proxy a évité autant d'allers-retours refusés.
-  if (etat.attentes_tpm > 0) {
-    html += ligne("ok", "⏳", "attentes TPM", nombre(etat.attentes_tpm),
-                  duree(Math.round(etat.attente_tpm_totale_ms / 1000), true) + " retenues");
-  }
-
+  // Ce que le portillon a retenu vit dans la carte du sluicer, qui est
+  // toujours visible : c'est l'envers de ces refus.
   // Une seule information par ligne : quand un cooldown est armé, c'est lui
   // qui compte, l'icône et la couleur le nomment déjà. Sinon, c'est
   // l'ancienneté du dernier abandon.
@@ -118,7 +202,7 @@ function afficherRetry(etat) {
   // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
   // un cooldown ou une erreur rendue la font revenir d'elle-même.
   const carte = document.getElementById("carte-retry");
-  carte.hidden = html === "" && etat.reprises_coupees === 0 && etat.attentes_tpm === 0;
+  carte.hidden = html === "" && etat.reprises_coupees === 0;
   if (carte.hidden) {
     return;
   }

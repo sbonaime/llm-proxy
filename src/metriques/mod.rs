@@ -27,7 +27,6 @@ pub use instantane::Instantane;
 use compteurs::Compteurs;
 use modeles::{AppelAlbert, StatsModele};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -90,11 +89,6 @@ struct Etat {
     endpoints: Compteurs,
     /// Erreurs renvoyées avec `x-should-retry: false`, donc les abandons.
     reprises_coupees: u64,
-    /// Requêtes retenues devant une fenêtre TPM pleine, et le temps cumulé.
-    /// L'envers des 429 : ce que le portillon a évité ne se voit nulle part
-    /// ailleurs, la carte reste vide alors que le proxy a travaillé.
-    attentes_tpm: u64,
-    attente_tpm_totale_ms: u64,
     /// Requêtes préparées pour Albert, abouties ou non.
     ///
     /// Dénominateur du taux de correction. Le compte des appels aboutis, tenu
@@ -231,14 +225,6 @@ impl Metriques {
         });
     }
 
-    /// Note une requête retenue devant une fenêtre TPM pleine.
-    pub fn enregistrer_attente_tpm(&self, attente: Duration) {
-        self.modifier(|etat, _| {
-            etat.attentes_tpm += 1;
-            etat.attente_tpm_totale_ms += attente.as_millis() as u64;
-        });
-    }
-
     /// Note une passe de traduction et ce qu'elle a laissé de côté.
     ///
     /// Une passe est un sens de traduction, requête ou réponse : une requête
@@ -277,70 +263,6 @@ impl Metriques {
     /// Note une requête reçue sur un endpoint.
     pub fn enregistrer_endpoint(&self, endpoint: &'static str) {
         self.modifier(|etat, _| etat.endpoints.incrementer(endpoint));
-    }
-
-    /// Temps à attendre avant d'appeler `modele`, pour rester sous `limite`
-    /// jetons d'entrée par minute. `None` s'il reste de la place.
-    ///
-    /// Les requêtes déjà parties mais pas encore comptées entrent dans le
-    /// calcul, via [`Metriques::reserver_tpm`].
-    pub fn attente_tpm(&self, modele: &str, limite: u64) -> Option<Duration> {
-        let mut etat = self.etat.lock().ok()?;
-        etat.modeles
-            .get_mut(modele)?
-            .attente_sous_limite(limite, Instant::now())
-    }
-
-    /// Temps à attendre avant d'appeler `modele`, pour rester sous `limite`
-    /// requêtes par minute. `None` s'il reste de la place.
-    pub fn attente_rpm(&self, modele: &str, limite: u64) -> Option<Duration> {
-        let mut etat = self.etat.lock().ok()?;
-        etat.modeles
-            .get_mut(modele)?
-            .attente_sous_limite_requetes(limite, Instant::now())
-    }
-
-    /// Prend la place d'une requête qui part, sur une estimation en jetons.
-    ///
-    /// La place est rendue quand le garde tombe, quel que soit le chemin de
-    /// sortie : réponse, erreur réseau, ou abandon du client en cours de flux.
-    pub fn reserver_tpm(&self, modele: &str, jetons_estimes: u32) -> ReservationTpm {
-        let id = PROCHAINE_RESERVATION.fetch_add(1, Ordering::Relaxed);
-        if let Ok(mut etat) = self.etat.lock() {
-            etat.modeles
-                .entry(modele.to_string())
-                .or_default()
-                .reserver(jetons_estimes, id, Instant::now());
-        }
-        ReservationTpm {
-            metriques: self.clone(),
-            modele: modele.to_string(),
-            id,
-        }
-    }
-}
-
-/// Compteur des identifiants de réservation, unique au processus.
-static PROCHAINE_RESERVATION: AtomicU64 = AtomicU64::new(0);
-
-/// Place tenue dans la fenêtre TPM d'un modèle, rendue à la destruction.
-///
-/// Le garde existe pour cette raison seule : une requête sort par la réponse,
-/// par une erreur réseau ou par l'abandon du client, et oublier un de ces
-/// chemins laisserait la place prise pendant une minute.
-pub struct ReservationTpm {
-    metriques: Metriques,
-    modele: String,
-    id: u64,
-}
-
-impl Drop for ReservationTpm {
-    fn drop(&mut self) {
-        if let Ok(mut etat) = self.metriques.etat.lock() {
-            if let Some(stats) = etat.modeles.get_mut(&self.modele) {
-                stats.liberer(self.id);
-            }
-        }
     }
 }
 

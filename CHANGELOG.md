@@ -10,7 +10,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
 
+- La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert.
+
 ### Corrigé
+- Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
+
+- La requête déduit sa propre place du plafond avant d'attendre la fenêtre de jetons. Passer sous le plafond ne suffit pas, Albert compte aussi les jetons qui partent. Premier des deux angles morts annoncés à la 0.10.0.
+
+- L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
+
 - `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments : la commande démarrait le proxy, et sur un poste où il tournait déjà, la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, et un argument inconnu rend le code 2.
 
 - Sous Windows, le lanceur termine une instance restée en place avant de démarrer. `Stop-ScheduledTask` ne tue que `wscript` : le proxy lui survivait, gardait le port 8080, et l'instance suivante mourait sans rien signaler. La tâche se disait réussie et le port répondait 200, si bien qu'un `.env` modifié n'était jamais rechargé.
@@ -59,15 +67,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Plafond de requêtes par minute appris du refus d'Albert, par modèle. Le compte déclare ses `rpm` par routeur, à 50, 100 ou 2000 sans dire lequel sert quel modèle ; le refus, lui, cite le chiffre et désigne le modèle. Même source et même raisonnement que la fenêtre de contexte apprise depuis la 0.9.0. Il faut un premier 429 pour apprendre : ce contrôle évite les suivants, pas le premier.
 
-- Le plafond est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
-
-- La requête déduit sa propre place du plafond avant d'attendre. Passer sous le plafond ne suffit pas, Albert compte aussi les jetons qui partent. Premier des deux angles morts annoncés à la 0.10.0.
-
-- L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
-
 ### Modifié
-- La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert.
-
 - La page d'état distingue un quota du jour épuisé, qui tient jusqu'au reset UTC, d'un filet de sécurité de trente secondes. Les deux affichaient la même ligne, à la durée près, charge au lecteur de trancher.
 
 - Liste des clients du bac à sable remplacée par un lien vers `docs/clients/` et un vers le PDF. Elle nommait six clients sur dix et demandait une reprise à chaque guide ajouté. Le README et la documentation PDF gardent la liste nominative, tenue à jour avec jcode.

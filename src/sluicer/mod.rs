@@ -32,6 +32,13 @@ use prediction::Prediction;
 use reqwest::Client;
 use std::time::Duration;
 
+/// Marge ajoutée à toute attente calculée sur la fenêtre.
+///
+/// Albert compte les jetons à l'arrivée, le proxy date sa fenêtre au départ :
+/// relâcher au plus juste ramenait un 429 une seconde trop tôt (mesuré le
+/// 2026-08-29).
+const MARGE_FENETRE: Duration = Duration::from_secs(3);
+
 /// Le portillon d'entrée vers Albert.
 ///
 /// Clonable et partagé, comme `ThrottleState` : l'état est derrière des `Arc`,
@@ -181,6 +188,10 @@ impl Sluicer {
 
     /// Les deux attentes séparément, pour que le journal nomme celle qui
     /// commande.
+    ///
+    /// Chacune porte [`MARGE_FENETRE`] : les trois chemins qui relâchent sur ce
+    /// calcul, portillon, reprise et spreader, subissent le même décalage entre
+    /// notre datation au départ et le compte d'Albert à l'arrivée.
     fn attentes(
         &self,
         nom: &str,
@@ -190,7 +201,8 @@ impl Sluicer {
         let requetes = self
             .plafonds
             .rpm_connu(nom)
-            .and_then(|limite| self.fenetres.attente_requetes(nom, limite as u64, exclure));
+            .and_then(|limite| self.fenetres.attente_requetes(nom, limite as u64, exclure))
+            .map(|attente| attente + MARGE_FENETRE);
 
         // La place de la requête est retirée du plafond : attendre d'être sous
         // le plafond ne suffit pas, Albert compte aussi les jetons qui partent.
@@ -199,7 +211,8 @@ impl Sluicer {
             .plafonds
             .tpm()
             .and_then(|limite| limite.checked_sub(estimation as u64))
-            .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile, exclure));
+            .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile, exclure))
+            .map(|attente| attente + MARGE_FENETRE);
 
         (requetes, jetons)
     }

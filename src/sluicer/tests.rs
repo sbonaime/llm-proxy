@@ -239,14 +239,15 @@ fn l_attente_de_reprise_exclut_la_place_de_la_requete() {
     let place = sluicer.fenetres.reserver("m", 80_000, 320_000, CLE);
 
     // Plafond utile 166 000. Hors sa propre place, la fenêtre pèse 240 000 :
-    // la sortie des 160 000 suffit, soit 30 s. En comptant sa place, elle
-    // pèserait 320 000 et il faudrait attendre les 80 000 suivants, soit 50 s.
+    // la sortie des 160 000 suffit, soit 30 s, plus la marge. En comptant sa
+    // place, elle pèserait 320 000 et il faudrait attendre les 80 000 suivants,
+    // soit 50 s.
     let attente = sluicer
         .attente_reprise(&place)
         .expect("la fenêtre est encore pleine");
     assert!(
-        (29..=30).contains(&attente.as_secs()),
-        "attendu 30 s, 50 en comptant deux fois sa place ; reçu {} s",
+        (32..=33).contains(&attente.as_secs()),
+        "attendu 30 s plus la marge, 50 en comptant deux fois sa place ; reçu {} s",
         attente.as_secs()
     );
 }
@@ -607,6 +608,37 @@ fn sans_plafond_connu_rien_n_est_retenu() {
 
     let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
     assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Notre fenêtre date au départ, celle d'Albert compte à l'arrivée : relâcher
+/// au plus juste ramenait un 429 une seconde trop tôt. La marge s'ajoute à
+/// l'attente, sans jamais en inventer une là où il y a de la place.
+#[test]
+fn la_marge_s_ajoute_a_l_attente_mais_n_en_cree_pas() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(1_000);
+
+    // 2 000 jetons vieux de 10 s : la fenêtre rouvre dans 50 s, plus 3 s.
+    sluicer
+        .fenetres
+        .compte_a("m", 2_000, Instant::now() - Duration::from_secs(10));
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    let attente = sluicer
+        .attente_reprise(&place)
+        .expect("la fenêtre est pleine");
+    assert!(
+        (52..=53).contains(&attente.as_secs()),
+        "attendu 50 s plus la marge ; reçu {} s",
+        attente.as_secs()
+    );
+
+    // Une fenêtre libre ne doit rien rendre : la marge ne s'ajoute qu'à une
+    // attente réelle.
+    let large = sluicer_de_test();
+    large.plafonds.poser_tpm(10_000_000);
+    large.fenetres.compte("m", 2_000);
+    let place = large.fenetres.reserver("m", 0, 0, CLE);
+    assert_eq!(large.attente_reprise(&place), None);
 }
 
 /// Hors flux, la connexion reste muette : la retenue est bornée par ce qui

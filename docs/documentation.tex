@@ -529,7 +529,7 @@ Les cartes présentes dans la page d'état:
 Les cartes vont du direct au constant : ce qui se passe à la seconde vient en premier, les réglages fixes en dernier.
 
 \begin{itemize}
-\item régulateur de débit : ce qui est retenu à l'instant, avec le temps écoulé et l'échéance, puis les attentes du portillon, les reprises retardées et les retenues du spreader, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Cette carte reste visible même au repos ;
+\item régulateur de débit : ce qui est retenu à l'instant, avec le temps qu'il reste à attendre, puis les requêtes et les réponses retenues depuis le démarrage, les reprises retardées, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Cette carte reste visible même au repos ;
 \item part du quota par minute consommée, une ligne par modèle actif, et sous elles un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche. Il est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé, et l'historique relève de l'export OTLP dès qu'on veut plus que cela ;
 \item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé ;
 \item agents : les appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;

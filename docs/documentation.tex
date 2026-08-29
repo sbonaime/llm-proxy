@@ -526,18 +526,21 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 
 Les cartes présentes dans la page d'état:
 
+Les cartes vont du direct au constant : ce qui se passe à la seconde vient en premier, les réglages fixes en dernier.
+
 \begin{itemize}
+\item régulateur de débit : ce qui est retenu à l'instant, avec le temps écoulé et l'échéance, puis les attentes du portillon, les reprises retardées et les retenues du spreader, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Cette carte reste visible même au repos ;
 \item part du quota par minute consommée, une ligne par modèle actif, et sous elles un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche. Il est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé, et l'historique relève de l'export OTLP dès qu'on veut plus que cela ;
-\item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
-\item les mêmes appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
+\item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé ;
+\item agents : les appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
+\item modèles : fenêtres de contexte réellement servies, carte repliée par défaut ;
 \item corrections appliquées, par type ;
-\item pertes de traduction et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
-\item refus 429 et cooldowns, carte absente tant qu'Albert n'a rien refusé ;
-\item requêtes par endpoint ;
-\item fenêtres de contexte connues, carte repliée par défaut ;
-\item config : les réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune ;
-\item empreinte : énergie et gaz à effet de serre du trafic servi ;
-\item bilan : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé.
+\item refus d'Albert : 429, abandons et cooldowns, carte absente tant qu'Albert n'a rien refusé ;
+\item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
+\item traduction : pertes et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
+\item routes : requêtes par endpoint ;
+\item réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune ;
+\item empreinte : énergie et gaz à effet de serre du trafic servi.
 \end{itemize}
 
 Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul.

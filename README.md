@@ -46,7 +46,7 @@ flowchart TD
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
-        coeur <--> reg["Régulateur<br/>sluicer, spreader"]
+        coeur <--> reg["Régulateur de débit <br/>sluicer, spreader"]
     end
 
     subgraph clients["Clients"]
@@ -59,7 +59,8 @@ flowchart TD
     coeur <-.-> pages
 
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
-style reg fill:#f5f5f5,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style trad fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
 ## Ce qu'Albert API ne fait pas
 
@@ -98,7 +99,7 @@ endpoints.
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
-![Page d'état du proxy : dix cartes montrant la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct](docs/images/page-etat-sombre.png)
+![Page d'état du proxy : douze cartes montrant ce que le régulateur de débit retient à l'instant, la saturation du quota par minute et son histogramme sur une demi-heure, le gain face à un branchement direct, les appels par agent puis par modèle, les fenêtres de contexte réellement servies, les corrections appliquées, les refus 429 et cooldowns, la fidélité de la traduction, les requêtes par endpoint, les réglages du proxy et l'empreinte du trafic servi](docs/images/page-etat-sombre.png)
 
 ## Démarrage
 

@@ -24,7 +24,7 @@ use std::fmt;
 use tracing::field::{Field, Visit};
 use tracing_subscriber::field::RecordFields;
 use tracing_subscriber::fmt::format::Writer;
-use tracing_subscriber::fmt::FormatFields;
+use tracing_subscriber::fmt::{FormatFields, FormattedFields};
 
 /// Attributs normalisés dont la valeur reste affichée en console, sans son nom.
 ///
@@ -100,6 +100,29 @@ impl<'writer> FormatFields<'writer> for ChampsConsole {
         };
         fields.record(&mut visiteur);
         visiteur.resultat
+    }
+
+    /// Ajoute les champs renseignés après l'ouverture du span.
+    ///
+    /// L'implémentation par défaut pose une espace avant d'écrire, même quand
+    /// tout ce qu'elle ajoute est masqué. Le statut HTTP étant renseigné par
+    /// `on_response`, le préfixe finissait par `completions  }`.
+    fn add_fields(
+        &self,
+        actuels: &mut FormattedFields<Self>,
+        champs: &tracing::span::Record<'_>,
+    ) -> fmt::Result {
+        let mut ajout = String::new();
+        self.format_fields(Writer::new(&mut ajout), champs)?;
+        if ajout.is_empty() {
+            return Ok(());
+        }
+
+        if !actuels.fields.is_empty() {
+            actuels.fields.push(' ');
+        }
+        actuels.fields.push_str(&ajout);
+        Ok(())
     }
 }
 
@@ -271,6 +294,42 @@ mod tests {
             ligne
         );
         assert!(ligne.contains("6 message(s) système fusionné(s)"));
+    }
+
+    /// Le statut HTTP est renseigné après coup et reste masqué. Sans notre
+    /// `add_fields`, chaque enregistrement laissait une espace : le préfixe
+    /// s'affichait "completions  }".
+    #[test]
+    fn un_champ_masque_renseigne_apres_coup_ne_laisse_pas_d_espace() {
+        let journal = JournalCapture::default();
+        let couche = tracing_subscriber::fmt::layer()
+            .with_target(false)
+            .with_level(true)
+            .with_ansi(false)
+            .without_time()
+            .with_span_events(FmtSpan::NONE)
+            .fmt_fields(ChampsConsole)
+            .with_writer(journal.clone());
+
+        let subscriber = tracing_subscriber::registry().with(couche);
+        tracing::subscriber::with_default(subscriber, || {
+            let span = tracing::info_span!(
+                "http",
+                "otel.name" = "POST /v1/messages",
+                "http.response.status_code" = tracing::field::Empty,
+            );
+            let _entree = span.enter();
+            span.record("http.response.status_code", 200);
+            span.record("http.response.status_code", 200);
+            tracing::info!("réponse envoyée");
+        });
+
+        let ligne = journal.texte();
+        assert!(
+            ligne.contains("http{POST /v1/messages}"),
+            "préfixe inattendu : {}",
+            ligne
+        );
     }
 
     #[test]

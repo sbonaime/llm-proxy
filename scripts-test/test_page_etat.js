@@ -219,6 +219,24 @@ for (const libelle of ["requêtes retenues", "reprises retardées", "réponses r
   assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
 }
 
+// 13 quinquies. Les plafonds : source abrégée dans le complément, libellé
+//     complet au survol, le modèle en tête pour le RPM.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 3720 },
+      rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "cité par un refus", depuis_secs: 1740 }],
+    },
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /compte il y a 1 h 2 min/);
+assert.match(cartes.sluicer.innerHTML, /title="relevé sur le compte"/);
+// Le modèle précède la source, que son info-bulle sépare dans le balisage.
+assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, <span[^>]*>refus il y a 29 min/);
+assert.match(cartes.sluicer.innerHTML, /title="cité par un refus"/);
+
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
@@ -489,4 +507,4 @@ assert.strictEqual(cliquerBascule(), "");
 // Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
-console.log("page d'état : 50 états vérifiés");
+console.log("page d'état : 51 états vérifiés");

@@ -68,6 +68,21 @@ function afficherCorrections(etat) {
     + " Un correcteur qui ne se déclenche plus peut être envisagé au retrait.";
 }
 
+/* D'où vient un plafond et depuis quand, en abrégé : le libellé complet ne
+   tenait pas dans une colonne de trois cartes et se coupait sur l'ancienneté,
+   qui dit pourtant si le chiffre est frais. Il reste au survol. */
+const SOURCE_COURTE = {
+  "relevé sur le compte": "compte",
+  "cité par un refus": "refus",
+  "accepté par Albert": "accepté",
+};
+
+function provenance(plafond) {
+  const courte = SOURCE_COURTE[plafond.source] || plafond.source;
+  return '<span title="' + texte(plafond.source) + '">'
+    + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
+}
+
 /* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
    aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
    et une carte absente se lit comme un non. */
@@ -120,13 +135,13 @@ function afficherSluicer(etat) {
     html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
   } else {
     html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
-                  s.plafonds.tpm.source + " " + anciennete(s.plafonds.tpm.depuis_secs));
+                  provenance(s.plafonds.tpm));
   }
   // Le modèle est au complément et non dans la clé : plusieurs modèles font
   // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
   html += s.plafonds.rpm.map(function (p) {
     return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
-                 p.modele + ", " + p.source + " " + anciennete(p.depuis_secs));
+                 texte(p.modele) + ", " + provenance(p));
   }).join("");
 
   cible.innerHTML = html;

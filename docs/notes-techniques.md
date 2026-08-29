@@ -225,6 +225,29 @@ l'attente : cela engagerait le statut HTTP à 200, ferait perdre la capacité de
 répondre 429 ou 502, et armerait le chien de garde pendant la seule phase où le
 proxy n'a rien à envoyer. Le relais n'émet qu'à partir de ce qu'Albert lui donne.
 
+## Le sluicer et le spreader
+
+Le sluicer (`src/sluicer/`) est la vanne du débit vers Albert : il retient une
+requête à l'entrée tant que la fenêtre d'une minute est pleine, puis la relâche.
+Le spreader en est le pendant côté sortie, qui retient la fin d'une réponse pour
+étaler les tours d'un agent.
+
+Ce qu'Albert compte, mesuré le 29 août 2026 sur `deepseek-v4-flash` : les jetons
+d'entrée seuls, la sortie ne comptant pas ; à l'admission de la requête et non à
+sa réponse, si bien qu'un 429 coûte son volume comme une requête servie ; sur une
+fenêtre glissante et non remise à zéro à la minute d'horloge. Le cache de préfixe
+d'Albert accélère le traitement sans rien changer au compte.
+
+Trois chemins attendent donc sur le même calcul : le portillon avant l'envoi, la
+reprise après un 429, qui dort la plus longue de son backoff et de la fenêtre, et
+la retenue du spreader après la réponse. Tous relâchent trois secondes après la
+réouverture calculée, le proxy datant sa fenêtre au départ quand Albert compte à
+l'arrivée.
+
+À charge égale, une conversation de trois tours de 75 000 à 117 000 jetons a essuyé 8
+refus 429 sans le sluicer contre 1 avec, et la prédiction du coût est restée sous
+5 % d'écart avec le compte réel.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

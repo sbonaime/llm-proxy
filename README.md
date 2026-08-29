@@ -44,6 +44,7 @@ flowchart TD
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
+        coeur <--> reg["Régulateur<br/>sluicer, spreader"]
     end
 
     subgraph clients["Clients"]
@@ -52,11 +53,28 @@ flowchart TD
     claude <--> trad
     end
 
-    coeur <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
+    reg <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
     coeur <-.-> pages
 
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
+style reg fill:#f5f5f5,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
+## Ce qu'Albert API ne fait pas
+
+Un serveur voit des requêtes ; le proxy voit une conversation. Tout ce qu'il
+ajoute vient de là.
+
+- Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
+  retient la requête tant que la fenêtre d'une minute est pleine, le spreader
+  retient la fin d'une réponse pour que le tour suivant trouve la place, et le
+  coût de ce tour est prédit depuis le précédent de la même conversation.
+- Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
+  par palier qui associe chaque modèle Claude demandé à un modèle Albert.
+- Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
+  de contexte réellement servies, consommation par client.
+- Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille
+  reconfigurer le client, en apprenant ces valeurs des réponses reçues.
+
 ## Endpoints
 
 Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose huit

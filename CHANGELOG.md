@@ -22,6 +22,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - La reprise après un 429 attend la réouverture de la fenêtre quand celle-ci dure plus longtemps que son backoff. Doubler à l'aveugle renvoyait la requête vers un refus certain.
 
+- Toute attente calculée sur la fenêtre est relâchée trois secondes plus tard. Albert compte les jetons à l'admission là où le proxy date sa fenêtre au départ : relâcher au plus juste ramenait un refus une seconde trop tôt.
+
 - Le plafond de jetons cité par un refus s'applique, à la hausse comme à la baisse et sans `TPM_LIMITES=auto`. Un total accepté au-dessus du plafond connu le relève : inutile de retenir les requêtes sur une valeur que le trafic vient de démentir.
 
 - Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.

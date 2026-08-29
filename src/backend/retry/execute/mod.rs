@@ -34,6 +34,23 @@ pub struct EnTetes<'a> {
     pub user_agent: &'a str,
 }
 
+/// Ce que la reprise sait du modèle appelé.
+///
+/// Groupés comme [`EnTetes`] : les quatre voyagent ensemble jusqu'au
+/// traitement du refus, et une signature de huit paramètres est refusée.
+#[derive(Clone, Copy)]
+pub struct SuiviModele<'a> {
+    pub model: &'a str,
+    pub throttle: &'a ThrottleState,
+    pub metriques: &'a crate::metriques::Metriques,
+    /// Appelé avec le corps de chaque 429, reprises absorbées comprises. C'est
+    /// la seule occasion de lire un plafond que seul le refus nomme.
+    ///
+    /// `Sync` pour que le futur reste `Send` : il traverse les `await` de la
+    /// boucle, et axum exige un handler `Send`.
+    pub sur_refus: &'a (dyn Fn(&str) + Sync),
+}
+
 /// Envoie une requête HTTP unique sans retry ni cooldown.
 ///
 /// Utilisé quand la résilience 429 est désactivée via `RETRY_ENABLED=false` :
@@ -90,15 +107,13 @@ pub async fn execute_with_retry(
     url: &str,
     en_tetes: EnTetes<'_>,
     body: Bytes,
-    model: &str,
-    throttle: &ThrottleState,
-    metriques: &crate::metriques::Metriques,
+    suivi: SuiviModele<'_>,
 ) -> Result<Response> {
-    if let Some(restant) = throttle.cooldown_remaining(model) {
-        return Err(refus_par_cooldown(model, restant));
+    if let Some(restant) = suivi.throttle.cooldown_remaining(suivi.model) {
+        return Err(refus_par_cooldown(suivi.model, restant));
     }
 
-    let backoff_offset = decalage_backoff(model, throttle);
+    let backoff_offset = decalage_backoff(suivi.model, suivi.throttle);
     let mut attempt: u32 = 0;
 
     loop {
@@ -116,15 +131,7 @@ pub async fn execute_with_retry(
 
         if status == StatusCode::TOO_MANY_REQUESTS {
             attempt += 1;
-            traiter_429(
-                response,
-                attempt,
-                backoff_offset,
-                model,
-                throttle,
-                metriques,
-            )
-            .await?;
+            traiter_429(response, attempt, backoff_offset, suivi).await?;
             // `traiter_429` a soit attendu, soit abandonné en renvoyant une
             // erreur : si on revient ici, c'est qu'il a attendu.
             continue;

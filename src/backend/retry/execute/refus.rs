@@ -8,6 +8,7 @@ use super::super::classify::{classify_429, extract_detail, LimitKind, RetryDecis
 use super::super::throttle::{
     format_duration_human, ThrottleState, RECENT_429_BACKOFF_OFFSET, RECENT_429_WINDOW,
 };
+use super::SuiviModele;
 use crate::utils::format_body_preview;
 use anyhow::Result;
 
@@ -67,9 +68,7 @@ pub(super) async fn traiter_429(
     response: reqwest::Response,
     attempt: u32,
     backoff_offset: u32,
-    model: &str,
-    throttle: &ThrottleState,
-    metriques: &crate::metriques::Metriques,
+    suivi: SuiviModele<'_>,
 ) -> Result<()> {
     let retry_after = response
         .headers()
@@ -78,11 +77,15 @@ pub(super) async fn traiter_429(
         .map(str::to_string);
     let body = response.text().await.unwrap_or_default();
 
+    // Le corps est rendu ici et nulle part ailleurs : une reprise réussie le
+    // perd, et le plafond qu'il cite ne s'apprenait donc jamais.
+    (suivi.sur_refus)(&body);
+
     let (decision, kind) = classify_429(retry_after.as_deref(), &body, attempt + backoff_offset);
 
     // Le type de limite est ce qui commande la conduite : un TPM se résorbe en
     // une minute, un TPD signifie que la journée est finie.
-    metriques.enregistrer_refus_429(kind.etiquette());
+    suivi.metriques.enregistrer_refus_429(kind.etiquette());
     let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
 
     let refus = Refus429 {
@@ -91,10 +94,10 @@ pub(super) async fn traiter_429(
         detail: &detail,
         body: &body,
         retry_after: retry_after.as_deref(),
-        model,
+        model: suivi.model,
     };
 
-    handle_429_decision(decision, &refus, throttle).await
+    handle_429_decision(decision, &refus, suivi.throttle).await
 }
 
 /// Construit l'erreur d'un statut amont non traité (4xx hors 429, 5xx).

@@ -142,24 +142,34 @@ impl AlbertBackend {
             user_agent: &user_agent,
         };
 
+        // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Le
+        // corps cite le plafond RPM, la seule source qui le nomme par modèle.
+        let sur_refus = |corps: &str| {
+            self.corriger_fenetre_apres_refus(modele, corps);
+            self.apprendre_rpm_apres_refus(modele, corps);
+        };
+
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
                 http,
                 url,
                 en_tetes,
                 body,
-                modele,
-                &self.throttle,
-                &self.metriques,
+                retry::SuiviModele {
+                    model: modele,
+                    throttle: &self.throttle,
+                    metriques: &self.metriques,
+                    sur_refus: &sur_refus,
+                },
             )
             .await
         } else {
             retry::execute_simple(http, url, en_tetes, body).await
         };
 
-        // Les deux modes reprennent le corps du refus dans leur erreur : c'est
-        // ici, et nulle part ailleurs, qu'une fenêtre plus étroite que celle
-        // déclarée par Albert peut être apprise.
+        // Le chemin sans reprise ne passe pas par `sur_refus`, et un refus de
+        // fenêtre est un 400, jamais repris. `retenir` dédoublonne, un double
+        // appel ne coûte rien.
         if let Err(erreur) = &resultat {
             let libelle = format!("{:#}", erreur);
             self.corriger_fenetre_apres_refus(modele, &libelle);

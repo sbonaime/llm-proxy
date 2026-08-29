@@ -42,9 +42,12 @@ async fn execute_with_retry_success_first_try() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 
@@ -77,14 +80,65 @@ async fn execute_with_retry_retry_then_success() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 
     assert_eq!(result.unwrap().text().await.unwrap(), "OK");
     assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
+/// Un 429 absorbé par la reprise doit quand même rendre son corps : c'est la
+/// seule source qui nomme le plafond RPM du modèle. Sans ça, la reprise
+/// réussissait et le plafond n'était jamais appris.
+#[tokio::test(start_paused = true)]
+async fn le_corps_du_429_est_rendu_meme_quand_la_reprise_reussit() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(
+            ResponseTemplate::new(429)
+                .set_body_json(json!({"detail":"50 requests per minute exceeded (remaining: 0)."})),
+        )
+        .up_to_n_times(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+
+    let corps_vus = std::sync::Mutex::new(Vec::<String>::new());
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        en_tetes(),
+        empty_body(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|corps| corps_vus.lock().unwrap().push(corps.to_string()),
+        },
+    )
+    .await;
+
+    assert!(result.is_ok(), "la reprise devait aboutir");
+    let vus = corps_vus.lock().unwrap();
+    assert_eq!(vus.len(), 1, "un seul refus, donc un seul corps");
+    assert!(
+        vus[0].contains("50 requests per minute exceeded"),
+        "corps rendu : {}",
+        vus[0]
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -106,9 +160,12 @@ async fn execute_with_retry_exhausted() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 
@@ -139,9 +196,12 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 
@@ -170,9 +230,12 @@ async fn execute_with_retry_cooldown_pre_flight_blocks() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 
@@ -209,9 +272,12 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
         &url_for(&server),
         en_tetes(),
         empty_body(),
-        AUTRE_MODELE,
-        &throttle,
-        &crate::metriques::Metriques::new(),
+        SuiviModele {
+            model: AUTRE_MODELE,
+            throttle: &throttle,
+            metriques: &crate::metriques::Metriques::new(),
+            sur_refus: &|_| {},
+        },
     )
     .await;
 

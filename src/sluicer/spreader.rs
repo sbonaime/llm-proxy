@@ -1,0 +1,68 @@
+//! # Spreader : répartir la cadence de l'agent dans le temps
+//!
+//! Spreader, l'épandeur : là où le sluicer retient la requête à l'entrée, le
+//! spreader étale les tours de l'agent à la sortie. Un agent n'envoie la
+//! requête N+1 qu'après avoir reçu la fin de la réponse N : retenir cet
+//! événement terminal déplace l'attente là où le statut 200 est déjà parti et
+//! où la connexion peut être entretenue par des pings, au lieu de la faire
+//! subir muette avant l'envoi suivant.
+//!
+//! Budgets : une connexion muette est coupée vers 300 s par Claude Code ; une
+//! fois le corps commencé, le silence toléré est de 180 s (lu dans le binaire,
+//! non mesuré). Un ping toutes les quinze secondes couvre les deux largement.
+//!
+//! Ne jamais retenir pour rien : la retenue est recalculée à chaque tick, et
+//! aucune conversation d'un seul tour n'est retenue, un client qui n'enchaîne
+//! pas n'ayant rien à attendre.
+
+use super::{Reservation, Sluicer};
+use std::time::Duration;
+
+/// Cadence des pings pendant une retenue.
+pub(crate) const TICK_PING: Duration = Duration::from_secs(15);
+
+/// Retenue maximale hors flux, silence compris depuis le départ de la requête.
+///
+/// Le chemin non streamé n'a aucun moyen de faire signe : la connexion reste
+/// muette, et le client coupe vers 300 s.
+pub(crate) const BUDGET_SANS_FLUX: Duration = Duration::from_secs(280);
+
+/// Tours connus avant de retenir quoi que ce soit.
+const TOURS_MIN: u32 = 2;
+
+/// Retenue tenable hors flux, une fois retiré ce que l'appel a déjà consommé du
+/// budget de silence. `None` quand il n'en reste rien.
+pub(crate) fn retenue_bornee(retenue: Duration, ecoule: Duration) -> Option<Duration> {
+    BUDGET_SANS_FLUX
+        .checked_sub(ecoule)
+        .map(|reste| retenue.min(reste))
+}
+
+impl Sluicer {
+    /// Temps pendant lequel retenir la fin de cette réponse, pour que la
+    /// requête suivante de la même conversation trouve la place libre.
+    ///
+    /// `None` quand il n'y a rien à gagner : spreader coupé, conversation d'un
+    /// seul tour, ou fenêtre déjà assez libre. À appeler après `confirmer`, le
+    /// calcul portant sur la fenêtre telle que ce tour la laisse.
+    pub fn retenue(&self, place: &Reservation) -> Option<Duration> {
+        if !self.spreader {
+            return None;
+        }
+
+        let (tours, completion_tokens) = self.prediction.dernier_tour(place.cle())?;
+        if tours < TOURS_MIN {
+            return None;
+        }
+
+        // La réponse repart dans le contexte du tour suivant : quatre octets
+        // par jeton, l'ordre de grandeur suffit, la prédiction corrige le reste.
+        let octets_suivants = place.octets() + 4 * completion_tokens as usize;
+        let predit = self
+            .prediction
+            .predire(place.cle(), place.modele(), octets_suivants);
+
+        let (requetes, jetons) = self.attentes(place.modele(), predit, None);
+        requetes.max(jetons)
+    }
+}

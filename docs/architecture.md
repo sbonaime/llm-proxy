@@ -70,11 +70,16 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 - **`src/backend/albert_client/`** : Client HTTP vers l'API Albert (Bearer, timeout réglable `ALBERT_TIMEOUT_SECS`, 300 s par défaut)
   - `mod.rs` : construction du client, préchargement des fenêtres, liste des modèles
   - `envoi.rs` : les deux chemins d'appel, complet et streamé
-  - `plafonds_tpm.rs` : relevé du plafond de jetons par minute et attente avant envoi
   - `preparation.rs` : mise en forme du corps et normalisation du couple `tools` / `tool_choice`
   - `message_sanitize.rs` : adaptations de messages exigées par Albert (identifiants raccourcis, repli des `system`, pontage des tours d'outil)
   - `context_log.rs` : log d'usage du contexte et du coût de la génération
   - `fenetres_contexte/` : table des fenêtres de contexte des modèles
+- **`src/sluicer/`** : Portillon du débit vers Albert : plafonds, fenêtre glissante d'une minute, attente avant envoi
+  - `mod.rs` : `Sluicer`, seul point d'entrée pour le reste du proxy
+  - `fenetre.rs` : fenêtre glissante par modèle, jetons et requêtes
+  - `plafonds.rs` : relevé sur le compte (`GET /v1/me/info`) et plafonds appris des refus
+  - `prediction.rs` : coût prédit d'une requête, appris du tour précédent de la même conversation
+  - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`)
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`

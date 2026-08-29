@@ -38,6 +38,8 @@ impl Emetteur for EmetteurResponses {
             // Le seul client Responses connu ignore ces événements.
             Evenement::Raisonnement { .. } => Vec::new(),
             Evenement::Texte(morceau) => self.morceau_de_texte(morceau),
+            // Commentaire SSE, que tout parseur ignore.
+            Evenement::Ping => b": ping\n\n".to_vec(),
             Evenement::Fin {
                 reponse,
                 texte_emis,

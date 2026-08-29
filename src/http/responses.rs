@@ -61,7 +61,7 @@ async fn traiter_responses(
     if is_streaming && state.stream_enabled {
         let modele_demande = request.model.clone();
         let debut = Instant::now();
-        let reponse_amont = state.backend.send_request_stream(request, client).await?;
+        let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
         info!("🌊 Relais du flux SSE Responses");
         return Ok(flux::relayer(
             reponse_amont,
@@ -72,6 +72,7 @@ async fn traiter_responses(
                 modele_demande,
                 client: client.to_string(),
                 debut,
+                place,
             },
         ));
     }

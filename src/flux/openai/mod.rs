@@ -50,6 +50,9 @@ impl Emetteur for EmetteurOpenAi {
                 content: Some(morceau.to_string()),
                 ..vide()
             })),
+            // Commentaire SSE, que tout parseur ignore : le protocole OpenAI ne
+            // prévoit pas d'événement vide.
+            Evenement::Ping => b": ping\n\n".to_vec(),
             Evenement::Fin {
                 reponse,
                 texte_emis,

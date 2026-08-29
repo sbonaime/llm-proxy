@@ -27,7 +27,6 @@ pub use instantane::Instantane;
 use compteurs::Compteurs;
 use modeles::{AppelAlbert, StatsModele};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -277,70 +276,6 @@ impl Metriques {
     /// Note une requête reçue sur un endpoint.
     pub fn enregistrer_endpoint(&self, endpoint: &'static str) {
         self.modifier(|etat, _| etat.endpoints.incrementer(endpoint));
-    }
-
-    /// Temps à attendre avant d'appeler `modele`, pour rester sous `limite`
-    /// jetons d'entrée par minute. `None` s'il reste de la place.
-    ///
-    /// Les requêtes déjà parties mais pas encore comptées entrent dans le
-    /// calcul, via [`Metriques::reserver_tpm`].
-    pub fn attente_tpm(&self, modele: &str, limite: u64) -> Option<Duration> {
-        let mut etat = self.etat.lock().ok()?;
-        etat.modeles
-            .get_mut(modele)?
-            .attente_sous_limite(limite, Instant::now())
-    }
-
-    /// Temps à attendre avant d'appeler `modele`, pour rester sous `limite`
-    /// requêtes par minute. `None` s'il reste de la place.
-    pub fn attente_rpm(&self, modele: &str, limite: u64) -> Option<Duration> {
-        let mut etat = self.etat.lock().ok()?;
-        etat.modeles
-            .get_mut(modele)?
-            .attente_sous_limite_requetes(limite, Instant::now())
-    }
-
-    /// Prend la place d'une requête qui part, sur une estimation en jetons.
-    ///
-    /// La place est rendue quand le garde tombe, quel que soit le chemin de
-    /// sortie : réponse, erreur réseau, ou abandon du client en cours de flux.
-    pub fn reserver_tpm(&self, modele: &str, jetons_estimes: u32) -> ReservationTpm {
-        let id = PROCHAINE_RESERVATION.fetch_add(1, Ordering::Relaxed);
-        if let Ok(mut etat) = self.etat.lock() {
-            etat.modeles
-                .entry(modele.to_string())
-                .or_default()
-                .reserver(jetons_estimes, id, Instant::now());
-        }
-        ReservationTpm {
-            metriques: self.clone(),
-            modele: modele.to_string(),
-            id,
-        }
-    }
-}
-
-/// Compteur des identifiants de réservation, unique au processus.
-static PROCHAINE_RESERVATION: AtomicU64 = AtomicU64::new(0);
-
-/// Place tenue dans la fenêtre TPM d'un modèle, rendue à la destruction.
-///
-/// Le garde existe pour cette raison seule : une requête sort par la réponse,
-/// par une erreur réseau ou par l'abandon du client, et oublier un de ces
-/// chemins laisserait la place prise pendant une minute.
-pub struct ReservationTpm {
-    metriques: Metriques,
-    modele: String,
-    id: u64,
-}
-
-impl Drop for ReservationTpm {
-    fn drop(&mut self) {
-        if let Ok(mut etat) = self.metriques.etat.lock() {
-            if let Some(stats) = etat.modeles.get_mut(&self.modele) {
-                stats.liberer(self.id);
-            }
-        }
     }
 }
 

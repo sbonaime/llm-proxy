@@ -7,17 +7,16 @@
 //!   messages `system` en cours de conversation ;
 //! - [`context_log`] : construction du log d'usage du contexte et du coût de
 //!   la génération (durée de l'appel, jetons de sortie) ;
-//! - [`plafonds_tpm`] : relevé du plafond de jetons par minute sur le compte,
-//!   et attente avant l'envoi quand la fenêtre est pleine ;
 //! - [`envoi`] : les deux chemins d'appel, complet et streamé, et la couche de
 //!   résilience 429 qu'ils partagent.
+//!
+//! Le débit vers Albert, lui, est réglé par [`crate::sluicer`] : plafonds,
+//! fenêtre glissante et attente avant l'envoi.
 
 mod context_log;
 mod envoi;
 mod fenetres_contexte;
 mod message_sanitize;
-mod plafonds_rpm;
-mod plafonds_tpm;
 mod preparation;
 
 /// Re-export : `instantane_fenetres` rend ce type, les appelants doivent
@@ -29,12 +28,12 @@ use crate::config::Config;
 use crate::metriques::modeles::AppelAlbert;
 use crate::metriques::Metriques;
 use crate::models::openai::{ChatCompletionResponse, ModelEntry, ModelList};
+use crate::sluicer::{Reservation, Sluicer};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
 use reqwest::Client;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Délai de connexion des deux clients HTTP.
@@ -62,12 +61,9 @@ pub struct AlbertBackend {
     /// Compteurs d'activité, alimentés à chaque appel abouti et lus par la
     /// page d'état.
     metriques: Metriques,
-    /// Plafond TPM relevé sur le compte, en mode `auto`. `None` tant qu'il n'a
-    /// pas été relevé, ou quand le compte en déclare plusieurs.
-    tpm_releve: Arc<Mutex<Option<u64>>>,
-    /// Plafonds RPM appris des refus, par modèle. Le compte les déclare par
-    /// routeur sans nommer les modèles, seul le refus les attribue.
-    plafonds_rpm: plafonds_rpm::PlafondsRpm,
+    /// Le portillon qui règle le débit vers Albert : plafonds, fenêtre
+    /// glissante et attente avant l'envoi.
+    sluicer: Sluicer,
 }
 
 impl AlbertBackend {
@@ -98,16 +94,37 @@ impl AlbertBackend {
             tracing::info!("🚫 Résilience 429 désactivée (RETRY_ENABLED=false)");
         }
 
+        let metriques = Metriques::new();
+        // Le sluicer reprend le client du backend : `reqwest` partage son pool
+        // derrière un `Arc`, aucune connexion de plus n'est ouverte.
+        let sluicer = Sluicer::new(&config, client.clone(), metriques.clone());
+
         Ok(Self {
             client,
             client_flux,
             config,
             throttle: ThrottleState::new(),
             fenetres: TableFenetres::default(),
-            metriques: Metriques::new(),
-            tpm_releve: Arc::new(Mutex::new(None)),
-            plafonds_rpm: plafonds_rpm::PlafondsRpm::default(),
+            metriques,
+            sluicer,
         })
+    }
+
+    /// Relève les plafonds du compte en tâche de fond. Sans `TPM_LIMITES=auto`,
+    /// ne fait rien.
+    pub fn surveiller_plafonds(&self) {
+        self.sluicer.surveiller_plafonds();
+    }
+
+    /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
+    pub fn tpm_plafond(&self) -> Option<u64> {
+        self.sluicer.tpm_plafond()
+    }
+
+    /// Temps pendant lequel retenir la fin d'une réponse, pour que la requête
+    /// suivante trouve la place libre. Voir `crate::sluicer::spreader`.
+    pub fn retenue(&self, place: &Reservation) -> Option<Duration> {
+        self.sluicer.retenue(place)
     }
 
     /// Compteurs d'activité, pour la page d'état.
@@ -276,6 +293,7 @@ impl AlbertBackend {
         client: &str,
         reponse: &ChatCompletionResponse,
         duree: Duration,
+        place: &Reservation,
     ) {
         // Inconditionnel : c'est `reclamer_chargement` qui juge, sur la
         // fraîcheur de la table et la cadence des tentatives.
@@ -320,6 +338,12 @@ impl AlbertBackend {
                 duree,
                 occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
             });
+
+            // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert
+            // a réellement lu, pas la prédiction faite au départ, et le tour
+            // suivant de cette conversation s'en déduira.
+            self.sluicer
+                .confirmer(place, usage.prompt_tokens, usage.completion_tokens);
 
             // L'empreinte vient d'Albert et n'est pas recalculée ici. Elle
             // manque sur certains appels, d'où le cumul à part.

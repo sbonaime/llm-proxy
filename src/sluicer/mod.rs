@@ -1,0 +1,246 @@
+//! # Sluicer : la vanne du débit vers Albert
+//!
+//! Sluicer, l'éclusier : on retient à l'entrée, on relâche quand la voie est
+//! libre. Tout ce qui règle le débit des requêtes vers Albert vit ici, et le
+//! reste du proxy ne connaît que ce fichier.
+//!
+//! Trois pièces : les plafonds ([`plafonds`]), d'où viennent les chiffres ; la
+//! fenêtre glissante ([`fenetre`]), qui dit ce qui a déjà été consommé ; et le
+//! portillon ci-dessous, qui retient la requête le temps qu'il faut.
+//!
+//! Un 429 coûte un aller-retour et un backoff plus long que l'attente réelle :
+//! mieux vaut attendre avant de partir que se faire refuser après.
+
+mod fenetre;
+mod plafonds;
+mod prediction;
+mod spreader;
+
+#[cfg(test)]
+mod tests;
+
+pub use fenetre::Reservation;
+pub(crate) use fenetre::FENETRE_QUOTA;
+pub use prediction::empreinte_conversation;
+pub(crate) use spreader::{retenue_bornee, TICK_PING};
+
+use crate::config::Config;
+use crate::metriques::Metriques;
+use fenetre::Fenetres;
+use plafonds::{Plafonds, ATTENTE_RPM_MAX, ATTENTE_TPM_MAX, RELEVE_PLAFONDS};
+use prediction::Prediction;
+use reqwest::Client;
+use std::time::Duration;
+
+/// Le portillon d'entrée vers Albert.
+///
+/// Clonable et partagé, comme `ThrottleState` : l'état est derrière des `Arc`,
+/// une copie voit ce que les autres écrivent.
+#[derive(Clone)]
+pub struct Sluicer {
+    plafonds: Plafonds,
+    fenetres: Fenetres,
+    /// Ce qu'une requête va coûter, appris du tour précédent de la même
+    /// conversation.
+    prediction: Prediction,
+    /// `SPREADER_ENABLED` : retenir ou non la fin d'une réponse.
+    spreader: bool,
+    /// Les attentes imposées sont comptées pour la page d'état : l'envers des
+    /// 429, ce que le portillon a évité ne se voit nulle part ailleurs.
+    metriques: Metriques,
+}
+
+impl Sluicer {
+    /// `client` est celui du backend : `reqwest` partage son pool de connexions
+    /// derrière un `Arc`, en cloner un ici n'en ouvre pas d'autre.
+    pub fn new(config: &Config, client: Client, metriques: Metriques) -> Self {
+        Self::depuis(
+            client,
+            config.albert_api_url.clone(),
+            config.albert_api_key.clone(),
+            config.tpm_auto,
+            config.spreader_enabled,
+            metriques,
+        )
+    }
+
+    fn depuis(
+        client: Client,
+        url_base: String,
+        cle: String,
+        tpm_auto: bool,
+        spreader: bool,
+        metriques: Metriques,
+    ) -> Self {
+        Sluicer {
+            plafonds: Plafonds::new(client, url_base, cle, tpm_auto),
+            fenetres: Fenetres::default(),
+            prediction: Prediction::default(),
+            spreader,
+            metriques,
+        }
+    }
+
+    /// Relève le plafond sur le compte, puis recommence toutes les
+    /// [`RELEVE_PLAFONDS`]. Ne fait rien hors du mode `auto`.
+    ///
+    /// Le relevé remplace une table écrite à la main : un chiffre recopié dans
+    /// un `.env` vieillit sans le dire.
+    pub fn surveiller_plafonds(&self) {
+        if !self.plafonds.auto() {
+            return;
+        }
+
+        let sluicer = self.clone();
+        tokio::spawn(async move {
+            loop {
+                sluicer.plafonds.resoudre_tpm().await;
+                tokio::time::sleep(RELEVE_PLAFONDS).await;
+            }
+        });
+    }
+
+    /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
+    pub fn tpm_plafond(&self) -> Option<u64> {
+        self.plafonds.tpm()
+    }
+
+    /// Retient les plafonds cités par un refus, pour ne pas y revenir.
+    ///
+    /// `nom` est le nom canonique du modèle, résolu par l'appelant : le refus
+    /// répond à un modèle précis, et c'est là tout son intérêt sur une
+    /// déclaration de compte qui ne nomme personne.
+    pub fn apprendre_du_refus(&self, nom: &str, corps: &str) {
+        if let Some(plafond) = plafonds::rpm_cite(corps) {
+            if self.plafonds.retenir_rpm(nom, plafond) {
+                tracing::warn!(
+                    "🚦 Plafond de {} appris d'un refus : {} requêtes/min. \
+                     Les envois suivants attendront au lieu d'aller chercher un 429.",
+                    nom,
+                    plafond
+                );
+            }
+        }
+        if let Some(plafond) = plafonds::tpm_cite(corps) {
+            self.plafonds.retenir_tpm(plafond, "cité par un refus");
+        }
+    }
+
+    /// Note les jetons d'une requête refusée par un 429.
+    ///
+    /// Le refus a consommé son volume malgré tout : Albert compte à
+    /// l'admission, pas à la réponse. Sans cette entrée, la reprise repartait
+    /// en croyant la fenêtre plus libre qu'elle ne l'est.
+    pub fn noter_refus(&self, place: &Reservation) {
+        self.fenetres.compte(place.modele(), place.jetons());
+    }
+
+    /// Remplace la prédiction d'une requête par le compte réel d'Albert.
+    ///
+    /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
+    /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
+    pub fn confirmer(&self, place: &Reservation, prompt_tokens: u32, completion_tokens: u32) {
+        let total = self
+            .fenetres
+            .confirmer(place.modele(), place.id(), prompt_tokens);
+
+        if self.plafonds.tpm().is_some_and(|plafond| total > plafond) {
+            self.plafonds.retenir_tpm(total, "accepté par Albert");
+        }
+
+        tracing::debug!(
+            "🔮 {} : {} jetons prédits, {} comptés ({} octets)",
+            place.modele(),
+            place.jetons(),
+            prompt_tokens,
+            place.octets()
+        );
+
+        self.prediction.apprendre(
+            place.cle(),
+            place.modele(),
+            place.octets(),
+            prompt_tokens,
+            completion_tokens,
+        );
+    }
+
+    /// Temps à attendre avant de renvoyer une requête déjà partie, la plus
+    /// longue des deux fenêtres. `None` s'il reste de la place dans les deux.
+    ///
+    /// Ne dort pas : la reprise attend elle-même, et compare cette durée à son
+    /// backoff.
+    ///
+    /// Sa réservation est déjà dans la fenêtre : sans l'en écarter, son volume
+    /// serait retiré du plafond et compté dans la fenêtre, et la reprise
+    /// attendrait le drainage d'un bloc de trop.
+    pub fn attente_reprise(&self, place: &Reservation) -> Option<Duration> {
+        let (requetes, jetons) = self.attentes(place.modele(), place.jetons(), Some(place.id()));
+        requetes.max(jetons)
+    }
+
+    /// Les deux attentes séparément, pour que le journal nomme celle qui
+    /// commande.
+    fn attentes(
+        &self,
+        nom: &str,
+        estimation: u32,
+        exclure: Option<u64>,
+    ) -> (Option<Duration>, Option<Duration>) {
+        let requetes = self
+            .plafonds
+            .rpm_connu(nom)
+            .and_then(|limite| self.fenetres.attente_requetes(nom, limite as u64, exclure));
+
+        // La place de la requête est retirée du plafond : attendre d'être sous
+        // le plafond ne suffit pas, Albert compte aussi les jetons qui partent.
+        // Une requête plus grosse que le plafond ne gagne rien à attendre.
+        let jetons = self
+            .plafonds
+            .tpm()
+            .and_then(|limite| limite.checked_sub(estimation as u64))
+            .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile, exclure));
+
+        (requetes, jetons)
+    }
+
+    /// Retient la requête tant qu'une des fenêtres du modèle est pleine, puis
+    /// prend sa place.
+    ///
+    /// La réservation vient après l'attente : la place se prend au moment de
+    /// partir, sinon elle pèserait sur la fenêtre pendant l'attente même.
+    pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
+        let predits = self.prediction.predire(cle, nom, octets);
+        let (requetes, jetons) = self.attentes(nom, predits, None);
+
+        if let Some(attente) = requetes.max(jetons) {
+            // Les deux seuils valent la même chose ; celui de la fenêtre qui
+            // commande est retenu pour que le message dise laquelle.
+            let (fenetre, seuil) = if requetes >= jetons {
+                ("RPM", ATTENTE_RPM_MAX)
+            } else {
+                ("TPM", ATTENTE_TPM_MAX)
+            };
+
+            if attente > seuil {
+                tracing::warn!(
+                    "⚠  Fenêtre {} de {} pleine pour encore {:.1} s, requête envoyée sans attendre",
+                    fenetre,
+                    nom,
+                    attente.as_secs_f32()
+                );
+            } else {
+                tracing::info!(
+                    "⏳ Fenêtre {} de {} pleine, attente de {:.1} s avant envoi",
+                    fenetre,
+                    nom,
+                    attente.as_secs_f32()
+                );
+                self.metriques.enregistrer_attente_tpm(attente);
+                tokio::time::sleep(attente).await;
+            }
+        }
+
+        self.fenetres.reserver(nom, predits, octets, cle)
+    }
+}

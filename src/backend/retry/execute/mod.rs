@@ -49,6 +49,10 @@ pub struct SuiviModele<'a> {
     /// `Sync` pour que le futur reste `Send` : il traverse les `await` de la
     /// boucle, et axum exige un handler `Send`.
     pub sur_refus: &'a (dyn Fn(&str) + Sync),
+    /// Temps qu'il reste à attendre avant que la fenêtre de quota rouvre.
+    /// Réévalué à chaque refus : le backoff seul renvoie la requête vers un
+    /// 429 certain quand la fenêtre est encore pleine.
+    pub attente: &'a (dyn Fn() -> Option<std::time::Duration> + Sync),
 }
 
 /// Envoie une requête HTTP unique sans retry ni cooldown.

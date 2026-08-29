@@ -1,0 +1,632 @@
+//! Tests du portillon : plafonds, fenêtre glissante, attentes, prédiction.
+
+use super::fenetre::FenetreModele;
+use super::plafonds::{plafond_unique, rpm_cite, tpm_declares};
+use super::prediction::Prediction;
+use super::*;
+use crate::models::openai::{Message, MessageContent};
+use std::time::{Duration, Instant};
+
+/// Conversation témoin, quand le test ne s'intéresse pas à la prédiction.
+const CLE: u64 = 7;
+
+/// Sluicer autonome, sans backend ni compte joignable : les tests posent les
+/// plafonds à la main.
+fn sluicer_de_test() -> Sluicer {
+    sluicer_avec_spreader(true)
+}
+
+/// Idem, en choisissant l'état de l'interrupteur du spreader.
+fn sluicer_avec_spreader(spreader: bool) -> Sluicer {
+    Sluicer::depuis(
+        Client::new(),
+        "http://127.0.0.1:1/v1".to_string(),
+        "cle_de_test".to_string(),
+        false,
+        spreader,
+        Metriques::new(),
+    )
+}
+
+/// Le compte rend une limite par routeur et par type, `value` nul quand la
+/// limite ne s'applique pas. Seuls les plafonds TPM réels nous intéressent.
+#[test]
+fn les_plafonds_tpm_du_compte_sont_dedupliques() {
+    let corps = r#"{
+        "object": "userInfo",
+        "limits": [
+            {"router_id": 337, "type": "rpm", "value": 50},
+            {"router_id": 337, "type": "tpm", "value": 246000},
+            {"router_id": 339, "type": "tpm", "value": 246000},
+            {"router_id": 342, "type": "tpm", "value": null},
+            {"router_id": 420, "type": "tpm", "value": 128000}
+        ]
+    }"#;
+
+    assert_eq!(tpm_declares(corps).unwrap(), vec![128000, 246000]);
+}
+
+#[test]
+fn un_corps_illisible_ne_donne_pas_de_plafond() {
+    assert!(tpm_declares("pas du json").is_err());
+}
+
+/// Le compte n'associe pas ses plafonds aux modèles. Une valeur unique
+/// s'applique donc à tous, plusieurs ne s'appliquent à aucun.
+#[test]
+fn le_plafond_ne_s_applique_que_s_il_est_unique() {
+    assert_eq!(plafond_unique(&[246000]), Some(246000));
+    assert_eq!(plafond_unique(&[]), None);
+    assert_eq!(plafond_unique(&[128000, 246000]), None);
+}
+
+/// En deçà de la fenêtre, l'attente est tronquée et la requête part vers un
+/// 429 certain.
+#[test]
+fn les_seuils_d_attente_couvrent_la_fenetre_glissante() {
+    assert!(ATTENTE_TPM_MAX >= FENETRE_QUOTA);
+    assert!(ATTENTE_RPM_MAX >= FENETRE_QUOTA);
+}
+
+/// Le corps réel d'un refus RPM d'Albert.
+#[test]
+fn le_plafond_est_lu_dans_le_refus() {
+    let corps = r#"{"detail":"10 requests per minute exceeded (remaining: 0)."}"#;
+    assert_eq!(rpm_cite(corps), Some(10));
+}
+
+/// Un refus de jetons ne doit pas être pris pour un refus de requêtes : le
+/// motif est différent et le chiffre n'a pas le même sens.
+#[test]
+fn un_refus_de_jetons_n_est_pas_un_plafond_de_requetes() {
+    let corps = r#"{"detail":"128000 input tokens per minute exceeded."}"#;
+    assert_eq!(rpm_cite(corps), None);
+}
+
+/// Une limite journalière porte un autre motif et ne doit rien apprendre ici :
+/// la temporisation à la minute n'y répondrait pas.
+#[test]
+fn un_refus_journalier_n_apprend_rien() {
+    let corps = r#"{"detail":"500 requests per day exceeded (remaining: 0)."}"#;
+    assert_eq!(rpm_cite(corps), None);
+}
+
+/// Libellé sans chiffre : rien à retenir plutôt qu'un zéro qui bloquerait le
+/// modèle.
+#[test]
+fn un_libelle_sans_chiffre_ne_rend_rien() {
+    assert_eq!(
+        rpm_cite(r#"{"detail":"requests per minute exceeded."}"#),
+        None
+    );
+}
+
+#[test]
+fn un_plafond_appris_se_relit() {
+    let sluicer = sluicer_de_test();
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), None);
+
+    assert!(
+        sluicer.plafonds.retenir_rpm("m", 50),
+        "première valeur, donc nouvelle"
+    );
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(50));
+
+    assert!(
+        !sluicer.plafonds.retenir_rpm("m", 50),
+        "même valeur, rien de nouveau"
+    );
+    assert!(sluicer.plafonds.retenir_rpm("m", 100), "valeur changée");
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(100));
+}
+
+/// Un plafond appris pour un modèle ne s'applique pas aux autres : c'est toute
+/// la raison de l'apprendre du refus plutôt que du compte.
+#[test]
+fn un_plafond_ne_deborde_pas_sur_un_autre_modele() {
+    let sluicer = sluicer_de_test();
+    sluicer.apprendre_du_refus(
+        "openweight-code",
+        r#"{"detail":"50 requests per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.plafonds.rpm_connu("openweight-code"), Some(50));
+    assert_eq!(sluicer.plafonds.rpm_connu("openweight-large"), None);
+}
+
+/// Le cas relevé en charge : la fenêtre est sous le plafond, mais la requête
+/// qui part le dépasserait. Sans déduire sa propre place, elle partait vers un
+/// 429 qui arrivait en 100 ms.
+#[tokio::test(start_paused = true)]
+async fn la_requete_deduit_sa_propre_place_du_plafond() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer.fenetres.compte("m", 191_000);
+
+    // 220 000 octets, soit 55 000 jetons estimés : 191 000 + 55 000 passe le
+    // plafond, la requête doit attendre.
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 220_000, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// Une requête pèse exactement 1 : contrairement aux jetons, sa place est
+/// couverte par le `total < limite` du calcul d'attente, rien à déduire.
+#[tokio::test(start_paused = true)]
+async fn la_fenetre_rpm_pleine_retient_la_requete() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    for _ in 0..2 {
+        sluicer.fenetres.compte("m", 1);
+    }
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// Une place libre ne retient rien : sans ça le portillon ajouterait une
+/// attente à chaque requête.
+#[tokio::test(start_paused = true)]
+async fn une_fenetre_rpm_libre_laisse_passer() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    sluicer.fenetres.compte("m", 1);
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert_eq!(depart.elapsed(), Duration::ZERO);
+}
+
+/// Un 429 a coûté son volume à Albert, qui compte à l'admission. Sans cette
+/// entrée, la requête suivante repartait en croyant la fenêtre libre.
+#[tokio::test(start_paused = true)]
+async fn un_refus_remplit_la_fenetre_et_retient_la_suite() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(300_000);
+
+    // 800 000 octets refusés, soit 200 000 jetons prédits au ratio par défaut.
+    // Sa place seule laisse de la marge sous 300 000 ; le refus la comble.
+    let refusee = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
+    sluicer.noter_refus(&refusee);
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// La reprise interroge les deux fenêtres et doit obtenir la plus longue :
+/// repartir sur la plus courte ramène l'autre refus.
+#[test]
+fn l_attente_retient_la_plus_longue_des_deux_fenetres() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(1_000);
+    sluicer.plafonds.retenir_rpm("m", 2);
+
+    // La fenêtre des requêtes rouvre dans 20 s, celle des jetons dans 55 s.
+    sluicer
+        .fenetres
+        .compte_a("m", 10, Instant::now() - Duration::from_secs(40));
+    sluicer
+        .fenetres
+        .compte_a("m", 2_000, Instant::now() - Duration::from_secs(5));
+
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    let attente = sluicer
+        .attente_reprise(&place)
+        .expect("les deux fenêtres sont pleines");
+    assert!(
+        attente.as_secs() >= 54,
+        "la fenêtre des jetons commande, reçu {} s",
+        attente.as_secs()
+    );
+}
+
+/// La requête que la reprise s'apprête à renvoyer est déjà dans la fenêtre.
+/// Compter son volume et le retirer du plafond le comptait deux fois : la
+/// reprise attendait le drainage d'un bloc entier de trop.
+#[test]
+fn l_attente_de_reprise_exclut_la_place_de_la_requete() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    // 160 000 jetons vieux de 30 s, puis le refus de la requête elle-même.
+    sluicer
+        .fenetres
+        .compte_a("m", 160_000, Instant::now() - Duration::from_secs(30));
+    sluicer
+        .fenetres
+        .compte_a("m", 80_000, Instant::now() - Duration::from_secs(10));
+    let place = sluicer.fenetres.reserver("m", 80_000, 320_000, CLE);
+
+    // Plafond utile 166 000. Hors sa propre place, la fenêtre pèse 240 000 :
+    // la sortie des 160 000 suffit, soit 30 s. En comptant sa place, elle
+    // pèserait 320 000 et il faudrait attendre les 80 000 suivants, soit 50 s.
+    let attente = sluicer
+        .attente_reprise(&place)
+        .expect("la fenêtre est encore pleine");
+    assert!(
+        (29..=30).contains(&attente.as_secs()),
+        "attendu 30 s, 50 en comptant deux fois sa place ; reçu {} s",
+        attente.as_secs()
+    );
+}
+
+/// Un plafond cité par un refus s'applique, à la baisse comme à la hausse : le
+/// compte peut changer de quota sans préavis.
+#[test]
+fn un_tpm_cite_remplace_le_plafond_dans_les_deux_sens() {
+    let sluicer = sluicer_de_test();
+    assert_eq!(sluicer.tpm_plafond(), None);
+
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.tpm_plafond(), Some(246_000));
+
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.tpm_plafond(), Some(128_000));
+}
+
+/// Un chiffre hors de toute vraisemblance vient d'une phrase mal découpée :
+/// le retenir bloquerait le modèle ou désarmerait le contrôle.
+#[test]
+fn un_plafond_cite_invraisemblable_est_ignore() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    sluicer.apprendre_du_refus("m", r#"{"detail":"12 input tokens per minute exceeded."}"#);
+    assert_eq!(sluicer.tpm_plafond(), Some(246_000));
+}
+
+/// Albert a accepté plus que le plafond connu : c'est le plafond qui est faux.
+/// Le garder retiendrait les requêtes suivantes pour rien.
+#[test]
+fn un_total_accepte_au_dessus_du_plafond_le_releve() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    sluicer.confirmer(&place, 150_000, 0);
+
+    assert_eq!(sluicer.tpm_plafond(), Some(150_000));
+}
+
+#[test]
+fn la_fenetre_pleine_donne_le_temps_a_attendre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    // Deux appels de 600 jetons, le premier vieux de 50 s, le second de 10 s.
+    fenetre.compte(600, maintenant - Duration::from_secs(50));
+    fenetre.compte(600, maintenant - Duration::from_secs(10));
+
+    // Sous la limite : rien à attendre.
+    assert_eq!(fenetre.attente_jetons(2000, maintenant, None), None);
+
+    // Au-dessus : la sortie du premier appel de la fenêtre suffit à repasser
+    // sous la limite, soit 10 s d'attente.
+    let attente = fenetre.attente_jetons(1000, maintenant, None).unwrap();
+    assert_eq!(attente.as_secs(), 10);
+
+    // Limite plus basse que le seul appel restant : il faut attendre la sortie
+    // des deux, soit 50 s.
+    let attente = fenetre.attente_jetons(500, maintenant, None).unwrap();
+    assert_eq!(attente.as_secs(), 50);
+
+    // La fenêtre est sous le plafond de 2000, mais une requête de 900 jetons le
+    // dépasserait. L'appelant retire sa place du plafond : 2000 - 900. Sans ça,
+    // la requête partait vers un 429 certain.
+    assert!(fenetre.attente_jetons(1100, maintenant, None).is_some());
+}
+
+/// La course que la réservation existe pour fermer : sans elle, deux requêtes
+/// concurrentes voient la même place libre et partent ensemble.
+#[test]
+fn une_requete_en_vol_occupe_la_fenetre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.compte(600, maintenant);
+
+    // Sous une limite de 1000, il reste de la place pour une requête.
+    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
+
+    // La première part et prend sa place. La seconde ne doit plus la voir.
+    fenetre.reserver(600, 1, maintenant);
+    assert!(
+        fenetre.attente_jetons(1000, maintenant, None).is_some(),
+        "la requête en vol doit occuper la fenêtre"
+    );
+}
+
+/// La place ne se rend pas : une requête perdue en route a pu arriver chez
+/// Albert, qui compte à l'admission. Elle sort par la purge, pas avant.
+#[test]
+fn une_reservation_lachee_reste_comptee() {
+    let fenetres = Fenetres::default();
+
+    drop(fenetres.reserver("m", 600, 2_400, CLE));
+
+    assert!(
+        fenetres.attente_jetons("m", 500, None).is_some(),
+        "la place doit tenir la minute même sans confirmation"
+    );
+}
+
+/// Une réservation jamais confirmée ne bloque pas le modèle plus longtemps que
+/// la fenêtre.
+#[test]
+fn une_reservation_oubliee_s_ecoule_avec_la_fenetre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.reserver(5000, 1, maintenant - Duration::from_secs(61));
+
+    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
+}
+
+/// La confirmation corrige l'estimation sans rendre la place : l'estimation
+/// vaut la taille du corps divisée par quatre, Albert compte autrement.
+#[test]
+fn confirmer_remplace_l_estimation_par_le_compte_reel() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.reserver(600, 1, maintenant);
+    assert!(fenetre.attente_jetons(500, maintenant, None).is_some());
+
+    // Albert n'a compté que 100 jetons : la place se rétrécit d'autant.
+    fenetre.confirmer(1, 100);
+    assert_eq!(fenetre.attente_jetons(500, maintenant, None), None);
+    assert!(
+        fenetre.attente_jetons(100, maintenant, None).is_some(),
+        "l'appel compté pèse toujours sur la fenêtre"
+    );
+}
+
+/// Message utilisateur de contenu donné, pour les empreintes.
+fn message(role: &str, texte: &str) -> Message {
+    Message {
+        role: role.to_string(),
+        content: Some(MessageContent::Text(texte.to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+        reasoning: None,
+        reasoning_content: None,
+    }
+}
+
+/// Le tour N+1 reprend le contexte du tour N, plus la réponse d'Albert, plus ce
+/// que l'agent a ajouté. C'est tout l'intérêt de la prédiction sur une division
+/// de la taille du corps.
+#[test]
+fn la_prediction_part_du_compte_du_tour_precedent() {
+    let prediction = Prediction::default();
+
+    // Tour N : 320 000 octets comptés 80 000 jetons d'entrée, ratio observé
+    // 0,25, et 3 000 jetons de sortie.
+    prediction.apprendre(CLE, "m", 320_000, 80_000, 3_000);
+
+    // Tour N+1 : 10 000 octets de plus, soit 2 500 jetons au ratio.
+    let predit = prediction.predire(CLE, "m", 330_000);
+    assert_eq!(
+        predit,
+        ((80_000 + 3_000 + 2_500) as f32 * 1.05).ceil() as u32
+    );
+}
+
+/// Un corps plus petit que le précédent n'est pas la suite de la conversation :
+/// la prédiction incrémentale ne veut plus rien dire, le ratio reprend la main.
+#[test]
+fn un_corps_plus_petit_retombe_sur_le_ratio() {
+    let prediction = Prediction::default();
+    prediction.apprendre(CLE, "m", 320_000, 80_000, 3_000);
+
+    let predit = prediction.predire(CLE, "m", 40_000);
+    assert_eq!(predit, (0.25f32 * 40_000.0 * 1.05).ceil() as u32);
+}
+
+/// La moyenne mobile s'approche de la mesure sans jamais la dépasser d'un
+/// coup : une requête atypique ne doit pas emporter la référence.
+#[test]
+fn le_ratio_se_deplace_vers_la_valeur_observee() {
+    let prediction = Prediction::default();
+
+    // Ratio observé 0,5, le double du ratio initial.
+    prediction.apprendre(CLE, "m", 100_000, 50_000, 0);
+
+    // Sur un corps neuf, le ratio seul commande : 0,25 + 0,3 x (0,5 - 0,25).
+    let predit = prediction.predire(999, "m", 100_000) as f32 / 1.05;
+    assert!(
+        (32_400.0..33_000.0).contains(&predit),
+        "ratio attendu vers 0,325 ; reçu {}",
+        predit / 100_000.0
+    );
+}
+
+/// Le ratio se tient par modèle : les tokeniseurs diffèrent, et une mesure
+/// faite sur l'un ne dit rien de l'autre.
+#[test]
+fn le_ratio_ne_deborde_pas_sur_un_autre_modele() {
+    let prediction = Prediction::default();
+    prediction.apprendre(CLE, "m", 100_000, 50_000, 0);
+
+    assert_eq!(
+        prediction.predire(999, "autre", 100_000),
+        (0.25f32 * 100_000.0 * 1.05).ceil() as u32
+    );
+}
+
+/// Un `usage` absent rend un compte nul : il ne dit rien du coût et ne doit
+/// donc rien apprendre.
+#[test]
+fn un_compte_nul_n_apprend_rien() {
+    let prediction = Prediction::default();
+    prediction.apprendre(CLE, "m", 320_000, 0, 0);
+
+    assert_eq!(
+        prediction.predire(CLE, "m", 320_000),
+        (0.25f32 * 320_000.0 * 1.05).ceil() as u32
+    );
+}
+
+/// Passé l'heure, la conversation est réputée finie : son dernier tour ne
+/// prédit plus rien, et la table ne garde pas une entrée par session vue depuis
+/// le démarrage.
+#[test]
+fn une_conversation_oubliee_sort_de_la_table() {
+    let prediction = Prediction::default();
+    let il_y_a_une_heure = Instant::now() - Duration::from_secs(3_601);
+    prediction.apprendre_datee(CLE, "m", 320_000, 80_000, 3_000, il_y_a_une_heure);
+
+    // Une autre conversation déclenche la purge, qui a lieu à l'insertion.
+    prediction.apprendre(999, "m", 1_000, 250, 0);
+
+    assert_eq!(
+        prediction.predire(CLE, "m", 330_000),
+        (0.25f32 * 330_000.0 * 1.05).ceil() as u32,
+        "le tour d'il y a plus d'une heure ne doit plus servir"
+    );
+}
+
+/// Deux clients sur le même modèle et le même premier message sont deux
+/// conversations : leurs contextes divergent dès le tour suivant.
+#[test]
+fn deux_clients_ont_deux_conversations() {
+    let messages = [message("user", "Corrige ce fichier.")];
+
+    assert_ne!(
+        empreinte_conversation("m", "claude-cli/2.0.1", &messages),
+        empreinte_conversation("m", "Charm-Crush/0.88.0", &messages)
+    );
+}
+
+/// L'empreinte doit être stable d'un tour à l'autre : c'est le début du premier
+/// message qui est haché, pas la fin du contexte qui grossit à chaque échange.
+#[test]
+fn l_empreinte_est_stable_et_ignore_la_suite_de_la_conversation() {
+    let premier = [message("user", "Corrige ce fichier.")];
+    let suite = [
+        message("user", "Corrige ce fichier."),
+        message("assistant", "Voilà."),
+        message("user", "Et celui-ci ?"),
+    ];
+
+    assert_eq!(
+        empreinte_conversation("m", "cli", &premier),
+        empreinte_conversation("m", "cli", &suite)
+    );
+    assert_ne!(
+        empreinte_conversation("m", "cli", &premier),
+        empreinte_conversation("m", "cli", &[message("user", "Autre chose.")])
+    );
+}
+
+/// Sans message utilisateur, l'empreinte se fait sur le modèle et le client
+/// seuls plutôt que d'échouer.
+#[test]
+fn une_requete_sans_message_utilisateur_a_quand_meme_une_empreinte() {
+    let systeme = [message("system", "Tu es un agent.")];
+
+    assert_eq!(
+        empreinte_conversation("m", "cli", &systeme),
+        empreinte_conversation("m", "cli", &[])
+    );
+}
+
+/// Conversation de `tours` tours confirmés, dont le dernier a coûté ce qui est
+/// donné, et la place de ce dernier tour.
+fn conversation(
+    sluicer: &Sluicer,
+    tours: u32,
+    octets: usize,
+    entree: u32,
+    sortie: u32,
+) -> Reservation {
+    let mut derniere = None;
+    for _ in 0..tours {
+        let place = sluicer.fenetres.reserver("m", entree, octets, CLE);
+        sluicer.confirmer(&place, entree, sortie);
+        derniere = Some(place);
+    }
+    derniere.expect("au moins un tour")
+}
+
+/// Un client qui n'a envoyé qu'une requête n'enchaînera peut-être jamais : le
+/// retenir serait une attente pour rien.
+#[test]
+fn rien_n_est_retenu_sur_une_conversation_d_un_seul_tour() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = conversation(&sluicer, 1, 400_000, 100_000, 5_000);
+    assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Deux tours et une fenêtre pleine : la requête suivante attendrait, autant
+/// prendre cette attente sur la connexion ouverte.
+#[test]
+fn une_fenetre_pleine_retient_la_fin_de_la_reponse() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    assert!(sluicer.retenue(&place).is_some());
+}
+
+/// De la place pour le tour suivant : rien à retenir, le portillon ne doit
+/// jamais ajouter d'attente gratuite.
+#[test]
+fn une_fenetre_libre_ne_retient_rien() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(10_000_000);
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// L'interrupteur coupe le spreader sans rien changer d'autre.
+#[test]
+fn le_spreader_coupe_ne_retient_rien() {
+    let sluicer = sluicer_avec_spreader(false);
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Sans plafond connu, aucune fenêtre ne peut être pleine.
+#[test]
+fn sans_plafond_connu_rien_n_est_retenu() {
+    let sluicer = sluicer_de_test();
+
+    let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    assert_eq!(sluicer.retenue(&place), None);
+}
+
+/// Hors flux, la connexion reste muette : la retenue est bornée par ce qui
+/// reste du budget de silence, que l'appel a déjà entamé.
+#[test]
+fn la_retenue_hors_flux_tient_dans_le_budget_de_silence() {
+    let minute = Duration::from_secs(60);
+
+    // Appel court : la retenue passe entière.
+    assert_eq!(
+        retenue_bornee(minute, Duration::from_secs(10)),
+        Some(minute)
+    );
+
+    // Appel long : il ne reste que 20 s des 280.
+    assert_eq!(
+        retenue_bornee(minute, Duration::from_secs(260)),
+        Some(Duration::from_secs(20))
+    );
+
+    // Budget déjà consommé : on ne retient plus rien.
+    assert_eq!(retenue_bornee(minute, Duration::from_secs(300)), None);
+}

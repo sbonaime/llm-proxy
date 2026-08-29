@@ -97,7 +97,7 @@ pub(super) async fn traiter_429(
         model: suivi.model,
     };
 
-    handle_429_decision(decision, &refus, suivi.throttle).await
+    handle_429_decision(decision, &refus, suivi).await
 }
 
 /// Construit l'erreur d'un statut amont non traité (4xx hors 429, 5xx).
@@ -145,21 +145,44 @@ struct Refus429<'a> {
 async fn handle_429_decision(
     decision: RetryDecision,
     refus: &Refus429<'_>,
-    throttle: &ThrottleState,
+    suivi: SuiviModele<'_>,
 ) -> Result<()> {
+    let throttle = suivi.throttle;
     match decision {
         RetryDecision::RetryAfter(delay) if refus.attempt <= MAX_RETRIES => {
             throttle.record_429(refus.model);
-            tracing::warn!(
-                "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s",
-                refus.kind,
-                refus.model,
-                refus.attempt,
-                MAX_RETRIES,
-                refus.detail,
-                delay.as_secs()
-            );
-            tokio::time::sleep(delay).await;
+
+            // La fenêtre de quota sait quand la place se libère, le backoff ne
+            // fait que doubler à l'aveugle. Le plus long des deux : repartir
+            // avant la réouverture ne ramène qu'un autre 429.
+            let fenetre = (suivi.attente)();
+            let sommeil = fenetre.map_or(delay, |a| a.max(delay));
+            if sommeil > delay {
+                // Comptée comme une attente devant le portillon : la page
+                // d'état montre tout ce que la fenêtre a fait patienter.
+                suivi.metriques.enregistrer_attente_tpm(sommeil);
+                tracing::warn!(
+                    "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s (fenêtre de quota, backoff {}s)",
+                    refus.kind,
+                    refus.model,
+                    refus.attempt,
+                    MAX_RETRIES,
+                    refus.detail,
+                    sommeil.as_secs(),
+                    delay.as_secs()
+                );
+            } else {
+                tracing::warn!(
+                    "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s",
+                    refus.kind,
+                    refus.model,
+                    refus.attempt,
+                    MAX_RETRIES,
+                    refus.detail,
+                    sommeil.as_secs()
+                );
+            }
+            tokio::time::sleep(sommeil).await;
             Ok(())
         }
         RetryDecision::Abandon => {

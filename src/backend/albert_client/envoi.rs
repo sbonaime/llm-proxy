@@ -8,7 +8,8 @@
 use super::preparation::{preparer_corps, Mode};
 use super::AlbertBackend;
 use crate::backend::retry;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
+use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
+use crate::sluicer::{self, Reservation};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use std::time::Instant;
@@ -46,9 +47,20 @@ impl AlbertBackend {
         // le client passe à attendre son premier caractère.
         let debut_appel = Instant::now();
 
-        let response_body = self
-            .appeler_albert(&self.client, &url, prepare.corps, &request.model, client)
-            .await?
+        // La place tenue dans la fenêtre voyage jusqu'à `journaliser` : c'est là
+        // que l'estimation cède au compte réel d'Albert.
+        let (reponse, place) = self
+            .appeler_albert(
+                &self.client,
+                &url,
+                prepare.corps,
+                &request.model,
+                client,
+                &request.messages,
+            )
+            .await?;
+
+        let response_body = reponse
             .text()
             .await
             .context("Impossible de lire le corps de la réponse")?;
@@ -72,7 +84,16 @@ impl AlbertBackend {
             completion_response.choices.len()
         );
 
-        self.journaliser(&request.model, client, &completion_response, duree_appel);
+        self.journaliser(
+            &request.model,
+            client,
+            &completion_response,
+            duree_appel,
+            &place,
+        );
+
+        self.retenir_hors_flux(&request.model, &place, debut_appel)
+            .await;
 
         Ok(completion_response)
     }
@@ -97,7 +118,7 @@ impl AlbertBackend {
         &self,
         mut request: ChatCompletionRequest,
         client: &str,
-    ) -> Result<reqwest::Response> {
+    ) -> Result<(reqwest::Response, Reservation)> {
         let url = self.config.albert_completions_url();
         let prepare = preparer_corps(&mut request, &url, Mode::Flux)?;
 
@@ -111,8 +132,32 @@ impl AlbertBackend {
             prepare.corps,
             &request.model,
             client,
+            &request.messages,
         )
         .await
+    }
+
+    /// Retient la réponse complète le temps que la fenêtre rouvre pour la
+    /// requête suivante.
+    ///
+    /// Sans flux, aucun ping n'est possible : la connexion reste muette et le
+    /// client coupe vers 300 s. La retenue est donc bornée par ce qui reste du
+    /// budget, l'appel lui-même en ayant déjà consommé une part.
+    async fn retenir_hors_flux(&self, modele: &str, place: &Reservation, debut_appel: Instant) {
+        let Some(retenue) = self.sluicer.retenue(place) else {
+            return;
+        };
+        let Some(attente) = sluicer::retenue_bornee(retenue, debut_appel.elapsed()) else {
+            return;
+        };
+
+        tracing::info!(
+            "🪣 [spreader] réponse de {} retenue {:.0} s, fenêtre pleine pour la requête suivante",
+            modele,
+            attente.as_secs_f32()
+        );
+        self.metriques.enregistrer_attente_tpm(attente);
+        tokio::time::sleep(attente).await;
     }
 
     /// Envoie le corps à Albert, avec ou sans la couche de résilience 429.
@@ -130,12 +175,24 @@ impl AlbertBackend {
         body: bytes::Bytes,
         modele: &str,
         client: &str,
-    ) -> Result<reqwest::Response> {
+        messages: &[Message],
+    ) -> Result<(reqwest::Response, Reservation)> {
         let user_agent = user_agent_sortant(client);
+        let octets = body.len();
 
-        // Le garde tient la place dans la fenêtre jusqu'au retour d'Albert,
-        // reprises comprises. Nommé, donc vivant jusqu'à la fin de la fonction.
-        let _place = self.attendre_sa_place(modele, body.len()).await;
+        // Le portillon range ses fenêtres sous le nom canonique, comme les
+        // compteurs : deux alias du même modèle partagent un seul quota.
+        let canonique = self.fenetres.nom_canonique(modele);
+        let canonique = canonique.as_deref().unwrap_or(modele);
+
+        // Le coût de cette requête se déduit du tour précédent de la même
+        // conversation, mieux que d'une division de la taille du corps.
+        let cle = sluicer::empreinte_conversation(canonique, client, messages);
+
+        // La place est prise dans la fenêtre avant l'envoi et n'en sort qu'à la
+        // purge, une minute plus tard : la requête a coûté son volume à Albert
+        // quel que soit son sort.
+        let place = self.sluicer.attendre_sa_place(canonique, octets, cle).await;
 
         let en_tetes = retry::EnTetes {
             auth_token: &self.config.albert_api_key,
@@ -143,11 +200,18 @@ impl AlbertBackend {
         };
 
         // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Le
-        // corps cite le plafond RPM, la seule source qui le nomme par modèle.
+        // corps cite les plafonds, la seule source qui les nomme par modèle, et
+        // le refus a consommé son volume : la fenêtre doit le savoir.
         let sur_refus = |corps: &str| {
             self.corriger_fenetre_apres_refus(modele, corps);
-            self.apprendre_rpm_apres_refus(modele, corps);
+            self.sluicer.apprendre_du_refus(canonique, corps);
+            self.sluicer.noter_refus(&place);
         };
+
+        // La reprise attend la fenêtre plutôt qu'un backoff aveugle quand
+        // celle-ci est plus longue. La place déjà posée est exclue du calcul :
+        // c'est celle de la requête qu'on s'apprête à renvoyer.
+        let attente = || self.sluicer.attente_reprise(&place);
 
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
@@ -160,6 +224,7 @@ impl AlbertBackend {
                     throttle: &self.throttle,
                     metriques: &self.metriques,
                     sur_refus: &sur_refus,
+                    attente: &attente,
                 },
             )
             .await
@@ -173,10 +238,10 @@ impl AlbertBackend {
         if let Err(erreur) = &resultat {
             let libelle = format!("{:#}", erreur);
             self.corriger_fenetre_apres_refus(modele, &libelle);
-            self.apprendre_rpm_apres_refus(modele, &libelle);
+            self.sluicer.apprendre_du_refus(canonique, &libelle);
         }
 
-        resultat
+        resultat.map(|reponse| (reponse, place))
     }
 }
 

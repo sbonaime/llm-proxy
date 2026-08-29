@@ -14,6 +14,7 @@ mod interceptors;
 mod metriques;
 mod models;
 mod paliers;
+mod sluicer;
 mod streaming;
 mod telemetry;
 mod translate;

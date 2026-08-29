@@ -9,12 +9,13 @@
 //! elle se constatait sur un 429, une fois la requête refusée. Les totaux
 //! cumulés, eux, ne se comparent à aucune limite ; ils situent l'activité d'une
 //! session.
+//!
+//! Ce que la page d'état montre, uniquement. La fenêtre qui décide d'attendre
+//! ou d'envoyer vit dans [`crate::sluicer`], sur la même largeur.
 
+use crate::sluicer::FENETRE_QUOTA;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
-
-/// Largeur de la fenêtre glissante, calée sur celle des quotas d'Albert.
-pub const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 
 /// Appels mesurés avant de publier un débit de référence. En deçà, un modèle
 /// interrogé deux fois passerait pour ralenti à la moindre réponse laborieuse.
@@ -45,17 +46,6 @@ pub(super) struct StatsModele {
     /// Appels de la dernière minute : instant, jetons d'entrée, durée, jetons
     /// de sortie.
     recents: VecDeque<(Instant, u32, u64, u32)>,
-    /// Requêtes parties mais pas encore comptées : instant, jetons estimés,
-    /// identifiant de réservation.
-    ///
-    /// Sans elles, deux requêtes concurrentes voient la même place libre et
-    /// partent ensemble. La place est donc prise à l'envoi sur une estimation,
-    /// et rendue quand Albert a répondu avec le compte réel.
-    ///
-    /// Elles s'écoulent avec la même fenêtre que `recents` : une réservation
-    /// jamais rendue, sur un chemin d'erreur oublié, disparaît d'elle-même au
-    /// bout d'une minute au lieu de bloquer le modèle.
-    reserves: VecDeque<(Instant, u32, u64)>,
     /// Jetons de sortie et durée cumulés, sur les seuls appels qui en ont
     /// produit. Servent de référence au débit du moment : un modèle qui ralentit
     /// se voit en le comparant à son propre ordinaire, pas à un seuil inventé,
@@ -245,106 +235,6 @@ impl StatsModele {
             }
             self.recents.pop_front();
         }
-        while let Some((instant, _, _)) = self.reserves.front() {
-            if maintenant.duration_since(*instant) < FENETRE_QUOTA {
-                return;
-            }
-            self.reserves.pop_front();
-        }
-    }
-
-    /// Temps à attendre pour que la fenêtre repasse sous `limite` requêtes.
-    ///
-    /// Même calcul que pour les jetons, chaque entrée comptant pour une. Les
-    /// requêtes en vol comptent aussi : leur réservation vaut occupation.
-    pub(super) fn attente_sous_limite_requetes(
-        &mut self,
-        limite: u64,
-        maintenant: Instant,
-    ) -> Option<Duration> {
-        self.purger(maintenant);
-
-        let mut instants: Vec<Instant> = self
-            .recents
-            .iter()
-            .map(|(instant, _, _, _)| *instant)
-            .chain(self.reserves.iter().map(|(instant, _, _)| *instant))
-            .collect();
-        instants.sort_unstable();
-
-        let mut total = instants.len() as u64;
-        if total < limite {
-            return None;
-        }
-
-        for instant in instants.iter() {
-            total -= 1;
-            if total < limite {
-                return Some(FENETRE_QUOTA - maintenant.duration_since(*instant));
-            }
-        }
-        Some(FENETRE_QUOTA)
-    }
-
-    /// Prend la place d'une requête qui part, sur une estimation.
-    ///
-    /// L'estimation vaut le temps de l'aller-retour : `liberer` la remplace par
-    /// le compte réel dès qu'Albert a répondu.
-    pub(super) fn reserver(&mut self, jetons: u32, id: u64, maintenant: Instant) {
-        self.purger(maintenant);
-        self.reserves.push_back((maintenant, jetons, id));
-    }
-
-    /// Rend une réservation, que la requête ait abouti ou échoué.
-    pub(super) fn liberer(&mut self, id: u64) {
-        self.reserves.retain(|(_, _, reserve)| *reserve != id);
-    }
-
-    /// Temps à attendre pour que la fenêtre repasse sous `limite` jetons
-    /// d'entrée. `None` s'il reste de la place.
-    ///
-    /// Les entrées sont chronologiques : les retirer par la tête simule
-    /// l'écoulement de la fenêtre.
-    ///
-    /// Les requêtes en vol comptent au même titre que les appels aboutis :
-    /// c'est ce qui empêche deux appels simultanés de voir la même place.
-    ///
-    /// Limite connue : l'estimation d'une requête en vol vaut la taille de son
-    /// corps divisée par quatre, la tokenisation réelle n'étant connue qu'au
-    /// retour d'Albert. Un écart d'estimation se corrige à la libération.
-    pub(super) fn attente_sous_limite(
-        &mut self,
-        limite: u64,
-        maintenant: Instant,
-    ) -> Option<Duration> {
-        self.purger(maintenant);
-
-        // Les deux files fusionnées par ancienneté : c'est l'ordre dans lequel
-        // la place se libère, et donc celui du calcul d'attente.
-        let mut fenetre: Vec<(Instant, u64)> = self
-            .recents
-            .iter()
-            .map(|(instant, jetons, _, _)| (*instant, *jetons as u64))
-            .chain(
-                self.reserves
-                    .iter()
-                    .map(|(instant, jetons, _)| (*instant, *jetons as u64)),
-            )
-            .collect();
-        fenetre.sort_by_key(|(instant, _)| *instant);
-
-        let mut total: u64 = fenetre.iter().map(|(_, jetons)| jetons).sum();
-        if total < limite {
-            return None;
-        }
-
-        for (instant, jetons) in fenetre.iter() {
-            total -= jetons;
-            if total < limite {
-                return Some(FENETRE_QUOTA - maintenant.duration_since(*instant));
-            }
-        }
-        Some(FENETRE_QUOTA)
     }
 }
 

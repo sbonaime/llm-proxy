@@ -202,7 +202,7 @@ afficherSluicer({
     }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /<span class="val">~9 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="val">9 s<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /pause en cours/);
 assert.match(cartes.sluicer.innerHTML, /réponse, deepseek-v4-flash/);
 // La ligne d'attente ne porte pas les mots du compteur cumulé.

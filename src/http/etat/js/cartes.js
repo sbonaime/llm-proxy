@@ -113,7 +113,7 @@ function afficherSluicer(etat) {
     // requête repart, pas depuis combien de temps elle patiente.
     html += s.en_cours.map(function (a) {
       return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
-                   "~" + duree(a.reste_secs, true),
+                   duree(a.reste_secs, true),
                    (OBJET[a.nature] || OBJET.portillon) + texte(a.modele), a.nature);
     }).join("");
   }

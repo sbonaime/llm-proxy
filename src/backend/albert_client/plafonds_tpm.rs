@@ -139,7 +139,7 @@ impl AlbertBackend {
         }
 
         tracing::info!(
-            "⏳  Fenêtre TPM de {} pleine ({} jetons/min), attente de {:.1} s avant envoi",
+            "⏳ Fenêtre TPM de {} pleine ({} jetons/min), attente de {:.1} s avant envoi",
             nom,
             limite,
             attente.as_secs_f32()

@@ -111,7 +111,7 @@ impl AlbertBackend {
         }
 
         tracing::info!(
-            "⏳  Fenêtre RPM de {} pleine ({} requêtes/min), attente de {:.1} s avant envoi",
+            "⏳ Fenêtre RPM de {} pleine ({} requêtes/min), attente de {:.1} s avant envoi",
             nom,
             limite,
             attente.as_secs_f32()

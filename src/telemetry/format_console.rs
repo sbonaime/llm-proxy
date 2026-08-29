@@ -69,7 +69,8 @@ where
         if spans.is_empty() {
             write!(writer, " ")?;
         } else {
-            write!(writer, " {} ", spans)?;
+            // La chaîne de spans finit déjà par ": ", pas d'espace à ajouter.
+            write!(writer, " {}", spans)?;
         }
 
         writeln!(writer, "{}", reste)
@@ -106,7 +107,8 @@ fn ecrire_niveau(writer: &mut Writer<'_>, niveau: &Level, ansi: bool) -> fmt::Re
 }
 
 /// Écrit la suite des spans englobants, du plus ancien au plus récent, chacun
-/// suivi de deux points comme dans le format par défaut.
+/// suivi de deux points et d'un espace. Le format par défaut colle les spans
+/// entre eux, illisible dès qu'il y en a deux.
 fn ecrire_contexte_spans<S, N>(
     ctx: &FmtContext<'_, S, N>,
     writer: &mut Writer<'_>,
@@ -134,7 +136,7 @@ where
             }
         }
 
-        write!(writer, "{}", gras.paint(":"))
+        write!(writer, "{}", gras.paint(": "))
     })
 }
 

@@ -7,45 +7,46 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.12.0] - 2026-08-29
+
 ### Ajouté
-- Le spreader peut annoncer sa retenue au client par une ligne de texte, quand elle dépasse 15 secondes. Expérimental, désactivé par défaut, interrupteur `SPREADER_MESSAGE` : la ligne entre dans la transcription du client, donc dans le contexte qu'il renverra.
+- Régulateur de débit (`src/sluicer/`) : la requête déduit sa place du plafond et attend la réouverture de la fenêtre d'une minute au lieu d'essuyer un 429. Premier des deux angles morts annoncés à la 0.10.0. Mesuré sur une même conversation : 8 refus en 0.11.0, aucun en 0.12.0.
 
-- La page d'état montre ce que le sluicer fait : ce qui est retenu à l'instant, les attentes du portillon, les reprises retardées et les retenues du spreader, les plafonds avec leur origine datée, et l'écart de la dernière prédiction. Le journal en direct colore ces lignes et se filtre sur elles.
+- Le spreader retient la fin d'une réponse le temps que la fenêtre ait la place pour la requête suivante de la même conversation, connexion tenue par des pings. L'attente a lieu de toute façon, autant la prendre sur une connexion ouverte. Interrupteur `SPREADER_ENABLED`, défaut true.
 
-- Le spreader retient la fin d'une réponse le temps que la fenêtre d'une minute ait la place pour la requête suivante de la même conversation, en gardant la connexion vivante par des pings. L'attente a lieu de toute façon : là elle est prise sur une connexion ouverte, au lieu d'être subie muette avant l'envoi suivant. Interrupteur `SPREADER_ENABLED`, défaut true.
+- Le spreader peut annoncer sa retenue au client par une ligne de texte, au-delà de 15 secondes. Expérimental, désactivé par défaut, interrupteur `SPREADER_MESSAGE` : la ligne entre dans la transcription du client, donc dans le contexte qu'il renverra.
+
+- La page d'état montre ce que le régulateur fait : ce qui est retenu à l'instant, les compteurs d'attente, les plafonds avec leur origine datée, l'écart de la dernière prédiction. Le journal en direct colore ces lignes et se filtre sur elles.
+
+- La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part.
 
 - `services/autostart_windows.md`, pendant Windows de `service_linux.md`.
-
-- La carte `retry` compte les attentes devant une fenêtre pleine et leur temps cumulé. Les 429 évités ne se lisaient nulle part. La ligne du journal passe en vert.
 
 ### Modifié
 - Le coût d'une requête est prédit depuis le compte réel du tour précédent de la même conversation, plus la réponse d'Albert et ce que l'agent a ajouté. La division de la taille du corps par quatre ne sert plus que de repli : juste sur du texte, elle se trompe d'un facteur 2,7 sur du base64.
 
+- Carte config de la page d'état : ligne "accès par jeton" (exigé / aucun), qui dit si `PROXY_API_KEY` est posée. Renommée depuis "jeton d'accès".
+
 ### Corrigé
-- Une requête refusée par un 429 reste comptée dans la fenêtre d'une minute. Albert compte les jetons à l'admission : le refus a coûté son volume, et la reprise repartait en croyant la fenêtre plus libre qu'elle ne l'est.
+- Une requête refusée par un 429 reste comptée dans la fenêtre d'une minute. Albert compte les jetons à l'admission : le refus a coûté son volume.
 
 - La reprise après un 429 attend la réouverture de la fenêtre quand celle-ci dure plus longtemps que son backoff. Doubler à l'aveugle renvoyait la requête vers un refus certain.
 
-- Toute attente calculée sur la fenêtre est relâchée trois secondes plus tard. Albert compte les jetons à l'admission là où le proxy date sa fenêtre au départ : relâcher au plus juste ramenait un refus une seconde trop tôt.
+- Toute attente calculée sur la fenêtre est relâchée trois secondes plus tard. Albert compte à l'admission là où le proxy date sa fenêtre au départ.
 
-- Le plafond de jetons cité par un refus s'applique, à la hausse comme à la baisse et sans `TPM_LIMITES=auto`. Un total accepté au-dessus du plafond connu le relève : inutile de retenir les requêtes sur une valeur que le trafic vient de démentir.
+- Le plafond de jetons cité par un refus s'applique, à la hausse comme à la baisse et sans `TPM_LIMITES=auto`. Un total accepté au-dessus du plafond connu le relève.
 
-- Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. La reprise absorbait les 429 et le corps citant le chiffre était perdu. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
-
-- La requête déduit sa propre place du plafond avant d'attendre la fenêtre de jetons. Passer sous le plafond ne suffit pas, Albert compte aussi les jetons qui partent. Premier des deux angles morts annoncés à la 0.10.0.
+- Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
 
 - L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
 
-- `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments : la commande démarrait le proxy, et sur un poste où il tournait déjà, la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, et un argument inconnu rend le code 2.
+- `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments, et sur un poste où il tournait déjà la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, un argument inconnu rend le code 2.
 
-- Sous Windows, le lanceur termine une instance restée en place avant de démarrer. `Stop-ScheduledTask` ne tue que `wscript` : le proxy lui survivait, gardait le port 8080, et l'instance suivante mourait sans rien signaler. La tâche se disait réussie et le port répondait 200, si bien qu'un `.env` modifié n'était jamais rechargé.
+- Sous Windows, le lanceur termine une instance restée en place avant de démarrer. `Stop-ScheduledTask` ne tue que `wscript` : le proxy lui survivait et gardait le port 8080, si bien qu'un `.env` modifié n'était jamais rechargé.
 
-- Les réponses aux questions des scripts d'installation sont débarrassées de leurs espaces. Une saisie `o ` tombait dans la branche de refus. Le refus rend maintenant le code 2, que 0 ne distinguait pas d'une installation faite.
+- Les réponses aux questions des scripts d'installation sont débarrassées de leurs espaces. Une saisie `o ` tombait dans la branche de refus. Le refus rend maintenant le code 2.
 
 - Les scripts de démarrage automatique installent le binaire posé à côté d'eux, ou celui dont on leur donne le chemin en argument. Ils s'utilisent donc depuis une archive de release extraite.
-
-### Modifié
-- Carte config de la page d'état : ligne "accès par jeton" (exigé / aucun), qui dit si `PROXY_API_KEY` est posée. Renommée depuis "jeton d'accès".
 
 ## [0.11.0] - 2026-08-27
 
@@ -350,8 +351,18 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 - Licence Ouverte 2.0 (Etalab). (#11)
 - Filtre moins restrictif et build Nix (contribution externe). (#8)
 
-[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.11.0...master
+[Non publié]: https://codeberg.org/jbousquie/llm-proxy/compare/v0.12.0...master
+[0.12.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.12.0
 [0.11.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.11.0
+[0.10.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.10.0
+[0.9.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.9.0
+[0.8.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.8.1
+[0.8.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.8.0
+[0.7.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.7.0
+[0.6.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.6.1
+[0.6.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.6.0
+[0.5.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.5.0
+[0.4.1]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.4.1
 [0.4.0]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.4.0
 [0.3.4]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.4
 [0.3.3]: https://codeberg.org/jbousquie/llm-proxy/releases/tag/v0.3.3

@@ -214,7 +214,8 @@ assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 
 // 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
 afficherSluicer(base);
-assert.match(cartes.sluicer.innerHTML, /rien en attente/);
+assert.match(cartes.sluicer.innerHTML, /aucune retenue/);
+assert.match(cartes.sluicer.innerHTML, /en ce moment/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
 // Les compteurs cumulent depuis le démarrage, ce que leur complément dit.
 for (const libelle of ["requêtes retenues", "reprises retardées", "réponses retenues"]) {

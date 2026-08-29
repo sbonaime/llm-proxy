@@ -105,7 +105,7 @@ function afficherSluicer(etat) {
   const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
 
   if (s.en_cours.length === 0) {
-    html += ligne("ok", "✅", "libre", "rien en attente", "les requêtes partent sans délai");
+    html += ligne("ok", "✅", "aucune retenue", "en ce moment", "les requêtes partent sans délai");
   } else {
     // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
     // requête repart, pas depuis combien de temps elle patiente.

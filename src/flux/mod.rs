@@ -32,7 +32,7 @@ mod tests;
 
 pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
 
-use crate::sluicer::{annonce_visible, GardeAttente, TICK_PING};
+use crate::sluicer::{annonce_visible, GardeAttente, CAUSE_FENETRE, CAUSE_LISSAGE, TICK_PING};
 use accumulateur::Accumulateur;
 use amont::DecodeurSse;
 use axum::http::{header, StatusCode};
@@ -65,6 +65,7 @@ where
         fin_retenue: None,
         depart_retenue: None,
         garde_retenue: None,
+        echeance_lissage: None,
     };
 
     let flux = futures_util::stream::unfold(etat, |mut etat| async move {
@@ -73,11 +74,11 @@ where
                 return None;
             }
 
-            // La fin est prête mais la fenêtre de quota ne l'est pas : on la
-            // retient en faisant signe, le temps qu'elle rouvre. Recalculé à
-            // chaque tour, jamais figé.
+            // La fin est prête mais le quota ne l'est pas : on la retient en
+            // faisant signe. Ce qui reste à attendre est repris à chaque tour.
             if etat.fin_retenue.is_some() {
-                match etat.contexte.backend.retenue(&etat.contexte.place) {
+                let demande = etat.contexte.backend.retenue(&etat.contexte.place);
+                match reste_retenue(&mut etat.echeance_lissage, demande) {
                     Some((reste, cause)) => {
                         // L'annonce part avant le premier ping, sinon le client
                         // patiente quinze secondes avant de la lire.
@@ -156,6 +157,39 @@ struct EtatFlux<E> {
     depart_retenue: Option<Instant>,
     /// Inscrit la retenue au registre du sluicer le temps qu'elle dure.
     garde_retenue: Option<GardeAttente>,
+    /// Fin prévue d'une retenue de lissage, posée une fois. Voir
+    /// [`reste_retenue`].
+    echeance_lissage: Option<tokio::time::Instant>,
+}
+
+/// Temps restant à retenir la fin de réponse, `None` pour la relâcher.
+///
+/// La fenêtre se recalcule à chaque tick : elle évite un refus, sa valeur du
+/// moment fait foi. Le lissage, lui, est une échéance posée une fois. Le
+/// recalculer rendrait une part neuve à chaque tour et la retenue ne finirait
+/// qu'avec la fenêtre, ce qui est justement la pause qu'il doit éviter.
+fn reste_retenue(
+    echeance: &mut Option<tokio::time::Instant>,
+    demande: Option<(std::time::Duration, &'static str)>,
+) -> Option<(std::time::Duration, &'static str)> {
+    if let Some((reste, cause)) = demande {
+        if cause == CAUSE_FENETRE {
+            return Some((reste, cause));
+        }
+    }
+
+    let fin = match *echeance {
+        Some(fin) => fin,
+        None => {
+            let (part, _) = demande?;
+            let fin = tokio::time::Instant::now() + part;
+            *echeance = Some(fin);
+            fin
+        }
+    };
+
+    let reste = fin.saturating_duration_since(tokio::time::Instant::now());
+    (!reste.is_zero()).then_some((reste, CAUSE_LISSAGE))
 }
 
 impl<E: Emetteur> EtatFlux<E> {
@@ -290,8 +324,8 @@ impl<E: Emetteur> EtatFlux<E> {
     /// Rend la ligne à envoyer au client, vide dans le cas ordinaire.
     fn ouvrir_retenue(&mut self, reste: std::time::Duration, cause: &str) -> Vec<u8> {
         if let Some(garde) = &self.garde_retenue {
-            // La retenue se recalcule à chaque tick : le décompte de la page
-            // d'état suit cette valeur-là, pas la première estimation.
+            // Le décompte de la page d'état suit la valeur du moment : la
+            // fenêtre se recalcule, le lissage décroît vers son échéance.
             garde.ajuster(reste);
             return Vec::new();
         }

@@ -162,7 +162,8 @@ pub struct Config {
     /// vus depuis leur propre machine, ils écoutent tous les deux sur la
     /// boucle locale et portent sinon le même titre. Le nom titre la page
     /// plutôt que de s'y ajouter, un onglet tronquant par la droite : c'est
-    /// `pi4` qu'il faut lire en premier, pas `llm-proxy - pi4`.
+    /// `albert-proxy` qu'il faut lire en premier, pas
+    /// `llm-proxy - albert-proxy`.
     pub proxy_nom: String,
 }
 

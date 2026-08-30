@@ -5,6 +5,10 @@
     let
       cfg = config.programs.llm-proxy;
       svc = config.services.llm-proxy;
+      ocCfg = cfg.opencode;
+
+      # Must match the PROVIDER constant hardcoded in clients/opencode/albert-modeles.js.
+      opencodeProviderName = "llm-proxy";
 
       wrapped = inputs.wrapper-modules.lib.wrapPackage ({ ... }: {
         inherit pkgs;
@@ -119,6 +123,43 @@
               for the full list.
             '';
           };
+
+          opencode = {
+            enable = lib.mkEnableOption "automatic llm-proxy provider setup in programs.opencode";
+
+            discoverModels = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = ''
+                Install the clients/opencode/albert-modeles.js plugin, which queries
+                GET /v1/models on the proxy at startup and adds the Albert models to
+                OpenCode's model list, context window included.
+              '';
+            };
+
+            models = lib.mkOption {
+              type = lib.types.attrsOf lib.types.anything;
+              default = { };
+              example = {
+                openweight-large = {
+                  name = "openweight-large";
+                  limit = { context = 131072; output = 32768; };
+                };
+              };
+              description = ''
+                Models declared by hand under the llm-proxy provider, merged with the
+                ones discovered by the albert-modeles.js plugin (declared fields win).
+                Use this to set reasoning capabilities, which the plugin cannot discover.
+              '';
+            };
+
+            defaultModel = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "openweight-large";
+              description = "Albert model set as OpenCode's default model, e.g. openweight-large.";
+            };
+          };
         };
 
         services.llm-proxy.enable = lib.mkEnableOption "llm-proxy systemd user service";
@@ -159,6 +200,36 @@
               WantedBy = [ "default.target" ];
             };
           };
+        })
+        (lib.mkIf ocCfg.enable {
+          assertions = [{
+            assertion = cfg.enable;
+            message = "programs.llm-proxy.opencode.enable requires programs.llm-proxy.enable = true";
+          }];
+
+          programs.opencode.enable = lib.mkDefault true;
+
+          programs.opencode.settings = lib.mkMerge [
+            {
+              provider.${opencodeProviderName} = lib.mkDefault (
+                {
+                  npm = "@ai-sdk/openai-compatible";
+                  name = opencodeProviderName;
+                  options = {
+                    baseURL = "http://${cfg.host}:${toString cfg.port}/v1";
+                    apiKey = "";
+                  };
+                }
+                // lib.optionalAttrs (ocCfg.models != { }) { models = ocCfg.models; }
+              );
+            }
+            (lib.mkIf (ocCfg.defaultModel != null) {
+              model = lib.mkDefault "${opencodeProviderName}/${ocCfg.defaultModel}";
+            })
+            (lib.mkIf ocCfg.discoverModels {
+              plugin = [ ../clients/opencode/albert-modeles.js ];
+            })
+          ];
         })
       ];
     };

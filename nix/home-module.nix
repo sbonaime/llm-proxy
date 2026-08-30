@@ -207,8 +207,6 @@
             message = "programs.llm-proxy.opencode.enable requires programs.llm-proxy.enable = true";
           }];
 
-          programs.opencode.enable = lib.mkDefault true;
-
           programs.opencode.settings = lib.mkMerge [
             {
               provider.${opencodeProviderName} = lib.mkDefault (

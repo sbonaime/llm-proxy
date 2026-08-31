@@ -125,9 +125,12 @@ function afficherSluicer(etat) {
     // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
     // requête repart, pas depuis combien de temps elle patiente.
     html += s.en_cours.map(function (a) {
+      // `??` et non `||` : les compléments de reprise et de panne sont vides,
+      // et un `||` les remplaçait par celui du portillon. Une reprise
+      // annonçait donc "requête, <modèle>".
+      const objet = OBJET[a.nature] ?? OBJET.portillon;
       return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
-                   duree(a.reste_secs, true),
-                   (OBJET[a.nature] || OBJET.portillon) + texte(a.modele), a.nature);
+                   duree(a.reste_secs, true), objet + texte(a.modele), a.nature);
     }).join("");
   }
 

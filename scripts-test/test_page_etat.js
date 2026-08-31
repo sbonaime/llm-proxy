@@ -67,7 +67,7 @@ const base = {
     plafonds: { tpm: null, rpm: [] },
     fenetres: [],
     en_cours: [],
-    compteurs: { portillon: 0, reprise: 0, spreader: 0, total_ms: 0 },
+    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0 },
     prediction: { derniere_ecart_pct: null, tours_connus: 0 },
   },
 };
@@ -220,11 +220,51 @@ assert.match(cartes.sluicer.innerHTML, /les requêtes partent sans délai/);
 assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
 // Les compteurs cumulent depuis le démarrage, ce que leur complément dit.
-for (const libelle of ["requêtes retenues", "reprises retardées", "réponses retenues"]) {
+for (const libelle of ["requêtes retenues", "reprises retardées", "reprises sur panne", "réponses retenues"]) {
   assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
 }
-assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 3);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 4);
 assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
+
+// 13 sexies. Une attente de panne ne se lit pas comme une attente de quota :
+//     la reprise sur panne ne s'arrête pas d'elle-même, "reprise en cours"
+//     laisserait croire à une saturation passagère.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{
+      modele: "openweight-large", nature: "panne",
+      depuis_secs: 120, reste_secs: 42,
+    }],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /Albert injoignable/);
+assert.match(cartes.sluicer.innerHTML, /title="panne"/);
+assert.doesNotMatch(cartes.sluicer.innerHTML, /reprise en cours/);
+// Le modèle va seul au complément : ni "requête," du portillon, ni "réponse,"
+// du spreader. Un `||` sur un complément vide y remettait "requête,".
+assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large</);
+
+// 13 septies. Un 502 vient du frontal : il touche tout Albert et mérite sa
+//     ligne, en tête de la carte, même sans requête en vol.
+afficherSluicer({
+  ...base,
+  backend: { panne: { statut: 502, motif: "Bad Gateway", depuis_secs: 360, tentatives: 7, tout_albert: true } },
+});
+assert.match(cartes.sluicer.innerHTML, /Albert injoignable/);
+assert.match(cartes.sluicer.innerHTML, /statut 502, 7 tentative\(s\)/);
+assert.match(cartes.sluicer.innerHTML, /6 min/);
+// La panne passe avant l'état des retenues.
+assert.ok(
+  cartes.sluicer.innerHTML.indexOf("Albert injoignable")
+    < cartes.sluicer.innerHTML.indexOf("aucune retenue"),
+  "la ligne de panne devrait ouvrir la carte"
+);
+
+// 13 octies. Albert debout : aucune ligne de panne ne s'invite.
+afficherSluicer({ ...base, backend: { panne: null } });
+assert.doesNotMatch(cartes.sluicer.innerHTML, /Albert injoignable/);
 
 // 13 quinquies. Les plafonds : source abrégée dans le complément, libellé
 //     complet au survol, le modèle en tête pour le RPM.
@@ -320,6 +360,39 @@ assert.strictEqual(
   (cartes.fenetres.innerHTML.match(/class="badge">vision</g) || []).length, 1,
   "seul le modèle vision devrait porter la pastille"
 );
+
+// L'état d'un modèle est celui que le proxy a constaté en l'appelant : rouge
+// s'il refuse, vert s'il a répondu, et rien du tout s'il n'a jamais été
+// appelé. Le troisième cas compte : "inconnu" n'est pas "sain".
+afficherFenetres([
+  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true,
+    panne: { statut: 503, motif: "Model is temporarily unavailable", depuis_secs: 90, tentatives: 3, tout_albert: false } },
+  { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true,
+    online: { depuis_secs: 12 } },
+  { modele: "openweight-medium", fenetre: 128000, autres_noms: [], conversation: true },
+]);
+assert.match(cartes.fenetres.innerHTML, /class="badge down"[^>]*>down</);
+assert.match(cartes.fenetres.innerHTML, /class="badge online"[^>]*>online</);
+assert.match(cartes.fenetres.innerHTML, /title="Model is temporarily unavailable"/);
+assert.match(cartes.fenetres.innerHTML, /indisponible depuis 1 min 30 s/);
+assert.match(cartes.fenetres.innerHTML, /a répondu il y a 12 s/);
+// Une seule de chaque : le modèle jamais appelé n'en porte aucune.
+for (const [classe, attendu] of [["badge down", 1], ["badge online", 1]]) {
+  assert.strictEqual(
+    (cartes.fenetres.innerHTML.match(new RegExp('class="' + classe + '"', "g")) || []).length,
+    attendu, "mauvais nombre de pastilles " + classe
+  );
+}
+
+// La panne prime sur le vert : un modèle qui a répondu puis est tombé passe
+// en rouge, sinon la page annoncerait sain un modèle qui refuse.
+afficherFenetres([
+  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true,
+    online: { depuis_secs: 300 },
+    panne: { statut: 502, motif: "Bad Gateway", depuis_secs: 30, tentatives: 2, tout_albert: true } },
+]);
+assert.match(cartes.fenetres.innerHTML, /class="badge down"/);
+assert.doesNotMatch(cartes.fenetres.innerHTML, /class="badge online"/);
 
 // Une fenêtre servie qui n'est pas celle annoncée passe en rouge, avec la
 // valeur annoncée à côté. Vaut pour n'importe quel modèle, pas seulement celui

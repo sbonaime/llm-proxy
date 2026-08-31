@@ -4,7 +4,9 @@
 //! réessayer, ou abandonner en remontant au client un statut qu'il comprenne.
 //! La boucle d'envoi, elle, vit dans [`super`].
 
-use super::super::classify::{classify_429, extract_detail, LimitKind, RetryDecision, MAX_RETRIES};
+use super::super::classify::{
+    classify_429, delai_panne_amont, extract_detail, LimitKind, RetryDecision, MAX_RETRIES,
+};
 use super::super::throttle::{
     format_duration_human, ThrottleState, RECENT_429_BACKOFF_OFFSET, RECENT_429_WINDOW,
 };
@@ -98,6 +100,52 @@ pub(super) async fn traiter_429(
     };
 
     handle_429_decision(decision, &refus, suivi).await
+}
+
+/// Attend le délai dû à une panne d'Albert, puis rend la main pour réessayer.
+///
+/// Ne rend jamais d'erreur : la reprise sur panne ne s'arrête pas d'elle-même.
+/// Seul le retour d'Albert, ou le client qui raccroche, sort de la boucle.
+pub(super) async fn traiter_panne_amont(
+    response: reqwest::Response,
+    attempt: u32,
+    suivi: SuiviModele<'_>,
+) {
+    let statut = response.status();
+    let delai = delai_panne_amont(attempt, suivi.intervalle_panne);
+
+    // Le 503 d'Albert porte un `detail` lisible ; le 502 vient de nginx et sert
+    // une page HTML, dont l'aperçu tronqué nomme au moins le frontal.
+    let corps = response.text().await.unwrap_or_default();
+    let motif = extract_detail(&corps)
+        .unwrap_or_else(|| format_body_preview(&corps, APERCU_ERREUR_MAX_CHARS));
+
+    suivi
+        .sante
+        .noter_panne(suivi.model, statut.as_u16(), &motif);
+
+    // Le motif n'est cité qu'une fois : les tours suivants n'apprennent rien
+    // de plus et noieraient le journal.
+    if attempt == 1 {
+        tracing::warn!(
+            "🔌 Albert indisponible ({}) sur {}, \"{}\" → reprise dans {}s",
+            statut,
+            suivi.model,
+            motif,
+            delai.as_secs()
+        );
+    } else {
+        tracing::warn!(
+            "🔌 Albert toujours indisponible ({}) sur {}, tentative {} → reprise dans {}s",
+            statut,
+            suivi.model,
+            attempt,
+            delai.as_secs()
+        );
+    }
+
+    let _garde = (suivi.retenir_panne)(delai);
+    tokio::time::sleep(delai).await;
 }
 
 /// Construit l'erreur d'un statut amont non traité (4xx hors 429, 5xx).

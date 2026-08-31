@@ -1,7 +1,8 @@
-//! # Résilience face aux 429 d'Albert
+//! # Résilience face aux 429 et aux pannes d'Albert
 //!
 //! - [`classify`] : décide, pour un 429 donné, s'il faut réessayer ou
-//!   abandonner. Logique pure, sans I/O.
+//!   abandonner, et à quel rythme reprendre une panne (502, 503). Logique
+//!   pure, sans I/O.
 //! - [`throttle`] : ce que le proxy retient de chaque modèle, 429 et abandons
 //!   récents, pour adapter backoff et cooldown.
 //! - [`execute`] : la boucle d'envoi qui combine les deux.

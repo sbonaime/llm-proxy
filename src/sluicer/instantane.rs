@@ -55,7 +55,7 @@ pub struct VueFenetre {
 #[derive(serde::Serialize)]
 pub struct VueAttente {
     pub modele: String,
-    /// `portillon`, `reprise` ou `spreader`.
+    /// `portillon`, `reprise`, `panne` ou `spreader`.
     pub nature: String,
     pub depuis_secs: u64,
     pub reste_secs: u64,
@@ -65,6 +65,7 @@ pub struct VueAttente {
 pub struct VueCompteurs {
     pub portillon: u64,
     pub reprise: u64,
+    pub panne: u64,
     pub spreader: u64,
     pub total_ms: u64,
 }
@@ -127,6 +128,7 @@ impl Sluicer {
             compteurs: VueCompteurs {
                 portillon: compteurs.portillon,
                 reprise: compteurs.reprise,
+                panne: compteurs.panne,
                 spreader: compteurs.spreader,
                 total_ms: compteurs.total_ms,
             },

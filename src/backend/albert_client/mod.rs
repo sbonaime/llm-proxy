@@ -64,6 +64,9 @@ pub struct AlbertBackend {
     /// Le portillon qui règle le débit vers Albert : plafonds, fenêtre
     /// glissante et attente avant l'envoi.
     sluicer: Sluicer,
+    /// Quels modèles d'Albert sont tombés. La reprise sur panne absorbant les
+    /// 502 et 503, c'est le seul endroit qui garde trace d'une panne en cours.
+    sante: crate::backend::sante::SanteBackend,
 }
 
 impl AlbertBackend {
@@ -107,6 +110,7 @@ impl AlbertBackend {
             fenetres: TableFenetres::default(),
             metriques,
             sluicer,
+            sante: crate::backend::sante::SanteBackend::new(),
         })
     }
 
@@ -160,6 +164,16 @@ impl AlbertBackend {
     /// Modèles connus et leur fenêtre de contexte, pour la page d'état.
     pub fn instantane_fenetres(&self) -> Vec<ModeleDeclare> {
         self.fenetres.instantane()
+    }
+
+    /// Modèles d'Albert actuellement en panne, pour la page d'état.
+    pub fn instantane_sante(&self) -> Vec<crate::backend::sante::VueSante> {
+        self.sante.instantane()
+    }
+
+    /// Modèles qui ont déjà répondu, et depuis quand, pour la page d'état.
+    pub fn instantane_reponses(&self) -> Vec<crate::backend::sante::VueReponse> {
+        self.sante.reponses()
     }
 
     /// Racine de l'API Albert visée, pour la page d'état.

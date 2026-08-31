@@ -9,6 +9,9 @@
 //! `MAX_RETRY_AFTER_SECONDS`, c'est un quota long et on abandonne. Sans lui,
 //! le corps tranche, "per day" et "per hour" font abandonner. Sinon backoff :
 //! 6, 12, 24 puis 48 secondes.
+//!
+//! Le cadencement des reprises sur panne d'Albert (502, 503) vit ici aussi :
+//! même backoff, mais sans abandon possible.
 
 use std::time::Duration;
 
@@ -209,6 +212,33 @@ pub fn classify_429(
         .copied()
         .unwrap_or(FALLBACK_BACKOFF_SECONDS);
     (RetryDecision::RetryAfter(Duration::from_secs(secs)), kind)
+}
+
+// ===============================================================
+//  Pannes amont (502 / 503)
+// ===============================================================
+
+/// Dit si le statut vient d'une panne d'Albert plutôt que d'un refus.
+///
+/// 502 et 503 : le frontal nginx n'a pas joint son backend, la requête n'a
+/// jamais atteint le modèle, la renvoyer ne coûte rien. 504 exclu : là, le
+/// backend a pu la traiter, et la reprendre facturerait deux fois.
+pub fn est_panne_amont(statut: u16) -> bool {
+    statut == 502 || statut == 503
+}
+
+/// Délai avant la tentative suivante, face à une panne amont.
+///
+/// Suit les marches de [`BACKOFF_SECONDS`] (`attempt` est 1-indexé), puis
+/// reste à `palier`. Pas de plafond de tentatives ici : on repique jusqu'au
+/// retour d'Albert, et un délai qui doublerait sans fin attendrait des heures.
+pub fn delai_panne_amont(attempt: u32, palier: Duration) -> Duration {
+    let indice = attempt.saturating_sub(1) as usize;
+
+    match BACKOFF_SECONDS.get(indice) {
+        Some(secondes) => Duration::from_secs(*secondes),
+        None => palier,
+    }
 }
 
 #[cfg(test)]

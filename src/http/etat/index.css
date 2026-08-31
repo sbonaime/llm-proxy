@@ -214,6 +214,11 @@ body {
   background: var(--capacite-vision); color: var(--fond); font-size: 0.85em; font-weight: 600;
 }
 .ligne .badge.outils { background: var(--capacite-outils); }
+/* L'état du modèle chez Albert, tel que le proxy l'a constaté en l'appelant.
+   Rouge s'il refuse, vert s'il a répondu ; aucune pastille s'il n'a jamais
+   été appelé. */
+.ligne .badge.down { background: var(--erreur); }
+.ligne .badge.online { background: var(--ok); }
 
 /* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
 .ligne .cle[title], .ligne .suffixe[title] { cursor: help; }

@@ -77,6 +77,14 @@ pub struct Config {
     /// directement au client.
     pub retry_enabled: bool,
 
+    /// Intervalle, en secondes, entre deux reprises quand Albert renvoie un
+    /// 502 ou un 503, une fois le backoff 6/12/24/48 épuisé. Défaut : 60.
+    ///
+    /// Cette reprise-là n'a pas de plafond de tentatives : elle repique
+    /// jusqu'au retour d'Albert ou jusqu'à ce que le client raccroche.
+    /// `RETRY_ENABLED=false` la coupe avec le reste.
+    pub retry_panne_intervalle_secs: u64,
+
     /// Active le passthrough vers l'API Anthropic réelle sur `/v1/messages`.
     /// Quand il est actif, une requête dont le modèle commence par
     /// `passthrough_prefix` est relayée telle quelle vers Anthropic au lieu
@@ -191,6 +199,10 @@ impl Config {
             albert_api_key: env::var("ALBERT_API_KEY")
                 .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,
             retry_enabled: parse_bool_env("RETRY_ENABLED", true),
+            retry_panne_intervalle_secs: parse_duree_secondes_env(
+                "RETRY_PANNE_INTERVALLE_SECS",
+                60,
+            ),
             passthrough_enabled: parse_bool_env("PASSTHROUGH_ENABLED", false),
             anthropic_api_url: env_ou_defaut("ANTHROPIC_API_URL", "https://api.anthropic.com"),
             // Une clé vide vaut clé absente : le passthrough restera désactivé.

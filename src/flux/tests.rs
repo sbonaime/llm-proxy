@@ -71,6 +71,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         albert_api_url: format!("{}/v1", serveur.uri()),
         albert_api_key: "cle_de_test".to_string(),
         retry_enabled: false,
+        retry_panne_intervalle_secs: 60,
         passthrough_enabled: false,
         anthropic_api_url: "https://api.anthropic.com".to_string(),
         anthropic_api_key: None,

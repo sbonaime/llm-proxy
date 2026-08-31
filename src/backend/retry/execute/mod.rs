@@ -1,18 +1,26 @@
-//! # Boucle HTTP avec gestion des 429
+//! # Boucle HTTP avec gestion des 429 et des pannes d'Albert
 //!
 //! Combine la classification ([`super::classify`]) et l'état de throttling
 //! ([`super::throttle`]) dans une fonction unique exposée à `albert_client` :
 //! `execute_with_retry` envoie une requête HTTP, gère le cooldown pré-flight,
 //! le backoff adaptatif et la boucle de retries.
+//!
+//! Deux reprises cohabitent, et elles ne s'arrêtent pas pareil. Celle des 429
+//! abandonne au bout de `MAX_RETRIES`, parce que le quota est notre affaire.
+//! Celle des 502/503 ne s'arrête pas : la panne appartient à Albert, on
+//! repique jusqu'à son retour ou jusqu'à ce que le client raccroche.
 
 mod refus;
 
+use super::classify::est_panne_amont;
 use super::throttle::ThrottleState;
 use crate::sluicer::GardeAttente;
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
-use refus::{decalage_backoff, erreur_statut_amont, refus_par_cooldown, traiter_429};
+use refus::{
+    decalage_backoff, erreur_statut_amont, refus_par_cooldown, traiter_429, traiter_panne_amont,
+};
 use reqwest::{Client, Response, StatusCode};
 
 /// Longueur maximale (en caractères) du corps d'erreur amont repris dans le
@@ -44,6 +52,9 @@ pub struct SuiviModele<'a> {
     pub model: &'a str,
     pub throttle: &'a ThrottleState,
     pub metriques: &'a crate::metriques::Metriques,
+    /// Quels modèles sont tombés, pour que la page d'état le dise même sans
+    /// trafic. Écrit à chaque panne, effacé dès qu'Albert répond.
+    pub sante: &'a crate::backend::sante::SanteBackend,
     /// Appelé avec le corps de chaque 429, reprises absorbées comprises. C'est
     /// la seule occasion de lire un plafond que seul le refus nomme.
     ///
@@ -57,6 +68,12 @@ pub struct SuiviModele<'a> {
     /// Inscrit le sommeil qui suit au registre des attentes, le temps qu'il
     /// dure. Sans lui, une requête endormie ici ne se voit nulle part.
     pub retenir: &'a (dyn Fn(std::time::Duration) -> GardeAttente + Sync),
+    /// Comme `retenir`, mais pour une panne d'Albert. Séparé pour que la page
+    /// d'état distingue "on attend un quota" de "Albert est tombé".
+    pub retenir_panne: &'a (dyn Fn(std::time::Duration) -> GardeAttente + Sync),
+    /// Intervalle des reprises sur panne une fois le backoff épuisé
+    /// (`RETRY_PANNE_INTERVALLE_SECS`).
+    pub intervalle_panne: std::time::Duration,
 }
 
 /// Envoie une requête HTTP unique sans retry ni cooldown.
@@ -100,12 +117,14 @@ pub async fn execute_simple(
     Ok(response)
 }
 
-/// Envoie une requête HTTP à Albert avec gestion complète des 429.
+/// Envoie une requête HTTP à Albert avec gestion complète des 429 et des
+/// pannes amont.
 ///
 /// Refuse localement si un cooldown est armé, décale le backoff après un 429
 /// récent, boucle jusqu'à `MAX_RETRIES`, classe chaque refus et mémorise les
 /// abandons. `model` sert de clé dans [`ThrottleState`], les quotas d'Albert
-/// s'appliquant par routeur.
+/// s'appliquant par routeur. Un 502 ou un 503 est repris sans plafond, sans
+/// toucher au throttling : la panne ne vise pas un modèle en particulier.
 ///
 /// Rend la réponse corps non lu : toute la résilience se joue sur les en-têtes,
 /// donc avant que le premier octet ne parte vers le client, ce qui laisse le
@@ -123,6 +142,7 @@ pub async fn execute_with_retry(
 
     let backoff_offset = decalage_backoff(suivi.model, suivi.throttle);
     let mut attempt: u32 = 0;
+    let mut pannes: u32 = 0;
 
     loop {
         let response = client
@@ -136,6 +156,19 @@ pub async fn execute_with_retry(
             .context("Erreur lors de l'envoi de la requête vers Albert")?;
 
         let status = response.status();
+
+        if est_panne_amont(status.as_u16()) {
+            // Compteur distinct de celui des 429 : les deux backoffs ne
+            // comptent pas les mêmes tentatives. `saturating_add` parce que
+            // cette boucle-ci n'a pas de fin.
+            pannes = pannes.saturating_add(1);
+            traiter_panne_amont(response, pannes, suivi).await;
+            continue;
+        }
+
+        // Albert a répondu. Même un refus prouve qu'il est debout : le 429
+        // vient de son application, pas d'un frontal en carafe.
+        suivi.sante.noter_reponse(suivi.model);
 
         if status == StatusCode::TOO_MANY_REQUESTS {
             attempt += 1;

@@ -5,7 +5,8 @@
 //! - [`albert_client`] : l'API Albert (Étalab), destination par défaut ;
 //! - [`anthropic_client`] : l'API Anthropic réelle, quand le passthrough est
 //!   activé et que le modèle demandé est un modèle Claude ;
-//! - [`retry`] : classification des 429 d'Albert, backoff et cooldown.
+//! - [`retry`] : classification des 429 d'Albert, backoff et cooldown ;
+//! - [`sante`] : Albert est-il debout, et depuis quand ne l'est-il plus.
 //!
 //! Ce module ne contient lui-même que [`StatusHint`], le marqueur par lequel
 //! un backend fait remonter à la couche HTTP le statut à renvoyer au client.
@@ -13,6 +14,7 @@
 pub mod albert_client;
 pub mod anthropic_client;
 pub mod retry;
+pub mod sante;
 
 /// Statut HTTP à renvoyer au client, attaché à une erreur du backend.
 ///

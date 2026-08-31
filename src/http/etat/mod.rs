@@ -72,6 +72,14 @@ pub(super) async fn status_handler(
         backend: json!({
             "url": state.backend.url_backend(),
             "retry_actif": state.backend.retry_actif(),
+            // Une panne du frontal touche tout Albert, pas seulement le modèle
+            // sur lequel elle a été vue : elle mérite sa ligne à part.
+            "panne": state
+                .backend
+                .instantane_sante()
+                .iter()
+                .find(|p| p.touche_tout_albert())
+                .map(panne_en_json),
         }),
         // Réglages en vigueur, tels que la configuration les a fixés au
         // démarrage. Aucune clé ici, ni entière ni tronquée : la route est
@@ -189,11 +197,21 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
 /// Une entrée par modèle, et non par nom : Albert en déclare deux ou trois pour
 /// le même, et la page en montrait autant de lignes.
 fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
+    let pannes = state.backend.instantane_sante();
+    let reponses = state.backend.instantane_reponses();
+
     state
         .backend
         .instantane_fenetres()
         .into_iter()
         .map(|m| {
+            // La santé retient le nom demandé, la table des fenêtres le nom
+            // canonique : un alias doit quand même allumer la pastille.
+            let porte_ce_nom = |nom: &str| nom == m.nom || m.autres_noms.iter().any(|a| a == nom);
+
+            let panne = pannes.iter().find(|p| porte_ce_nom(&p.modele));
+            let reponse = reponses.iter().find(|r| porte_ce_nom(&r.modele));
+
             json!({
                 "modele": m.nom,
                 "autres_noms": m.autres_noms,
@@ -201,9 +219,24 @@ fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
                 "declaree": m.declaree,
                 "conversation": m.conversation,
                 "vision": m.vision,
+                "panne": panne.map(panne_en_json),
+                // Nul tant que le modèle n'a jamais été appelé : le proxy ne
+                // sonde pas Albert, et "inconnu" n'est pas "sain".
+                "online": reponse.map(|r| json!({ "depuis_secs": r.depuis.as_secs() })),
             })
         })
         .collect()
+}
+
+/// Une panne, telle que la page la lira.
+fn panne_en_json(panne: &crate::backend::sante::VueSante) -> serde_json::Value {
+    json!({
+        "statut": panne.statut,
+        "motif": panne.motif,
+        "depuis_secs": panne.depuis.as_secs(),
+        "tentatives": panne.tentatives,
+        "tout_albert": panne.touche_tout_albert(),
+    })
 }
 
 #[cfg(test)]

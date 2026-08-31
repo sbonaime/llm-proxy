@@ -7,6 +7,11 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Reprise sans fin sur les 502 et 503 d'Albert. La requête repart après 6, 12, 24 puis 48 secondes, ensuite toutes les `RETRY_PANNE_INTERVALLE_SECS` (défaut 60), jusqu'à ce qu'Albert réponde ou que le client raccroche. Le 504 en est exclu : le modèle a pu traiter la requête, la renvoyer la ferait facturer deux fois. `RETRY_ENABLED=false` coupe cette reprise avec le reste.
+
+- Pastille `down` ou `online` sur chaque modèle de la page d'état, selon ce que le proxy a constaté en l'appelant. Un modèle jamais appelé n'en porte aucune : le proxy ne sonde pas Albert, et "inconnu" n'est pas "sain". Une panne du frontal ajoute une ligne pour tout Albert. Sans cela, la reprise absorbant les erreurs, une panne ne se voyait plus nulle part entre deux requêtes.
+
 ### Modifié
 - La part de lissage se calcule sur le budget restant de la fenêtre et non sur le plafond entier. Viser le rythme d'une fenêtre vide laissait la dette de la rafale se solder par une dernière pause, celle-là même que le lissage doit éviter.
 

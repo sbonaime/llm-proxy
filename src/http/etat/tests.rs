@@ -95,7 +95,7 @@ fn le_script_ne_lit_que_des_champs_reellement_servis() {
 fn corps_de_reference() -> CorpsStatus {
     CorpsStatus {
         proxy: json!({ "version": "", "commit": "", "compile_le": "", "nom": "" }),
-        backend: json!({ "url": "", "retry_actif": false }),
+        backend: json!({ "url": "", "retry_actif": false, "panne": null }),
         config: json!({
             "flux": false,
             "prefixe_modeles": false,

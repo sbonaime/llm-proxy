@@ -920,3 +920,33 @@ fn la_retenue_hors_flux_tient_dans_le_budget_de_silence() {
     // Budget déjà consommé : on ne retient plus rien.
     assert_eq!(retenue_bornee(minute, Duration::from_secs(300)), None);
 }
+
+/// La page doit séparer panne et quota : "reprise" laisserait croire à une
+/// saturation passagère alors qu'Albert est tombé.
+#[test]
+fn une_attente_de_panne_se_distingue_d_une_reprise() {
+    let sluicer = sluicer_de_test();
+
+    let _garde = sluicer.retenir_panne("m", Duration::from_secs(60));
+    let vue = sluicer.instantane();
+
+    assert_eq!(vue.en_cours.len(), 1);
+    assert_eq!(vue.en_cours[0].nature, "panne");
+    assert_eq!(vue.en_cours[0].modele, "m");
+}
+
+/// Les pannes se comptent à part, pour dire combien de fois le proxy a repiqué.
+#[test]
+fn les_attentes_de_panne_ont_leur_compteur() {
+    let sluicer = sluicer_de_test();
+
+    // Le garde tombe à la fin du bloc : l'attente rejoint les compteurs.
+    {
+        let _garde = sluicer.retenir_panne("m", Duration::from_secs(60));
+    }
+
+    let vue = sluicer.instantane();
+    assert!(vue.en_cours.is_empty());
+    assert_eq!(vue.compteurs.panne, 1);
+    assert_eq!(vue.compteurs.reprise, 0);
+}

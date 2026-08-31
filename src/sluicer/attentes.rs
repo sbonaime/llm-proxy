@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 /// Compteur des identifiants d'attente, unique au processus.
 static PROCHAINE_ATTENTE: AtomicU64 = AtomicU64::new(0);
 
-/// Là où une requête attend. Les trois chemins calculent la même fenêtre, mais
+/// Là où une requête attend. Les quatre chemins calculent la même fenêtre, mais
 /// ne se lisent pas pareil sur la page d'état.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Nature {
@@ -21,6 +21,10 @@ pub(super) enum Nature {
     Portillon,
     /// Après un 429 : la requête repart quand la fenêtre rouvre.
     Reprise,
+    /// Après un 502 ou un 503 : Albert est tombé, la requête repart tant qu'il
+    /// n'est pas revenu. Séparée de [`Nature::Reprise`] parce qu'elle ne
+    /// s'arrête pas d'elle-même.
+    Panne,
     /// Après la réponse : la fin est retenue pour le tour suivant.
     Spreader,
 }
@@ -30,6 +34,7 @@ impl Nature {
         match self {
             Nature::Portillon => "portillon",
             Nature::Reprise => "reprise",
+            Nature::Panne => "panne",
             Nature::Spreader => "spreader",
         }
     }
@@ -50,6 +55,7 @@ struct Etat {
     /// Attentes achevées, par nature, et leur temps cumulé.
     portillon: u64,
     reprise: u64,
+    panne: u64,
     spreader: u64,
     total_ms: u64,
 }
@@ -106,6 +112,7 @@ impl Attentes {
         match attente.nature {
             Nature::Portillon => etat.portillon += 1,
             Nature::Reprise => etat.reprise += 1,
+            Nature::Panne => etat.panne += 1,
             Nature::Spreader => etat.spreader += 1,
         }
     }
@@ -132,6 +139,7 @@ impl Attentes {
             Compteurs {
                 portillon: etat.portillon,
                 reprise: etat.reprise,
+                panne: etat.panne,
                 spreader: etat.spreader,
                 total_ms: etat.total_ms,
             },
@@ -152,6 +160,7 @@ pub(super) struct EnCours {
 pub(super) struct Compteurs {
     pub(super) portillon: u64,
     pub(super) reprise: u64,
+    pub(super) panne: u64,
     pub(super) spreader: u64,
     pub(super) total_ms: u64,
 }

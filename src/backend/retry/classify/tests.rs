@@ -175,3 +175,49 @@ fn l_etiquette_de_limite_reste_bornee() {
     assert_eq!(LimitKind::PerDay(Resource::Requests).etiquette(), "RPD");
     assert_eq!(LimitKind::Unknown.etiquette(), "indéterminé");
 }
+
+// ===============================================================
+//  Pannes amont (502 / 503)
+// ===============================================================
+
+/// Seuls les statuts qui prouvent que le frontal n'a rien pu obtenir de son
+/// backend sont repris. Le 504 en est écarté : le backend a pu traiter la
+/// requête, la renvoyer la ferait générer -- et facturer -- deux fois.
+#[test]
+fn seuls_502_et_503_sont_des_pannes_reprisables() {
+    assert!(est_panne_amont(502));
+    assert!(est_panne_amont(503));
+
+    assert!(!est_panne_amont(504));
+    assert!(!est_panne_amont(500));
+    assert!(!est_panne_amont(429));
+    assert!(!est_panne_amont(400));
+    assert!(!est_panne_amont(200));
+}
+
+/// Les quatre premières attentes reprennent les marches du 429.
+#[test]
+fn les_premieres_attentes_suivent_le_backoff() {
+    let palier = Duration::from_secs(60);
+    assert_eq!(delai_panne_amont(1, palier), Duration::from_secs(6));
+    assert_eq!(delai_panne_amont(2, palier), Duration::from_secs(12));
+    assert_eq!(delai_panne_amont(3, palier), Duration::from_secs(24));
+    assert_eq!(delai_panne_amont(4, palier), Duration::from_secs(48));
+}
+
+/// Passé les marches, l'attente se stabilise : la boucle ne s'arrête pas, donc
+/// le délai ne doit plus croître.
+#[test]
+fn au_dela_des_marches_l_attente_reste_au_palier() {
+    let palier = Duration::from_secs(60);
+    assert_eq!(delai_panne_amont(5, palier), palier);
+    assert_eq!(delai_panne_amont(6, palier), palier);
+    assert_eq!(delai_panne_amont(1_000, palier), palier);
+}
+
+/// Le palier est réglable, et c'est bien sa valeur qui est servie.
+#[test]
+fn le_palier_est_celui_qu_on_lui_donne() {
+    let palier = Duration::from_secs(10);
+    assert_eq!(delai_panne_amont(5, palier), Duration::from_secs(10));
+}

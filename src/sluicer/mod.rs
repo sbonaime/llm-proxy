@@ -205,6 +205,14 @@ impl Sluicer {
         self.registre.ouvrir(nom, Nature::Reprise, prevue)
     }
 
+    /// Inscrit au registre l'attente d'une reprise sur panne.
+    ///
+    /// Séparée de [`Sluicer::retenir_reprise`] : celle-là attend un quota et
+    /// finit toujours, celle-ci attend le retour d'Albert et peut durer.
+    pub fn retenir_panne(&self, nom: &str, prevue: Duration) -> GardeAttente {
+        self.registre.ouvrir(nom, Nature::Panne, prevue)
+    }
+
     /// Inscrit au registre la retenue d'une fin de réponse.
     pub fn retenir_spreader(&self, nom: &str, prevue: Duration) -> GardeAttente {
         self.registre.ouvrir(nom, Nature::Spreader, prevue)

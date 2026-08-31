@@ -214,6 +214,7 @@ impl AlbertBackend {
         // c'est celle de la requête qu'on s'apprête à renvoyer.
         let attente = || self.sluicer.attente_reprise(&place);
         let retenir = |prevue| self.sluicer.retenir_reprise(canonique, prevue);
+        let retenir_panne = |prevue| self.sluicer.retenir_panne(canonique, prevue);
 
         let resultat = if self.config.retry_enabled {
             retry::execute_with_retry(
@@ -225,9 +226,14 @@ impl AlbertBackend {
                     model: modele,
                     throttle: &self.throttle,
                     metriques: &self.metriques,
+                    sante: &self.sante,
                     sur_refus: &sur_refus,
                     attente: &attente,
                     retenir: &retenir,
+                    retenir_panne: &retenir_panne,
+                    intervalle_panne: std::time::Duration::from_secs(
+                        self.config.retry_panne_intervalle_secs,
+                    ),
                 },
             )
             .await

@@ -121,6 +121,7 @@ mod tests {
             albert_api_url: "https://albert.api.etalab.gouv.fr/v1".to_string(),
             albert_api_key: "cle_albert".to_string(),
             retry_enabled: false,
+            retry_panne_intervalle_secs: 60,
             passthrough_enabled: true,
             anthropic_api_url: "https://api.anthropic.com".to_string(),
             anthropic_api_key: Some("cle_anthropic".to_string()),

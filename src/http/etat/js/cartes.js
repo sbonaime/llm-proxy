@@ -90,7 +90,7 @@ function afficherSluicer(etat) {
   const s = etat.sluicer;
   const cible = document.getElementById("sluicer");
   const note = document.getElementById("note-sluicer");
-  const ICONE = { portillon: "⏳", reprise: "🔁", spreader: "🪣" };
+  const ICONE = { portillon: "⏳", reprise: "🔁", panne: "🔌", spreader: "🪣" };
   let html = "";
 
   // La colonne des valeurs est en gras et ne rétrécit pas : elle ne porte
@@ -101,8 +101,21 @@ function afficherSluicer(etat) {
   // le moins important.
   // "en cours" distingue la ligne du décompte cumulé plus bas, qui portait
   // les mêmes mots au pluriel.
-  const LIBELLE = { portillon: "retenue en cours", spreader: "retenue en cours", reprise: "reprise en cours" };
-  const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "" };
+  // "panne" dit qu'Albert est tombé, pas qu'on attend un quota : la reprise
+  // continue tant qu'il ne répond pas.
+  const LIBELLE = { portillon: "retenue en cours", spreader: "retenue en cours", reprise: "reprise en cours", panne: "Albert injoignable" };
+  const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
+
+  /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
+     En tête de la carte toujours visible : c'est la première chose à savoir,
+     et la reprise absorbant les erreurs, plus rien d'autre ne le dirait. */
+  const pannePartout = etat.backend && etat.backend.panne;
+  if (pannePartout) {
+    html += ligne("err", "🔌", "Albert injoignable",
+                  duree(pannePartout.depuis_secs, true),
+                  "statut " + pannePartout.statut + ", "
+                    + pannePartout.tentatives + " tentative(s), reprise en cours");
+  }
 
   if (s.en_cours.length === 0) {
     // Valeur vide : la page se rafraîchit toutes les deux secondes, dire que
@@ -125,6 +138,7 @@ function afficherSluicer(etat) {
   html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
                 "depuis le démarrage, " + cumul + " au total", "portillon");
   html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
+  html += ligne("ok", "🔌", "reprises sur panne", nombre(c.panne), "depuis le démarrage", "panne");
   html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
 
   // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
@@ -358,8 +372,18 @@ function afficherFenetres(fenetres, modeles) {
      la conversation. Vaut pour n'importe quel modèle. */
   function ligneFenetre(f) {
     const ecart = f.declaree !== undefined && f.declaree !== f.fenetre;
-    const badge =
-      (outils.has(f.modele)
+    /* Un modèle qu'Albert refuse est signalé avant tout le reste : la fenêtre
+       de contexte n'a plus d'intérêt tant qu'il ne répond pas. La panne prime
+       sur le vert, et un modèle jamais appelé ne porte aucune des deux : le
+       proxy ne sonde pas Albert, "inconnu" n'est pas "sain". */
+    const pastilleEtat = f.panne
+      ? '<span class="badge down" title="' + texte(f.panne.motif) + '">down</span>'
+      : (f.online
+        ? '<span class="badge online" title="a répondu il y a '
+          + duree(f.online.depuis_secs, true) + '">online</span>'
+        : "");
+    const badge = pastilleEtat
+      + (outils.has(f.modele)
         ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
         : "")
       + (f.vision ? '<span class="badge">vision</span>' : "");
@@ -367,10 +391,12 @@ function afficherFenetres(fenetres, modeles) {
       ? '<span class="ecart" title="annoncé ' + nombre(f.declaree) + '">'
         + nombre(f.fenetre) + "</span>"
       : nombre(f.fenetre));
-    const suffixe = ecart
-      ? "annoncé " + nombre(f.declaree)
-      : (f.conversation === false ? "hors conversation" : undefined);
-    const entete = ligne(ecart ? "err" : "ok", "📊", f.modele, valeur, suffixe);
+    const suffixe = f.panne
+      ? "indisponible depuis " + duree(f.panne.depuis_secs, true)
+      : (ecart
+        ? "annoncé " + nombre(f.declaree)
+        : (f.conversation === false ? "hors conversation" : undefined));
+    const entete = ligne(f.panne ? "err" : (ecart ? "err" : "ok"), "📊", f.modele, valeur, suffixe);
     const corps = f.autres_noms.length === 0
       ? entete
       : '<details class="modele" data-cle="' + texte(f.modele) + '">'

@@ -37,6 +37,7 @@ fn config_vers(uri: &str) -> Config {
         albert_api_url: format!("{uri}/v1"),
         albert_api_key: "cle_de_test".to_string(),
         retry_enabled: false,
+        retry_panne_intervalle_secs: 60,
         passthrough_enabled: false,
         anthropic_api_url: "https://api.anthropic.com".to_string(),
         anthropic_api_key: None,

@@ -91,7 +91,7 @@ fn tool_result_devient_message_role_tool() {
                 "role": "user",
                 "content": [
                     {"type": "tool_result", "tool_use_id": "toolu_01", "content": "Il fait beau"},
-                    {"type": "text", "text": "Merci, et demain ?"}
+                    {"type": "text", "text": "Merci et demain ?"}
                 ]
             }]
         }"#,

@@ -82,7 +82,7 @@ fn le_raisonnement_garde_son_champ() {
     assert!(!sortie.contains("\"reasoning\":\""));
 }
 
-/// Ce que le portillon retenait doit sortir à la clôture, et une seule fois.
+/// Ce que le portillon retenait doit sortir à la clôture et une seule fois.
 #[test]
 fn la_cloture_emet_le_texte_restant_puis_le_marqueur_de_fin() {
     let mut emetteur = EmetteurOpenAi::default();

@@ -219,7 +219,7 @@ mod tests {
         String::from_utf8_lossy(&tampon).to_string()
     }
 
-    /// L'icône doit précéder le contexte de spans, et un seul espace séparer
+    /// L'icône doit précéder le contexte de spans et un seul espace séparer
     /// chaque élément.
     #[test]
     fn l_icone_precede_le_contexte_de_spans() {

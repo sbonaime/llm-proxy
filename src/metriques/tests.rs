@@ -82,7 +82,7 @@ fn un_client_sans_appel_abouti_garde_ses_corrections() {
 }
 
 /// Une liste vide est le cas courant : la majorité des réponses n'a besoin
-/// d'aucune correction, et n'a donc pas à créer d'entrée.
+/// d'aucune correction et n'a donc pas à créer d'entrée.
 #[test]
 fn aucune_correction_ne_cree_aucune_ligne() {
     let metriques = Metriques::new();

@@ -7,7 +7,7 @@
 //! au démarrage. Le proxy ne se met pas à jour lui-même.
 //!
 //! C'est le proxy qui appelle, pas la page : l'API de la forge n'émet aucun
-//! en-tête CORS, et les pages locales ne chargent rien d'externe.
+//! en-tête CORS et les pages locales ne chargent rien d'externe.
 //!
 //! Requête GET anonyme, sans jeton, `User-Agent` réduit au nom du projet : la
 //! forge n'apprend pas la version installée, la comparaison se faisant ici.
@@ -59,9 +59,9 @@ pub(super) async fn maj_handler(
     }
 }
 
-/// Demande à la forge sa dernière version publiée, et l'URL de sa page.
+/// Demande à la forge sa dernière version publiée et l'URL de sa page.
 ///
-/// Client construit à la volée : l'appel est rare, et un client de plus dans
+/// Client construit à la volée : l'appel est rare et un client de plus dans
 /// `AppState` se paierait à chaque requête d'agent.
 async fn interroger_la_forge() -> anyhow::Result<(String, String)> {
     let reponse = reqwest::Client::builder()

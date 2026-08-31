@@ -2,7 +2,7 @@
 //! au démarrage.
 //!
 //! Régression : le proxy démarrait avant qu'Albert ne soit joignable, la table
-//! restait vide, et la seule reprise partait du chemin d'une requête de
+//! restait vide et la seule reprise partait du chemin d'une requête de
 //! conversation aboutie. Albert étant down, aucune requête n'aboutissait, donc
 //! aucune reprise n'avait jamais lieu et il fallait relancer le proxy à la main.
 //!
@@ -140,7 +140,7 @@ async fn une_liste_vide_ne_met_pas_fin_a_la_reprise() {
 }
 
 /// Albert joignable au démarrage : la table est prête au retour du
-/// préchargement, et aucune boucle de fond n'a lieu d'être armée.
+/// préchargement et aucune boucle de fond n'a lieu d'être armée.
 #[tokio::test]
 async fn un_prechargement_reussi_n_arme_pas_de_reprise() {
     let serveur = MockServer::start().await;

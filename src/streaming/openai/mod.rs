@@ -1,6 +1,6 @@
 //! # Découpage d'une réponse complète en flux SSE OpenAI
 //!
-//! Chaque événement est une ligne `data: `, et le flux se termine par
+//! Chaque événement est une ligne `data: ` et le flux se termine par
 //! `data: [DONE]`. Les chunks se suivent dans cet ordre : le rôle de
 //! l'assistant, le contenu ou les tool calls, puis le `finish_reason` et
 //! l'usage.
@@ -20,7 +20,7 @@ pub fn convert_to_sse(reponse: ChatCompletionResponse) -> Result<String, anyhow:
         ecrire_evenement(&mut sortie_sse, &chunk_de_role(&reponse, choix))?;
 
         // Le raisonnement précède la réponse, dans son propre chunk : c'est
-        // l'ordre dans lequel le modèle l'a produit, et celui qu'un client qui
+        // l'ordre dans lequel le modèle l'a produit et celui qu'un client qui
         // l'affiche à part attend.
         if let Some(chunk) = chunk_de_raisonnement(&reponse, choix) {
             ecrire_evenement(&mut sortie_sse, &chunk)?;
@@ -85,10 +85,10 @@ fn chunk_de_role(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatComple
     )
 }
 
-/// Chunk de raisonnement, ou `None` si le modèle n'en a pas produit.
+/// Chunk de raisonnement ou `None` si le modèle n'en a pas produit.
 ///
 /// Les deux champs sont recopiés tels quels : Albert renseigne l'un ou l'autre
-/// selon le moteur, et un client qui ne lit que le sien le retrouve sous le nom
+/// selon le moteur et un client qui ne lit que le sien le retrouve sous le nom
 /// qu'il attend. Sans ce chunk, le raisonnement n'atteignait le client qu'en
 /// réponse non streamée, c'est-à-dire presque jamais.
 fn chunk_de_raisonnement(
@@ -110,7 +110,7 @@ fn chunk_de_raisonnement(
     ))
 }
 
-/// Chunk de contenu, ou `None` quand il n'y a rien à émettre.
+/// Chunk de contenu ou `None` quand il n'y a rien à émettre.
 ///
 /// Se fier à `content.is_some()` émettrait un chunk vide, donc un message perdu,
 /// quand le contenu est multimodal sans appel d'outil : le test porte sur le

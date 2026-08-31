@@ -60,7 +60,7 @@ pub fn initialiser() -> Option<SdkTracerProvider> {
 
     // Couche console. Deux formatteurs maison la gouvernent, chacun documenté
     // dans son module : `ChampsConsole` trie les champs du préfixe, pour que
-    // les attributs normalisés destinés à l'export n'encombrent pas la ligne,
+    // les attributs normalisés destinés à l'export n'encombrent pas la ligne
     // et `FormatConsole` dispose les éléments, notamment l'icône du message
     // qu'il remonte au contact du niveau. Les spans gardent tous leurs
     // attributs dans les deux cas : l'export OTLP reste complet.

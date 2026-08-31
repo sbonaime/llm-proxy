@@ -61,7 +61,7 @@ pub(super) async fn verifier_jeton(
         return next.run(requete).await;
     }
 
-    // Absent ou faux : même réponse, et la valeur reçue n'est pas journalisée.
+    // Absent ou faux : même réponse et la valeur reçue n'est pas journalisée.
     let agent = requete
         .headers()
         .get(header::USER_AGENT)

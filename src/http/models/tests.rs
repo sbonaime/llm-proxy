@@ -19,7 +19,7 @@ fn entree_modele_annonce_l_alias_nu() {
 }
 
 /// `aliases` porte aussi l'identifiant amont d'Albert : c'est lui que portent
-/// les événements de `/v1/me/usage`, et sans lui aucun client ne peut apparier
+/// les événements de `/v1/me/usage` et sans lui aucun client ne peut apparier
 /// sa consommation au modèle qu'il a choisi ici.
 #[test]
 fn entree_modele_annonce_l_identifiant_amont() {
@@ -29,7 +29,7 @@ fn entree_modele_annonce_l_identifiant_amont() {
     ];
     let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", &amont, None);
 
-    // L'alias reste en tête, et la casse ne crée pas de doublon.
+    // L'alias reste en tête et la casse ne crée pas de doublon.
     assert_eq!(
         entree["aliases"],
         json!(["openweight-code", "Qwen/Qwen3-Coder-30B-A3B-Instruct"])
@@ -120,7 +120,7 @@ fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
     assert_eq!(plafonner(Some(524_288), Some(131_072)), Some(131_072));
     // Déclaration plus étroite que la table : c'est elle qui prime.
     assert_eq!(plafonner(Some(65_536), Some(131_072)), Some(65_536));
-    // Modèle absent de la table, ou sans fenêtre déclarée : rien à croiser.
+    // Modèle absent de la table ou sans fenêtre déclarée : rien à croiser.
     assert_eq!(plafonner(Some(524_288), None), Some(524_288));
     assert_eq!(plafonner(None, Some(131_072)), Some(131_072));
     assert_eq!(plafonner(None, None), None);

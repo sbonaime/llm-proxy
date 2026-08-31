@@ -16,7 +16,7 @@ use serde_json::json;
 ///
 /// Le verdict fournit le statut, le `Retry-After` à relayer et la consigne de
 /// reprise. Sans lui, un 429 de quota arrivait ici aplati en 502 : le client ne
-/// voyait ni le motif réel ni le délai à respecter, et relançait aussitôt.
+/// voyait ni le motif réel ni le délai à respecter et relançait aussitôt.
 pub(super) fn reponse_erreur(verdict: VerdictErreur, message: &str) -> Response {
     let corps = json!({
         "type": "error",

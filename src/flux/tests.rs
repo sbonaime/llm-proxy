@@ -208,7 +208,7 @@ async fn le_texte_precede_la_cloture_dans_le_flux() {
 }
 
 /// Le cas qui justifie le portillon : Albert écrit son appel d'outil dans le
-/// texte. Rien de ce XML ne doit atteindre le client, et l'appel doit ressortir
+/// texte. Rien de ce XML ne doit atteindre le client et l'appel doit ressortir
 /// en bloc `tool_use` après passage de l'intercepteur.
 #[tokio::test]
 async fn un_appel_d_outil_xml_ne_fuit_pas_et_ressort_en_tool_use() {
@@ -241,7 +241,7 @@ async fn un_appel_d_outil_xml_ne_fuit_pas_et_ressort_en_tool_use() {
 /// arguments arrivent en fragments qu'il faut avoir recollés.
 ///
 /// Cette réponse ne porte aucun texte : rien n'ouvre donc le message avant la
-/// clôture, et l'identité doit tout de même y figurer. Sans quoi Claude Code
+/// clôture et l'identité doit tout de même y figurer. Sans quoi Claude Code
 /// reçoit un `message_start` sans identifiant ni modèle.
 #[tokio::test]
 async fn un_appel_d_outil_natif_est_recolle_puis_emis() {
@@ -332,7 +332,7 @@ fn le_ping_est_rendu_dans_les_trois_protocoles() {
 }
 
 /// L'annonce de retenue part comme du texte de l'assistant, avant les appels
-/// d'outils que la clôture porte. Les trois protocoles l'émettent, et le
+/// d'outils que la clôture porte. Les trois protocoles l'émettent et le
 /// premier morceau de texte ouvre le bloc là où il en faut un.
 #[tokio::test]
 async fn l_annonce_de_retenue_precede_les_appels_d_outils() {

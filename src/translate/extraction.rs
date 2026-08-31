@@ -40,7 +40,7 @@ pub(super) fn texte_du_message(contenu: &Option<oai::MessageContent>) -> Option<
 /// Extrait le texte d'une valeur JSON de contenu de `tool_result`.
 ///
 /// Cas gérés : contenu absent (`null`) -> chaîne vide, une chaîne directe, un
-/// tableau de blocs `{type,text}`, ou toute autre valeur (rendue telle quelle
+/// tableau de blocs `{type,text}` ou toute autre valeur (rendue telle quelle
 /// en JSON, filet de sécurité).
 pub(super) fn extraire_texte_valeur(valeur: &serde_json::Value) -> String {
     if valeur.is_null() {

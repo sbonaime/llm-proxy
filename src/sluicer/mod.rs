@@ -1,7 +1,7 @@
 //! # Sluicer : la vanne du débit vers Albert
 //!
 //! Sluicer, l'éclusier : on retient à l'entrée, on relâche quand la voie est
-//! libre. Tout ce qui règle le débit des requêtes vers Albert vit ici, et le
+//! libre. Tout ce qui règle le débit des requêtes vers Albert vit ici et le
 //! reste du proxy ne connaît que ce fichier.
 //!
 //! Trois pièces : les plafonds ([`plafonds`]), d'où viennent les chiffres ; la
@@ -61,7 +61,7 @@ pub struct Sluicer {
     /// `SPREADER_LISSAGE` : occupation de la fenêtre au-delà de laquelle la
     /// cadence est étalée. Zéro coupe le lissage.
     lissage: u8,
-    /// Ce qui est retenu à l'instant, et ce qui l'a été : l'envers des 429, que
+    /// Ce qui est retenu à l'instant et ce qui l'a été : l'envers des 429, que
     /// rien d'autre ne montre. Nommé registre pour ne pas se confondre avec le
     /// calcul d'attente juste à côté.
     registre: Attentes,
@@ -139,7 +139,7 @@ impl Sluicer {
     /// Retient les plafonds cités par un refus, pour ne pas y revenir.
     ///
     /// `nom` est le nom canonique du modèle, résolu par l'appelant : le refus
-    /// répond à un modèle précis, et c'est là tout son intérêt sur une
+    /// répond à un modèle précis et c'est là tout son intérêt sur une
     /// déclaration de compte qui ne nomme personne.
     pub fn apprendre_du_refus(&self, nom: &str, corps: &str) {
         if let Some(plafond) = plafonds::rpm_cite(corps) {
@@ -221,11 +221,11 @@ impl Sluicer {
     /// Temps à attendre avant de renvoyer une requête déjà partie, la plus
     /// longue des deux fenêtres. `None` s'il reste de la place dans les deux.
     ///
-    /// Ne dort pas : la reprise attend elle-même, et compare cette durée à son
+    /// Ne dort pas : la reprise attend elle-même et compare cette durée à son
     /// backoff.
     ///
     /// Sa réservation est déjà dans la fenêtre : sans l'en écarter, son volume
-    /// serait retiré du plafond et compté dans la fenêtre, et la reprise
+    /// serait retiré du plafond et compté dans la fenêtre et la reprise
     /// attendrait le drainage d'un bloc de trop.
     pub fn attente_reprise(&self, place: &Reservation) -> Option<Duration> {
         let (requetes, jetons) = self.attentes(place.modele(), place.jetons(), Some(place.id()));

@@ -1,7 +1,7 @@
 //! Endpoint `/v1/messages` (format Anthropic / Claude Code).
 //!
 //! Deux chemins selon le modèle : passthrough vers l'API Anthropic réelle (si
-//! activé et modèle Claude), ou traduction vers Albert (cas par défaut). Les
+//! activé et modèle Claude) ou traduction vers Albert (cas par défaut). Les
 //! erreurs sont renvoyées au format Anthropic pour ne pas bloquer Claude Code.
 
 mod erreur_anthropic;

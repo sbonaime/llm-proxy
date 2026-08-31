@@ -3,7 +3,7 @@
 //! Albert envoie des événements séparés par une ligne vide, chacun portant une
 //! ligne `data:` dont la charge est un `chat.completion.chunk` JSON, le tout
 //! terminé par `data: [DONE]`. Les octets arrivent en paquets qui ne respectent
-//! aucune frontière d'événement : un même paquet peut en contenir trois, ou la
+//! aucune frontière d'événement : un même paquet peut en contenir trois ou la
 //! moitié d'un seul. Ce module recolle les morceaux.
 //!
 //! Le tampon est en octets et non en chaîne, parce qu'un paquet peut couper un
@@ -43,7 +43,7 @@ impl DecodeurSse {
 
 /// Trouve la fin du premier événement complet du tampon.
 ///
-/// Rend deux positions : celle où s'arrête le contenu de l'événement, et celle
+/// Rend deux positions : celle où s'arrête le contenu de l'événement et celle
 /// où commence l'événement suivant (séparateur consommé). Les deux formes de
 /// ligne vide sont acceptées, Albert utilisant `\n\n` mais rien n'interdisant à
 /// une passerelle intermédiaire de réécrire les fins de ligne.
@@ -63,7 +63,7 @@ fn trouver(tampon: &[u8], motif: &[u8]) -> Option<usize> {
     tampon.windows(motif.len()).position(|f| f == motif)
 }
 
-/// Décode un événement SSE complet en chunk, ou rien si l'événement ne porte
+/// Décode un événement SSE complet en chunk ou rien si l'événement ne porte
 /// pas de chunk (marqueur de fin, commentaire, événement illisible).
 fn decoder_bloc(bloc: &[u8]) -> Option<ChatCompletionChunk> {
     let Ok(texte) = std::str::from_utf8(bloc) else {

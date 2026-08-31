@@ -2,7 +2,7 @@
 //!
 //! Deux étapes séparent la requête reçue du client de celle qu'Albert accepte :
 //! la normalisation du couple `tools` / `tool_choice`, que les clients envoient
-//! mal formé, et la mise en forme du corps, qui coupe le flux et sérialise le
+//! mal formé et la mise en forme du corps, qui coupe le flux et sérialise le
 //! tout.
 //!
 //! Les adaptations de messages, elles, vivent dans
@@ -45,7 +45,7 @@ pub(super) fn preparer_corps(
     let mut corrections: Vec<&'static str> = Vec::new();
     request.stream = Some(mode == Mode::Flux);
 
-    // `stream_options` n'a de sens qu'avec `stream: true`, et la spécification
+    // `stream_options` n'a de sens qu'avec `stream: true` et la spécification
     // OpenAI la refuse dans le cas contraire. Le champ traverse le proxy par le
     // fourre-tout des champs inconnus : en mode complet on l'écarte (un client
     // qui demande `include_usage` n'a de toute façon aucun flux à recevoir de ce

@@ -1,8 +1,8 @@
-//! # Ce que le sluicer retient à l'instant, et ce qu'il a retenu
+//! # Ce que le sluicer retient à l'instant et ce qu'il a retenu
 //!
 //! Une requête retenue ne laisse aucune trace ailleurs : elle n'est ni un refus
-//! ni une erreur, et la page d'état ne montrerait rien pendant qu'elle attend.
-//! Ce registre existe pour ça, et le garde qui l'alimente tombe sur tous les
+//! ni une erreur et la page d'état ne montrerait rien pendant qu'elle attend.
+//! Ce registre existe pour ça et le garde qui l'alimente tombe sur tous les
 //! chemins de sortie, y compris l'abandon du client.
 
 use std::collections::HashMap;

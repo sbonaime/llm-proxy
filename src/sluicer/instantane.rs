@@ -29,7 +29,7 @@ pub struct VuePlafonds {
 #[derive(serde::Serialize)]
 pub struct VuePlafond {
     pub valeur: u64,
-    /// D'où vient le chiffre : relevé, cité par un refus, ou constaté.
+    /// D'où vient le chiffre : relevé, cité par un refus ou constaté.
     pub source: String,
     pub depuis_secs: u64,
 }
@@ -48,7 +48,7 @@ pub struct VueFenetre {
     pub jetons_minute: u64,
     pub requetes_minute: u64,
     /// Part du plafond occupée. Nulle sans plafond connu : aucun contrôle ne
-    /// s'applique alors, et un pourcentage sans dénominateur tromperait.
+    /// s'applique alors et un pourcentage sans dénominateur tromperait.
     pub occupation_pct: Option<u32>,
 }
 

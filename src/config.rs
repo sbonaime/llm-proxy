@@ -101,7 +101,7 @@ pub struct Config {
     /// fournit pas. Défaut : `2023-06-01`.
     pub anthropic_version: String,
     /// Modèles Albert de repli utilisés quand un modèle Claude est demandé
-    /// alors que le passthrough est désactivé, et politique de raisonnement
+    /// alors que le passthrough est désactivé et politique de raisonnement
     /// associée à chacun. Évite de bloquer la session (Claude Code propose
     /// toujours Fable/Opus/Sonnet/Haiku dans son sélecteur) et permet de
     /// n'accorder un modèle lourd qu'aux paliers qui en ont besoin.
@@ -259,7 +259,7 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
 
 /// Parse une durée en secondes depuis une variable d'environnement.
 ///
-/// Revient à `defaut` si la variable est absente, illisible, ou vaut zéro. Le
+/// Revient à `defaut` si la variable est absente, illisible ou vaut zéro. Le
 /// cas de zéro mérite d'être écarté : `Duration::from_secs(0)` ne désactive pas
 /// le délai chez `reqwest`, il le rend immédiat, si bien qu'une faute de frappe
 /// ferait échouer toutes les requêtes. Une valeur invalide est signalée, pour

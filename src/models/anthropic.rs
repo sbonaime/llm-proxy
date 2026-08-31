@@ -119,7 +119,7 @@ pub struct Tool {
     pub description: Option<String>,
     /// Schéma JSON des paramètres (équivalent du `parameters` OpenAI).
     ///
-    /// Optionnel, et cette absence porte du sens : un outil client en a
+    /// Optionnel et cette absence porte du sens : un outil client en a
     /// toujours un, un outil serveur Anthropic jamais. Ces derniers
     /// (`web_search`, `bash`, `text_editor`, `code_execution`) ne sont pas
     /// exécutés par le client mais par l'infrastructure d'Anthropic, qui
@@ -144,7 +144,7 @@ pub enum ToolChoice {
     None,
     /// Type non reconnu : traité comme `Auto`, plutôt que de faire échouer la
     /// désérialisation de toute la requête. Même précaution que sur
-    /// [`Thinking`], et pour la même raison : un enum étiqueté sans variante de
+    /// [`Thinking`] et pour la même raison : un enum étiqueté sans variante de
     /// repli transforme la moindre nouveauté du client en 400 terminal.
     #[serde(other)]
     Unknown,
@@ -182,7 +182,7 @@ pub enum ContentBlock {
     },
     /// Raisonnement de l'assistant.
     ///
-    /// Émis en sortie quand Albert renvoie un champ de raisonnement, et accepté
+    /// Émis en sortie quand Albert renvoie un champ de raisonnement et accepté
     /// en entrée puisque Claude Code renvoie l'historique tel qu'il l'a reçu.
     /// La `signature` est celle qu'Anthropic joint à ses propres blocs pour les
     /// authentifier : le proxy n'en produit pas et ne vérifie pas celles qu'il
@@ -192,7 +192,7 @@ pub enum ContentBlock {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         signature: Option<String>,
     },
-    /// Bloc de type non modélisé (par ex. `document`, ou une image à source non
+    /// Bloc de type non modélisé (par ex. `document` ou une image à source non
     /// gérée). Accepté pour ne pas faire échouer la désérialisation de toute la
     /// requête, puis ignoré lors de la traduction.
     #[serde(other)]

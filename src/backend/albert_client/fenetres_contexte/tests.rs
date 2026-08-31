@@ -567,7 +567,7 @@ fn un_refus_explicable_par_la_sortie_demandee_ne_rabat_rien() {
 }
 
 /// Même libellé, entrée assez petite pour que le refus ne s'explique pas : le
-/// modèle cite alors une fenêtre qu'il ne sert pas, et elle est rabattue.
+/// modèle cite alors une fenêtre qu'il ne sert pas et elle est rabattue.
 #[test]
 fn une_entree_petite_prouve_que_la_fenetre_citee_est_fausse() {
     let table = TableFenetres::default();

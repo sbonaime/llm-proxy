@@ -2,7 +2,7 @@
 //!
 //! Le flux part chez le client au fil de l'eau, mais le proxy doit malgré tout
 //! disposer de la réponse entière à la fin : c'est elle que le pipeline de
-//! correction des appels d'outils prend en entrée, et c'est elle qui alimente
+//! correction des appels d'outils prend en entrée et c'est elle qui alimente
 //! le log de contexte et les compteurs. L'accumulateur la reconstruit au
 //! passage, sans rien retarder.
 
@@ -86,7 +86,7 @@ impl Accumulateur {
             self.texte.push_str(&contenu);
         }
         // Les deux noms du raisonnement sont accumulés séparément : Albert n'en
-        // renseigne qu'un selon le moteur, et le relayer sous le nom reçu évite
+        // renseigne qu'un selon le moteur et le relayer sous le nom reçu évite
         // qu'un client qui lit les deux l'affiche en double.
         if let Some(morceau) = choix.delta.reasoning {
             self.reasoning.push_str(&morceau);
@@ -136,7 +136,7 @@ impl Accumulateur {
         &self.texte
     }
 
-    /// Le raisonnement reçu jusqu'ici, et sous quel nom Albert l'a renseigné.
+    /// Le raisonnement reçu jusqu'ici et sous quel nom Albert l'a renseigné.
     ///
     /// Un seul des deux champs est jamais alimenté ; `reasoning` sert de
     /// convention par défaut tant qu'aucun raisonnement n'est arrivé.

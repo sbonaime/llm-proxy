@@ -215,7 +215,7 @@ fn au_dela_des_marches_l_attente_reste_au_palier() {
     assert_eq!(delai_panne_amont(1_000, palier), palier);
 }
 
-/// Le palier est réglable, et c'est bien sa valeur qui est servie.
+/// Le palier est réglable et c'est bien sa valeur qui est servie.
 #[test]
 fn le_palier_est_celui_qu_on_lui_donne() {
     let palier = Duration::from_secs(10);

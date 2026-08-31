@@ -29,7 +29,7 @@ pub(crate) const TICK_PING: Duration = Duration::from_secs(15);
 /// Retenue maximale hors flux, silence compris depuis le départ de la requête.
 ///
 /// Le chemin non streamé n'a aucun moyen de faire signe : la connexion reste
-/// muette, et le client coupe vers 300 s.
+/// muette et le client coupe vers 300 s.
 pub(crate) const BUDGET_SANS_FLUX: Duration = Duration::from_secs(280);
 
 /// Tours connus avant de retenir quoi que ce soit.
@@ -64,7 +64,7 @@ impl Sluicer {
     /// requête suivante de la même conversation trouve la place libre.
     ///
     /// `None` quand il n'y a rien à gagner : spreader coupé, conversation d'un
-    /// seul tour, ou fenêtre déjà assez libre. À appeler après `confirmer`, le
+    /// seul tour ou fenêtre déjà assez libre. À appeler après `confirmer`, le
     /// calcul portant sur la fenêtre telle que ce tour la laisse.
     ///
     /// La chaîne rendue nomme ce qui commande, pour la ligne de journal.
@@ -107,7 +107,7 @@ impl Sluicer {
     /// viser le rythme d'une fenêtre vide laissait cette dette se solder par
     /// une dernière pause.
     ///
-    /// `None` sous le seuil, sans plafond connu, ou quand le tour suivant ne
+    /// `None` sous le seuil, sans plafond connu ou quand le tour suivant ne
     /// tient plus dans le budget : la fenêtre fait mieux. Pas de marge de trois
     /// secondes, le lissage n'évite aucun refus.
     pub(super) fn lissage(&self, nom: &str, predit: u32) -> Option<Duration> {

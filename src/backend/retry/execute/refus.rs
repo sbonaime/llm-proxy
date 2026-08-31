@@ -1,7 +1,7 @@
 //! # Du refus d'Albert à la décision du proxy
 //!
 //! Rassemble ce qui transforme une réponse refusée en décision : attendre et
-//! réessayer, ou abandonner en remontant au client un statut qu'il comprenne.
+//! réessayer ou abandonner en remontant au client un statut qu'il comprenne.
 //! La boucle d'envoi, elle, vit dans [`super`].
 
 use super::super::classify::{
@@ -20,7 +20,7 @@ use anyhow::Result;
 /// Albert renvoie ses erreurs de validation en y réinjectant la requête
 /// entière : sans troncature, une seule ligne de log pèse des dizaines de
 /// kilo-octets et noie le motif réel du refus. Cette borne garde le motif, qui
-/// vient en tête du corps, et coupe le reste. Le corps complet reste accessible
+/// vient en tête du corps et coupe le reste. Le corps complet reste accessible
 /// en `RUST_LOG=trace`.
 pub(super) const APERCU_ERREUR_MAX_CHARS: usize = 400;
 
@@ -80,7 +80,7 @@ pub(super) async fn traiter_429(
     let body = response.text().await.unwrap_or_default();
 
     // Le corps est rendu ici et nulle part ailleurs : une reprise réussie le
-    // perd, et le plafond qu'il cite ne s'apprenait donc jamais.
+    // perd et le plafond qu'il cite ne s'apprenait donc jamais.
     (suivi.sur_refus)(&body);
 
     let (decision, kind) = classify_429(retry_after.as_deref(), &body, attempt + backoff_offset);
@@ -105,7 +105,7 @@ pub(super) async fn traiter_429(
 /// Attend le délai dû à une panne d'Albert, puis rend la main pour réessayer.
 ///
 /// Ne rend jamais d'erreur : la reprise sur panne ne s'arrête pas d'elle-même.
-/// Seul le retour d'Albert, ou le client qui raccroche, sort de la boucle.
+/// Seul le retour d'Albert ou le client qui raccroche sort de la boucle.
 pub(super) async fn traiter_panne_amont(
     response: reqwest::Response,
     attempt: u32,

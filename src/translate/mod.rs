@@ -1,6 +1,6 @@
 //! # Traduction entre protocoles clients et OpenAI
 //!
-//! Convertit une requête Anthropic en requête OpenAI, et la réponse en sens
+//! Convertit une requête Anthropic en requête OpenAI et la réponse en sens
 //! inverse. Entre les deux, backend et correcteurs ne connaissent que les
 //! types OpenAI.
 //!

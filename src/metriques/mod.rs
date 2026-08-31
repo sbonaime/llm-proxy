@@ -93,7 +93,7 @@ struct Etat {
     ///
     /// Dénominateur du taux de correction. Le compte des appels aboutis, tenu
     /// par modèle, ne convient pas : les corrections de requête s'appliquent
-    /// avant l'envoi, y compris à celles qu'Albert refusera ensuite, et le taux
+    /// avant l'envoi, y compris à celles qu'Albert refusera ensuite et le taux
     /// dépassait alors 100 %.
     requetes_traitees: u64,
 
@@ -101,7 +101,7 @@ struct Etat {
     pertes_traduction: Compteurs,
     /// Motifs d'arrêt renvoyés au client (`end_turn`, `tool_use`, `max_tokens`).
     stop_reasons: Compteurs,
-    /// Passes de traduction effectuées, et celles qui n'ont rien perdu.
+    /// Passes de traduction effectuées et celles qui n'ont rien perdu.
     passes_traduction: u64,
     passes_sans_perte: u64,
     /// Messages avant et après traduction, cumulés : leur rapport mesure ce que
@@ -110,7 +110,7 @@ struct Etat {
     messages_sortants: u64,
     /// Énergie et gaz à effet de serre cumulés, tels qu'Albert les rend appel
     /// par appel. Le compte d'appels renseignés va avec : tous ne portent pas
-    /// d'empreinte, et un cumul sans son assiette ne se lit pas.
+    /// d'empreinte et un cumul sans son assiette ne se lit pas.
     empreinte_kwh: f64,
     empreinte_kgco2: f64,
     appels_avec_empreinte: u64,
@@ -164,7 +164,7 @@ impl Metriques {
     /// Cumule l'empreinte d'un appel, telle qu'Albert la rend.
     ///
     /// Séparée de [`Self::enregistrer_appel`] : le cumul est global là où le
-    /// reste se range par modèle, et tous les appels ne portent pas la mesure.
+    /// reste se range par modèle et tous les appels ne portent pas la mesure.
     pub fn enregistrer_empreinte(&self, kwh: f64, kgco2: f64) {
         self.modifier(|etat, _| {
             etat.empreinte_kwh += kwh;
@@ -180,7 +180,7 @@ impl Metriques {
     /// d'échanges ayant demandé une réparation.
     ///
     /// Le client est retenu en plus du type : un agent qui n'appelle pas
-    /// d'outils traverse le pipeline sans rien déclencher, et la page doit
+    /// d'outils traverse le pipeline sans rien déclencher et la page doit
     /// pouvoir le dire à qui branche le sien en direct sans incident.
     pub fn enregistrer_corrections(&self, client: &str, etiquettes: &[&'static str]) {
         if etiquettes.is_empty() {

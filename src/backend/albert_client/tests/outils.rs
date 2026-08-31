@@ -113,7 +113,7 @@ async fn send_request_conserve_les_outils_non_vides() {
 }
 
 /// Régression du "Claude Code ne fait rien" : sans `tool_choice`, les modèles
-/// répondent par du texte au lieu d'appeler l'outil, et Claude Code reçoit un
+/// répondent par du texte au lieu d'appeler l'outil et Claude Code reçoit un
 /// tour sans action. Quatre des cinq modèles de conversation d'Albert sont
 /// touchés, même sur une consigne impérative triviale. Le proxy doit donc
 /// expliciter le défaut OpenAI `"auto"` dès qu'il transmet des outils.
@@ -209,7 +209,7 @@ fn appel_outil() -> crate::models::openai::ToolCall {
 
 /// La pastille "outils" de la page d'état vient de ce compteur. Un tableau vide
 /// ne doit pas la faire apparaître : Albert renvoie parfois `tool_calls: []` sur
-/// une réponse purement textuelle, et le modèle passerait pour avoir appelé un
+/// une réponse purement textuelle et le modèle passerait pour avoir appelé un
 /// outil qu'il n'a jamais appelé.
 #[test]
 fn seuls_les_vrais_appels_d_outils_sont_comptes() {

@@ -152,7 +152,7 @@ fn vide() -> Delta {
 ///
 /// Vaut `None` quand tout est déjà parti, mais aussi quand l'intercepteur a
 /// retiré le contenu au profit d'un appel d'outil : la borne devient alors
-/// hors du texte restant, et il n'y a effectivement plus rien à envoyer.
+/// hors du texte restant et il n'y a effectivement plus rien à envoyer.
 fn texte_restant(contenu: &Option<MessageContent>, texte_emis: usize) -> Option<String> {
     let Some(MessageContent::Text(texte)) = contenu else {
         return None;

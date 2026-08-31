@@ -7,7 +7,7 @@ use serde_json::json;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-/// Modèle témoin des tests, et son voisin pour vérifier l'isolation des
+/// Modèle témoin des tests et son voisin pour vérifier l'isolation des
 /// cooldowns.
 const MODELE: &str = "openweight-large";
 const AUTRE_MODELE: &str = "DeepSeek-V4-Flash";
@@ -296,7 +296,7 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
     assert!(result.is_err());
     // Un seul appel : abandon immédiat, pas de retry
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
-    // Le cooldown doit être armé (TPD reset au prochain minuit UTC), et sur
+    // Le cooldown doit être armé (TPD reset au prochain minuit UTC) et sur
     // le seul modèle qui a reçu le 429.
     assert!(throttle.cooldown_remaining(MODELE).is_some());
     assert!(throttle.cooldown_remaining(AUTRE_MODELE).is_none());
@@ -514,7 +514,7 @@ async fn une_panne_502_est_reprise_jusqu_a_ce_qu_albert_reponde() {
 ///
 /// L'horloge ne sert à rien ici : `start_paused` saute jusqu'au prochain
 /// minuteur, ceux du pool de connexions compris. Ce que la reprise passe à
-/// `retenir_panne` est la même valeur que celle qu'elle dort, et elle, elle
+/// `retenir_panne` est la même valeur que celle qu'elle dort. Et elle, elle
 /// est exacte.
 async fn delais_de_reprise(pannes: u64, palier: u64) -> (Vec<std::time::Duration>, usize) {
     let server = serveur_en_panne(pannes, 502).await;

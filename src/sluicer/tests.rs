@@ -415,7 +415,7 @@ fn la_prediction_part_du_compte_du_tour_precedent() {
     let prediction = Prediction::default();
 
     // Tour N : 320 000 octets comptés 80 000 jetons d'entrée, ratio observé
-    // 0,25, et 3 000 jetons de sortie.
+    // 0,25 et 3 000 jetons de sortie.
     prediction.apprendre(CLE, "m", 320_000, 80_000, 3_000);
 
     // Tour N+1 : 10 000 octets de plus, soit 2 500 jetons au ratio.
@@ -455,7 +455,7 @@ fn le_ratio_se_deplace_vers_la_valeur_observee() {
     );
 }
 
-/// Le ratio se tient par modèle : les tokeniseurs diffèrent, et une mesure
+/// Le ratio se tient par modèle : les tokeniseurs diffèrent et une mesure
 /// faite sur l'un ne dit rien de l'autre.
 #[test]
 fn le_ratio_ne_deborde_pas_sur_un_autre_modele() {
@@ -482,7 +482,7 @@ fn un_compte_nul_n_apprend_rien() {
 }
 
 /// Passé l'heure, la conversation est réputée finie : son dernier tour ne
-/// prédit plus rien, et la table ne garde pas une entrée par session vue depuis
+/// prédit plus rien et la table ne garde pas une entrée par session vue depuis
 /// le démarrage.
 #[test]
 fn une_conversation_oubliee_sort_de_la_table() {
@@ -863,7 +863,7 @@ fn le_decompte_d_une_attente_suit_les_reevaluations() {
     assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 0);
 }
 
-/// Le compteur des retenues du spreader tourne aussi, et l'écart de prédiction
+/// Le compteur des retenues du spreader tourne aussi et l'écart de prédiction
 /// se lit après la première confirmation.
 #[test]
 fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
@@ -881,7 +881,7 @@ fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
     assert!((ecart - 5.0).abs() < 0.01, "reçu {}", ecart);
 }
 
-/// L'annonce au client est une option d'essai : coupée par défaut, et muette
+/// L'annonce au client est une option d'essai : coupée par défaut et muette
 /// sur les retenues courtes, qui passent inaperçues.
 #[test]
 fn l_annonce_ne_part_qu_active_et_sur_une_retenue_longue() {

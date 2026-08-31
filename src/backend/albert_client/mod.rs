@@ -7,7 +7,7 @@
 //!   messages `system` en cours de conversation ;
 //! - [`context_log`] : construction du log d'usage du contexte et du coût de
 //!   la génération (durée de l'appel, jetons de sortie) ;
-//! - [`envoi`] : les deux chemins d'appel, complet et streamé, et la couche de
+//! - [`envoi`] : les deux chemins d'appel, complet et streamé et la couche de
 //!   résilience 429 qu'ils partagent.
 //!
 //! Le débit vers Albert, lui, est réglé par [`crate::sluicer`] : plafonds,
@@ -72,7 +72,7 @@ pub struct AlbertBackend {
 impl AlbertBackend {
     pub fn new(config: Config) -> Result<Self> {
         // Délai réglable par `ALBERT_TIMEOUT_SECS` : le temps de lecture du
-        // contexte par Albert croît très vite avec sa taille, et une valeur trop
+        // contexte par Albert croît très vite avec sa taille et une valeur trop
         // basse coupe les conversations longues (voir `Config`).
         let client = Client::builder()
             .timeout(Duration::from_secs(config.albert_timeout_secs))
@@ -171,7 +171,7 @@ impl AlbertBackend {
         self.sante.instantane()
     }
 
-    /// Modèles qui ont déjà répondu, et depuis quand, pour la page d'état.
+    /// Modèles qui ont déjà répondu et depuis quand, pour la page d'état.
     pub fn instantane_reponses(&self) -> Vec<crate::backend::sante::VueReponse> {
         self.sante.reponses()
     }
@@ -201,7 +201,7 @@ impl AlbertBackend {
     /// premier succès. Sans elle, un Albert indisponible au démarrage laissait
     /// la table vide indéfiniment : la seule autre reprise part du chemin d'une
     /// requête de conversation *aboutie*, or tant qu'Albert est down aucune
-    /// requête n'aboutit, et le proxy devait être relancé à la main.
+    /// requête n'aboutit et le proxy devait être relancé à la main.
     pub async fn warm_context_lengths(&self) {
         if self.fenetres.reclamer_chargement() {
             self.charger_fenetres().await;
@@ -243,7 +243,7 @@ impl AlbertBackend {
     /// Aligne la table sur la fenêtre qu'un refus d'Albert vient de citer.
     ///
     /// Appelé sur toute erreur d'appel, quel qu'en soit le motif : c'est la
-    /// lecture du message qui trie, et un refus sans fenêtre citée ne change
+    /// lecture du message qui trie et un refus sans fenêtre citée ne change
     /// rien.
     pub(super) fn corriger_fenetre_apres_refus(&self, modele: &str, erreur: &str) {
         let Some(reelle) = fenetres_contexte::fenetre_citee(erreur) else {
@@ -275,7 +275,7 @@ impl AlbertBackend {
     /// sont réunies.
     ///
     /// Volontairement détaché : la réponse d'Albert est déjà construite quand
-    /// cet appel a lieu, et attendre `/v1/models` ici retarderait le client
+    /// cet appel a lieu et attendre `/v1/models` ici retarderait le client
     /// pour une information qui ne sert qu'aux logs. Le pourcentage réapparaît
     /// donc à la requête suivante, pas à celle-ci.
     fn relancer_chargement_fenetres(&self) {
@@ -374,7 +374,7 @@ impl AlbertBackend {
             });
 
             // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert
-            // a réellement lu, pas la prédiction faite au départ, et le tour
+            // a réellement lu, pas la prédiction faite au départ et le tour
             // suivant de cette conversation s'en déduira.
             self.sluicer
                 .confirmer(place, usage.prompt_tokens, usage.completion_tokens);

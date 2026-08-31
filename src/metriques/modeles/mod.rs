@@ -5,7 +5,7 @@
 //!
 //! La fenêtre glissante est la mesure qui justifie ce module. Les quotas
 //! d'Albert comptent les jetons d'entrée par minute, 246 000 sur
-//! `DeepSeek-V4-Flash`, et rien ne permettait de voir la saturation venir :
+//! `DeepSeek-V4-Flash` et rien ne permettait de voir la saturation venir :
 //! elle se constatait sur un 429, une fois la requête refusée. Les totaux
 //! cumulés, eux, ne se comparent à aucune limite ; ils situent l'activité d'une
 //! session.
@@ -83,7 +83,7 @@ pub struct InstantaneModele {
     /// Latences médiane et au 95e centile sur cette même fenêtre.
     pub latence_p50_ms: Option<u64>,
     pub latence_p95_ms: Option<u64>,
-    /// Jetons de sortie par seconde sur la dernière minute, et sur toute la vie
+    /// Jetons de sortie par seconde sur la dernière minute et sur toute la vie
     /// du processus. Comparer les deux signale un modèle qui ralentit, là où la
     /// latence seule confond une réponse lente et une réponse longue.
     pub debit_minute: Option<u64>,
@@ -238,7 +238,7 @@ impl StatsModele {
     }
 }
 
-/// Jetons de sortie par seconde, ou `None` faute de mesure exploitable.
+/// Jetons de sortie par seconde ou `None` faute de mesure exploitable.
 ///
 /// Le plancher d'une seconde reprend celui du journal (`DUREE_MIN_DEBIT`) : en
 /// deçà, l'arrondi de la durée fabrique des débits fantaisistes.
@@ -249,7 +249,7 @@ fn debit(jetons: u64, duree_ms: u64) -> Option<u64> {
     Some(jetons * 1000 / duree_ms)
 }
 
-/// Centile d'une série déjà triée, ou `None` si elle est vide.
+/// Centile d'une série déjà triée ou `None` si elle est vide.
 ///
 /// Méthode du plus proche rang, sans interpolation : sur les quelques dizaines
 /// de valeurs d'une fenêtre d'une minute, une interpolation donnerait une

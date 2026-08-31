@@ -116,7 +116,7 @@ fn la_cloture_emet_le_texte_restant_puis_ferme_le_message() {
     assert!(sortie.trim_end().ends_with("{\"type\":\"message_stop\"}"));
 }
 
-/// Un appel d'outil sort dans son propre bloc, après le texte, et fait
+/// Un appel d'outil sort dans son propre bloc, après le texte et fait
 /// basculer le motif d'arrêt.
 #[test]
 fn un_appel_d_outil_sort_dans_son_bloc_a_la_cloture() {

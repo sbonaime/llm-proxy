@@ -34,7 +34,7 @@ MODELES="$(curl -s --max-time 5 \
   "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
 
 # Les deux valeurs sont tirées de la même entrée, la première de la liste : le
-# proxy omet `max_context_length` quand Albert ne le déclare pas, et les lire
+# proxy omet `max_context_length` quand Albert ne le déclare pas et les lire
 # séparément donnerait la fenêtre du modèle suivant.
 PREMIER="$(printf '%s' "$MODELES" | sed 's/.*"data"[[:space:]]*:[[:space:]]*\[//; s/}.*//')" || PREMIER=""
 
@@ -64,7 +64,7 @@ if [[ -n "$MODELE" ]]; then
   VARS_MODELE+=(ANTHROPIC_MODEL="anthropic-albert/${MODELE}")
 fi
 # Compactage déclenché à 90 % de la fenêtre, pas au bord : l'opération consomme
-# elle-même du contexte, et Albert refuse au premier jeton de trop.
+# elle-même du contexte et Albert refuse au premier jeton de trop.
 COMPACTAGE=""
 if [[ -n "$FENETRE" ]]; then
   COMPACTAGE="$((FENETRE * 9 / 10))"
@@ -72,7 +72,7 @@ if [[ -n "$FENETRE" ]]; then
   VARS_MODELE+=(CLAUDE_CODE_AUTO_COMPACT_WINDOW="$COMPACTAGE")
 fi
 
-# WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic,
+# WebSearch n'est pas exécuté par le client mais par l'infrastructure d'Anthropic
 # et Albert n'a rien d'équivalent : le proxy écarte l'outil de la requête. Exposé
 # quand même, il ne renvoie jamais rien, ce que le modèle prend pour une
 # recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la

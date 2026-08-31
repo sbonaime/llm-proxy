@@ -2,11 +2,11 @@
 //!
 //! Une table `nom -> nombre d'occurrences`, avec l'instant de la dernière.
 //! Quatre familles s'en servent : les corrections appliquées, les refus 429 par
-//! type de limite, les erreurs renvoyées au client par statut, et les requêtes
+//! type de limite, les erreurs renvoyées au client par statut et les requêtes
 //! par endpoint.
 //!
 //! Les noms sont des chaînes statiques ou des libellés issus d'énumérations du
-//! proxy : leur nombre est donc borné, et la table ne peut pas enfler au fil du
+//! proxy : leur nombre est donc borné et la table ne peut pas enfler au fil du
 //! trafic. C'est la raison pour laquelle rien n'est indexé par nom d'outil, par
 //! exemple, qui viendrait du client et n'aurait aucune borne.
 

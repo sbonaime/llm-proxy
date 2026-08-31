@@ -48,7 +48,7 @@ pub(super) fn analyser(erreur: &anyhow::Error, statut_defaut: StatusCode) -> Ver
         .and_then(|hint| StatusCode::from_u16(hint.code).ok())
         .unwrap_or(statut_defaut);
 
-    // Deux raisons de couper la reprise du client : le backend a déjà tranché,
+    // Deux raisons de couper la reprise du client : le backend a déjà tranché
     // ou le statut lui-même n'a aucune chance de changer à la relance.
     let backend_a_tranche = indice.is_some_and(|hint| !hint.client_peut_reessayer);
     let statut_sans_espoir = STATUTS_SANS_ESPOIR.contains(&statut.as_u16());

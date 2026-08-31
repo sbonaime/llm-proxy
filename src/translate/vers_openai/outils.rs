@@ -10,7 +10,7 @@ use tracing::warn;
 /// Les outils dépourvus de schéma sont écartés : ce sont les outils serveur
 /// d'Anthropic, exécutés par son infrastructure et non par le client, dont
 /// Albert n'a pas d'équivalent. Les transmettre sans schéma n'aurait aucun sens
-/// pour le backend, et les déclarer quand même ferait croire au modèle qu'il
+/// pour le backend et les déclarer quand même ferait croire au modèle qu'il
 /// peut chercher sur le web. Le renoncement est nommé plutôt que muet.
 ///
 /// Renvoie `None` si rien ne subsiste : un tableau `tools` vide est refusé par

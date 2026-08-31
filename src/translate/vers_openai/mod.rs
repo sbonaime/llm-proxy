@@ -14,7 +14,7 @@ use outils::{traduire_choix_outil, traduire_outils};
 use serde_json::{json, Map};
 
 /// Résultat d'une traduction de requête : la requête OpenAI, ce que la
-/// traduction a laissé de côté, et l'expansion du nombre de messages.
+/// traduction a laissé de côté et l'expansion du nombre de messages.
 pub struct RequeteTraduite {
     pub requete: oai::ChatCompletionRequest,
     pub pertes: Vec<&'static str>,
@@ -69,13 +69,13 @@ pub fn anthropic_to_openai(
     }
 
     // Les outils sont traduits avant la construction de la requête : le filtrage
-    // des outils serveur alimente les pertes, et son résultat décide du sort du
+    // des outils serveur alimente les pertes et son résultat décide du sort du
     // tool_choice.
     let outils = req
         .tools
         .and_then(|outils| traduire_outils(outils, &mut pertes));
 
-    // Un tool_choice sans aucun outil déclaré est un 400 côté backend, et c'est
+    // Un tool_choice sans aucun outil déclaré est un 400 côté backend et c'est
     // exactement ce que devient une requête dont le seul outil était web_search.
     let choix_outil = match &outils {
         Some(_) => req.tool_choice.map(traduire_choix_outil),
@@ -102,7 +102,7 @@ pub fn anthropic_to_openai(
     })
 }
 
-/// Décide s'il faut demander le raisonnement à Albert, et sous quelle forme.
+/// Décide s'il faut demander le raisonnement à Albert et sous quelle forme.
 ///
 /// `None` signifie "ne rien envoyer" : la requête part alors sans
 /// `chat_template_kwargs`, ce qui est le seul comportement sûr pour les modèles

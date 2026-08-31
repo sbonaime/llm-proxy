@@ -1,4 +1,4 @@
-//! Portillon : ce qui peut sortir du texte accumulé, et ce qui doit attendre.
+//! Portillon : ce qui peut sortir du texte accumulé et ce qui doit attendre.
 //!
 //! Albert produit parfois ses appels d'outils dans le texte de la réponse, au
 //! lieu du champ `tool_calls` prévu pour cela. Le proxy les rattrape après coup
@@ -22,13 +22,13 @@ const MARQUEURS: [&str; 3] = ["<tool_call>", "<function=", "[TOOL_CALLS]"];
 /// Longueur du plus long suffixe pouvant amorcer un marqueur sans le compléter.
 const RETENUE_MAX: usize = 11;
 
-/// Ce que le portillon laisse passer, et ce qu'il advient de lui ensuite.
+/// Ce que le portillon laisse passer et ce qu'il advient de lui ensuite.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Verdict {
     /// Le texte jusqu'à cette position peut sortir ; le portillon reste ouvert.
     Emettre(usize),
     /// Le texte jusqu'à cette position peut sortir, mais un appel d'outil
-    /// commence là : le portillon se ferme, et c'est l'intercepteur qui dira,
+    /// commence là : le portillon se ferme et c'est l'intercepteur qui dira,
     /// sur le texte complet, ce qu'il advient de la suite.
     Fermer(usize),
 }

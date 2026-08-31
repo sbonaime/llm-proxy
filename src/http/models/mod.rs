@@ -221,7 +221,7 @@ pub(crate) fn est_modele_vision(type_modele: &str) -> bool {
 }
 
 /// Construit une entrée de modèle pour `/v1/models` : id aliasé
-/// (`anthropic-albert/<alias>`), `display_name` = le nom court, et la fenêtre
+/// (`anthropic-albert/<alias>`), `display_name` = le nom court et la fenêtre
 /// de contexte quand Albert la déclare.
 ///
 /// `aliases` annonce la forme nue de l'id, que `/v1/chat/completions` accepte
@@ -268,7 +268,7 @@ fn entree_modele(
 /// Construit une entrée au format LM Studio.
 ///
 /// La clé reprend l'identifiant servi par `/v1/models`, préfixe compris :
-/// l'enrichisseur de Crush apparie les deux listes sur cet identifiant exact,
+/// l'enrichisseur de Crush apparie les deux listes sur cet identifiant exact
 /// et une clé sans préfixe ne serait jamais reconnue.
 fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     let mut entree = json!({

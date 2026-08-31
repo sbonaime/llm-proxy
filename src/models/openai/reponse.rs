@@ -2,7 +2,7 @@
 //!
 //! Plusieurs champs sont volontairement tolérants (`Option`,
 //! `#[serde(default)]`) : Albert renvoie parfois `null` là où la spécification
-//! OpenAI attend une valeur, et une désérialisation stricte ferait échouer la
+//! OpenAI attend une valeur et une désérialisation stricte ferait échouer la
 //! requête entière pour un champ dont le proxy n'a pas besoin.
 
 use super::requete::Message;
@@ -86,7 +86,7 @@ pub struct Delta {
     /// Raisonnement du modèle, sous les deux noms rencontrés en réponse.
     ///
     /// Le proxy recopie celui qui était renseigné en amont plutôt que d'en
-    /// choisir un : les clients ne lisent pas tous le même, et relayer les deux
+    /// choisir un : les clients ne lisent pas tous le même et relayer les deux
     /// ferait afficher le raisonnement en double à celui qui lit les deux.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<String>,

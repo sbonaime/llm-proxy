@@ -12,7 +12,7 @@
 use crate::models::openai::ChatCompletionResponse;
 use anyhow::Result;
 
-/// Ce qu'un intercepteur rend : la réponse, et ce qu'il y a corrigé.
+/// Ce qu'un intercepteur rend : la réponse et ce qu'il y a corrigé.
 ///
 /// Les étiquettes sont des chaînes statiques nommant le type de correction
 /// (`tool_calls_xml`, `arguments_json_repares`...), et non le nombre d'éléments
@@ -142,7 +142,7 @@ mod tests {
     }
 
     /// Le contrat du pipeline : la sortie de chaque maillon alimente le
-    /// suivant, dans l'ordre d'ajout, et les étiquettes de correction de tous
+    /// suivant, dans l'ordre d'ajout et les étiquettes de correction de tous
     /// les maillons se cumulent. Le comportement de chaque intercepteur réel
     /// est vérifié dans son propre module.
     #[test]

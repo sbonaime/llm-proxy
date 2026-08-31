@@ -17,7 +17,7 @@
 # il se compile donc nativement sur une machine ARM64.
 # Le script s'en charge : il compile sur $ARM64_HOST, sur le commit ciblé, et
 # rapatrie le binaire avant le tag. ARM64_HOST vide, il se contente du fichier
-# déposé à la main en $ARM64_STAGING, et publie sans lui s'il est absent.
+# déposé à la main en $ARM64_STAGING et publie sans lui s'il est absent.
 #
 # Usage :
 #   ./releases.sh [TAG] [REF_CIBLE]
@@ -83,7 +83,7 @@ echo "    commit cible : $(git rev-parse --short "$COMMIT")"
 # le PDF annonce la précédente. On refuse de publier dans ce cas.
 # Aucun maillon ne sort avant la fin de son entrée. Un `grep -m1` refermerait
 # le tube alors que `git show` a encore 60 Ko à écrire : celui-ci prend un
-# SIGPIPE que `pipefail` remonte, et la release échoue environ une fois sur
+# SIGPIPE que `pipefail` remonte et la release échoue environ une fois sur
 # cinq. Le premier résultat est donc retenu par `sed -n 1p`, qui lit tout.
 VERSION_LOCK="$(git show "$COMMIT:Cargo.lock" \
     | grep -A1 '^name = "llm-proxy"' \
@@ -110,7 +110,7 @@ trap cleanup EXIT
 git worktree add --detach --quiet "$WT" "$COMMIT"
 
 # --- Contrôles qualité sur le commit cible ---
-# Placés avant les compilations, et exécutés dans le worktree plutôt que dans
+# Placés avant les compilations et exécutés dans le worktree plutôt que dans
 # l'arbre de travail courant : ils portent ainsi sur le commit réellement
 # publié, pas sur des modifications locales non validées.
 # Le dépôt n'ayant pas d'Actions sur Codeberg, ce script est le seul garde-fou
@@ -160,7 +160,7 @@ ASSETS=()
 #
 # La version est dans le nom : une archive téléchargée il y a trois mois et
 # retrouvée dans un dossier de téléchargements ne dit sinon rien de ce qu'elle
-# contient, et deux versions successives portent le même nom de fichier.
+# contient et deux versions successives portent le même nom de fichier.
 #   $1 = nom de base de l'archive, sans la version
 #   $2 = chemin de l'exécutable à empaqueter
 #   $3 = format, "tar" (Linux) ou "zip" (Windows)
@@ -214,7 +214,7 @@ sha_grave() {
 }
 
 # Le binaire ARM64 est le seul que ce script ne compile pas ici. Il se fabrique
-# sur $ARM64_HOST, sur le commit ciblé, et se rapatrie avant le tag : le
+# sur $ARM64_HOST, sur le commit ciblé et se rapatrie avant le tag : le
 # déposer à la main revenait à publier le binaire d'un autre commit.
 if [ -n "$ARM64_HOST" ] && [ "$(sha_grave "$ARM64_STAGING")" != "$SHA_ATTENDU" ]; then
     echo "-- Compilation du binaire ARM64 sur $ARM64_HOST ($SHA_ATTENDU) --"
@@ -309,15 +309,15 @@ else
 fi
 
 # --- Création de la release puis envoi des assets, via tea ---
-# En deux temps, et un fichier à la fois : `tea releases create` échoue par
+# En deux temps et un fichier à la fois : `tea releases create` échoue par
 # intermittence sur un « Error: » vide, sans rien créer (0.4.0, 0.5.0, 0.6.1).
 # Le nombre d'assets passés n'y change rien, la 0.6.1 ayant échoué sur une
-# création note seule ; c'est bien la commande qui rate, et la relancer passe.
+# création note seule ; c'est bien la commande qui rate et la relancer passe.
 # D'où le second essai ci-dessous et l'envoi des fichiers un par un ensuite.
 #
 # Le troisième cas est celui d'une release déjà publiée, qu'on relance pour en
 # remplacer les fichiers après correction. Les deux essais échouent alors pour
-# de bon, et sans ce dernier repli `set -e` couperait avant l'envoi : la
+# de bon et sans ce dernier repli `set -e` couperait avant l'envoi : la
 # release resterait en ligne sans aucun binaire.
 creer_release() {
     tea releases create \

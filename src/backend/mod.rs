@@ -6,7 +6,7 @@
 //! - [`anthropic_client`] : l'API Anthropic réelle, quand le passthrough est
 //!   activé et que le modèle demandé est un modèle Claude ;
 //! - [`retry`] : classification des 429 d'Albert, backoff et cooldown ;
-//! - [`sante`] : Albert est-il debout, et depuis quand ne l'est-il plus.
+//! - [`sante`] : Albert est-il debout et depuis quand ne l'est-il plus.
 //!
 //! Ce module ne contient lui-même que [`StatusHint`], le marqueur par lequel
 //! un backend fait remonter à la couche HTTP le statut à renvoyer au client.
@@ -33,7 +33,7 @@ pub struct StatusHint {
     /// Le client gagne-t-il quelque chose à réessayer de lui-même ?
     ///
     /// `false` quand le proxy a déjà tranché : retries épuisés, quota
-    /// long-terme reconnu, ou refus local pendant un cooldown. Dans ces cas la
+    /// long-terme reconnu ou refus local pendant un cooldown. Dans ces cas la
     /// couche HTTP ajoute `x-should-retry: false` à la réponse. Sans cet
     /// en-tête, Claude Code relance sa propre boucle par-dessus la nôtre et
     /// reconsomme le quota que le proxy venait justement de protéger.

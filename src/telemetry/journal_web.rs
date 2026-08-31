@@ -73,7 +73,7 @@ impl JournalWeb {
         }
     }
 
-    /// Les lignes de rang strictement supérieur à `apres`, ou toutes si `None`.
+    /// Les lignes de rang strictement supérieur à `apres` ou toutes si `None`.
     ///
     /// Un rang plus grand que tout le tampon vient d'un onglet ouvert avant un
     /// redémarrage : on rend tout, sinon la page ne recevrait plus rien.

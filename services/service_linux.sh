@@ -34,7 +34,7 @@ BIN_SRC="${BIN_ARG:-$ICI/llm-proxy}"
 if [ ! -f "$BIN_SRC" ]; then
     echo "ERREUR : binaire introuvable ($BIN_SRC)." >&2
     echo "        Poser le llm-proxy de l'archive de release à côté de ce" >&2
-    echo "        script, ou donner son chemin en argument." >&2
+    echo "        script ou donner son chemin en argument." >&2
     exit 1
 fi
 
@@ -88,7 +88,7 @@ else
     echo "=== Aucun service $SERVICE_NAME installé ==="
     read -rp "Installer et démarrer le service maintenant ? [o/N] " reponse
     # Espaces retirés : la réponse peut en porter, au clavier comme par une
-    # redirection, et les motifs ci-dessous sont exacts.
+    # redirection et les motifs ci-dessous sont exacts.
     reponse="$(printf '%s' "$reponse" | tr -d '[:space:]')"
     case "$reponse" in
         o|O|oui|Oui|OUI)

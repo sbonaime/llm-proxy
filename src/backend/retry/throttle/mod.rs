@@ -98,7 +98,7 @@ struct ModelThrottle {
 
 impl ModelThrottle {
     /// Vrai si cette entrée ne peut plus influencer aucune décision : cooldown
-    /// expiré, et les deux derniers évènements sortis de leurs fenêtres.
+    /// expiré et les deux derniers évènements sortis de leurs fenêtres.
     ///
     /// Sert à purger la table, dont les clés viennent du champ `model` des
     /// requêtes clientes et croîtraient donc au fil des modèles demandés.
@@ -145,9 +145,9 @@ pub struct InstantaneThrottle {
 /// État partagé de résilience, indexé par modèle Albert.
 ///
 /// La clé est le nom transmis à Albert, alias et repli résolus. Les quotas
-/// portent en réalité sur le routeur qui sert le modèle, et un routeur peut
+/// portent en réalité sur le routeur qui sert le modèle et un routeur peut
 /// exposer plusieurs noms : deux alias auront donc deux cooldowns séparés. Le
-/// proxy ne connaît pas la table des routeurs, et l'erreur va dans le sens
+/// proxy ne connaît pas la table des routeurs et l'erreur va dans le sens
 /// permissif.
 ///
 /// `std::sync::Mutex` et non celui de Tokio : le verrou n'est jamais tenu à
@@ -218,7 +218,7 @@ impl ThrottleState {
         });
     }
 
-    /// Renvoie la durée restante du cooldown de ce modèle, ou `None` s'il n'est
+    /// Renvoie la durée restante du cooldown de ce modèle ou `None` s'il n'est
     /// pas actif.
     pub(super) fn cooldown_remaining(&self, model: &str) -> Option<Duration> {
         let table = self.per_model.lock().ok()?;

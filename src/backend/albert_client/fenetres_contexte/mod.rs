@@ -6,9 +6,9 @@
 //! réponse.
 //!
 //! La table se remplit une fois au démarrage. Un échec n'est pas fatal, le log
-//! d'usage omet alors le pourcentage, et une reprise est tentée plus tard depuis
+//! d'usage omet alors le pourcentage et une reprise est tentée plus tard depuis
 //! le chemin d'une requête de conversation. Ce module ne fait aucun appel
-//! réseau : il décide seulement quand une tentative est permise, et recueille
+//! réseau : il décide seulement quand une tentative est permise et recueille
 //! le résultat de celles que le backend mène.
 
 use crate::models::openai::ModelEntry;
@@ -23,7 +23,7 @@ pub(crate) struct ModeleDeclare {
     pub nom: String,
     /// Les autres noms du même modèle, identifiant complet compris.
     pub autres_noms: Vec<String>,
-    /// Fenêtre retenue : celle qu'Albert déclare, ou celle qu'un refus a
+    /// Fenêtre retenue : celle qu'Albert déclare ou celle qu'un refus a
     /// corrigée.
     pub fenetre: u32,
     /// Fenêtre telle qu'Albert l'annonce dans `/v1/models`, jamais corrigée.
@@ -96,7 +96,7 @@ struct Etat {
     ///
     /// Sert à distinguer deux situations que la seule table ne permet pas de
     /// départager : un modèle absent parce qu'Albert ne lui déclare pas de
-    /// fenêtre (cas des modèles audio), et un modèle absent parce que la table
+    /// fenêtre (cas des modèles audio) et un modèle absent parce que la table
     /// n'a jamais pu être remplie. Seul le second cas justifie une nouvelle
     /// tentative.
     ///
@@ -117,7 +117,7 @@ struct Etat {
 }
 
 impl Etat {
-    /// Décide si une tentative de chargement est autorisée, et note l'instant de
+    /// Décide si une tentative de chargement est autorisée et note l'instant de
     /// celle qui est accordée.
     fn reclamer(&mut self, delai: Duration) -> bool {
         let fraiche = self
@@ -143,7 +143,7 @@ impl Etat {
         })
     }
 
-    /// Nom canonique d'un modèle, ou le nom demandé si la table l'ignore.
+    /// Nom canonique d'un modèle ou le nom demandé si la table l'ignore.
     fn canonique(&self, modele: &str) -> String {
         match self.rang(modele) {
             Some(rang) => self.modeles[rang].nom.clone(),
@@ -183,7 +183,7 @@ impl Etat {
 ///
 /// Le verrou n'est jamais tenu à travers un `await` : chaque méthode le prend et
 /// le relâche, l'appel réseau restant à la charge de l'appelant. Un `Mutex` de
-/// la bibliothèque standard suffit donc, et un verrou empoisonné est traité
+/// la bibliothèque standard suffit donc et un verrou empoisonné est traité
 /// comme une absence d'information plutôt que comme une panne.
 #[derive(Clone, Default)]
 pub(super) struct TableFenetres {
@@ -357,7 +357,7 @@ impl TableFenetres {
     /// Renvoie le nom stable d'un modèle, quel que soit le nom demandé.
     ///
     /// Un client peut viser `qwen3-coder-30b-A3b-instruct` pendant qu'un autre
-    /// vise `openweight-code` : c'est le même modèle, et sans cette résolution
+    /// vise `openweight-code` : c'est le même modèle et sans cette résolution
     /// les compteurs en font deux lignes.
     pub(super) fn nom_canonique(&self, modele: &str) -> Option<String> {
         let etat = self.etat.lock().ok()?;
@@ -470,7 +470,7 @@ const AMORCE_FENETRE_REFUSEE: &str = "context length is ";
 /// le modèle sert : constaté le 2026-08-22 sur `deepseek-v4-flash`, déclaré à
 /// 524288 et refusant au-delà de 131072. Le refus est alors la seule source
 /// exacte. Sans cette lecture, le pourcentage de contexte reste calculé sur la
-/// valeur déclarée, l'alerte à 85 % ne part jamais, et le client bute sur le
+/// valeur déclarée, l'alerte à 85 % ne part jamais et le client bute sur le
 /// refus sans avertissement.
 ///
 /// Ne sert plus qu'à reconnaître un refus de contexte. Sans lui, un 429 ou un
@@ -489,7 +489,7 @@ const SUITE_ENTREE_ENVOYEE: &str = " input tokens";
 ///
 /// Ne lit que le libellé Mistral, "You passed 139117 input tokens". Ne jamais y
 /// ajouter le libellé vLLM, "at least N input tokens" : ce N est une borne
-/// calculée, pas une mesure, et tout refus paraîtrait alors explicable.
+/// calculée, pas une mesure et tout refus paraîtrait alors explicable.
 pub(super) fn entree_citee(erreur: &str) -> Option<u32> {
     let reste = erreur.split_once(AMORCE_ENTREE_ENVOYEE)?.1;
     let nombre = reste.split_once(SUITE_ENTREE_ENVOYEE)?.0;

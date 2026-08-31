@@ -157,7 +157,7 @@ impl Prediction {
 }
 
 impl Prediction {
-    /// Tours connus de cette conversation, et jetons de sortie du dernier.
+    /// Tours connus de cette conversation et jetons de sortie du dernier.
     ///
     /// Rien tant qu'aucun tour n'a été confirmé : le spreader n'a alors aucune
     /// raison de croire que le client enchaînera.
@@ -191,7 +191,7 @@ impl Prediction {
 }
 
 impl Tables {
-    /// Ratio connu du modèle, ou celui par défaut.
+    /// Ratio connu du modèle ou celui par défaut.
     fn ratio(&self, nom: &str) -> f32 {
         self.ratios.get(nom).copied().unwrap_or(RATIO_INITIAL)
     }

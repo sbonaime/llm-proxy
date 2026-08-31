@@ -1,11 +1,11 @@
 //! # Ce que le proxy sait de la santé d'Albert
 //!
 //! La reprise sur panne absorbe les 502 et 503 : plus aucune erreur ne remonte
-//! au client, et la page d'état n'avait donc plus rien à montrer entre deux
+//! au client et la page d'état n'avait donc plus rien à montrer entre deux
 //! requêtes. Cet état-ci comble ce trou.
 //!
 //! Les pannes sont retenues par modèle. Un 503 ne vise qu'un modèle, quand le
-//! reste d'Albert répond ; seul un 502 du frontal les concerne tous, et la page
+//! reste d'Albert répond ; seul un 502 du frontal les concerne tous et la page
 //! le déduit du statut.
 
 use std::collections::HashMap;
@@ -63,7 +63,7 @@ pub struct SanteBackend {
     /// Vide tant qu'Albert répond sur tous les modèles appelés.
     pannes: Arc<Mutex<HashMap<String, Panne>>>,
     /// Dernière réponse obtenue, par modèle. Sans expiration : le proxy n'a
-    /// rien de plus frais à dire, et effacer laisserait croire à un changement.
+    /// rien de plus frais à dire et effacer laisserait croire à un changement.
     reponses: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
@@ -111,7 +111,7 @@ impl SanteBackend {
         }
     }
 
-    /// Les modèles qui ont déjà répondu, et depuis combien de temps.
+    /// Les modèles qui ont déjà répondu et depuis combien de temps.
     pub fn reponses(&self) -> Vec<VueReponse> {
         let Ok(reponses) = self.reponses.lock() else {
             return Vec::new();
@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(reponses[0].modele, "openweight-large");
     }
 
-    /// Un modèle jamais appelé n'est ni sain ni en panne : on n'en sait rien,
+    /// Un modèle jamais appelé n'est ni sain ni en panne : on n'en sait rien
     /// et la page ne doit rien affirmer.
     #[test]
     fn un_modele_jamais_appele_reste_inconnu() {

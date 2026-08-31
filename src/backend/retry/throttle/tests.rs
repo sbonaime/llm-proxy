@@ -3,7 +3,7 @@
 use super::*;
 use crate::backend::retry::classify::Resource;
 
-/// Modèle témoin des tests, et son voisin pour vérifier l'isolation.
+/// Modèle témoin des tests et son voisin pour vérifier l'isolation.
 const MODELE: &str = "openweight-large";
 const AUTRE_MODELE: &str = "DeepSeek-V4-Flash";
 
@@ -64,7 +64,7 @@ fn le_cooldown_journalier_se_distingue_du_filet_de_securite() {
     let vue = t.instantane();
     assert!(vue[0].cooldown_journalier, "quota du jour épuisé");
 
-    // Deux abandons rapprochés hors quota journalier : cooldown court, et la
+    // Deux abandons rapprochés hors quota journalier : cooldown court et la
     // ligne ne doit pas annoncer un reset qui n'a pas lieu d'être.
     let court = ThrottleState::new();
     court.record_abandon(MODELE, &LimitKind::PerMinute(Resource::Requests));

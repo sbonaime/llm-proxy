@@ -4,7 +4,7 @@
 //! lisibles et vérifiables par leurs outils habituels (`node --check` marche
 //! sur chacun), mais ils sont réunis au moment de servir : le proxy se déploie
 //! en copiant un seul exécutable, il ne doit dépendre d'aucun répertoire de
-//! ressources, et la page ne fait ainsi qu'une requête au lieu de quatre.
+//! ressources et la page ne fait ainsi qu'une requête au lieu de quatre.
 
 pub(super) const SQUELETTE: &str = include_str!("index.html");
 pub(super) const STYLE: &str = include_str!("index.css");
@@ -59,7 +59,7 @@ pub(super) const LOG: &str = include_str!("log.html");
 /// suffit à l'en dissuader. Le SVG est inline pour ne rien ajouter aux six
 /// endpoints, l'exécutable se déployant seul et sans dossier de ressources.
 ///
-/// Le dessin : le préfixe de span du journal, ses deux points bleus, et la
+/// Le dessin : le préfixe de span du journal, ses deux points bleus et la
 /// pastille verte du pouls. Trois formes, un onglet n'en montrant que seize
 /// pixels. Elle est reprise **à l'identique** de la page de présentation
 /// (branche `pages`) : c'est la même application, elle porte un seul signe.

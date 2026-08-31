@@ -5,7 +5,7 @@
 //! `execute_with_retry` envoie une requête HTTP, gère le cooldown pré-flight,
 //! le backoff adaptatif et la boucle de retries.
 //!
-//! Deux reprises cohabitent, et elles ne s'arrêtent pas pareil. Celle des 429
+//! Deux reprises cohabitent et elles ne s'arrêtent pas pareil. Celle des 429
 //! abandonne au bout de `MAX_RETRIES`, parce que le quota est notre affaire.
 //! Celle des 502/503 ne s'arrête pas : la panne appartient à Albert, on
 //! repique jusqu'à son retour ou jusqu'à ce que le client raccroche.
@@ -46,7 +46,7 @@ pub struct EnTetes<'a> {
 /// Ce que la reprise sait du modèle appelé.
 ///
 /// Groupés comme [`EnTetes`] : les quatre voyagent ensemble jusqu'au
-/// traitement du refus, et une signature de huit paramètres est refusée.
+/// traitement du refus et une signature de huit paramètres est refusée.
 #[derive(Clone, Copy)]
 pub struct SuiviModele<'a> {
     pub model: &'a str,
@@ -59,7 +59,7 @@ pub struct SuiviModele<'a> {
     /// la seule occasion de lire un plafond que seul le refus nomme.
     ///
     /// `Sync` pour que le futur reste `Send` : il traverse les `await` de la
-    /// boucle, et axum exige un handler `Send`.
+    /// boucle et axum exige un handler `Send`.
     pub sur_refus: &'a (dyn Fn(&str) + Sync),
     /// Temps qu'il reste à attendre avant que la fenêtre de quota rouvre.
     /// Réévalué à chaque refus : le backoff seul renvoie la requête vers un

@@ -44,7 +44,7 @@ pub enum Reparation {
 /// Tente de rendre parsable une chaîne d'arguments de tool call.
 ///
 /// Une entrée vide vaut l'objet vide : c'est la convention des appels d'outil
-/// sans paramètre, et un `arguments` vide est plus souvent une omission du
+/// sans paramètre et un `arguments` vide est plus souvent une omission du
 /// modèle qu'une vraie erreur.
 pub fn reparer(brut: &str) -> Reparation {
     if brut.trim().is_empty() {
@@ -167,7 +167,7 @@ fn avancer_etat_chaine(c: char, echappe: bool) -> (bool, bool) {
 mod tests {
     use super::*;
 
-    /// Raccourci de lecture : la chaîne réparée, ou un échec explicite.
+    /// Raccourci de lecture : la chaîne réparée ou un échec explicite.
     fn repare(brut: &str) -> String {
         match reparer(brut) {
             Reparation::Reussie(json) => json,

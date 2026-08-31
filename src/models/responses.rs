@@ -33,7 +33,7 @@ pub struct ResponsesRequest {
     pub tool_choice: Option<ToolChoice>,
 }
 
-/// Conversation d'entrée : un message utilisateur, ou une liste d'éléments
+/// Conversation d'entrée : un message utilisateur ou une liste d'éléments
 /// mêlant messages, appels d'outils et résultats.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
@@ -65,7 +65,7 @@ pub struct ItemEntree {
     pub output: Option<String>,
 }
 
-/// Contenu d'un message : une chaîne, ou une liste de parties typées.
+/// Contenu d'un message : une chaîne ou une liste de parties typées.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum Contenu {

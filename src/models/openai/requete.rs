@@ -23,7 +23,7 @@ pub struct ChatCompletionRequest {
     /// Le proxy ne déclare que les champs sur lesquels il agit. Tout le reste
     /// était auparavant perdu à la réémission de la requête, alors que ces
     /// champs sont le moyen normal de piloter un modèle : `top_p`, `stop`,
-    /// `seed`, ou les extensions propres à un moteur, comme le
+    /// `seed` ou les extensions propres à un moteur, comme le
     /// `chat_template_kwargs` par lequel la configuration OpenCode publiée par
     /// l'équipe Albert active le raisonnement de DeepSeek-V4-Flash.
     ///

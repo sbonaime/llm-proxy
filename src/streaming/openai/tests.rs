@@ -96,7 +96,7 @@ fn le_raisonnement_est_emis_dans_son_propre_chunk_avant_le_contenu() {
 }
 
 /// Le nom du champ reçu est conservé : un client qui ne lit que
-/// `reasoning_content` le retrouve sous ce nom, et rien n'est émis en double.
+/// `reasoning_content` le retrouve sous ce nom et rien n'est émis en double.
 #[test]
 fn le_nom_du_champ_de_raisonnement_est_conserve() {
     let response = reponse_avec(Message {

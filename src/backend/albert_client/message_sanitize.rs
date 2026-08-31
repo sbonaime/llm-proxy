@@ -1,5 +1,5 @@
 //! Adaptation des messages aux contraintes de l'API Albert : raccourcissement
-//! des IDs de tool calls, pontage d'un tour `tool` -> `user`, et repli des
+//! des IDs de tool calls, pontage d'un tour `tool` -> `user` et repli des
 //! messages `system` insérés en cours de conversation.
 
 use crate::models::openai::{Message, MessageContent};
@@ -82,7 +82,7 @@ pub(super) fn sanitize_message(mut msg: Message) -> Message {
 /// instruction, d'où le `400 Unexpected role 'user' after role 'tool'`.
 ///
 /// Le message pont porte une simple espace : un contenu vide n'est pas accepté
-/// non plus, et une espace reste invisible pour le modèle.
+/// non plus et une espace reste invisible pour le modèle.
 pub(super) fn bridge_tool_to_user(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     for msg in messages {
@@ -168,7 +168,7 @@ pub(super) fn fold_inline_system(messages: Vec<Message>) -> Vec<Message> {
     result
 }
 
-/// Extrait le texte d'un message OpenAI (contenu chaîne, ou parties `text`
+/// Extrait le texte d'un message OpenAI (contenu chaîne ou parties `text`
 /// concaténées). `None` si le message n'a pas de contenu textuel.
 fn message_text(msg: &Message) -> Option<String> {
     match &msg.content {

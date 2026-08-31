@@ -68,7 +68,7 @@ pub(crate) struct AppState {
     /// même quand le passthrough est désactivé, pour détecter un modèle Claude
     /// demandé à tort et le rediriger vers le modèle de repli.
     pub(crate) passthrough_prefix: String,
-    /// Modèles Albert de repli, par palier de modèle Claude, et politique de
+    /// Modèles Albert de repli, par palier de modèle Claude et politique de
     /// raisonnement de chaque palier.
     pub(crate) paliers: PaliersRepli,
     /// Vrai si la page d'état est servie (`STATUS_ENABLED`).
@@ -88,7 +88,7 @@ pub(crate) struct AppState {
 ///
 /// `TraceLayer` ouvre un span par requête, auquel se rattachent tous les
 /// événements du traitement : une requête se lit comme une seule trace à
-/// l'export, et le préfixe console distingue les requêtes concurrentes.
+/// l'export et le préfixe console distingue les requêtes concurrentes.
 ///
 /// Les attributs suivent les conventions OpenTelemetry pour que les dashboards
 /// standards les reconnaissent. `otel.name` porte le nom d'opération
@@ -201,7 +201,7 @@ fn routes_etat() -> Router<AppState> {
 /// application du pipeline de correction des tool calls.
 ///
 /// Ne manipule que le format OpenAI. Le handler Anthropic s'en sert après
-/// avoir traduit sa requête, et avant de retraduire la réponse.
+/// avoir traduit sa requête et avant de retraduire la réponse.
 async fn run_core(
     state: &AppState,
     request: ChatCompletionRequest,

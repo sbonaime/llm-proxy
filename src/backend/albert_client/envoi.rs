@@ -102,7 +102,7 @@ impl AlbertBackend {
     /// lu, à charge de l'appelant de le décoder ([`crate::flux`]).
     ///
     /// Les mêmes compteurs qu'en mode complet sont alimentés avant l'appel : une
-    /// requête streamée reste une requête traitée, et ses corrections ont eu
+    /// requête streamée reste une requête traitée et ses corrections ont eu
     /// lieu qu'Albert réponde ou non. Ce qui suit la réponse (log de contexte,
     /// jetons consommés) ne peut, lui, être connu qu'à la fin du flux : c'est
     /// l'appelant qui rappellera [`AlbertBackend::journaliser`] à ce moment.
@@ -241,7 +241,7 @@ impl AlbertBackend {
             retry::execute_simple(http, url, en_tetes, body).await
         };
 
-        // Le chemin sans reprise ne passe pas par `sur_refus`, et un refus de
+        // Le chemin sans reprise ne passe pas par `sur_refus` et un refus de
         // fenêtre est un 400, jamais repris. `retenir` dédoublonne, un double
         // appel ne coûte rien.
         if let Err(erreur) = &resultat {

@@ -120,7 +120,7 @@ struct CorpsStatus {
     backend: serde_json::Value,
     config: serde_json::Value,
     tpm_plafond: serde_json::Value,
-    /// Ce que le portillon retient à l'instant, et ce qu'il a retenu.
+    /// Ce que le portillon retient à l'instant et ce qu'il a retenu.
     sluicer: crate::sluicer::InstantaneSluicer,
     throttle: Vec<crate::backend::retry::InstantaneThrottle>,
     fenetres_contexte: Vec<serde_json::Value>,
@@ -195,7 +195,7 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
 /// Met les modèles connus en forme pour le JSON.
 ///
 /// Une entrée par modèle, et non par nom : Albert en déclare deux ou trois pour
-/// le même, et la page en montrait autant de lignes.
+/// le même et la page en montrait autant de lignes.
 fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
     let pannes = state.backend.instantane_sante();
     let reponses = state.backend.instantane_reponses();
@@ -221,7 +221,7 @@ fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
                 "vision": m.vision,
                 "panne": panne.map(panne_en_json),
                 // Nul tant que le modèle n'a jamais été appelé : le proxy ne
-                // sonde pas Albert, et "inconnu" n'est pas "sain".
+                // sonde pas Albert et "inconnu" n'est pas "sain".
                 "online": reponse.map(|r| json!({ "depuis_secs": r.depuis.as_secs() })),
             })
         })

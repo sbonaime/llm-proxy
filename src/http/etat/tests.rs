@@ -1,5 +1,5 @@
 //! Tests des pages locales : garde sur le bouclage, assemblage des trois
-//! fichiers, et concordance entre le JSON servi et ce que le script y lit.
+//! fichiers et concordance entre le JSON servi et ce que le script y lit.
 
 use super::assemblage::{nav, page_assemblee, CHAT, LOG, PAGES, SCRIPT, SQUELETTE};
 use super::*;
@@ -31,10 +31,10 @@ fn une_adresse_publique_est_refusee() {
 
 /// Les pages sont embarquées : elles ne doivent charger aucune ressource
 /// externe, qu'un proxy sur une machine sans accès réseau n'obtiendrait
-/// pas, et qui exposerait au passage la consultation à un tiers.
+/// pas et qui exposerait au passage la consultation à un tiers.
 ///
 /// Ce sont les chargements automatiques qui sont proscrits, pas les liens :
-/// un `<a href>` vers la documentation ne part qu'au clic, et l'utilisateur
+/// un `<a href>` vers la documentation ne part qu'au clic et l'utilisateur
 /// sait alors qu'il quitte sa machine.
 #[test]
 fn la_page_est_autonome() {
@@ -55,7 +55,7 @@ fn la_page_est_autonome() {
                 motif
             );
         }
-        // Les `<link>` ne sont pas proscrits en bloc : la favicon en est un,
+        // Les `<link>` ne sont pas proscrits en bloc : la favicon en est un
         // et son image est dans son propre attribut. Ce qui est proscrit,
         // c'est celui qui irait chercher un fichier ailleurs.
         for balise in page.split("<link").skip(1) {
@@ -232,7 +232,7 @@ fn l_assemblage_reunit_les_trois_fichiers() {
     }
 }
 
-/// Le bandeau des trois pages : chacune porte les trois onglets, et se
+/// Le bandeau des trois pages : chacune porte les trois onglets et se
 /// marque elle-même. Un onglet manquant enfermerait l'utilisateur sur la
 /// page ouverte, sans rien d'autre qu'un 200 pour le signaler.
 #[test]

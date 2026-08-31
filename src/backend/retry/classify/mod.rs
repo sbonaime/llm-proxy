@@ -222,7 +222,7 @@ pub fn classify_429(
 ///
 /// 502 et 503 : le frontal nginx n'a pas joint son backend, la requête n'a
 /// jamais atteint le modèle, la renvoyer ne coûte rien. 504 exclu : là, le
-/// backend a pu la traiter, et la reprendre facturerait deux fois.
+/// backend a pu la traiter et la reprendre facturerait deux fois.
 pub fn est_panne_amont(statut: u16) -> bool {
     statut == 502 || statut == 503
 }
@@ -231,7 +231,7 @@ pub fn est_panne_amont(statut: u16) -> bool {
 ///
 /// Suit les marches de [`BACKOFF_SECONDS`] (`attempt` est 1-indexé), puis
 /// reste à `palier`. Pas de plafond de tentatives ici : on repique jusqu'au
-/// retour d'Albert, et un délai qui doublerait sans fin attendrait des heures.
+/// retour d'Albert et un délai qui doublerait sans fin attendrait des heures.
 pub fn delai_panne_amont(attempt: u32, palier: Duration) -> Duration {
     let indice = attempt.saturating_sub(1) as usize;
 

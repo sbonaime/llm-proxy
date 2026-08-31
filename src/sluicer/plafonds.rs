@@ -1,10 +1,10 @@
-//! # Les deux plafonds d'Albert, et d'où ils viennent
+//! # Les deux plafonds d'Albert et d'où ils viennent
 //!
 //! Les jetons par minute se relèvent sur le compte : `/v1/me/info` en donne la
-//! valeur, et une seule suffit tant qu'elle vaut pour tous les modèles.
+//! valeur et une seule suffit tant qu'elle vaut pour tous les modèles.
 //!
 //! Les requêtes par minute, non. Le compte les déclare par `router_id`, sans
-//! dire quel routeur sert quel modèle, et leurs valeurs diffèrent (50, 100,
+//! dire quel routeur sert quel modèle et leurs valeurs diffèrent (50, 100,
 //! 2000 sur le compte observé le 2026-08-25). Impossible d'en attribuer une
 //! sans risquer de brimer un modèle d'un facteur quarante. Le refus, lui, est
 //! sans ambiguïté : il répond à un modèle précis et cite son plafond. Même
@@ -34,7 +34,7 @@ pub(super) const ATTENTE_RPM_MAX: Duration = Duration::from_secs(65);
 /// Intervalle du relevé des plafonds sur le compte.
 ///
 /// Albert change ses quotas sans préavis. Six heures suffisent : le proxy sert
-/// une machine, pas une flotte, et un plafond faux ne coûte au pire qu'une
+/// une machine, pas une flotte et un plafond faux ne coûte au pire qu'une
 /// attente de [`ATTENTE_TPM_MAX`] par requête.
 pub(super) const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
 
@@ -83,7 +83,7 @@ struct Compte {
 ///
 /// La source et la date accompagnent la valeur jusqu'à la page d'état : un
 /// chiffre relevé sur le compte et un chiffre lu dans un refus ne se lisent pas
-/// pareil, et un plafond posé il y a six heures se discute.
+/// pareil et un plafond posé il y a six heures se discute.
 #[derive(Clone, Copy)]
 pub(super) struct Pose {
     pub(super) valeur: u64,
@@ -95,7 +95,7 @@ pub(super) struct Pose {
 /// pour les requêtes.
 #[derive(Clone)]
 pub(super) struct Plafonds {
-    /// `None` tant qu'il n'a pas été relevé, ou quand le compte en déclare
+    /// `None` tant qu'il n'a pas été relevé ou quand le compte en déclare
     /// plusieurs.
     tpm: Arc<Mutex<Option<Pose>>>,
     /// Par nom canonique de modèle. La source est toujours le refus, seul à
@@ -123,7 +123,7 @@ impl Plafonds {
         self.compte.auto
     }
 
-    /// Plafond de jetons relevé sur le compte, ou `None` tant qu'il n'y en a
+    /// Plafond de jetons relevé sur le compte ou `None` tant qu'il n'y en a
     /// pas.
     ///
     /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas

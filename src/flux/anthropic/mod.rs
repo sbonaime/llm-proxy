@@ -25,7 +25,7 @@ enum Bloc {
 pub(crate) struct EmetteurAnthropic {
     metriques: Metriques,
     /// Index du prochain bloc à ouvrir. Anthropic numérote les blocs dans leur
-    /// ordre d'ouverture, et le client s'en sert pour les recoller.
+    /// ordre d'ouverture et le client s'en sert pour les recoller.
     prochain_index: usize,
     bloc_ouvert: Option<(usize, Bloc)>,
 }
@@ -103,7 +103,7 @@ impl Emetteur for EmetteurAnthropic {
 
 impl EmetteurAnthropic {
     /// Ouvre le bloc demandé s'il ne l'est pas déjà, en fermant l'autre au
-    /// besoin, et rend son index.
+    /// besoin et rend son index.
     fn ouvrir_bloc(&mut self, flux: &mut String, nature: Bloc) -> usize {
         if let Some((index, ouvert)) = self.bloc_ouvert {
             if ouvert == nature {

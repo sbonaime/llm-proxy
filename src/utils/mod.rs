@@ -30,7 +30,7 @@ pub fn joindre_url(base: &str, chemin: &str) -> String {
 /// frontière de caractère Unicode (`&body[..N]` panique au milieu d'un `é`).
 ///
 /// Albert renvoie parfois une page d'erreur nginx dont les `\r` réécrivaient la
-/// ligne de journal, et dont le client n'affichait que `<html>`. Réduite, elle
+/// ligne de journal et dont le client n'affichait que `<html>`. Réduite, elle
 /// donne `502 Bad Gateway nginx/1.29.3` : le refus vient du frontal, pas du
 /// modèle.
 pub fn format_body_preview(body: &str, max_chars: usize) -> String {

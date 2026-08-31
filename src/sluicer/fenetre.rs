@@ -1,12 +1,12 @@
 //! # Fenêtre glissante d'une minute, modèle par modèle
 //!
 //! Deux files par modèle : les requêtes parties dont la réponse n'est pas
-//! encore connue, et ce qu'Albert a compté. Les deux pèsent sur le quota, la
+//! encore connue et ce qu'Albert a compté. Les deux pèsent sur le quota, la
 //! première parce qu'Albert compte les jetons à l'admission, pas quand il
 //! répond.
 //!
 //! Rien ne sort de ces files avant la minute. Une requête refusée par un 429 a
-//! coûté son volume malgré tout (mesure du 2026-08-29), et une requête perdue
+//! coûté son volume malgré tout (mesure du 2026-08-29) et une requête perdue
 //! en route a pu arriver chez Albert : les deux restent comptées.
 
 use std::collections::{HashMap, VecDeque};
@@ -105,7 +105,7 @@ impl Fenetres {
         vues
     }
 
-    /// Jetons portés par la minute, réservations comprises, et départ de la
+    /// Jetons portés par la minute, réservations comprises et départ de la
     /// plus ancienne entrée. Sert au lissage, qui raisonne sur ce qu'il reste
     /// de budget et sur la place qui se libérera en premier.
     pub(super) fn charge(&self, modele: &str) -> (u64, Option<Instant>) {
@@ -255,7 +255,7 @@ impl FenetreModele {
         self.purger(maintenant);
 
         // Les deux files fusionnées par ancienneté : c'est l'ordre dans lequel
-        // la place se libère, et donc celui du calcul d'attente.
+        // la place se libère et donc celui du calcul d'attente.
         let mut fenetre: Vec<(Instant, u64)> = self
             .comptes
             .iter()
@@ -334,7 +334,7 @@ pub struct Reservation {
     id: u64,
     /// Jetons prédits à l'envoi, ceux que porte l'entrée de la fenêtre.
     jetons: u32,
-    /// Taille du corps envoyé, et conversation dont il est un tour : de quoi
+    /// Taille du corps envoyé et conversation dont il est un tour : de quoi
     /// apprendre la prédiction quand Albert aura rendu son compte.
     octets: usize,
     cle: u64,

@@ -1,5 +1,5 @@
 //! Ce que le relais et les trois protocoles se promettent : les événements
-//! qui traversent le flux, le contexte d'un échange, et l'émetteur que chaque
+//! qui traversent le flux, le contexte d'un échange et l'émetteur que chaque
 //! protocole implémente pour les mettre dans sa forme.
 
 use crate::backend::albert_client::AlbertBackend;
@@ -38,7 +38,7 @@ pub(crate) enum Evenement<'a> {
     /// Rien à dire, mais la connexion doit rester vivante : le spreader retient
     /// la fin de la réponse le temps que la fenêtre de quota rouvre.
     Ping,
-    /// Fin normale : la réponse assemblée puis corrigée par le pipeline, et le
+    /// Fin normale : la réponse assemblée puis corrigée par le pipeline et le
     /// nombre d'octets de texte déjà partis, pour que l'émetteur n'envoie que
     /// ce qui manque.
     Fin {

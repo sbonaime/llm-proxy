@@ -6,7 +6,7 @@
 //! `STREAM_ENABLED=false`).
 //!
 //! Le partage est le suivant : **le texte part en direct, les appels d'outils
-//! partent à la fin.** Un client n'affiche pas un appel d'outil au fil de l'eau,
+//! partent à la fin.** Un client n'affiche pas un appel d'outil au fil de l'eau
 //! et les retenir permet de garder intact le pipeline de correction, qui
 //! travaille sur une réponse complète. C'est aussi ce qui rend le portillon
 //! nécessaire : Albert écrivant parfois ses appels d'outils dans le texte, il
@@ -342,12 +342,12 @@ impl<E: Emetteur> EtatFlux<E> {
             reste.as_secs_f32()
         );
 
-        // Émise comme du texte de l'assistant, une seule fois, et sans passer
+        // Émise comme du texte de l'assistant, une seule fois et sans passer
         // par l'accumulateur : elle ne fait pas partie de la réponse d'Albert.
         match annonce_visible(self.contexte.backend.spreader_message(), reste) {
             Some(ligne) => {
                 // Journalisée : le client peut très bien recevoir la ligne sans
-                // l'afficher, et le journal tranche entre les deux.
+                // l'afficher et le journal tranche entre les deux.
                 tracing::info!(
                     "🪣 [spreader] annonce envoyée au client, retenue prévue ~{:.0} s",
                     reste.as_secs_f32()
@@ -376,7 +376,7 @@ impl<E: Emetteur> EtatFlux<E> {
 
     /// Interrompt le flux après une erreur de transport.
     ///
-    /// Rien n'est rattrapable à ce stade : les octets déjà envoyés sont partis,
+    /// Rien n'est rattrapable à ce stade : les octets déjà envoyés sont partis
     /// et la couche de reprise ne joue qu'avant le premier d'entre eux.
     fn interrompre(&mut self, message: &str) -> Vec<u8> {
         self.fini = true;

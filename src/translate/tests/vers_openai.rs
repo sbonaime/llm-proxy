@@ -202,7 +202,7 @@ fn un_outil_serveur_est_ecarte_avec_son_choix_d_outil() {
     assert!(traduite.pertes.contains(&"outil_serveur_ignore"));
 }
 
-/// Mélange des deux : seul l'outil client survit, et le `tool_choice` reste,
+/// Mélange des deux : seul l'outil client survit et le `tool_choice` reste,
 /// puisqu'il lui reste un outil à désigner.
 #[test]
 fn un_outil_client_survit_au_tri_des_outils_serveur() {
@@ -318,7 +318,7 @@ fn politique_actif_et_coupe_priment_sur_le_client() {
 fn politique_client_suit_la_demande_de_la_requete() {
     let cas = [
         (r#"{"type": "enabled", "budget_tokens": 1024}"#, Some(true)),
-        // Le budget n'entre pas dans la décision : `enabled` suffit, et son
+        // Le budget n'entre pas dans la décision : `enabled` suffit et son
         // absence ne doit pas faire passer la demande pour un arrêt.
         (r#"{"type": "enabled"}"#, Some(true)),
         (r#"{"type": "disabled"}"#, Some(false)),

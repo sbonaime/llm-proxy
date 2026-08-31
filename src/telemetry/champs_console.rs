@@ -136,7 +136,7 @@ struct VisiteurConsole<'a> {
 }
 
 impl VisiteurConsole<'_> {
-    /// Écrit un champ selon son sort, ou ne fait rien s'il est masqué.
+    /// Écrit un champ selon son sort ou ne fait rien s'il est masqué.
     fn ecrire(&mut self, nom: &str, valeur: &dyn fmt::Debug) {
         let affichage = affichage_du_champ(nom);
         if affichage == Affichage::Masque {
@@ -255,7 +255,7 @@ mod tests {
     }
 
     /// Émet un événement dans un span imitant celui de `http::build_router`,
-    /// avec la couche console réellement configurée, et renvoie la ligne écrite.
+    /// avec la couche console réellement configurée et renvoie la ligne écrite.
     fn ligne_de_log() -> String {
         let journal = JournalCapture::default();
         let couche = tracing_subscriber::fmt::layer()

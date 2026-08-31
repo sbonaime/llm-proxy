@@ -2,7 +2,7 @@
 //!
 //! Amorçage seulement : subscriber `tracing` d'abord, pour que les erreurs de
 //! configuration soient journalisées, puis configuration, backends, pipeline
-//! de correction, et service jusqu'à SIGINT ou SIGTERM.
+//! de correction et service jusqu'à SIGINT ou SIGTERM.
 //!
 //! Les endpoints vivent dans `http`.
 
@@ -274,7 +274,7 @@ async fn signal_extinction() {
 #[cfg(test)]
 mod tests {
     /// L'annonce des routes au démarrage est écrite à la main : rien ne la relie
-    /// au routeur, et trois routes y ont déjà manqué. Les deux côtés sont donc
+    /// au routeur et trois routes y ont déjà manqué. Les deux côtés sont donc
     /// lus à la source, faute de pouvoir énumérer les routes d'un `Router` axum.
     /// Même procédé que `les_pages_locales_ne_citent_que_des_routes_montees`.
     #[test]
@@ -283,14 +283,14 @@ mod tests {
         const DEMARRAGE: &str = include_str!("main.rs");
 
         // Seules les routes de l'API : celles des pages locales sont annoncées
-        // à part, avec leur URL complète, et leurs alimentations JSON
+        // à part, avec leur URL complète et leurs alimentations JSON
         // (`/status`, `/journal`, `/maj`) n'ont pas à figurer dans la liste.
         let debut = ROUTEUR.find("fn routes_api").expect("fn routes_api");
         let fin = ROUTEUR.find("fn routes_etat").expect("fn routes_etat");
         let corps = &ROUTEUR[debut..fin];
 
         // Sur `.route(` et non `.route("` : rustfmt renvoie le chemin à la ligne
-        // dès que l'appel est trop long, et les deux formes coexistent.
+        // dès que l'appel est trop long et les deux formes coexistent.
         let routes: Vec<&str> = corps
             .split(".route(")
             .skip(1)

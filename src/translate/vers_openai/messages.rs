@@ -53,7 +53,7 @@ pub(super) fn traduire_message(
                     }
                     // Le raisonnement des tours précédents n'est pas rejoué
                     // vers Albert. Ce n'est pas un oubli : l'API ne prévoit
-                    // aucun champ pour le recevoir, et le réinjecter dans le
+                    // aucun champ pour le recevoir et le réinjecter dans le
                     // texte de l'assistant le ferait passer pour une réponse.
                     // C'est aussi la convention de l'API DeepSeek, qui écarte
                     // elle-même le raisonnement qu'on lui renvoie. Le bloc
@@ -177,10 +177,10 @@ pub(super) fn appel_outil_openai(
     }
 }
 
-/// Convertit une image Anthropic en partie image OpenAI, ou `None` si la source
+/// Convertit une image Anthropic en partie image OpenAI ou `None` si la source
 /// n'est pas exploitable.
 ///
-/// Deux formes acceptées : base64 (`media_type` + `data`) -> data URI, ou `url`
+/// Deux formes acceptées : base64 (`media_type` + `data`) -> data URI ou `url`
 /// directe (le format OpenAI `image_url` accepte l'une comme l'autre).
 pub(super) fn image_openai(source: ant::ImageSource) -> Option<oai::ContentPart> {
     let url = match (source.media_type, source.data, source.url) {

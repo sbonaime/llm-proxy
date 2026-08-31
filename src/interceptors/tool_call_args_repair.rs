@@ -2,7 +2,7 @@
 //!
 //! Les `tool_calls` reconstruits par [`super::tool_call_fixer`] ont des
 //! arguments sérialisés par le proxy, donc valides. Ceux qu'Albert renvoie
-//! nativement peuvent être tronqués ou porter une virgule en trop, et le
+//! nativement peuvent être tronqués ou porter une virgule en trop et le
 //! client ne peut alors qu'abandonner l'appel.
 //!
 //! Chaque `arguments` passe par [`crate::utils::json_repair`] : intact s'il

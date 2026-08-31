@@ -5,7 +5,7 @@
 //! avec quelle politique de raisonnement.
 //!
 //! Un repli unique gaspille le quota : les tâches de fond de Claude Code
-//! (titre, résumé, compactage) partent en Haiku, et les traiter avec le modèle
+//! (titre, résumé, compactage) partent en Haiku et les traiter avec le modèle
 //! de la boucle principale consomme des jetons pour rien.
 //!
 //! Le raisonnement est réglé par palier parce que tous les modèles ne
@@ -19,7 +19,7 @@ use std::env;
 /// Politique de raisonnement appliquée aux requêtes d'un palier.
 ///
 /// Trois faits distincts se cachent derrière "le raisonnement est actif" : qui
-/// décide (le proxy ou le client), ce qui est demandé (activé ou coupé), et à
+/// décide (le proxy ou le client), ce qui est demandé (activé ou coupé) et à
 /// quelle intensité. Albert n'expose aujourd'hui qu'un interrupteur booléen,
 /// `chat_template_kwargs.thinking`, sans réglage d'intensité : cette
 /// énumération ne modélise donc que les deux premiers faits. Le budget de
@@ -43,7 +43,7 @@ pub enum Raisonnement {
 impl Raisonnement {
     /// Lit une politique dans une variable d'environnement.
     ///
-    /// Une variable absente, vide, ou valant `herite` reprend `herite` : c'est
+    /// Une variable absente, vide ou valant `herite` reprend `herite` : c'est
     /// ainsi qu'un palier suit la politique racine sans avoir à la recopier.
     /// Une valeur inconnue est signalée puis ignorée, pour qu'un réglage mal
     /// orthographié ne s'applique pas en silence.

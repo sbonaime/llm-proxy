@@ -1,6 +1,6 @@
 //! # La vue servie à la page d'état
 //!
-//! [`Instantane`] est ce que `GET /status` sérialise, et la méthode qui le
+//! [`Instantane`] est ce que `GET /status` sérialise et la méthode qui le
 //! construit purge au passage les fenêtres glissantes. Séparé des compteurs
 //! eux-mêmes : ceux-ci s'incrémentent à chaque requête, la vue ne se construit
 //! que toutes les cinq secondes, quand une page d'état est ouverte.
@@ -44,7 +44,7 @@ pub struct Instantane {
     pub expansion_messages_pct: Option<u32>,
 
     /// Énergie et gaz à effet de serre cumulés sur les appels dont Albert a
-    /// rendu l'empreinte, et le nombre de ces appels : le cumul ne se lit que
+    /// rendu l'empreinte et le nombre de ces appels : le cumul ne se lit que
     /// rapporté à eux.
     pub empreinte_kwh: f64,
     pub empreinte_kgco2: f64,
@@ -115,7 +115,7 @@ impl Metriques {
     }
 }
 
-/// Part de `numerateur` dans `total`, en pourcent, ou `None` si le total est nul.
+/// Part de `numerateur` dans `total`, en pourcent ou `None` si le total est nul.
 ///
 /// Un pourcentage calculé sur zéro observation ne vaut rien : mieux vaut ne
 /// rien afficher qu'un "0 %" ou un "100 %" qui n'a jamais été mesuré.

@@ -426,7 +426,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 > **État : réalisé.** Le streaming SSE est en production. L'implémentation finale
 > diffère du plan détaillé ci-dessous, écrit avant l'ajout du module `src/http/` :
 > la conversion vit dans un fichier unique `src/streaming/openai.rs` (fonction
-> `convert_to_sse`, sans `streaming/mod.rs` ni `chunk_builder.rs`), et le handler
+> `convert_to_sse`, sans `streaming/mod.rs` ni `chunk_builder.rs`) et le handler
 > streaming se trouve dans `src/http/` plutôt que dans `src/main.rs`. Les étapes 9
 > à 12 sont donc réalisées ; l'étape 13 (documentation) est traitée avec la mise à
 > jour de la documentation.

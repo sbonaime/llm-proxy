@@ -62,10 +62,10 @@ annonce la réduction comme temporaire, la valeur sera à remonter.
 
 ## Déclarer la fenêtre de contexte, sans quoi Crush ne compacte plus
 
-C'est le piège de ce client, et il est silencieux. Crush découvre les modèles
+C'est le piège de ce client et il est silencieux. Crush découvre les modèles
 d'un provider `openai-compat` en lisant `/v1/models`, mais n'y décode que
 `id`, `object`, `created` et `owned_by` : le `max_context_length` que le proxy
-relaie est ignoré. Le modèle arrive donc avec une fenêtre nulle, et Crush en
+relaie est ignoré. Le modèle arrive donc avec une fenêtre nulle et Crush en
 tire cette conséquence :
 
 ```go
@@ -105,7 +105,7 @@ Albert pour un refus au bout du voyage.
 ## Alléger le prompt système
 
 Crush envoie environ 7900 jetons d'entrée avant même votre question : son prompt
-de 21 Ko, les descriptions d'outils, et celles de tous les skills chargés.
+de 21 Ko, les descriptions d'outils et celles de tous les skills chargés.
 Écarter les skills sans rapport avec du code ramène ce plancher à 5613 jetons,
 soit 29 % de moins sur chaque appel, donc autant de temps de lecture en moins
 côté Albert. Exemples :

@@ -1,12 +1,12 @@
 # Hermes Agent
 
-Hermes Agent parle le format OpenAI (`/v1/chat/completions`), même si son fichier de config accepte un champ `type: "anthropic"` sur un provider `custom` : ce champ n'est pas utilisé pour choisir le protocole. Hermes détecte le mode d'appel à partir de l'URL du provider, et comme le proxy n'a pas `anthropic` dans son hôte, il retombe sur `chat_completions`. Configurez donc ce client comme un client OpenAI classique.
+Hermes Agent parle le format OpenAI (`/v1/chat/completions`), même si son fichier de config accepte un champ `type: "anthropic"` sur un provider `custom` : ce champ n'est pas utilisé pour choisir le protocole. Hermes détecte le mode d'appel à partir de l'URL du provider et comme le proxy n'a pas `anthropic` dans son hôte, il retombe sur `chat_completions`. Configurez donc ce client comme un client OpenAI classique.
 
 Version en place au 27 août 2026 : v0.20.4.
 
 ## Découverte automatique des modèles
 
-Hermes sait interroger `/v1/models` d'un endpoint compatible OpenAI, à deux conditions : que le provider porte un nom à vous plutôt que la clé réservée `custom`, et qu'aucune liste `models` ne le contredise. La liste écrite à la main prime toujours sur la découverte.
+Hermes sait interroger `/v1/models` d'un endpoint compatible OpenAI, à deux conditions : que le provider porte un nom à vous plutôt que la clé réservée `custom` et qu'aucune liste `models` ne le contredise. La liste écrite à la main prime toujours sur la découverte.
 
 Dans le fichier `~/.hermes/config.yaml` :
 ```yaml
@@ -29,7 +29,7 @@ Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous
 
 Les identifiants arrivent sous leur forme préfixée `anthropic-albert/<alias>`, celle que `/v1/models` sert pour la découverte de Claude Code. Le proxy retire ce préfixe à la réception, donc ils fonctionnent tels quels ; c'est pourquoi `model.main` et `model.default` les reprennent sous cette forme ci-dessus.
 
-Pour figer la liste au lieu de la découvrir, ajoutez un champ `models` sous le provider, ou `discover_models: false`.
+Pour figer la liste au lieu de la découvrir, ajoutez un champ `models` sous le provider ou `discover_models: false`.
 
 ## Liste déclarée à la main
 
@@ -54,4 +54,4 @@ providers:
 
 Sous la clé réservée `custom`, le champ `models` est nécessaire : sans lui, `hermes model` affiche le provider avec `(0)` modèle. Le sélecteur en cours de conversation, lui, retombe sur la découverte quand la liste est vide, à condition que `model.base_url` soit renseigné.
 
-Puis choisissez le modèle voulu avec `hermes model`, ou changez directement `model.main` ou `model.default` dans le fichier.
+Puis choisissez le modèle voulu avec `hermes model` ou changez directement `model.main` ou `model.default` dans le fichier.

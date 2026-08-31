@@ -28,7 +28,7 @@ porter.
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
   du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le
-  port, et par toute page ouverte dans le navigateur, ces routes portant le
+  port et par toute page ouverte dans le navigateur, ces routes portant le
   CORS permissif. À peser si le proxy dépasse la boucle locale
 - **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413
 - **Délai de lecture du corps :** borné, contre les requêtes lentes de type
@@ -47,7 +47,7 @@ vigilance principal :
 - `PROXY_HOST=0.0.0.0` ouvre la clé à tout le réseau accessible et demande donc
   un contrôle d'accès ;
 - `PROXY_API_KEY` en pose un dans le proxy : les routes de l'API réclament ce
-  jeton, en `Authorization: Bearer` ou en `x-api-key`, et répondent 401 sinon.
+  jeton, en `Authorization: Bearer` ou en `x-api-key` et répondent 401 sinon.
   Les pairs de la boucle locale passent sans. C'est un secret unique, sans
   identité par poste : distinguer les appelants demande toujours un reverse
   proxy authentifiant.
@@ -66,12 +66,12 @@ vigilance principal :
   `OTLP_ENABLED=true`, désactivé par défaut
 - **La forge Codeberg** (`https://codeberg.org/api/v1/repos/.../releases/latest`),
   uniquement quand quelqu'un clique sur le bouton *màj* d'une page locale, puis
-  confirme : le bouton annonce d'abord ce que la forge apprendra, et l'appel ne
+  confirme : le bouton annonce d'abord ce que la forge apprendra et l'appel ne
   part qu'après un accord explicite, redemandé à chaque vérification.
   Requête `GET` anonyme, sans jeton ni identifiant, `User-Agent` réduit à
   `llm-proxy` : la forge n'apprend ni la version installée ni l'usage qui en est
   fait, la comparaison se faisant dans le proxy. Aucun appel au démarrage ni sur
-  minuterie, et le proxy ne se met pas à jour lui-même : il signale, l'installation
+  minuterie et le proxy ne se met pas à jour lui-même : il signale, l'installation
   reste manuelle
 
 - **Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique**
@@ -99,12 +99,12 @@ protections.
 pas, les pages locales ne sont pas montées du tout et répondent 404 comme
 n'importe quel chemin inconnu. Montées, elles **refusent tout pair qui n'est pas
 sur l'interface locale** (403), y compris quand `PROXY_HOST` ouvre l'écoute sur
-le réseau, et restent en lecture seule : aucune n'agit sur le proxy. Leurs
+le réseau et restent en lecture seule : aucune n'agit sur le proxy. Leurs
 ressources (style, scripts) sont embarquées dans le binaire, aucune n'est
 chargée depuis un CDN.
 
 Ajouter une page locale n'ajoute donc rien à la surface exposée aux clients : il
-n'y a rien à reconfigurer côté agent, et rien de plus à atteindre depuis le
+n'y a rien à reconfigurer côté agent et rien de plus à atteindre depuis le
 réseau.
 
 ### CORS
@@ -117,7 +117,7 @@ puisse pas lire l'état du proxy.
 
 ### Stockage
 
-- **Clés :** dans le fichier `.env` lu au démarrage, ou dans les variables
+- **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service
 - **Le proxy n'écrit aucun fichier** : ni historique, ni cache, ni journal sur
   disque. Les traces partent sur la sortie standard, que systemd ou le terminal
@@ -126,7 +126,7 @@ puisse pas lire l'état du proxy.
   le temps de la requête
 - **Les 300 dernières lignes de journal restent en mémoire**, pour la page
   `/log` qui les sert sur `/journal`. Ce tampon est borné en nombre de lignes et
-  en longueur (1000 caractères), il disparaît à l'arrêt du proxy, et son niveau
+  en longueur (1000 caractères), il disparaît à l'arrêt du proxy et son niveau
   est figé à `info` indépendamment de `RUST_LOG` : au-delà de `info`, le proxy
   journalise les requêtes et les réponses brutes, c'est-à-dire les
   conversations, qui ne doivent pas atteindre une route HTTP
@@ -136,7 +136,7 @@ puisse pas lire l'état du proxy.
 | Menace | Mesure |
 |--------|--------|
 | Usage de la clé Albert par un tiers | Écoute sur la boucle locale par défaut. Au-delà, le contrôle d'accès relève de l'infrastructure d'accueil, le proxy n'en offre pas. |
-| Lecture de l'état du proxy par une page web tierce | Pages locales désactivées par défaut, réservées à l'interface locale, et exclues du CORS permissif. |
+| Lecture de l'état du proxy par une page web tierce | Pages locales désactivées par défaut, réservées à l'interface locale et exclues du CORS permissif. |
 | Fuite d'une conversation par la page de journal | Le tampon servi sur `/journal` est figé au niveau `info`, quel que soit `RUST_LOG`. Les corps de requête et de réponse ne sont journalisés qu'en `trace`, qui ne l'alimente jamais et reste dans le terminal. |
 | Divulgation à un tiers lors d'une vérification de version | Requête anonyme vers la forge, au clic puis confirmation explicite, jamais au démarrage ni sur minuterie. Rien n'est transmis hormis l'adresse IP publique, inhérente à toute requête web. Route absente si `STATUS_ENABLED=false`. |
 | Interception réseau vers Albert | HTTPS avec vérification des certificats. Clé en en-tête, jamais dans l'URL ni dans les journaux. |
@@ -162,17 +162,17 @@ puisse pas lire l'état du proxy.
 ## Conformité RGPD
 
 - Aucun appel réseau en dehors du backend configuré par l'utilisateur, de
-  l'API Anthropic si le passthrough est activé, et de la forge quand
+  l'API Anthropic si le passthrough est activé et de la forge quand
   l'utilisateur clique sur le bouton de vérification de version
 - API souveraine hébergée en France (DINUM)
 - Pas de compte, pas de cookie, pas de collecte
 - **Vérification de version** : c'est le seul appel vers un tiers qui ne soit
-  pas un backend d'IA, et il mérite d'être traité à part. Le proxy ne transmet
+  pas un backend d'IA et il mérite d'être traité à part. Le proxy ne transmet
   rien à la forge : requête `GET` anonyme, sans jeton, sans identifiant, sans
-  paramètre, `User-Agent` réduit à `llm-proxy`, et la comparaison de versions se
+  paramètre, `User-Agent` réduit à `llm-proxy` et la comparaison de versions se
   fait dans le proxy. Reste ce que toute requête web révèle par construction,
   l'adresse IP publique de la machine, ici auprès de Codeberg e.V., association
-  allemande. D'où le déclenchement au clic suivi d'une confirmation, et lui
+  allemande. D'où le déclenchement au clic suivi d'une confirmation et lui
   seul : la question annonce ce qui sera visible et n'est jamais mémorisée, une
   installation qui n'accepte jamais ne contacte jamais la forge, et
   `STATUS_ENABLED=false` retire la route entièrement
@@ -187,7 +187,7 @@ puisse pas lire l'état du proxy.
 vise un système d'IA générative complet, de l'entraînement à
 l'exploitation. Le proxy n'est qu'une passerelle placée devant un système tiers,
 l'API Albert : il n'entraîne, n'héberge et ne sert aucun modèle. Le tableau ne
-retient donc que les recommandations sur lesquelles il a prise, ou qu'il déplace
+retient donc que les recommandations sur lesquelles il a prise ou qu'il déplace
 vers quelqu'un d'autre.
 
 | Reco | Statut | Ce qu'il en est |
@@ -206,7 +206,7 @@ vers quelqu'un d'autre.
 | R25 Filtrage des entrées et des sorties | Non couverte | Le proxy borne la taille (2 Mo) et valide la structure JSON, mais ne filtre aucun contenu : ni les requêtes, ni les réponses du modèle. Ce n'est pas son rôle. |
 | R26 Interactions maîtrisées avec les applications métier | Partielle | Deux backends seulement, Albert et le passthrough Anthropic, tous deux déclarés en configuration, plus la forge sur demande explicite pour la vérification de version. Aucune destination découverte à l'exécution. |
 | R27 Limiter les actions automatiques sur entrées non maîtrisées | Côté client, à connaître | Le proxy répare les appels d'outils malformés du modèle, donc il rend exécutable ce qui ne l'était pas. Le garde-fou reste entièrement chez le client. |
-| R29 Journalisation des traitements | Partielle | Chaque requête est tracée, avec compteurs et corrections appliquées, et exportable en OTLP. Rien n'est écrit sur disque par le proxy lui-même : la conservation revient à systemd ou au collecteur. Les 300 dernières lignes restent en mémoire pour la page `/log`, au niveau `info` et sans contenu de message. |
+| R29 Journalisation des traitements | Partielle | Chaque requête est tracée, avec compteurs et corrections appliquées et exportable en OTLP. Rien n'est écrit sur disque par le proxy lui-même : la conservation revient à systemd ou au collecteur. Les 300 dernières lignes restent en mémoire pour la page `/log`, au niveau `info` et sans contenu de message. |
 | R30 à R32 Contrôle du code généré par IA | Côté utilisateur | Le proxy sert des agents de développement : ces trois recommandations visent précisément ses utilisateurs, pas lui. |
 | R33 Durcissement des services grand public | Hors périmètre | Outil de poste de travail, jamais destiné à un service exposé au public. |
 | R34 Pas d'IA générative publique sur données sensibles | Favorisée | Le backend par défaut est Albert, API souveraine hébergée en France. |

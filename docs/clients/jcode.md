@@ -57,7 +57,7 @@ Le provider générique `openai-compatible` est le seul à découvrir.
 ## Renseigner le modèle par défaut dans le fichier .env
 
 Sans `JCODE_OPENAI_COMPAT_DEFAULT_MODEL`, jcode retombe sur
-`anthropic/claude-sonnet-4`, un défaut codé en dur, et l'ajoute en tête de la
+`anthropic/claude-sonnet-4`, un défaut codé en dur et l'ajoute en tête de la
 liste des modèles. Ce modèle n'existe pas sur le proxy, le sélectionner échoue.
 
 Le `default_model` de `config.toml` ne suffit pas : il ne s'applique que

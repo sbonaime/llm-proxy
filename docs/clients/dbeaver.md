@@ -11,7 +11,7 @@ renseigner :
 
 | Champ | Valeur |
 |-------|--------|
-| API token | n'importe quoi de non vide, ou `PROXY_API_KEY` si le proxy en porte un |
+| API token | n'importe quoi de non vide ou `PROXY_API_KEY` si le proxy en porte un |
 | Model | `openweight-large`, saisi à la main |
 | Context window size | `131072`, la fenêtre d'`openweight-large` |
 | API base URL | `http://127.0.0.1:8080/v1/` |
@@ -29,7 +29,7 @@ mais elle revient toujours vide, avec le message "The engine returned no
 models."
 
 DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent
-converser, et son heuristique n'accepte qu'un identifiant commençant par
+converser et son heuristique n'accepte qu'un identifiant commençant par
 `gpt-` ou par `o`. Le proxy, lui, préfixe les siens en `anthropic-albert/`
 pour que Claude Code les voie : les six entrées sont donc écartées, alors que
 la réponse du proxy est correcte.
@@ -45,7 +45,7 @@ plus les modèles Albert dans son sélecteur.
 
 `openweight-large` donne les meilleurs résultats sur les questions qui
 appellent des outils. Posez `131072` dans `Context window size` en même temps
-que vous le choisissez : les deux champs vont ensemble, et la section suivante
+que vous le choisissez : les deux champs vont ensemble et la section suivante
 dit pourquoi. `openweight-medium` invente des fonctions inexistantes, comme
 `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid function
 call(s)`.
@@ -59,7 +59,7 @@ déjà demandé et redemande la même chose indéfiniment, en signalant à chaqu
 tour que le contexte a été tronqué.
 
 DBeaver ne peut pas découvrir la vraie fenêtre : sa structure de modèle ne lit
-que `id`, `object`, `created` et `ownedBy`, et ignore le `max_context_length`
+que `id`, `object`, `created` et `ownedBy` et ignore le `max_context_length`
 que le proxy expose pourtant sur `/v1/models`. À renseigner soi-même :
 
 | Modèle | Fenêtre |

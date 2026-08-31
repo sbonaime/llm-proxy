@@ -63,27 +63,27 @@ Ce repli se règle aussi palier par palier, avec `ALBERT_FALLBACK_HAIKU`, `ALBER
 
 ## Consommation de jetons : deux pièges à connaître
 
-Les quotas d'Albert comptent les jetons d'entrée par minute, et une session Claude Code en consomme beaucoup plus que la difficulté des questions ne le laisse croire. Le plafond dépend du modèle visé et du rôle du compte : il vaut 246 000 jetons par minute pour tous les rôles sur `DeepSeek-V4-Flash`, valeur retenue comme ordre de grandeur dans ce qui suit. Les autres se lisent sur la [page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/) et dans la [documentation des quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas). Deux mécanismes suffisent à saturer un tel plafond.
+Les quotas d'Albert comptent les jetons d'entrée par minute et une session Claude Code en consomme beaucoup plus que la difficulté des questions ne le laisse croire. Le plafond dépend du modèle visé et du rôle du compte : il vaut 246 000 jetons par minute pour tous les rôles sur `DeepSeek-V4-Flash`, valeur retenue comme ordre de grandeur dans ce qui suit. Les autres se lisent sur la [page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/) et dans la [documentation des quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas). Deux mécanismes suffisent à saturer un tel plafond.
 
 > [!NOTE]
-> Depuis le 27 juillet 2026, `DeepSeek-V4-Flash` n'a plus de limite de requêtes ni de jetons par jour : seule la limite par minute subsiste. Le motif tient à l'usage agentique, qui renvoie le contexte à chaque tour, alors que les prompts et les tool calls servis depuis le cache étaient malgré tout décomptés des quotas. Le modèle reste en expérimentation jusqu'au 1er octobre 2026, ses quotas peuvent donc encore évoluer, et les autres modèles gardent leurs limites journalières. Le proxy tient compte de cette divergence : son cooldown de quota long ne vise que le modèle qui a reçu le 429, sans quoi un repli à bout de quota journalier bloquerait aussi les requêtes vers un modèle qui n'en a plus.
+> Depuis le 27 juillet 2026, `DeepSeek-V4-Flash` n'a plus de limite de requêtes ni de jetons par jour : seule la limite par minute subsiste. Le motif tient à l'usage agentique, qui renvoie le contexte à chaque tour, alors que les prompts et les tool calls servis depuis le cache étaient malgré tout décomptés des quotas. Le modèle reste en expérimentation jusqu'au 1er octobre 2026, ses quotas peuvent donc encore évoluer et les autres modèles gardent leurs limites journalières. Le proxy tient compte de cette divergence : son cooldown de quota long ne vise que le modèle qui a reçu le 429, sans quoi un repli à bout de quota journalier bloquerait aussi les requêtes vers un modèle qui n'en a plus.
 
 ### Le mode de permission "auto"
 
-En mode "auto", Claude Code soumet chaque commande à un classifieur de sûreté avant de l'exécuter, en interrogeant le modèle `claude-sonnet-5`. Sans passthrough, cette requête tombe sur le repli du proxy et part vers `ALBERT_FALLBACK_MODEL`. Elle emporte le contexte complet de la session, catalogue d'outils compris, soit de l'ordre de 25 000 jetons d'entrée à chaque commande. Cinq à douze commandes par minute suffisent alors à épuiser le quota, et le classifieur reçoit un 429. Claude Code affiche un message qui ne mentionne ni Albert ni le proxy :
+En mode "auto", Claude Code soumet chaque commande à un classifieur de sûreté avant de l'exécuter, en interrogeant le modèle `claude-sonnet-5`. Sans passthrough, cette requête tombe sur le repli du proxy et part vers `ALBERT_FALLBACK_MODEL`. Elle emporte le contexte complet de la session, catalogue d'outils compris, soit de l'ordre de 25 000 jetons d'entrée à chaque commande. Cinq à douze commandes par minute suffisent alors à épuiser le quota et le classifieur reçoit un 429. Claude Code affiche un message qui ne mentionne ni Albert ni le proxy :
 
 ```
 claude-sonnet-5 is temporarily unavailable, so auto mode cannot determine
 the safety of Bash right now.
 ```
 
-Le remède est de quitter le mode "auto" : le classifieur disparaît, et avec lui la totalité de ce trafic. Déplacer `ALBERT_FALLBACK_MODEL` ne sert à rien, les quotas d'Albert étant appliqués par routeur. Le pointer sur le modèle qui sert la conversation transporte la saturation vers cet échange, jusque-là épargné. Le pointer sur un modèle inutilisé par ailleurs ne change rien non plus : le classifieur épuise le quota de ce modèle au lieu de celui du repli habituel, et le même message d'indisponibilité revient au bout de cinq à douze commandes.
+Le remède est de quitter le mode "auto" : le classifieur disparaît et avec lui la totalité de ce trafic. Déplacer `ALBERT_FALLBACK_MODEL` ne sert à rien, les quotas d'Albert étant appliqués par routeur. Le pointer sur le modèle qui sert la conversation transporte la saturation vers cet échange, jusque-là épargné. Le pointer sur un modèle inutilisé par ailleurs ne change rien non plus : le classifieur épuise le quota de ce modèle au lieu de celui du repli habituel et le même message d'indisponibilité revient au bout de cinq à douze commandes.
 
 Le repli par palier ne change rien à cette saturation, le classifieur consommant toujours autant. Il permet seulement de la confiner : le classifieur interrogeant `claude-sonnet-5`, `ALBERT_FALLBACK_SONNET` l'isole sur un modèle à lui, sans avoir à déplacer celui qui sert la conversation.
 
 ### Le poids du catalogue d'outils
 
-Claude Code transmet la définition de tous ses outils à chaque tour. Sur une session ordinaire, ces définitions représentent environ 87 % du corps de la requête, et les serveurs MCP connectés en constituent une part appréciable. Débrancher ceux dont la session en cours n'a pas besoin allège donc chaque échange, y compris chaque question du classifieur de sûreté si le mode "auto" reste actif.
+Claude Code transmet la définition de tous ses outils à chaque tour. Sur une session ordinaire, ces définitions représentent environ 87 % du corps de la requête et les serveurs MCP connectés en constituent une part appréciable. Débrancher ceux dont la session en cours n'a pas besoin allège donc chaque échange, y compris chaque question du classifieur de sûreté si le mode "auto" reste actif.
 
 Le proxy journalise le coût d'entrée réel de chaque requête, ce qui permet de mesurer plutôt que de supposer :
 

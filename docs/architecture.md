@@ -11,7 +11,7 @@ flowchart TD
 
     http["Cœur commun<br/>http + endpoints + routeur"]
     backend["<strong>Client Albert API Backend</strong><br/>client reqwest, authentification Bearer<br/>sanitize_message -> identifiants raccourcis<br/>bridge_tool_to_user -> ordre des rôles"]
-    retry["retry::execute_with_retry<br/>classify : RPM / RPD / TPD<br/>throttle : cooldown par modèle<br/>backoff"]
+    retry["retry::execute_with_retry<br/>classify : RPM / RPD / TPD<br/>throttle : cooldown par modèle<br/>backoff<br/>pannes 502 / 503 : reprise sans plafond"]
     pipeline["InterceptorPipeline (traits.rs)<br/>ToolCallFixerInterceptor<br/>détecte le XML, parse tool_call<br/>transforme en JSON<br/>met à jour finish_reason"]
 
     flux["flux/<br/>relais SSE au fil de l'eau, un émetteur par protocole<br/>le texte part aussitôt, les appels d'outils à la fin"]
@@ -79,13 +79,15 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
   - `fenetre.rs` : fenêtre glissante par modèle, jetons et requêtes
   - `plafonds.rs` : relevé sur le compte (`GET /v1/me/info`) et plafonds appris des refus
   - `prediction.rs` : coût prédit d'une requête, appris du tour précédent de la même conversation
-  - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`), et lissage de la cadence au-dessus d'un seuil d'occupation (`SPREADER_LISSAGE`, défaut 25 %)
+  - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`) et lissage de la cadence au-dessus d'un seuil d'occupation (`SPREADER_LISSAGE`, défaut 25 %)
+  - `attentes.rs` : registre des attentes en cours, par nature (`portillon`, `reprise`, `panne`, `spreader`)
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
-- **`src/backend/retry/`** : Résilience face aux 429 (active par défaut, `RETRY_ENABLED`)
+- **`src/backend/retry/`** : Résilience face aux 429 et aux pannes d'Albert (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`
-  - `classify/` : classification des 429 (RPM, RPD, TPD) et calcul du backoff
-  - `throttle/` : cooldown par modèle pour les quotas longs (RPD/TPD)
+  - `classify/` : classification des 429 (RPM, RPD, TPD), calcul du backoff et cadence des reprises sur panne (502, 503)
+  - `throttle/` : cooldown par modèle pour les quotas longs (RPD/TPD), qu'une panne n'arme pas
   - `execute/` : boucle d'envoi (`mod.rs`) et transformation des refus en décision (`refus.rs`)
+- **`src/backend/sante.rs`** : État par modèle, tombé ou ayant déjà répondu ; seule trace d'une panne entre deux requêtes
 - **`src/interceptors/traits.rs`** : Trait `ResponseInterceptor` et pipeline
 - **`src/interceptors/tool_call_fixer/`** : Intercepteur de correction des tool calls (XML et `[TOOL_CALLS]`) vers le format JSON, 1er maillon du pipeline
 - **`src/interceptors/tool_call_sanitizer/`** : Intercepteur qui filtre les tool calls structurés au `function.name` inexploitable (2e maillon du pipeline)

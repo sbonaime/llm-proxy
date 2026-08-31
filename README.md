@@ -60,18 +60,16 @@ style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 
 Un serveur voit des requêtes, le proxy voit une conversation.
 
-- Il règle la cadence d'un client avant le refus plutôt qu'après : le sluicer
-  retient la requête tant que la fenêtre d'une minute est pleine, le spreader
-  retient la fin d'une réponse pour que le tour suivant trouve la place et le
-  coût de ce tour est prédit depuis le précédent de la même conversation. Il
-  lisse aussi la cadence d'un agent en rafale, pour que la pause ne tombe pas
-  d'un bloc.
+- Il adapte la cadence du débit : le sluicer retient la requête tant que la fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse pour que le tour suivant trouve la place. Il
+  lisse les demandes d'un agent qui "tir en rafale".
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
   de contexte réellement servies, consommation par client.
 - Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille
   reconfigurer le client, en apprenant ces valeurs des réponses reçues.
+- Les pannes 502/503 d'Albert sont prises en charge avec tentatives, jusqu'à ce
+  qu'il réponde ou que le client raccroche. Une maintenance du service ne coupe pas la session en cours.
 
 ## Endpoints
 
@@ -94,12 +92,16 @@ endpoints.
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
+La liste des modèles y marque ce que le proxy a constaté en les appelant :
+`down` si Albert les refuse, `online` s'ils ont répondu, rien s'ils n'ont
+jamais été appelés.
+
 ![Page d'état du proxy : douze cartes montrant ce que le régulateur de débit retient à l'instant, la saturation du quota par minute et son histogramme sur une demi-heure, le gain face à un branchement direct, les appels par agent puis par modèle, les fenêtres de contexte réellement servies, les corrections appliquées, les refus 429 et cooldowns, la fidélité de la traduction, les requêtes par endpoint, les réglages du proxy et l'empreinte du trafic servi](docs/images/page-etat-sombre.png)
 
 ## Démarrage
 
 Téléchargez une archive Linux, Windows ou ARM64 sur la page des
-[releases](https://codeberg.org/jbousquie/llm-proxy/releases), ou compilez :
+[releases](https://codeberg.org/jbousquie/llm-proxy/releases) ou compilez :
 
 ```bash
 git clone https://codeberg.org/jbousquie/llm-proxy.git

@@ -10,7 +10,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Reprise sans fin sur les 502 et 503 d'Albert. La requête repart après 6, 12, 24 puis 48 secondes, ensuite toutes les `RETRY_PANNE_INTERVALLE_SECS` (défaut 60), jusqu'à ce qu'Albert réponde ou que le client raccroche. Le 504 en est exclu : le modèle a pu traiter la requête, la renvoyer la ferait facturer deux fois. `RETRY_ENABLED=false` coupe cette reprise avec le reste.
 
-- Pastille `down` ou `online` sur chaque modèle de la page d'état, selon ce que le proxy a constaté en l'appelant. Un modèle jamais appelé n'en porte aucune : le proxy ne sonde pas Albert, et "inconnu" n'est pas "sain". Une panne du frontal ajoute une ligne pour tout Albert. Sans cela, la reprise absorbant les erreurs, une panne ne se voyait plus nulle part entre deux requêtes.
+- Pastille `down` ou `online` sur chaque modèle de la page d'état, selon ce que le proxy a constaté en l'appelant. Un modèle jamais appelé n'en porte aucune : le proxy ne sonde pas Albert et "inconnu" n'est pas "sain". Une panne du frontal ajoute une ligne pour tout Albert. Sans cela, la reprise absorbant les erreurs, une panne ne se voyait plus nulle part entre deux requêtes.
 
 ### Modifié
 - La part de lissage se calcule sur le budget restant de la fenêtre et non sur le plafond entier. Viser le rythme d'une fenêtre vide laissait la dette de la rafale se solder par une dernière pause, celle-là même que le lissage doit éviter.
@@ -22,7 +22,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Le spreader étale la cadence au-dessus d'un taux d'occupation de la fenêtre, réglé par `SPREADER_LISSAGE`, défaut 25 %. Un agent en rafale remplissait la fenêtre en dix secondes, puis subissait la pause d'un bloc. Sur un agent qui lit des fichiers, la pause la plus longue tombe de 54 à 19 secondes, sans refus dans les deux cas. `SPREADER_LISSAGE=0` rend la conduite d'avant.
 
-- La carte config de la page d'état montre le seuil de lissage, ou "coupé" quand il vaut zéro.
+- La carte config de la page d'état montre le seuil de lissage ou "coupé" quand il vaut zéro.
 
 ### Modifié
 - `releases.sh` compile lui-même le binaire ARM64 sur le Raspberry Pi, sur le commit ciblé, avant de poser le tag. Il refusait jusque-là un binaire déposé à la main venant d'un autre commit, sans savoir le fabriquer.
@@ -60,18 +60,18 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
 
-- `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments, et sur un poste où il tournait déjà la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, un argument inconnu rend le code 2.
+- `llm-proxy --version` affiche la version et rend la main. Le binaire ignorait ses arguments et sur un poste où il tournait déjà la seconde instance échouait à prendre le port. `--help` rappelle que le réglage passe par le `.env`, un argument inconnu rend le code 2.
 
 - Sous Windows, le lanceur termine une instance restée en place avant de démarrer. `Stop-ScheduledTask` ne tue que `wscript` : le proxy lui survivait et gardait le port 8080, si bien qu'un `.env` modifié n'était jamais rechargé.
 
 - Les réponses aux questions des scripts d'installation sont débarrassées de leurs espaces. Une saisie `o ` tombait dans la branche de refus. Le refus rend maintenant le code 2.
 
-- Les scripts de démarrage automatique installent le binaire posé à côté d'eux, ou celui dont on leur donne le chemin en argument. Ils s'utilisent donc depuis une archive de release extraite.
+- Les scripts de démarrage automatique installent le binaire posé à côté d'eux ou celui dont on leur donne le chemin en argument. Ils s'utilisent donc depuis une archive de release extraite.
 
 ## [0.11.0] - 2026-08-27
 
 ### Ajouté
-- Fenêtre de contexte apprise du trafic. Le proxy retient le plus grand `usage.prompt_tokens` accepté par modèle, et un refus fixe la fenêtre à la plus petite valeur entre ce plancher et celle que le refus cite. Un refus que la sortie demandée explique ne change rien : un modèle honnête refuse aussi quand l'entrée plus le `max_tokens` dépassent sa fenêtre. `openweight-code` était annoncé à 262 144 jetons pour 126 098 servis : l'alerte à 85 % ne partait jamais.
+- Fenêtre de contexte apprise du trafic. Le proxy retient le plus grand `usage.prompt_tokens` accepté par modèle et un refus fixe la fenêtre à la plus petite valeur entre ce plancher et celle que le refus cite. Un refus que la sortie demandée explique ne change rien : un modèle honnête refuse aussi quand l'entrée plus le `max_tokens` dépassent sa fenêtre. `openweight-code` était annoncé à 262 144 jetons pour 126 098 servis : l'alerte à 85 % ne partait jamais.
 
 - Documentation du proxy sortant, pour les postes derrière un réseau filtré. Aucun code : reqwest lit `HTTPS_PROXY` et `NO_PROXY` dans l'environnement, où le `.env` les pose. La variable vaut pour les quatre connexions sortantes, non vérifié sur un vrai proxy CONNECT. Proxy injoignable, l'appel échoue sans repli en direct.
 
@@ -99,9 +99,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Histogramme du quota sur la page d'état : le modèle le plus chargé sur la dernière demi-heure, un point toutes les 30 secondes. Le chiffre instantané ne disait pas si le plafond est frôlé depuis dix minutes ou sur une pointe. L'historique est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané.
 
-- Fichier `.env` chargé au démarrage, affiché dans l'en-tête de la carte config de la page d'état. Celui du service et celui du dépôt ne sont pas toujours le même, et rien ne disait lequel était lu.
+- Fichier `.env` chargé au démarrage, affiché dans l'en-tête de la carte config de la page d'état. Celui du service et celui du dépôt ne sont pas toujours le même et rien ne disait lequel était lu.
 
-- Place réservée dans la fenêtre de jetons par minute, dès l'envoi et sur une estimation, rendue au retour d'Albert. Deux requêtes concurrentes voyaient jusqu'ici la même place libre et partaient ensemble. La réservation est rendue sur tous les chemins de sortie, réponse, erreur réseau ou abandon du client, et s'écoule d'elle-même après une minute si un chemin l'oubliait.
+- Place réservée dans la fenêtre de jetons par minute, dès l'envoi et sur une estimation, rendue au retour d'Albert. Deux requêtes concurrentes voyaient jusqu'ici la même place libre et partaient ensemble. La réservation est rendue sur tous les chemins de sortie, réponse, erreur réseau ou abandon du client et s'écoule d'elle-même après une minute si un chemin l'oubliait.
 
 - Plafond de requêtes par minute appris du refus d'Albert, par modèle. Le compte déclare ses `rpm` par routeur, à 50, 100 ou 2000 sans dire lequel sert quel modèle ; le refus, lui, cite le chiffre et désigne le modèle. Même source et même raisonnement que la fenêtre de contexte apprise depuis la 0.9.0. Il faut un premier 429 pour apprendre : ce contrôle évite les suivants, pas le premier.
 
@@ -111,7 +111,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Liste des clients du bac à sable remplacée par un lien vers `docs/clients/` et un vers le PDF. Elle nommait six clients sur dix et demandait une reprise à chaque guide ajouté. Le README et la documentation PDF gardent la liste nominative, tenue à jour avec jcode.
 
 ### Supprimé
-- `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF, et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
+- `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
 
 ### Corrigé
 - Trois redondances d'affichage sur la page d'état. « messages transmis pour 100 reçus » suivi de « 100 % » écrivait « pour cent » deux fois. « résilience 429 » affichait « 36 sur 36 essuyé(s) » quand aucun refus n'était rendu au client, le dénominateur ne pouvant alors qu'égaler la valeur. Et les anciennetés donnaient leurs secondes au-delà de la minute, où elles ne changent aucune lecture et font clignoter la ligne à chaque relevé ; les décomptes de cooldown les gardent.
@@ -125,7 +125,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [0.9.0] - 2026-08-21
 
 ### Ajouté
-- `TPM_LIMITES=auto` : le proxy relève le plafond de jetons d'entrée par minute sur le compte (`GET /v1/me/info`) au démarrage puis toutes les six heures. Il mesurait déjà sa consommation sur une minute glissante sans s'en servir ; il la compare maintenant au plafond et fait attendre la requête, 20 secondes au plus, plutôt que de la laisser essuyer un 429. Variable absente, rien ne change. Le compte rend ses limites par routeur sans nommer les modèles : le relevé ne s'applique que s'il ne donne qu'une valeur, sinon le proxy le signale et n'applique aucun plafond. Deux angles morts : la requête à venir n'est pas comptée, sa taille n'étant connue qu'après tokenisation, et deux requêtes concurrentes voient la place libre en même temps.
+- `TPM_LIMITES=auto` : le proxy relève le plafond de jetons d'entrée par minute sur le compte (`GET /v1/me/info`) au démarrage puis toutes les six heures. Il mesurait déjà sa consommation sur une minute glissante sans s'en servir ; il la compare maintenant au plafond et fait attendre la requête, 20 secondes au plus, plutôt que de la laisser essuyer un 429. Variable absente, rien ne change. Le compte rend ses limites par routeur sans nommer les modèles : le relevé ne s'applique que s'il ne donne qu'une valeur, sinon le proxy le signale et n'applique aucun plafond. Deux angles morts : la requête à venir n'est pas comptée, sa taille n'étant connue qu'après tokenisation et deux requêtes concurrentes voient la place libre en même temps.
 
 - Jauges de quota calées sur ce plafond : la page d'état rapportait sa consommation à une constante de 246 000 jetons écrite dans son script. Sans plafond connu, elle n'affiche plus de pourcentage ni de marge, seulement ce qui est mesuré.
 
@@ -137,7 +137,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - Carte `models` de la page d'état : les modèles qu'Albert déclare mais que le proxy ne sert pas (embeddings, reclassement) restent listés, atténués et marqués "hors conversation". Rien ne disait jusqu'ici pourquoi ils n'apparaissent pas dans `/v1/models`.
-- Lanceur Claude Code : le compactage automatique se déclenche à 90 % de la fenêtre du modèle, et non à son bord. L'opération consomme elle-même du contexte, et Albert refuse au premier jeton de trop.
+- Lanceur Claude Code : le compactage automatique se déclenche à 90 % de la fenêtre du modèle, et non à son bord. L'opération consomme elle-même du contexte et Albert refuse au premier jeton de trop.
 - Les aides exécutables des clients sont réunies sous `clients/` : `clients/claude-code/` pour les lanceurs, `clients/opencode/` pour le greffon de découverte des modèles. `docs/clients/` garde les guides. Un dossier se lit, l'autre se copie.
 - Définition du projet reprise de l'équipe Albert : assurer la compatibilité entre les harnais agentiques et l'API Albert là où elle n'est pas native. Elle couvre les quatre fonctions du proxy, quand l'ancien sous-titre en nommait deux. Reportée dans le README, la documentation PDF et la page de présentation.
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
@@ -146,13 +146,13 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Passe de ton sur la documentation et la page d'état : les écarts de format sont attribués au modèle, pas à Albert.
 
 ### Corrigé
-- Liste de modèles de repli : quatre alias codés en dur, servis dès qu'un appel à Albert échouait, et périmés sans bruit. Le repli passe désormais par la table des fenêtres, qui garde les modèles du dernier chargement réussi. Table vide, rien n'est annoncé.
+- Liste de modèles de repli : quatre alias codés en dur, servis dès qu'un appel à Albert échouait et périmés sans bruit. Le repli passe désormais par la table des fenêtres, qui garde les modèles du dernier chargement réussi. Table vide, rien n'est annoncé.
 - `GET /v1/models` : le modèle et sa fenêtre étaient lus séparément, la fenêtre pouvait donc venir de l'entrée suivante. Les deux sont maintenant lues dans la même entrée.
 
 ## [0.8.1] - 2026-08-19
 
 ### Ajouté
-- Bouton *màj* dans le bandeau : il demande à Codeberg si une version plus récente est publiée, et affiche un lien vers sa page de publication le cas échéant. L'appel part au clic puis après confirmation, jamais au démarrage ni sur minuterie : le bouton annonce d'abord que la forge verra l'adresse IP de la machine, et la question revient à chaque vérification. Il est anonyme, sans jeton ni identifiant, et la comparaison se fait dans le proxy. C'est une quatrième destination sortante, documentée dans la fiche de sécurité. Le proxy ne se met pas à jour lui-même.
+- Bouton *màj* dans le bandeau : il demande à Codeberg si une version plus récente est publiée et affiche un lien vers sa page de publication le cas échéant. L'appel part au clic puis après confirmation, jamais au démarrage ni sur minuterie : le bouton annonce d'abord que la forge verra l'adresse IP de la machine et la question revient à chaque vérification. Il est anonyme, sans jeton ni identifiant et la comparaison se fait dans le proxy. C'est une quatrième destination sortante, documentée dans la fiche de sécurité. Le proxy ne se met pas à jour lui-même.
 - Page `/log` : les dernières lignes du journal, en direct dans le navigateur, servies par `GET /journal`. Le proxy en garde 300 en mémoire, coupées à 1000 caractères ; la page demande la suite toutes les deux secondes et ajoute au lieu de se réécrire. Le niveau est figé à `info` quel que soit `RUST_LOG` : au-delà, le proxy journalise les corps de requête et de réponse, qui n'ont pas à partir sur une route HTTP. Utile là où le journal du service n'est pas consultable, la tâche planifiée Windows n'écrivant sa sortie nulle part.
 - Bandeau de navigation commun aux trois pages locales, avec la page ouverte marquée : `status`, `bac à sable`, `log`.
 
@@ -169,10 +169,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 - Endpoint `/v1/responses`, l'API Responses d'OpenAI, traduite vers et depuis `chat/completions` de part et d'autre du cœur commun. Les deux modes sont servis, flux et réponse d'un bloc, appels d'outils compris. Ajouté pour DBeaver, dont le moteur "openai" ne parle plus que ce protocole depuis sa version 26 et répondait jusque-là `HTTP 404` sur chaque question.
-- Guide client pour DBeaver dans `docs/clients/dbeaver.md`, dont le modèle à saisir sans le préfixe `anthropic-albert/`. Le configurateur de DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent converser, et son heuristique n'accepte que les identifiants commençant par `gpt-` ou par `o` : préfixés, les six modèles du proxy disparaissent de la liste déroulante.
+- Guide client pour DBeaver dans `docs/clients/dbeaver.md`, dont le modèle à saisir sans le préfixe `anthropic-albert/`. Le configurateur de DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent converser et son heuristique n'accepte que les identifiants commençant par `gpt-` ou par `o` : préfixés, les six modèles du proxy disparaissent de la liste déroulante.
 - Bouton de bascule clair/sombre sur la page d'état et sur le bac à sable. Le choix est mémorisé et vaut pour les deux pages ; sans choix, elles suivent le système.
 - Carte `bilan` : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Quatre lignes pour quatre raisons distinctes, dont une seule s'éteindra si le harnais d'Albert s'améliore. À zéro partout, la carte écrit que le direct aurait fait aussi bien.
-- Corrections ventilées par client, en face de ses appels : un agent à zéro sur des centaines d'appels n'a rien eu à faire réparer. La carte des clients perd en échange ses latences, qui recopiaient celles de la carte des modèles : ce sont les mêmes appels, et la lenteur vient du modèle, pas de l'agent.
+- Corrections ventilées par client, en face de ses appels : un agent à zéro sur des centaines d'appels n'a rien eu à faire réparer. La carte des clients perd en échange ses latences, qui recopiaient celles de la carte des modèles : ce sont les mêmes appels et la lenteur vient du modèle, pas de l'agent.
 - Débit de sortie par modèle, en jetons par seconde, noté `j/s` sur la ligne. 🐢 quand il tombe sous la moitié de l'ordinaire du modèle, 〰️ quand la moyenne tient mais que l'appel le plus lent débite trois fois moins. La carte nomme le modèle et rappelle que l'attente vient d'Albert. Seuil propre à chaque modèle, jamais absolu. Les appels d'outils, sans jetons de sortie, sont exclus du calcul.
 - `scripts-test/test_page_etat.js` vérifie hors navigateur les deux endroits où la page juge au lieu de compter : le verdict du bilan et le signalement d'un modèle lent.
 
@@ -183,7 +183,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 - Un modèle sous un jeton par seconde affichait "0 j/s", la division étant entière, comme s'il ne répondait plus. Il affiche "moins de 1 j/s".
-- Les noms de modèles tombaient à "openweight-co…", où plus rien ne les distingue. Le plancher du libellé passe à 11 em, les lignes rendent la place que prenaient l'unité "appels", déjà dans le titre de la carte, et un pic de contexte à 0 %.
+- Les noms de modèles tombaient à "openweight-co…", où plus rien ne les distingue. Le plancher du libellé passe à 11 em, les lignes rendent la place que prenaient l'unité "appels", déjà dans le titre de la carte et un pic de contexte à 0 %.
 - Le commentaire de `corrections_total` annonçait un nombre de réponses corrigées, là où le compteur additionne les interventions, plusieurs par requête le cas échéant.
 
 ## [0.7.0] - 2026-08-06
@@ -198,7 +198,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - Repli par défaut porté de `openweight-large` à `openweight-medium`.
 - La carte du quota affiche une ligne par modèle actif au lieu du seul plus gourmand. Deux modèles sollicités ensemble n'en montraient qu'un, alors que le quota d'Albert se compte par modèle.
-- La carte des modèles s'intitule "appels aboutis" et ses lignes comptent des appels, pas des requêtes. Un appel n'est enregistré que si Albert a renvoyé un `usage` ; les 429 sont comptés ailleurs, et l'ancien libellé laissait croire au total des tentatives.
+- La carte des modèles s'intitule "appels aboutis" et ses lignes comptent des appels, pas des requêtes. Un appel n'est enregistré que si Albert a renvoyé un `usage` ; les 429 sont comptés ailleurs et l'ancien libellé laissait croire au total des tentatives.
 
 ### Corrigé
 - La table des fenêtres de contexte se remplissait une seule fois, au démarrage. Un proxy lancé pendant qu'Albert était indisponible restait sans fenêtres jusqu'au redémarrage manuel. Une reprise en tâche de fond réessaie toutes les 60 secondes et s'arrête au premier succès.
@@ -211,7 +211,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [0.6.1] - 2026-08-03
 
 ### Ajouté
-- Bac à sable sur `/chat`, servi par le même `STATUS_ENABLED=true` que la page d'état. Il liste les modèles exposés, envoie le message à `/v1/chat/completions` et affiche la réponse sortie du pipeline de correction. Vérifier une installation ne demande donc plus d'écrire un JSON à la main, et la clé Albert reste côté proxy. Mêmes protections que la page d'état : interface locale seulement, hors du CORS permissif.
+- Bac à sable sur `/chat`, servi par le même `STATUS_ENABLED=true` que la page d'état. Il liste les modèles exposés, envoie le message à `/v1/chat/completions` et affiche la réponse sortie du pipeline de correction. Vérifier une installation ne demande donc plus d'écrire un JSON à la main et la clé Albert reste côté proxy. Mêmes protections que la page d'état : interface locale seulement, hors du CORS permissif.
 
 ### Modifié
 - La bannière de démarrage annonce la page d'état et le bac à sable avec leur URL complète, aux côtés des quatre endpoints d'API. Leur activation était signalée sans adresse. L'URL affichée est celle du bouclage, la seule que ces deux routes acceptent, même quand `PROXY_HOST` ouvre l'écoute sur le réseau.
@@ -225,10 +225,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état optionnelle (`STATUS_ENABLED=true`) sur `/` et `/status`. Elle ouvre sur la part du quota par minute déjà consommée, la seule question qui se pose en session. Réservée à l'interface locale et tenue hors du CORS permissif ; en lecture seule.
 - La page compte aussi les corrections par type, les refus 429 par type de limite, les erreurs renvoyées au client, les requêtes par endpoint, les latences p50/p95 et le pic d'occupation du contexte.
 - Fidélité de la traduction Anthropic vers OpenAI : ce que le proxy renonce à transmettre faute d'équivalent (`stop_sequences`, blocs non modélisés, raisonnement des tours précédents, images inexploitables) était jusqu'ici muet. S'y ajoutent la distribution des `stop_reason` et l'expansion du nombre de messages.
-- Notes de version rédigées à la main dans `docs/notes-de-version/<TAG>.md`, que `releases.sh` préfère à la section du CHANGELOG. Les deux textes n'ont pas le même lecteur, et les recopier l'un dans l'autre donnait des notes interminables.
+- Notes de version rédigées à la main dans `docs/notes-de-version/<TAG>.md`, que `releases.sh` préfère à la section du CHANGELOG. Les deux textes n'ont pas le même lecteur et les recopier l'un dans l'autre donnait des notes interminables.
 
 ### Corrigé
-- Les erreurs de `/v1/messages` étaient toutes aplaties en 502 `api_error`. Un 429 de quota arrivait donc chez Claude Code sans son statut, sans son `Retry-After` ni son motif, et le client relançait aussitôt. Le statut du backend est maintenant relayé, avec le nom d'erreur Anthropic correspondant.
+- Les erreurs de `/v1/messages` étaient toutes aplaties en 502 `api_error`. Un 429 de quota arrivait donc chez Claude Code sans son statut, sans son `Retry-After` ni son motif et le client relançait aussitôt. Le statut du backend est maintenant relayé, avec le nom d'erreur Anthropic correspondant.
 - En-tête `x-should-retry: false` quand le proxy a épuisé ses propres tentatives, pour que le client ne relance pas une seconde boucle de reprise par-dessus la sienne.
 - `releases.sh` vérifie la concordance des trois numéros de version (`Cargo.toml`, `Cargo.lock`, documentation LaTeX) avant de compiler. Un oubli publiait une version dont le PDF annonçait la précédente.
 
@@ -254,11 +254,11 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Documentation Markdown alignée sur le même travail : affirmations devenues fausses dans le README, exemple d'intercepteur qui ne compilait plus, arborescences périmées.
 - Découpage des fichiers Rust trop longs, aucun ne dépassant plus les 200 lignes de code que se fixe le projet. Aucun changement de comportement.
 - Revue des en-têtes de module : huit fichiers n'en avaient aucun, quatre étaient devenus faux. Les cinq avertissements de `cargo doc` disparaissent au passage.
-- Carte des modules de `docs/architecture.md` remise en concordance avec l'arborescence, et mêmes corrections de chemin dans la documentation LaTeX.
+- Carte des modules de `docs/architecture.md` remise en concordance avec l'arborescence et mêmes corrections de chemin dans la documentation LaTeX.
 - Les 246 000 jetons par minute sont la valeur de `DeepSeek-V4-Flash` tous rôles, pas une caractéristique de compte : précisé dans `docs/clients/claude-code.md`, avec le régime particulier de ce modèle.
 - Correction d'une affirmation fausse sur le streaming dans `docs/notes-techniques.md` : Claude Code coupe chaque tentative vers 300 secondes et réémet, et non 600. La conclusion pratique ne change pas, le backoff restant largement en deçà.
-- Documentation LaTeX mise en concordance avec le code de la 0.4.1 : le pipeline compte trois intercepteurs et non deux, et la normalisation de `tools` / `tool_choice` y manquait.
-- Deux pièges de consommation documentés pour Claude Code : le classifieur du mode "auto", environ 25 000 jetons d'entrée par commande, et le catalogue d'outils, environ 87 % du corps de la requête.
+- Documentation LaTeX mise en concordance avec le code de la 0.4.1 : le pipeline compte trois intercepteurs et non deux et la normalisation de `tools` / `tool_choice` y manquait.
+- Deux pièges de consommation documentés pour Claude Code : le classifieur du mode "auto", environ 25 000 jetons d'entrée par commande et le catalogue d'outils, environ 87 % du corps de la requête.
 
 ## [0.4.1] - 2026-07-29
 
@@ -268,20 +268,20 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 - Requêtes rejetées en 400 par Albert sur le couple `tools` / `tool_choice`. Un tableau `tools` vide, que Claude Code envoie sur ses requêtes auxiliaires, faisait refuser la requête entière ; symétriquement, un `tool_choice` sans `tools` était refusé aussi. Les deux champs sont mis en conformité avant l'envoi.
-- Appels d'outils jamais émis lorsque le client omet `tool_choice` : quatre des cinq modèles d'Albert répondent alors par du texte à la place de l'appel, et l'agent commente au lieu d'agir. Le proxy explicite la valeur `"auto"`, que la spécification OpenAI donne déjà pour défaut en présence d'outils.
+- Appels d'outils jamais émis lorsque le client omet `tool_choice` : quatre des cinq modèles d'Albert répondent alors par du texte à la place de l'appel et l'agent commente au lieu d'agir. Le proxy explicite la valeur `"auto"`, que la spécification OpenAI donne déjà pour défaut en présence d'outils.
 - Corps d'erreur amont illisibles dans les journaux, Albert réinjectant la requête entière dans ses erreurs de validation. L'aperçu est tronqué à 400 caractères, le corps complet restant disponible en `RUST_LOG=trace`.
 - Fenêtre de jetons par minute mal couverte par le backoff des 429 : les trois marches cumulaient 42 secondes pour une fenêtre de 60. Une quatrième marche porte le cumul à 90 secondes.
 - Reprise du chargement des fenêtres de contexte. Préchargées une seule fois au démarrage, elles restaient absentes jusqu'au redémarrage si Albert était injoignable à cet instant. Un rechargement est retenté en tâche de fond, sans retarder le client.
 
 ### Divers
-- Revue de conformité de toute la documentation. Trois corrections de fond : la documentation LaTeX annonçait la version 0.3.4 et une licence CC BY-SA 4.0 au lieu de la Licence Ouverte 2.0, et `docs/configuration.md` ne décrivait que sept des quatorze variables reconnues.
+- Revue de conformité de toute la documentation. Trois corrections de fond : la documentation LaTeX annonçait la version 0.3.4 et une licence CC BY-SA 4.0 au lieu de la Licence Ouverte 2.0 et `docs/configuration.md` ne décrivait que sept des quatorze variables reconnues.
 - Rangement de la racine du dépôt en sous-dossiers thématiques (`docs/`, `scripts-test/`, `services/`). `test_service.sh` devient `services/service_linux.sh`.
 - Clarification des descriptions et révision du schéma d'architecture (README, `docs/architecture.md`, documentation LaTeX et PDF).
 - Précision de l'URL par défaut du proxy dans le README et la documentation PDF.
 - Reformatage `cargo fmt` de l'ensemble du code, qui avait dérivé sur quatorze fichiers. Aucun changement de comportement.
 - Contrôles qualité ajoutés à `releases.sh` avant les compilations : `cargo fmt --check`, `cargo clippy -D warnings` et `cargo test`. Codeberg n'exposant pas d'Actions pour ce dépôt, le script de release est le seul endroit où les imposer.
 - Accentuation française rétablie dans `releases.sh`, seul fichier du dépôt encore désaccentué.
-- Contrôle de provenance du binaire ARM64 dans `releases.sh` : c'est le seul artefact que le script ne compile pas lui-même, et rien ne distinguait un binaire à jour d'un binaire oublié d'une release précédente. Le SHA gravé dans sa bannière est comparé à celui du commit ciblé.
+- Contrôle de provenance du binaire ARM64 dans `releases.sh` : c'est le seul artefact que le script ne compile pas lui-même et rien ne distinguait un binaire à jour d'un binaire oublié d'une release précédente. Le SHA gravé dans sa bannière est comparé à celui du commit ciblé.
 
 ## [0.4.0] - 2026-07-23
 
@@ -363,7 +363,7 @@ Version majeure : support de Claude Code, résilience 429, durcissement de la co
 
 ### Corrigé
 - Parser de tool_call XML : ne se déclenche plus à tort sur des balises citées dans la prose markdown. (#3)
-- Respect de `RUST_LOG` via EnvFilter, et chargement de dotenv avant l'initialisation des logs. (#2, #9)
+- Respect de `RUST_LOG` via EnvFilter et chargement de dotenv avant l'initialisation des logs. (#2, #9)
 - Journalisation de la chaîne d'erreur complète. (#10)
 - Découpage UTF-8 sûr dans les aperçus d'erreur. (#5)
 

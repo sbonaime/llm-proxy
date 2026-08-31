@@ -3,14 +3,14 @@
 ## Limitations connues
 
 - **HTTP uniquement** : Pas de HTTPS entre le CLI et le proxy (usage local)
-- **Backends : Albert et Anthropic** : traduction vers l'API Albert (Etalab) par défaut, et passthrough optionnel vers l'API Anthropic pour les modèles Claude. Aucun autre fournisseur n'est prévu.
+- **Backends : Albert et Anthropic** : traduction vers l'API Albert (Etalab) par défaut et passthrough optionnel vers l'API Anthropic pour les modèles Claude. Aucun autre fournisseur n'est prévu.
 - **Endpoint Anthropic (`/v1/messages`)** :
   - Les `stop_sequences` envoyées par le client sont ignorées (la requête OpenAI du proxy ne porte pas de champ `stop`).
   - `/v1/messages/count_tokens` renvoie une estimation approximative (environ 4 caractères par token), Albert n'exposant pas de comptage exact.
   - Les appels d'outils ne sont pas streamés au fil de l'eau : ils partent d'un bloc à la clôture du flux, le pipeline de correction ayant besoin de la réponse complète.
   - Le raisonnement des tours précédents n'est pas renvoyé à Albert, dont l'API ne prévoit aucun champ pour le recevoir. C'est la convention de l'API DeepSeek, qui écarte elle-même le raisonnement qu'on lui renvoie.
   - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
-  - Les outils serveur d'Anthropic (`web_search`, `bash`, `text_editor`, `code_execution`) sont écartés de la requête, faute d'équivalent chez Albert : ils sont exécutés par l'infrastructure d'Anthropic et non par le client, donc envoyés sans schéma. Le renoncement est compté sous l'étiquette `outil_serveur_ignore`, et le `tool_choice` part avec eux s'il ne reste aucun outil. Concrètement, la recherche web de Claude Code ne cherche pas : le modèle répond de mémoire.
+  - Les outils serveur d'Anthropic (`web_search`, `bash`, `text_editor`, `code_execution`) sont écartés de la requête, faute d'équivalent chez Albert : ils sont exécutés par l'infrastructure d'Anthropic et non par le client, donc envoyés sans schéma. Le renoncement est compté sous l'étiquette `outil_serveur_ignore` et le `tool_choice` part avec eux s'il ne reste aucun outil. Concrètement, la recherche web de Claude Code ne cherche pas : le modèle répond de mémoire.
 
 ## Appeler les endpoints utilitaires
 
@@ -98,9 +98,9 @@ Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversat
 context length". Si la fenêtre du modèle n'a pas pu être chargée, seul le
 nombre de tokens est affiché, sans pourcentage.
 
-La fenêtre annoncée n'est pas toujours celle qui est servie, et le refus ne cite
+La fenêtre annoncée n'est pas toujours celle qui est servie et le refus ne cite
 pas la valeur exacte. Le 22 août 2026, `deepseek-v4-flash` était déclaré à
-524 288 jetons, refusait en citant 131 072, et n'acceptait pas plus de 109 500
+524 288 jetons, refusait en citant 131 072 et n'acceptait pas plus de 109 500
 environ. Réduction annoncée comme temporaire par l'équipe Albert. Le proxy lit
 la valeur du refus, corrige sa table sous tous les noms du modèle, en plafonne
 `/v1/models` et la montre en rouge sur la page d'état. Cette valeur reste
@@ -138,13 +138,13 @@ INFO 📊 http{POST /v1/chat/completions}:albert_send{deepseek-v4-flash}: Contex
 
 Albert renvoie en effet `completion_tokens: 0` sur ces réponses, vérifié le
 2026-07-30 sur un appel dont les arguments étaient pourtant complets. Le compte
-est faux en amont, et l'afficher tel quel laisserait croire à une réponse vide,
+est faux en amont et l'afficher tel quel laisserait croire à une réponse vide,
 donc à un défaut du proxy. En session agentique, où la plupart des tours sont
 des appels d'outils, cette ligne revient souvent : ce n'est pas une anomalie.
 
 La seconde moitié de la ligne mesure l'attente, du départ de la requête à la
 clôture du flux. Depuis le relais, ce n'est plus la durée que le client passe
-sans rien voir : le texte lui parvient à mesure qu'Albert le produit, et son
+sans rien voir : le texte lui parvient à mesure qu'Albert le produit et son
 attente réelle se limite au premier delta. La ligne reste en revanche ce qu'il
 faut regarder pour juger de la vitesse du modèle. Avec `STREAM_ENABLED=false`,
 les deux durées redeviennent la même : silence complet, puis tout le texte d'un
@@ -172,7 +172,7 @@ réponse complète.
 
 Le portillon existe parce qu'Albert écrit parfois ses appels d'outils en XML dans
 le texte. Il retient les octets susceptibles d'ouvrir un marqueur, les relâche
-quand la suite dément l'amorce, et ferme le flux de texte dès qu'un marqueur
+quand la suite dément l'amorce et ferme le flux de texte dès qu'un marqueur
 complet apparaît. Sans lui, un appel d'outil fuirait en texte brut avant que
 l'intercepteur ait pu le convertir.
 
@@ -201,7 +201,7 @@ donne pour Claude Code une coupure de chaque tentative aux alentours de **300
 secondes**, suivie d'une réémission de la requête, observée deux fois à
 intervalle régulier. Ce seuil ne correspond à aucune des deux constantes
 lisibles dans le client, ni le chien de garde d'inactivité de flux ni le
-timeout global de requête, et il reste inexpliqué. La marge n'en demeure pas
+timeout global de requête et il reste inexpliqué. La marge n'en demeure pas
 moins confortable face aux 132 secondes que peut cumuler le backoff dans le
 pire cas.
 
@@ -209,20 +209,20 @@ Deux précautions en découlent. La première tient à la mesure elle-même : to
 fenêtre d'observation inférieure à cinq minutes conclut à tort qu'aucune
 réémission n'a lieu, ce qui a d'abord été notre cas. La seconde porte sur le
 backoff : l'allonger au point d'approcher les 300 secondes ferait réémettre le
-client pendant que le proxy attend encore, et cette requête supplémentaire
+client pendant que le proxy attend encore et cette requête supplémentaire
 reconsommerait précisément le quota que le backoff cherche à laisser se
 reconstituer.
 
 Une seconde contrainte s'ajoute depuis le relais. Claude Code arme un chien de
 garde d'inactivité à 180 secondes sur le corps de la réponse, mais seulement une
 fois le flux commencé. Il ne tournait jamais du temps de la réponse en tampon ;
-il tourne maintenant dès le premier delta relayé, et coupe donc plus tôt que les
+il tourne maintenant dès le premier delta relayé et coupe donc plus tôt que les
 300 secondes qui valent avant. Un modèle qui produit du texte régulièrement n'en
 approche pas.
 
 D'où la règle de ne pas écrire un octet tôt pour "rassurer" le client pendant
 l'attente : cela engagerait le statut HTTP à 200, ferait perdre la capacité de
-répondre 429 ou 502, et armerait le chien de garde pendant la seule phase où le
+répondre 429 ou 502 et armerait le chien de garde pendant la seule phase où le
 proxy n'a rien à envoyer. Le relais n'émet qu'à partir de ce qu'Albert lui donne.
 
 ## Le sluicer et le spreader
@@ -245,14 +245,14 @@ réouverture calculée, le proxy datant sa fenêtre au départ quand Albert comp
 l'arrivée.
 
 À charge égale, une conversation de trois tours de 75 000 à 117 000 jetons a essuyé 8
-refus 429 sans le sluicer contre 1 avec, et la prédiction du coût est restée sous
+refus 429 sans le sluicer contre 1 avec et la prédiction du coût est restée sous
 5 % d'écart avec le compte réel.
 
 Au-dessus de 25 % d'occupation de la fenêtre (`SPREADER_LISSAGE`), le spreader
 retient chaque fin de réponse de la part que le tour suivant représente dans ce
 qu'il reste de la fenêtre, au lieu de laisser la rafale saturer puis de bloquer
 d'un coup. Le budget restant sert de dénominateur, non le plafond entier : la
-rafale a déjà rempli le seuil, et le rythme d'une fenêtre vide laissait cette
+rafale a déjà rempli le seuil et le rythme d'une fenêtre vide laissait cette
 dette se solder par une dernière pause. Mesuré le
 29 août 2026 sur un agent qui lit des fichiers, la pause la plus longue tombe de
 54 à 19 secondes, sans refus dans les deux cas ; `SPREADER_LISSAGE=0` rend la
@@ -262,8 +262,16 @@ conduite d'avant.
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie
 son vrai statut HTTP au client au lieu de l'aplatir en 500. Un 429 (quota) ou un
-5xx d'Albert arrive donc tel quel, et le client peut appliquer son propre backoff
+5xx d'Albert arrive donc tel quel et le client peut appliquer son propre backoff
 plutôt que de recevoir une erreur opaque.
+
+Deux statuts font exception sur les envois vers Albert : **502 et 503
+n'atteignent plus le client**, repris indéfiniment (voir "Reprise sur panne
+d'Albert"). Le 504 reste relayé : le modèle a pu traiter la requête, la
+renvoyer la ferait payer deux fois.
+
+Un échec de transport n'est pas un statut : une connexion qui expire avant
+toute réponse remonte sans `StatusHint` et repart en 500.
 
 En interne, l'erreur du backend porte un `StatusHint` (le statut à renvoyer et,
 quand il est connu, la valeur de `Retry-After`), que la couche HTTP relit pour
@@ -280,7 +288,7 @@ Le proxy encaisse déjà les 429 pour le compte du client, avec backoff et
 cooldown. Si le client relance de son côté après l'échec final, deux boucles de
 reprise se superposent et consomment deux fois le quota que le proxy venait de
 protéger. Le proxy ajoute donc `x-should-retry: false` à sa réponse quand il a
-lui-même tranché : retries épuisés, quota long terme reconnu, ou refus local
+lui-même tranché : retries épuisés, quota long terme reconnu ou refus local
 pendant un cooldown. C'est une convention du SDK Anthropic, que Claude Code
 respecte en désarmant sa boucle de reprise pour cette réponse.
 
@@ -296,6 +304,25 @@ calculées au même endroit pour tous les endpoints, dans `src/http/erreurs.rs`.
 `/v1/messages` en tire en plus le nom d'erreur de la nomenclature Anthropic
 (`rate_limit_error` pour un 429, `invalid_request_error` pour un 400...), là où
 toute erreur était auparavant présentée comme un `api_error` en 502.
+
+### Reprise sur panne d'Albert
+
+Un 502 ou un 503 signifie que la requête n'a pas atteint le modèle : frontal
+nginx sans backend joignable ou modèle arrêté. La renvoyer ne coûte rien.
+
+Elle repart après 6, 12, 24 puis 48 secondes, ensuite toutes les
+`RETRY_PANNE_INTERVALLE_SECS` (défaut 60), sans **aucun** plafond de tentatives
+contrairement aux 429 : jusqu'à ce qu'Albert réponde ou que le client
+raccroche. `RETRY_ENABLED=false` la coupe avec le reste.
+
+Elle n'arme pas de cooldown : indexé par modèle comme le quota qui le
+déclenche, il ferait refuser localement, avec un 429 mensonger, un modèle qui
+n'y est pour rien.
+
+La page d'état reste le seul signal d'une panne : `src/backend/sante.rs` retient
+par modèle la panne en cours et la dernière réponse obtenue, d'où le `down` ou
+`online` de la liste des modèles, rien pour un modèle jamais appelé. Un 502,
+venant du frontal, touche tout Albert : ligne à part.
 
 ## Normalisation du couple `tools` / `tool_choice`
 
@@ -315,7 +342,7 @@ et la requête entière est perdue :
 one tool or omit the field entirely.
 ```
 
-Le champ est retiré, et `tool_choice` avec lui puisqu'il n'a plus d'objet.
+Le champ est retiré et `tool_choice` avec lui puisqu'il n'a plus d'objet.
 
 **`tool_choice` sans `tools`.** Le cas symétrique produit le refus inverse :
 
@@ -331,13 +358,13 @@ conversation d'Albert répondent par du texte là où ils auraient dû appeler u
 outil, même sur une consigne impérative triviale à outil unique.
 `deepseek-v4-flash` s'arrête après une phrase d'annonce, les autres rédigent
 une longue réponse à la place de l'appel. Vu de Claude Code, l'agent commente
-au lieu d'agir, et rien dans les journaux ne signale d'anomalie. Le proxy
+au lieu d'agir et rien dans les journaux ne signale d'anomalie. Le proxy
 explicite donc la valeur `"auto"` dès qu'il transmet des outils.
 
 Cette dernière normalisation est la seule à ajouter un champ que le client
 n'avait pas envoyé. Elle reste sans effet sur le sens de la requête :
 `"auto"` est la valeur que la spécification OpenAI donne déjà pour défaut en
-présence d'outils, et elle rend l'appel possible sans le forcer, un modèle
+présence d'outils et elle rend l'appel possible sans le forcer, un modèle
 restant libre de répondre du texte quand c'est pertinent. Le proxy ne remplace
 jamais un `tool_choice` fourni par le client.
 
@@ -358,7 +385,7 @@ Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
 `src/backend/albert_client/message_sanitize.rs`) insère un message `assistant`
 minimal à chaque
 frontière de ce type. Son contenu est une simple espace `" "` : un `content`
-vide n'est pas accepté non plus, et l'espace reste invisible pour le modèle. Cette
+vide n'est pas accepté non plus et l'espace reste invisible pour le modèle. Cette
 passe s'applique aux trois endpoints de conversation, car ils convergent
 vers le même envoi.
 

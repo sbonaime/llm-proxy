@@ -9,3 +9,8 @@ docs/*.log
 docs/*.out
 docs/*.toc
 docs/*.synctex.gz
+
+# Journaux de latexmk : ce qu'il a lu et son cache d'empreintes, qui lui sert
+# à savoir s'il doit relancer une passe. Chemins absolus, propres à la machine.
+docs/*.fdb_latexmk
+docs/*.fls

@@ -166,7 +166,6 @@ impl Sluicer {
         });
     }
 
-
     /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
     pub fn tpm_plafond(&self) -> Option<u64> {
         self.plafonds.tpm()
@@ -241,10 +240,8 @@ impl Sluicer {
 
         // Le relevé du jour ne verra cet appel qu'au prochain passage : en
         // attendant, c'est ce compteur qui tient la journée à jour.
-        self.journee.noter(
-            place.modele(),
-            (prompt_tokens + completion_tokens) as u64,
-        );
+        self.journee
+            .noter(place.modele(), (prompt_tokens + completion_tokens) as u64);
 
         self.prediction.noter_ecart(place.jetons(), prompt_tokens);
         self.prediction.apprendre(

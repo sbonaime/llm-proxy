@@ -101,10 +101,7 @@ fn plusieurs_plafonds_donnent_le_plus_bas() {
         (Some(128000), SOURCE_PRUDENT)
     );
     // Valeur unique : elle vaut pour tous, sans réserve à afficher.
-    assert_eq!(
-        plafond_applicable(&[246000]),
-        (Some(246000), SOURCE_COMPTE)
-    );
+    assert_eq!(plafond_applicable(&[246000]), (Some(246000), SOURCE_COMPTE));
     // Compte muet : rien à appliquer, et la page doit le dire.
     assert_eq!(plafond_applicable(&[]), (None, SOURCE_PRUDENT));
 }

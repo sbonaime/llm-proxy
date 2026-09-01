@@ -203,7 +203,10 @@ impl Journee {
 
         // Garde-fou atteint : ce qui est lu vaut mieux que rien, le relevé
         // suivant reprendra où celui-ci s'arrête.
-        tracing::warn!("Relevé de la journée tronqué à {} enregistrements", tout.len());
+        tracing::warn!(
+            "Relevé de la journée tronqué à {} enregistrements",
+            tout.len()
+        );
         Ok(tout)
     }
 

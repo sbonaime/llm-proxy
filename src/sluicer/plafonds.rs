@@ -55,6 +55,13 @@ const MOTIF_RPM: &str = " requests per minute";
 /// (mesure du 2026-08-29).
 const MOTIF_TPM: &str = " input tokens per minute";
 
+/// Même forme pour les quotas journaliers. Le RPD suit le RPM mot pour mot.
+const MOTIF_RPD: &str = " requests per day";
+
+/// Le TPD n'a pas encore été observé : les deux formes sont essayées, celle du
+/// TPM d'abord. À réduire à une seule le jour où un refus en montre une.
+const MOTIFS_TPD: [&str; 2] = [" input tokens per day", " tokens per day"];
+
 /// Bornes de vraisemblance d'un plafond TPM cité par un refus.
 ///
 /// Un chiffre hors de ces bornes vient d'une phrase mal découpée, pas d'un
@@ -101,6 +108,10 @@ pub(super) struct Plafonds {
     /// Par nom canonique de modèle. La source est toujours le refus, seul à
     /// nommer le modèle.
     rpm: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
+    /// bougent qu'avec le compte, et un refus journalier est rare.
+    rpd: Arc<Mutex<HashMap<String, Pose>>>,
+    tpd: Arc<Mutex<HashMap<String, Pose>>>,
     compte: Arc<Compte>,
 }
 
@@ -109,6 +120,8 @@ impl Plafonds {
         Plafonds {
             tpm: Arc::new(Mutex::new(None)),
             rpm: Arc::new(Mutex::new(HashMap::new())),
+            rpd: Arc::new(Mutex::new(HashMap::new())),
+            tpd: Arc::new(Mutex::new(HashMap::new())),
             compte: Arc::new(Compte {
                 client,
                 url_base,
@@ -286,6 +299,56 @@ impl Plafonds {
             .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
             .map(|pose| pose.valeur as u32)
     }
+
+    /// Retient un quota journalier. Rend vrai si la valeur est nouvelle.
+    fn retenir_journalier(
+        table: &Mutex<HashMap<String, Pose>>,
+        modele: &str,
+        plafond: u64,
+    ) -> bool {
+        let Ok(mut table) = table.lock() else {
+            return false;
+        };
+        let connu = table.get(modele).map(|pose| pose.valeur);
+        table.insert(
+            modele.to_string(),
+            Pose {
+                valeur: plafond,
+                source: SOURCE_REFUS,
+                depuis: Instant::now(),
+            },
+        );
+        connu != Some(plafond)
+    }
+
+    pub(super) fn retenir_rpd(&self, modele: &str, plafond: u64) -> bool {
+        Self::retenir_journalier(&self.rpd, modele, plafond)
+    }
+
+    pub(super) fn retenir_tpd(&self, modele: &str, plafond: u64) -> bool {
+        Self::retenir_journalier(&self.tpd, modele, plafond)
+    }
+
+    /// Les quotas journaliers connus, par modèle, pour la page d'état.
+    fn journaliers(table: &Mutex<HashMap<String, Pose>>) -> Vec<(String, Pose)> {
+        let Ok(table) = table.lock() else {
+            return Vec::new();
+        };
+        let mut poses: Vec<(String, Pose)> = table
+            .iter()
+            .map(|(modele, pose)| (modele.clone(), *pose))
+            .collect();
+        poses.sort_by(|a, b| a.0.cmp(&b.0));
+        poses
+    }
+
+    pub(super) fn rpd_poses(&self) -> Vec<(String, Pose)> {
+        Self::journaliers(&self.rpd)
+    }
+
+    pub(super) fn tpd_poses(&self) -> Vec<(String, Pose)> {
+        Self::journaliers(&self.tpd)
+    }
 }
 
 /// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
@@ -336,6 +399,18 @@ pub(super) fn rpm_cite(erreur: &str) -> Option<u32> {
 /// Extrait le plafond de jetons d'entrée par minute cité par un refus.
 pub(super) fn tpm_cite(erreur: &str) -> Option<u64> {
     chiffre_avant(erreur, MOTIF_TPM)
+}
+
+/// Extrait le plafond de requêtes par jour cité par un refus.
+pub(super) fn rpd_cite(erreur: &str) -> Option<u64> {
+    chiffre_avant(erreur, MOTIF_RPD)
+}
+
+/// Extrait le plafond de jetons par jour cité par un refus.
+pub(super) fn tpd_cite(erreur: &str) -> Option<u64> {
+    MOTIFS_TPD
+        .iter()
+        .find_map(|motif| chiffre_avant(erreur, motif))
 }
 
 /// Lit le nombre qui précède `motif` dans le corps d'un refus.

@@ -1,7 +1,7 @@
 //! Tests du portillon : plafonds, fenêtre glissante, attentes, prédiction.
 
 use super::fenetre::FenetreModele;
-use super::plafonds::{plafond_unique, rpm_cite, tpm_declares};
+use super::plafonds::{plafond_unique, rpd_cite, rpm_cite, tpd_cite, tpm_declares};
 use super::prediction::Prediction;
 use super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use super::*;
@@ -94,6 +94,49 @@ fn un_refus_de_jetons_n_est_pas_un_plafond_de_requetes() {
 fn un_refus_journalier_n_apprend_rien() {
     let corps = r#"{"detail":"500 requests per day exceeded (remaining: 0)."}"#;
     assert_eq!(rpm_cite(corps), None);
+}
+
+/// Le même refus lu par le bon motif donne le quota du jour. C'est la seule
+/// source qui nomme le modèle : /v1/me/info ne parle qu'en numéros de routeur.
+#[test]
+fn un_refus_journalier_donne_le_quota_du_jour() {
+    let corps = r#"{"detail":"500 requests per day exceeded (remaining: 0)."}"#;
+    assert_eq!(rpd_cite(corps), Some(500));
+    assert_eq!(tpd_cite(corps), None);
+}
+
+/// Le libellé du TPD n'a pas encore été observé : les deux formes plausibles
+/// sont acceptées, celle du TPM d'abord.
+#[test]
+fn les_deux_libelles_de_tpd_sont_acceptes() {
+    let avec_entree = r#"{"detail":"1280000 input tokens per day exceeded."}"#;
+    let sans_entree = r#"{"detail":"1280000 tokens per day exceeded."}"#;
+    assert_eq!(tpd_cite(avec_entree), Some(1_280_000));
+    assert_eq!(tpd_cite(sans_entree), Some(1_280_000));
+    // Et un refus à la minute ne doit pas passer pour un quota du jour.
+    assert_eq!(
+        tpd_cite(r#"{"detail":"246000 input tokens per minute exceeded."}"#),
+        None
+    );
+}
+
+/// Le quota du jour ne périme pas au bout d'une heure, contrairement au RPM :
+/// il ne bouge qu'avec le compte, et un refus journalier est rare.
+#[test]
+fn le_quota_du_jour_remonte_dans_l_instantane() {
+    let sluicer = sluicer_de_test();
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"1000 requests per day exceeded (remaining: 0)."}"#,
+    );
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.plafonds.rpd.len(), 1);
+    assert_eq!(vue.plafonds.rpd[0].modele, "m");
+    assert_eq!(vue.plafonds.rpd[0].valeur, 1000);
+    assert!(vue.plafonds.tpd.is_empty());
+    // Le refus journalier n'a pas touché au plafond à la minute.
+    assert!(vue.plafonds.rpm.is_empty());
 }
 
 /// Libellé sans chiffre : rien à retenir plutôt qu'un zéro qui bloquerait le

@@ -24,6 +24,10 @@ pub struct VuePlafonds {
     /// aucun.
     pub tpm: Option<VuePlafond>,
     pub rpm: Vec<VuePlafondModele>,
+    /// Quotas journaliers, connus seulement des modèles qui en ont déjà refusé
+    /// un. Vides tant qu'aucun refus n'en a cité.
+    pub rpd: Vec<VuePlafondModele>,
+    pub tpd: Vec<VuePlafondModele>,
 }
 
 #[derive(serde::Serialize)]
@@ -91,17 +95,9 @@ impl Sluicer {
                     source: pose.source.to_string(),
                     depuis_secs: pose.depuis.elapsed().as_secs(),
                 }),
-                rpm: self
-                    .plafonds
-                    .rpm_poses()
-                    .into_iter()
-                    .map(|(modele, pose)| VuePlafondModele {
-                        modele,
-                        valeur: pose.valeur,
-                        source: pose.source.to_string(),
-                        depuis_secs: pose.depuis.elapsed().as_secs(),
-                    })
-                    .collect(),
+                rpm: vues_par_modele(self.plafonds.rpm_poses()),
+                rpd: vues_par_modele(self.plafonds.rpd_poses()),
+                tpd: vues_par_modele(self.plafonds.tpd_poses()),
             },
             fenetres: self
                 .fenetres
@@ -138,4 +134,17 @@ impl Sluicer {
             },
         }
     }
+}
+
+/// Les plafonds d'une table, mis en forme pour la page.
+fn vues_par_modele(poses: Vec<(String, super::plafonds::Pose)>) -> Vec<VuePlafondModele> {
+    poses
+        .into_iter()
+        .map(|(modele, pose)| VuePlafondModele {
+            modele,
+            valeur: pose.valeur,
+            source: pose.source.to_string(),
+            depuis_secs: pose.depuis.elapsed().as_secs(),
+        })
+        .collect()
 }

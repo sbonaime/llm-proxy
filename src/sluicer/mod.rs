@@ -162,6 +162,19 @@ impl Sluicer {
         if let Some(plafond) = plafonds::tpm_cite(corps) {
             self.plafonds.retenir_tpm(plafond, plafonds::SOURCE_REFUS);
         }
+
+        // Les quotas journaliers ne servent pas à retenir la requête : attendre
+        // minuit n'aiderait personne. Ils disent où en est la journée.
+        if let Some(plafond) = plafonds::rpd_cite(corps) {
+            if self.plafonds.retenir_rpd(nom, plafond) {
+                tracing::warn!("🗓 Quota journalier de {} : {} requêtes/jour.", nom, plafond);
+            }
+        }
+        if let Some(plafond) = plafonds::tpd_cite(corps) {
+            if self.plafonds.retenir_tpd(nom, plafond) {
+                tracing::warn!("🗓 Quota journalier de {} : {} jetons/jour.", nom, plafond);
+            }
+        }
     }
 
     /// Note les jetons d'une requête refusée par un 429.

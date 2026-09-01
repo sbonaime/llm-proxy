@@ -54,6 +54,29 @@ fn cooldown_actif_apres_perday() {
     assert!(d <= Duration::from_secs(SECONDS_PER_DAY) + TPD_RESET_MARGIN);
 }
 
+/// Minuit UTC est une hypothèse, pas une garantie d'Albert. Si le quota est
+/// encore refusé après l'échéance, repartir sur un minuit déjà passé donnerait
+/// presque 24 h d'attente : une heure suffit à retester.
+#[test]
+fn un_reset_manque_prolonge_d_une_heure() {
+    let t = ThrottleState::new();
+    t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Requests));
+
+    // L'échéance est passée.
+    if let Ok(mut table) = t.per_model.lock() {
+        if let Some(entree) = table.get_mut(MODELE) {
+            entree.cooldown_until = Some(Instant::now() - Duration::from_secs(1));
+        }
+    }
+
+    // Et Albert refuse toujours.
+    t.record_abandon(MODELE, &LimitKind::PerDay(Resource::Requests));
+
+    let reste = t.cooldown_remaining(MODELE).expect("cooldown reparti");
+    assert!(reste <= PROLONGATION_JOURNALIERE);
+    assert!(reste > PROLONGATION_JOURNALIERE - Duration::from_secs(5));
+}
+
 /// La page doit pouvoir distinguer un quota du jour épuisé, qui tient jusqu'au
 /// reset, d'un filet de sécurité qui passe tout seul. Les deux affichaient la
 /// même ligne, à la durée près.

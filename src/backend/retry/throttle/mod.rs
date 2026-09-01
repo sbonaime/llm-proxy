@@ -48,6 +48,13 @@ const TPD_RESET_MARGIN: Duration = Duration::from_secs(60);
 /// Nombre de secondes dans une journée. Pas de seconde intercalaire en temps Unix.
 const SECONDS_PER_DAY: u64 = 86_400;
 
+/// Prolongation quand le quota est encore épuisé après le reset supposé.
+///
+/// Minuit UTC est une hypothèse, non documentée par Albert. Plutôt que de la
+/// vérifier, on la laisse se tester : la première requête après l'échéance dit
+/// si elle était bonne, et le journal date le vrai retour.
+const PROLONGATION_JOURNALIERE: Duration = Duration::from_secs(3600);
+
 /// Durée restante jusqu'au prochain minuit UTC.
 ///
 /// OpenGateLLM (qui sert Albert) utilise par défaut `FixedWindowRateLimiter`
@@ -205,8 +212,22 @@ impl ThrottleState {
                 .unwrap_or(false);
             entree.last_abandon_at = Some(now);
 
+            // Le cooldown journalier précédent est arrivé à son terme et Albert
+            // refuse toujours : minuit UTC n'était pas la bonne échéance.
+            let reset_manque = entree.cooldown_journalier
+                && entree.cooldown_until.map(|fin| fin <= now).unwrap_or(false);
+
             let cooldown_duration = if quota_journalier {
-                duration_until_next_utc_midnight() + TPD_RESET_MARGIN
+                if reset_manque {
+                    tracing::warn!(
+                        "🗓 Quota journalier de {} toujours épuisé après le reset supposé, \
+                         nouvelle tentative dans 1 h",
+                        model
+                    );
+                    PROLONGATION_JOURNALIERE
+                } else {
+                    duration_until_next_utc_midnight() + TPD_RESET_MARGIN
+                }
             } else if abandon_recent {
                 SHORT_BACKEND_COOLDOWN
             } else {

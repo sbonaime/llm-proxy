@@ -173,13 +173,15 @@ assert.doesNotMatch(cartes.clients.innerHTML, /correction|appels/);
 
 // --- Cartes qui quittent la grille faute d'avoir quelque chose à dire ------
 
-// 12. Sans traduction ni refus 429, les deux cartes disparaissent.
+// 12. Sans traduction, sa carte disparaît. Celle des refus reste : elle porte
+//     la consommation du jour, qui sert justement quand tout va bien.
 afficherTraduction({ ...base, passes_traduction: 0 });
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
 assert.strictEqual(cartes["carte-traduction"].hidden, true);
-assert.strictEqual(cartes["carte-retry"].hidden, true);
+assert.strictEqual(cartes["carte-retry"].hidden, false);
+assert.match(cartes.retry.innerHTML, /Aucun refus d'Albert/);
 
-// 13. Un seul 429 la fait revenir : son apparition est le signal.
+// 13. Un seul 429 s'y ajoute.
 afficherRetry({
   ...base, throttle: [], reprises_coupees: 0,
   refus_429: [{ nom: "TPM", total: 1, derniere_il_y_a_secs: 3 }],
@@ -280,8 +282,9 @@ assert.match(cartes.sluicer.innerHTML, /requêtes retenues<\/span><span class="v
 
 // 13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
 //     ligne doit passer en avertissement bien avant.
-afficherSluicer({
+afficherRetry({
   ...base,
+  throttle: [], reprises_coupees: 0,
   sluicer: {
     ...base.sluicer,
     journee: [
@@ -294,25 +297,29 @@ afficherSluicer({
 // `\s` et non l'espace : toLocaleString sépare les milliers par une espace
 // insécable étroite.
 // La clé nomme la grandeur : 850 tout seul ne dit pas ce qu'on compte.
-assert.match(cartes.sluicer.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
+assert.match(cartes.retry.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
+assert.match(cartes.retry.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
 // 85 % du quota : la ligne alerte.
-assert.match(cartes.sluicer.innerHTML, /niv warn[^>]*>🗓/);
+assert.match(cartes.retry.innerHTML, /niv warn[^>]*>🗓/);
 // Sans quota connu, le compte s'affiche seul, sans barre de fraction.
-assert.match(cartes.sluicer.innerHTML, /<span class="val">665<\/span>/);
+assert.match(cartes.retry.innerHTML, /<span class="val">665<\/span>/);
 // Le relevé a eu lieu : le compte vaut pour toute la clé, pas seulement ce proxy.
-assert.ok(!cartes.sluicer.innerHTML.includes("compté ici seulement"));
+assert.ok(!cartes.retry.innerHTML.includes("compté ici seulement"));
+// La carte du régulateur ne la porte plus : elle dit ce qui est retenu, et rien
+// ne l'est jamais à cause d'un quota du jour.
+assert.ok(!cartes.sluicer.innerHTML.includes("requêtes du jour"));
 
 // 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit.
-afficherSluicer({
+afficherRetry({
   ...base,
+  throttle: [], reprises_coupees: 0,
   sluicer: {
     ...base.sluicer,
     journee: [{ modele: "m", requetes: 3, jetons: 900, rpd: null, tpd: null }],
     journee_relevee_il_y_a_secs: null,
   },
 });
-assert.match(cartes.sluicer.innerHTML, /compté ici seulement/);
+assert.match(cartes.retry.innerHTML, /compté ici seulement/);
 
 // 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
 afficherSluicer(base);
@@ -387,9 +394,10 @@ assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, <span[^>]*>refus il y
 assert.match(cartes.sluicer.innerHTML, /title="cité par un refus"/);
 
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
-//     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
+//     sluicer. Retry reste visible pour autant : elle porte la consommation
+//     du jour, qui sert avant qu'il y ait un refus à montrer.
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
-assert.strictEqual(cartes["carte-retry"].hidden, true);
+assert.strictEqual(cartes["carte-retry"].hidden, false);
 
 // 15. La traduction revient dès la première passe.
 afficherTraduction({

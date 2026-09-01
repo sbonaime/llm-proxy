@@ -64,11 +64,13 @@ const base = {
   passes_traduction: 0,
   fonctionne_depuis_secs: 3600,
   sluicer: {
-    plafonds: { tpm: null, rpm: [] },
+    plafonds: { tpm: null, rpm: [], rpd: [], tpd: [] },
     fenetres: [],
     en_cours: [],
     compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0 },
     prediction: { derniere_ecart_pct: null, tours_connus: 0 },
+    journee: [],
+    journee_relevee_il_y_a_secs: null,
   },
 };
 
@@ -257,6 +259,41 @@ assert.match(cartes.sluicer.innerHTML, /3 retenues/);
 // Le groupe d'une seule attente garde le libellé au singulier.
 assert.match(cartes.sluicer.innerHTML, /retenue en cours<\/span><span class="val">12 s<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
+
+// 13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
+//     ligne doit passer en avertissement bien avant.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [
+      { modele: "openweight-large", requetes: 850, jetons: 900000, rpd: 1000, tpd: 1280000 },
+      { modele: "deepseek-v4-flash", requetes: 665, jetons: 4293940, rpd: null, tpd: null },
+    ],
+    journee_relevee_il_y_a_secs: 42,
+  },
+});
+// `\s` et non l'espace : toLocaleString sépare les milliers par une espace
+// insécable étroite.
+assert.match(cartes.sluicer.innerHTML, /<span class="val">850\s\/\s1\s000<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
+// 85 % du quota : la ligne alerte.
+assert.match(cartes.sluicer.innerHTML, /niv warn[^>]*>🗓/);
+// Sans quota connu, le compte s'affiche seul, sans barre de fraction.
+assert.match(cartes.sluicer.innerHTML, /<span class="val">665<\/span>/);
+// Le relevé a eu lieu : le compte vaut pour toute la clé, pas seulement ce proxy.
+assert.ok(!cartes.sluicer.innerHTML.includes("compté ici seulement"));
+
+// 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 3, jetons: 900, rpd: null, tpd: null }],
+    journee_relevee_il_y_a_secs: null,
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /compté ici seulement/);
 
 // 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
 afficherSluicer(base);

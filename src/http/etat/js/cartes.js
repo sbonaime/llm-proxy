@@ -83,6 +83,10 @@ function provenance(plafond) {
     + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
 }
 
+/* Part du quota journalier au-delà de laquelle la ligne passe en avertissement.
+   Le quota épuisé ne se rattrape pas, il faut le voir venir de loin. */
+const SEUIL_QUOTA_JOUR = 80;
+
 /* Les deux bornes du décompte d'un groupe d'attentes. Bornes confondues, une
    seule valeur : c'est le signe que les requêtes repartiront toutes ensemble. */
 function fourchette(min, max) {
@@ -198,6 +202,21 @@ function afficherSluicer(etat) {
   html += s.plafonds.rpm.map(function (p) {
     return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
                  texte(p.modele) + ", " + provenance(p));
+  }).join("");
+
+  // La journée. Un quota journalier épuisé ne se rattrape pas : la reprise
+  // abandonne et l'erreur part au client. Seule cette ligne le voit venir.
+  html += s.journee.map(function (j) {
+    const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
+    const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
+    // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
+    // autre instance sur la même clé n'y figure pas.
+    const source = s.journee_relevee_il_y_a_secs === null
+      ? ", compté ici seulement"
+      : "";
+    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "aujourd'hui",
+                 nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
+                 texte(j.modele) + ", " + jetons + source);
   }).join("");
 
   cible.innerHTML = html;

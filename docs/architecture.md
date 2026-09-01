@@ -5,6 +5,7 @@ flowchart TD
     cli["<strong>Client OpenAI, Client Web</strong><br/>POST /v1/chat/completions"]
     dbeaver["<strong>Client API Responses</strong><br/>DBeaver<br/>POST /v1/responses"]
     claude["<strong>Client Anthropic</strong><br/>Claude Code<br/>POST /v1/messages"]
+    audio["<strong>Client de transcription</strong><br/>albert-atelier<br/>POST /v1/audio/transcriptions"]
 
     trad_resp["translate/responses/"]
     trad_anth["translate/<br/>Anthropic vers OpenAI"]
@@ -21,6 +22,7 @@ flowchart TD
     cli --> http
     dbeaver --> trad_resp --> http
     claude --> trad_anth --> http
+    audio -->|multipart relayé tel quel, sans traduction| backend
     http -->|ChatCompletionRequest| backend
     backend -->|envoi via retry/, sauf RETRY_ENABLED=false| retry
     retry -->|flux SSE d'Albert, défaut| flux
@@ -35,6 +37,7 @@ flowchart TD
 style dbeaver fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style claude fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style cli fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style audio fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```
 
@@ -47,7 +50,9 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
   - `responses.rs` : endpoint `/v1/responses` (API Responses d'OpenAI, ajouté pour DBeaver)
   - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
+  - `audio.rs` : endpoint `/v1/audio/transcriptions`, relais du multipart vers Albert, hors sluicer et hors reprise
   - `models.rs` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
+  - `me.rs` : endpoints `/v1/me/info` et `/v1/me/usage`, relais des routes de compte d'Albert
   - `erreurs.rs` : verdict commun à tous les endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
   - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
 - **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)

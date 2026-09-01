@@ -56,9 +56,13 @@ llm-proxy/openweight-ocr
 llm-proxy/openweight-small
 ```
 
+`openweight-audio` n'y figure pas : le plugin écarte les modèles dont le
+`model_type` n'est ni `text-generation` ni `image-text-to-text`, un modèle de
+transcription n'ayant rien à faire dans un sélecteur de conversation.
+
 ## Le raisonnement
 
-`albert-modeles.js` ne peut pas le découvrir : ni Albert ni `llm-proxy` n'annoncent les capacités des modèles. Déclarez-le vous-même, comme le décrit la documentation d'OpenCode.
+`albert-modeles.js` ne peut pas le découvrir : ni Albert ni `llm-proxy` ne disent quels modèles raisonnent. Le `model_type` servi par `/v1/models` donne la nature du modèle, pas cette capacité-là. Déclarez-le vous-même, comme le décrit la documentation d'OpenCode.
 
 ## Connexion directe
 

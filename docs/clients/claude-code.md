@@ -37,7 +37,11 @@ claude
 
 Le sélecteur `/model` liste les modèles de conversation d'Albert sous leur alias court quand ils en ont un (`openweight-large`, `openweight-medium`, `openweight-small`, `openweight-code`, `openweight-ocr`) et sous leur identifiant Albert sinon (`deepseek-v4-flash`), étiquetés "From gateway".
 
-Cela repose sur la route `GET /v1/models` du proxy, qui interroge Albert, lit l'alias `openweight-*` de chaque modèle ou retient son identifiant à défaut, puis l'expose sous la forme `anthropic-albert/<nom>` (Claude Code ignore les modèles dont l'identifiant ne commence pas par `claude` ou `anthropic`) ; le proxy retire ce préfixe avant d'appeler Albert. La liste est donc dynamique : elle suit les modèles réellement disponibles sur le compte. Le lanceur exporte `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, requis côté client (Claude Code >= 2.1.129).
+Cela repose sur la route `GET /v1/models` du proxy, qui interroge Albert, lit l'alias `openweight-*` de chaque modèle ou retient son identifiant à défaut, puis l'expose sous la forme `anthropic-albert/<nom>` (Claude Code ignore les modèles dont l'identifiant ne commence pas par `claude` ou `anthropic`) ; le proxy retire ce préfixe avant d'appeler Albert. La liste est donc dynamique : elle suit les modèles réellement disponibles sur le compte.
+
+Le lanceur exporte `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1`, requis côté client (Claude Code >= 2.1.129).
+
+Les modèles de transcription audio (`openweight-audio`) sont servis sans ce préfixe, exprès : ils n'apparaissent donc pas dans `/model`, où ils ne serviraient à rien.
 
 ## Configuration manuelle
 

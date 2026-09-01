@@ -21,16 +21,23 @@ porter.
 - **Protocole :** HTTP en clair. Le proxy ne termine aucun TLS : l'ouvrir
   au-delà de la boucle locale suppose un reverse proxy TLS devant lui
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
-  `POST /v1/messages`, `POST /v1/messages/count_tokens`, `GET /v1/models`,
-  `GET /api/v1/models`, `GET /v1/me/info`, `GET /v1/me/usage`. Ce sont les
-  seules qu'un client branche : les pages locales ci-dessous n'en font pas
-  partie et relèvent d'un autre régime
+  `POST /v1/messages`, `POST /v1/messages/count_tokens`,
+  `POST /v1/audio/transcriptions`, `GET /v1/models`, `GET /api/v1/models`,
+  `GET /v1/me/info`, `GET /v1/me/usage`. Ce sont les seules qu'un client
+  branche : les pages locales ci-dessous n'en font pas partie et relèvent d'un
+  autre régime
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
   du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le
   port et par toute page ouverte dans le navigateur, ces routes portant le
   CORS permissif. À peser si le proxy dépasse la boucle locale
-- **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413
+- **Envoi de fichiers :** `/v1/audio/transcriptions` accepte un fichier audio et
+  le relaie à Albert avec la clé du proxy. Comme les autres routes de l'API,
+  elle porte le CORS permissif : une page ouverte dans le navigateur peut donc
+  faire transcrire un fichier sur le compte de l'exploitant
+- **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413.
+  `/v1/audio/transcriptions` a son propre plafond, 25 Mo, un enregistrement ne
+  tenant pas dans le premier. Le corps y est mis en mémoire avant d'être relayé
 - **Délai de lecture du corps :** borné, contre les requêtes lentes de type
   slow loris. La réponse, elle, n'est pas bornée, un flux SSE devant pouvoir
   durer
@@ -57,8 +64,9 @@ vigilance principal :
 - **API Albert** (`ALBERT_API_URL`, par défaut
   `https://albert.api.etalab.gouv.fr/v1`), en HTTPS par rustls, certificats
   vérifiés contre le magasin du système. Endpoints appelés :
-  `/v1/chat/completions` et `/v1/models`. Clé transmise en en-tête
-  `Authorization: Bearer`, jamais dans l'URL
+  `/v1/chat/completions`, `/v1/models`, `/v1/audio/transcriptions` et les deux
+  routes de compte. Clé transmise en en-tête `Authorization: Bearer`, jamais
+  dans l'URL
 - **API Anthropic** (`https://api.anthropic.com`), seulement si
   `PASSTHROUGH_ENABLED=true` et qu'une clé `ANTHROPIC_API_KEY` est fournie. Clé
   transmise en en-tête `x-api-key`
@@ -88,7 +96,7 @@ protections.
 
 | | Routes de l'API | Pages locales |
 |---|---|---|
-| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
+| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
 | Public | les clients CLI et les agents | un navigateur, sur la machine elle-même |
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |

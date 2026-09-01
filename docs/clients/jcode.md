@@ -70,6 +70,10 @@ lorsque le provider est résolu automatiquement, pas sur un
 liste affichée. Ses 16 384 jetons de contexte passent probablement sous un
 seuil minimal. Non vérifié.
 
+`openweight-audio` est dans le même cas et pour la même raison probable : il
+n'annonce aucune fenêtre de contexte. C'est un modèle de transcription, son
+absence de la liste ne gêne pas.
+
 `jcode model list` sans `-p` liste les modèles Claude, alors que `jcode run`
 sans `-p` passe bien par le proxy. Utilisez `jcode -p openai-compatible model
 list`.

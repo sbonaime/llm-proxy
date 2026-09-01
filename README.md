@@ -73,7 +73,7 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 
 ## Endpoints
 
-Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose huit
+Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose neuf
 endpoints.
 
 | endpoint | protocole | fonction |
@@ -82,6 +82,7 @@ endpoints.
 | `/v1/responses` | OpenAI | API Responses, pour les clients qui ne parlent qu'elle (DBeaver 26 et suivants) |
 | `/v1/messages` | Anthropic | conversation traduite vers OpenAI et retour, pour Claude Code |
 | `/v1/messages/count_tokens` | Anthropic | estimation du nombre de jetons d'une requête |
+| `/v1/audio/transcriptions` | OpenAI | transcription d'un fichier audio, relayée telle quelle |
 | `/v1/models` | découverte | les modèles Albert disponibles |
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 | `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |

@@ -89,13 +89,16 @@ personnalisé comme celui-ci, il n'a pas de valeur par défaut à appliquer.
 
 ## Les images passent, sur les bons modèles
 
-Albert déclare trois modèles en `image-text-to-text` : `openweight-medium`,
-`openweight-small` et `openweight-ocr`. Sur ceux-là, l'outil `view` de Crush
-joint vraiment l'image et le modèle la décrit. Mesuré sur une capture de 42 Ko
+Albert déclare quatre modèles en `image-text-to-text` : `openweight-medium`,
+`openweight-small`, `openweight-ocr` et `gemma-4-31b-it` (relevé le 1er
+septembre 2026, la liste bouge). Sur ceux-là, l'outil `view` de Crush joint
+vraiment l'image et le modèle la décrit. Mesuré sur une capture de 42 Ko
 décrite correctement par `openweight-medium`.
 
 En découverte automatique, rien à faire : `/api/v1/models` porte le drapeau
-`capabilities.vision` et Crush le reprend modèle par modèle.
+`capabilities.vision` et Crush le reprend modèle par modèle. Cette route ne
+sert que les modèles de conversation, donc Crush ne voit pas les modèles de
+transcription audio.
 
 En déclaration manuelle, ajoutez `--supports-images true` sur ces modèles-là
 seulement. Sur les autres, `view` refuse avant même de lire le fichier et vous

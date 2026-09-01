@@ -971,6 +971,31 @@ fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
     assert!((ecart - 5.0).abs() < 0.01, "reçu {}", ecart);
 }
 
+/// Deux retenues simultanées comptent deux fois dans `total_ms` et une seule
+/// dans `occupe_ms` : c'est ce dernier qui se compare à la durée de vie du
+/// proxy, l'autre dépasserait 100 %.
+#[test]
+fn les_attentes_simultanees_ne_comptent_qu_une_fois_dans_le_temps_occupe() {
+    let sluicer = sluicer_de_test();
+
+    let a = sluicer.retenir_spreader("m", Duration::from_secs(1));
+    let b = sluicer.retenir_spreader("m", Duration::from_secs(1));
+    std::thread::sleep(Duration::from_millis(30));
+    drop(a);
+    drop(b);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.compteurs.spreader, 2);
+    // Chaque garde a duré ~30 ms, cumulées à ~60 ms, mais elles se recouvrent.
+    assert!(
+        vue.compteurs.occupe_ms < vue.compteurs.total_ms,
+        "occupé {} ms, cumul {} ms",
+        vue.compteurs.occupe_ms,
+        vue.compteurs.total_ms
+    );
+    assert!(vue.compteurs.occupe_ms >= 25);
+}
+
 /// L'annonce au client est une option d'essai : coupée par défaut et muette
 /// sur les retenues courtes, qui passent inaperçues.
 #[test]

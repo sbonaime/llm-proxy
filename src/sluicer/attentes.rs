@@ -58,6 +58,15 @@ struct Etat {
     panne: u64,
     spreader: u64,
     total_ms: u64,
+    /// Temps réel pendant lequel au moins une requête attendait.
+    ///
+    /// Différent de `total_ms`, qui additionne les attentes simultanées : vingt
+    /// requêtes retenues une minute ensemble font vingt minutes cumulées pour
+    /// une minute d'horloge. C'est celui-ci qui se compare à la durée de vie du
+    /// proxy.
+    occupe_ms: u64,
+    /// Début de la période d'occupation en cours, tant qu'une attente dure.
+    occupe_depuis: Option<Instant>,
 }
 
 /// Le registre des attentes, partagé avec le reste du sluicer.
@@ -72,6 +81,10 @@ impl Attentes {
         let id = PROCHAINE_ATTENTE.fetch_add(1, Ordering::Relaxed);
         let maintenant = Instant::now();
         if let Ok(mut etat) = self.etat.lock() {
+            // Première attente du lot : la période d'occupation commence.
+            if etat.en_cours.is_empty() {
+                etat.occupe_depuis = Some(maintenant);
+            }
             etat.en_cours.insert(
                 id,
                 Attente {
@@ -109,6 +122,14 @@ impl Attentes {
             return;
         };
         etat.total_ms += attente.debut.elapsed().as_millis() as u64;
+
+        // Dernière attente du lot : la période d'occupation se referme.
+        if etat.en_cours.is_empty() {
+            if let Some(depuis) = etat.occupe_depuis.take() {
+                etat.occupe_ms += depuis.elapsed().as_millis() as u64;
+            }
+        }
+
         match attente.nature {
             Nature::Portillon => etat.portillon += 1,
             Nature::Reprise => etat.reprise += 1,
@@ -142,6 +163,13 @@ impl Attentes {
                 panne: etat.panne,
                 spreader: etat.spreader,
                 total_ms: etat.total_ms,
+                // La période en cours compte déjà : sans elle, une longue
+                // retenue ne paraîtrait qu'une fois terminée.
+                occupe_ms: etat.occupe_ms
+                    + etat
+                        .occupe_depuis
+                        .map(|depuis| depuis.elapsed().as_millis() as u64)
+                        .unwrap_or(0),
             },
         )
     }
@@ -163,6 +191,9 @@ pub(super) struct Compteurs {
     pub(super) panne: u64,
     pub(super) spreader: u64,
     pub(super) total_ms: u64,
+    /// Temps réel où au moins une requête attendait, périodes simultanées
+    /// comptées une seule fois.
+    pub(super) occupe_ms: u64,
 }
 
 /// Tient une attente inscrite au registre le temps qu'elle dure.

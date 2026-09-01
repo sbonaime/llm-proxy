@@ -180,8 +180,13 @@ function afficherSluicer(etat) {
   const cumul = duree(Math.round(c.total_ms / 1000), true);
   // "depuis le démarrage" marque le cumul, que les lignes d'attente ci-dessus
   // ne portent pas.
+  // La part est calculée sur `occupe_ms` et non sur `total_ms` : celui-ci
+  // additionne les attentes simultanées et dépasserait 100 %.
+  const vie = etat.fonctionne_depuis_secs;
+  const part = vie > 0 ? Math.round((c.occupe_ms / 1000 / vie) * 100) : 0;
   html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
-                "depuis le démarrage, " + cumul + " au total", "portillon");
+                "depuis le démarrage, " + cumul + " au total, "
+                  + part + " % du temps à retenir", "portillon");
   html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
   html += ligne("ok", "🔌", "reprises sur panne", nombre(c.panne), "depuis le démarrage", "panne");
   html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");

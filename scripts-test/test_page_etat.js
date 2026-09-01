@@ -67,7 +67,7 @@ const base = {
     plafonds: { tpm: null, rpm: [], rpd: [], tpd: [] },
     fenetres: [],
     en_cours: [],
-    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0 },
+    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0 },
     prediction: { derniere_ecart_pct: null, tours_connus: 0 },
     journee: [],
     journee_relevee_il_y_a_secs: null,
@@ -259,6 +259,22 @@ assert.match(cartes.sluicer.innerHTML, /3 retenues/);
 // Le groupe d'une seule attente garde le libellé au singulier.
 assert.match(cartes.sluicer.innerHTML, /retenue en cours<\/span><span class="val">12 s<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
+
+// 13 decies. La part de temps à retenir se calcule sur le temps réel, pas sur
+//     le cumul : vingt requêtes retenues une minute ensemble font vingt minutes
+//     cumulées pour une minute d'horloge, et la part dépasserait 100 %.
+afficherSluicer({
+  ...base,
+  fonctionne_depuis_secs: 600,
+  sluicer: {
+    ...base.sluicer,
+    compteurs: { portillon: 20, reprise: 0, panne: 0, spreader: 0,
+                 total_ms: 1200000, occupe_ms: 60000 },
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /10 % du temps à retenir/);
+// Le cumul reste affiché, il dit autre chose : 20 minutes d'attente subies.
+assert.match(cartes.sluicer.innerHTML, /20 min 0 s au total/);
 
 // 13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
 //     ligne doit passer en avertissement bien avant.

@@ -87,6 +87,10 @@ pub struct VueCompteurs {
     pub panne: u64,
     pub spreader: u64,
     pub total_ms: u64,
+    /// Temps réel où au moins une requête attendait. À comparer à la durée de
+    /// vie du proxy ; `total_ms`, qui additionne les attentes simultanées, ne
+    /// s'y compare pas.
+    pub occupe_ms: u64,
 }
 
 #[derive(serde::Serialize)]
@@ -144,6 +148,7 @@ impl Sluicer {
                 panne: compteurs.panne,
                 spreader: compteurs.spreader,
                 total_ms: compteurs.total_ms,
+                occupe_ms: compteurs.occupe_ms,
             },
             prediction: VuePrediction {
                 derniere_ecart_pct,

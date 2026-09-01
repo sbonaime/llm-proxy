@@ -75,6 +75,7 @@ const SOURCE_COURTE = {
   "relevé sur le compte": "compte",
   "cité par un refus": "refus",
   "accepté par Albert": "accepté",
+  "plus bas plafond du compte": "le plus bas",
 };
 
 function provenance(plafond) {

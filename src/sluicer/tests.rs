@@ -1,7 +1,10 @@
 //! Tests du portillon : plafonds, fenêtre glissante, attentes, prédiction.
 
 use super::fenetre::FenetreModele;
-use super::plafonds::{plafond_unique, rpd_cite, rpm_cite, tpd_cite, tpm_declares};
+use super::plafonds::{
+    plafond_applicable, plafond_unique, rpd_cite, rpm_cite, tpd_cite, tpm_declares, SOURCE_COMPTE,
+    SOURCE_PRUDENT,
+};
 use super::prediction::Prediction;
 use super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use super::*;
@@ -57,12 +60,31 @@ fn un_corps_illisible_ne_donne_pas_de_plafond() {
 }
 
 /// Le compte n'associe pas ses plafonds aux modèles. Une valeur unique
-/// s'applique donc à tous, plusieurs ne s'appliquent à aucun.
+/// s'applique donc à tous ; plusieurs, et c'est la plus basse qui sert, faute
+/// de savoir à qui vont les autres.
 #[test]
 fn le_plafond_ne_s_applique_que_s_il_est_unique() {
     assert_eq!(plafond_unique(&[246000]), Some(246000));
     assert_eq!(plafond_unique(&[]), None);
     assert_eq!(plafond_unique(&[128000, 246000]), None);
+}
+
+/// Depuis que le compte est hétérogène, abandonner tout contrôle laissait
+/// partir les requêtes vers un 429 TPM. Le plus bas plafond est prudent : il ne
+/// dépasse jamais le vrai, quel que soit le modèle visé.
+#[test]
+fn plusieurs_plafonds_donnent_le_plus_bas() {
+    assert_eq!(
+        plafond_applicable(&[128000, 246000]),
+        (Some(128000), SOURCE_PRUDENT)
+    );
+    // Valeur unique : elle vaut pour tous, sans réserve à afficher.
+    assert_eq!(
+        plafond_applicable(&[246000]),
+        (Some(246000), SOURCE_COMPTE)
+    );
+    // Compte muet : rien à appliquer, et la page doit le dire.
+    assert_eq!(plafond_applicable(&[]), (None, SOURCE_PRUDENT));
 }
 
 /// En deçà de la fenêtre, l'attente est tronquée et la requête part vers un

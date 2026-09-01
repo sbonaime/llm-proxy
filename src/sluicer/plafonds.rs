@@ -77,6 +77,10 @@ pub(super) const SOURCE_COMPTE: &str = "relevé sur le compte";
 pub(super) const SOURCE_REFUS: &str = "cité par un refus";
 pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
 
+/// Le compte en déclare plusieurs : c'est le plus bas, donc prudent et faux
+/// pour les modèles mieux dotés.
+pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
+
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
     client: Client,
@@ -221,10 +225,12 @@ impl Plafonds {
             }
         };
 
-        let retenu = plafond_unique(&declares);
-        if retenu.is_none() && declares.len() > 1 {
+        let (retenu, source) = plafond_applicable(&declares);
+
+        if source == SOURCE_PRUDENT && retenu.is_some() {
             tracing::warn!(
-                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles, aucun contrôle appliqué",
+                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : \
+                 le plus bas est appliqué à tous",
                 declares
             );
         }
@@ -242,7 +248,7 @@ impl Plafonds {
             }
             *courant = retenu.map(|valeur| Pose {
                 valeur,
-                source: SOURCE_COMPTE,
+                source,
                 depuis: Instant::now(),
             });
         }
@@ -373,6 +379,19 @@ pub(super) fn plafond_unique(declares: &[u64]) -> Option<u64> {
     match declares {
         [unique] => Some(*unique),
         _ => None,
+    }
+}
+
+/// Le plafond à appliquer et d'où il vient.
+///
+/// Plusieurs plafonds et rien pour dire lequel va à quel modèle : le plus bas
+/// ne fera jamais déborder le vrai. Il bride les modèles mieux dotés, mais un
+/// contrôle trop serré coûte de l'attente là où l'absence de contrôle coûte des
+/// 429.
+pub(super) fn plafond_applicable(declares: &[u64]) -> (Option<u64>, &'static str) {
+    match plafond_unique(declares) {
+        Some(valeur) => (Some(valeur), SOURCE_COMPTE),
+        None => (declares.iter().copied().min(), SOURCE_PRUDENT),
     }
 }
 

@@ -8,6 +8,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- `/v1/models` porte le type Albert de chaque modèle dans `model_type` (`text-generation`, `image-text-to-text`, `automatic-speech-recognition`), `type` restant au mot Anthropic que lit Claude Code. Sans lui, un client qui choisit son modèle par sa nature n'en trouvait aucun : c'est ce qui cassait l'OCR d'albert-atelier à travers le proxy.
+
+- Les modèles de transcription apparaissent sur `/v1/models`, sous leur id nu, ce qui les laisse hors du sélecteur `/model` de Claude Code. Ils restent absents de `/api/v1/models`.
+
 - Reprise sans fin sur les 502 et 503 d'Albert. La requête repart après 6, 12, 24 puis 48 secondes, ensuite toutes les `RETRY_PANNE_INTERVALLE_SECS` (défaut 60), jusqu'à ce qu'Albert réponde ou que le client raccroche. Le 504 en est exclu : le modèle a pu traiter la requête, la renvoyer la ferait facturer deux fois. `RETRY_ENABLED=false` coupe cette reprise avec le reste.
 
 - Pastille `down` ou `online` sur chaque modèle de la page d'état, selon ce que le proxy a constaté en l'appelant. Un modèle jamais appelé n'en porte aucune : le proxy ne sonde pas Albert et "inconnu" n'est pas "sain". Une panne du frontal ajoute une ligne pour tout Albert. Sans cela, la reprise absorbant les erreurs, une panne ne se voyait plus nulle part entre deux requêtes.

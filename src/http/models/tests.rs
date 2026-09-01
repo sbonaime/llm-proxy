@@ -2,20 +2,35 @@
 
 use super::*;
 
+/// Un modèle de conversation, tel que `modeles_exposes` le construit.
+fn expose(alias: &str, fenetre: Option<u32>) -> ModeleExpose {
+    ModeleExpose {
+        alias: alias.to_string(),
+        fenetre,
+        model_type: "text-generation".to_string(),
+        noms_amont: Vec::new(),
+    }
+}
+
 #[test]
 fn entree_modele_expose_la_fenetre_de_contexte() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", &[], Some(393_216));
+    let entree = entree_modele(
+        ALIAS_MODELE_ALBERT,
+        &expose("openweight-code", Some(393_216)),
+    );
     assert_eq!(entree["id"], "anthropic-albert/openweight-code");
     assert_eq!(entree["display_name"], "openweight-code");
     assert_eq!(entree["max_context_length"], 393_216);
 }
 
-/// `aliases` porte la forme nue de l'id, `type` reste au mot Anthropic.
+/// `aliases` porte la forme nue de l'id, `type` reste au mot Anthropic et le
+/// type Albert part dans `model_type`.
 #[test]
 fn entree_modele_annonce_l_alias_nu() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", &[], None);
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, &expose("openweight-large", None));
     assert_eq!(entree["aliases"], json!(["openweight-large"]));
     assert_eq!(entree["type"], "model");
+    assert_eq!(entree["model_type"], "text-generation");
 }
 
 /// `aliases` porte aussi l'identifiant amont d'Albert : c'est lui que portent
@@ -23,11 +38,12 @@ fn entree_modele_annonce_l_alias_nu() {
 /// sa consommation au modèle qu'il a choisi ici.
 #[test]
 fn entree_modele_annonce_l_identifiant_amont() {
-    let amont = [
+    let mut modele = expose("openweight-code", None);
+    modele.noms_amont = vec![
         "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
         "openweight-code".to_string(),
     ];
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-code", &amont, None);
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, &modele);
 
     // L'alias reste en tête et la casse ne crée pas de doublon.
     assert_eq!(
@@ -38,12 +54,55 @@ fn entree_modele_annonce_l_identifiant_amont() {
 
 #[test]
 fn entree_modele_omet_la_fenetre_inconnue() {
-    let entree = entree_modele(ALIAS_MODELE_ALBERT, "openweight-large", &[], None);
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, &expose("openweight-large", None));
     assert!(
         entree.get("max_context_length").is_none(),
         "la fenêtre inconnue doit être absente, pas nulle : {}",
         entree
     );
+}
+
+/// Sur le repli, le type est inconnu : mieux vaut pas de champ qu'un type
+/// inventé, sur lequel un client choisirait son modèle.
+#[test]
+fn entree_modele_omet_le_type_inconnu() {
+    let mut modele = expose("openweight-large", None);
+    modele.model_type = String::new();
+    let entree = entree_modele(ALIAS_MODELE_ALBERT, &modele);
+    assert!(entree.get("model_type").is_none());
+}
+
+/// Un modèle de transcription est servi sous son id nu : le préfixe le ferait
+/// entrer dans le sélecteur de Claude Code, où il n'a rien à faire.
+#[test]
+fn un_modele_de_transcription_est_servi_sans_prefixe() {
+    let mut whisper = expose("whisper-large-v3", None);
+    whisper.model_type = "automatic-speech-recognition".to_string();
+
+    let prefixe = prefixe_du_modele(ALIAS_MODELE_ALBERT, &whisper);
+    let entree = entree_modele(prefixe, &whisper);
+
+    assert_eq!(entree["id"], "whisper-large-v3");
+    assert_eq!(entree["model_type"], "automatic-speech-recognition");
+}
+
+/// Un modèle de conversation, lui, garde le préfixe.
+#[test]
+fn un_modele_de_conversation_garde_le_prefixe() {
+    let modele = expose("openweight-code", None);
+    assert_eq!(
+        prefixe_du_modele(ALIAS_MODELE_ALBERT, &modele),
+        ALIAS_MODELE_ALBERT
+    );
+}
+
+/// La transcription n'est servie que par sa propre route : la liste LM Studio
+/// remplit des sélecteurs de chat.
+#[test]
+fn seuls_les_modeles_de_conversation_vont_dans_la_liste_lmstudio() {
+    assert!(est_modele_servi("automatic-speech-recognition"));
+    assert!(!est_modele_conversationnel("automatic-speech-recognition"));
+    assert!(!est_modele_servi("text-embeddings-inference"));
 }
 
 /// La clé doit porter le préfixe, sinon l'enrichisseur de Crush n'apparie
@@ -52,12 +111,7 @@ fn entree_modele_omet_la_fenetre_inconnue() {
 fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
     let entree = entree_lmstudio(
         ALIAS_MODELE_ALBERT,
-        &ModeleExpose {
-            alias: "openweight-code".to_string(),
-            fenetre: Some(393_216),
-            vision: false,
-            noms_amont: Vec::new(),
-        },
+        &expose("openweight-code", Some(393_216)),
     );
     assert_eq!(entree["key"], "anthropic-albert/openweight-code");
     assert_eq!(entree["display_name"], "openweight-code");
@@ -67,15 +121,10 @@ fn entree_lmstudio_reprend_l_identifiant_de_v1_models() {
 
 #[test]
 fn entree_lmstudio_omet_la_fenetre_inconnue() {
-    let entree = entree_lmstudio(
-        ALIAS_MODELE_ALBERT,
-        &ModeleExpose {
-            alias: "openweight-large".to_string(),
-            fenetre: None,
-            vision: true,
-            noms_amont: Vec::new(),
-        },
-    );
+    let mut modele = expose("openweight-large", None);
+    modele.model_type = "image-text-to-text".to_string();
+
+    let entree = entree_lmstudio(ALIAS_MODELE_ALBERT, &modele);
     assert!(entree.get("max_context_length").is_none());
     assert_eq!(entree["capabilities"]["vision"], true);
 }
@@ -83,16 +132,8 @@ fn entree_lmstudio_omet_la_fenetre_inconnue() {
 /// Préfixe coupé : les deux endpoints servent les alias Albert nus.
 #[test]
 fn sans_prefixe_les_identifiants_sont_les_alias_albert() {
-    let modele = ModeleExpose {
-        alias: "openweight-code".to_string(),
-        fenetre: Some(393_216),
-        vision: false,
-        noms_amont: Vec::new(),
-    };
-    assert_eq!(
-        entree_modele("", &modele.alias, &modele.noms_amont, modele.fenetre)["id"],
-        "openweight-code"
-    );
+    let modele = expose("openweight-code", Some(393_216));
+    assert_eq!(entree_modele("", &modele)["id"], "openweight-code");
     assert_eq!(entree_lmstudio("", &modele)["key"], "openweight-code");
 }
 
@@ -156,6 +197,8 @@ fn repli_depuis_table_conserve_les_fenetres() {
     assert_eq!(exposes[0].alias, "openweight-code");
     assert_eq!(exposes[0].fenetre, Some(262_144));
     assert_eq!(exposes[1].fenetre, Some(128_000));
+    // La table ne retient pas le type Albert.
+    assert!(exposes[0].model_type.is_empty());
 }
 
 /// Table vide : rien à servir. Inventer des noms ferait démarrer une

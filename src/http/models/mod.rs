@@ -38,7 +38,7 @@ pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
     let data: Vec<serde_json::Value> = modeles_exposes(&state)
         .await
         .iter()
-        .map(|m| entree_modele(prefixe, &m.alias, &m.noms_amont, m.fenetre))
+        .map(|m| entree_modele(prefixe_du_modele(prefixe, m), m))
         .collect();
 
     info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
@@ -62,6 +62,9 @@ pub(super) async fn api_models_handler(State(state): State<AppState>) -> Respons
     let models: Vec<serde_json::Value> = modeles_exposes(&state)
         .await
         .iter()
+        // Conversation seulement : cette liste remplit des sélecteurs de chat,
+        // où un modèle de transcription casserait au premier message.
+        .filter(|m| est_modele_conversationnel(&m.model_type))
         .map(|m| entree_lmstudio(prefixe, m))
         .collect();
 
@@ -78,12 +81,14 @@ fn prefixe(state: &AppState) -> &'static str {
     }
 }
 
-/// Un modèle de conversation tel que les deux endpoints l'exposent.
+/// Un modèle tel que les deux endpoints l'exposent.
 struct ModeleExpose {
     alias: String,
     fenetre: Option<u32>,
-    /// Vrai pour les modèles qui acceptent une image en entrée.
-    vision: bool,
+    /// Type déclaré par Albert (`text-generation`, `image-text-to-text`,
+    /// `automatic-speech-recognition`), vide s'il vient du repli. Servi tel
+    /// quel : le champ `type` de l'entrée est pris par le mot Anthropic.
+    model_type: String,
     /// Les noms qu'Albert donne au modèle, son identifiant complet compris.
     ///
     /// Annoncés dans `aliases` pour qu'un client puisse apparier ce modèle avec
@@ -92,7 +97,7 @@ struct ModeleExpose {
     noms_amont: Vec<String>,
 }
 
-/// Interroge Albert et retient ses modèles de conversation, sous leur alias
+/// Interroge Albert et retient ses modèles servis par le proxy, sous leur alias
 /// court. En cas d'échec, rend le dernier état connu, sinon rien.
 async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
     let modeles = match state.backend.list_models().await {
@@ -132,7 +137,7 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
     let mut vus = HashSet::new();
     let mut liste = Vec::new();
     for modele in modeles {
-        if !est_modele_conversationnel(&modele.model_type) {
+        if !est_modele_servi(&modele.model_type) {
             continue;
         }
         let corrigee = std::iter::once(&modele.id)
@@ -144,7 +149,7 @@ async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
             liste.push(ModeleExpose {
                 alias,
                 fenetre: plafonner(modele.max_context_length, corrigee),
-                vision: est_modele_vision(&modele.model_type),
+                model_type: modele.model_type.clone(),
                 noms_amont: std::iter::once(modele.id.clone())
                     .chain(modele.aliases.iter().cloned())
                     .collect(),
@@ -181,16 +186,16 @@ fn plafonner(declaree: Option<u32>, connue: Option<u32>) -> Option<u32> {
 
 /// Convertit le dernier état connu de la table des fenêtres en modèles exposés.
 ///
-/// La table ne retient pas la modalité : `vision` est annoncé à faux. Un client
-/// qui envoie quand même une image se fera refuser par Albert, ce qui vaut
-/// mieux qu'une capacité annoncée puis démentie.
+/// La table ne retient pas le type Albert : `model_type` reste vide et le champ
+/// est omis. Mieux vaut rien qu'une nature inventée, sur laquelle un client
+/// choisirait son modèle.
 fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
     connus
         .into_iter()
         .map(|declare| ModeleExpose {
             alias: declare.nom,
             fenetre: Some(declare.fenetre),
-            vision: false,
+            model_type: String::new(),
             noms_amont: declare.autres_noms,
         })
         .collect()
@@ -220,6 +225,30 @@ pub(crate) fn est_modele_vision(type_modele: &str) -> bool {
     type_modele == "image-text-to-text"
 }
 
+/// Indique si un type de modèle Albert transcrit de l'audio.
+pub(crate) fn est_modele_transcription(type_modele: &str) -> bool {
+    type_modele == "automatic-speech-recognition"
+}
+
+/// Indique si le proxy sert ce type de modèle, sur une route ou une autre.
+///
+/// Pas les embeddings ni le reclassement : aucun endpoint ne les sert ici.
+fn est_modele_servi(type_modele: &str) -> bool {
+    est_modele_conversationnel(type_modele) || est_modele_transcription(type_modele)
+}
+
+/// Le préfixe à poser devant ce modèle : aucun s'il ne converse pas.
+///
+/// Le préfixe fait entrer le modèle dans le sélecteur de Claude Code. Servi nu,
+/// un modèle de transcription en reste dehors, là où il n'a rien à faire.
+fn prefixe_du_modele<'a>(prefixe: &'a str, modele: &ModeleExpose) -> &'a str {
+    if est_modele_conversationnel(&modele.model_type) {
+        prefixe
+    } else {
+        ""
+    }
+}
+
 /// Construit une entrée de modèle pour `/v1/models` : id aliasé
 /// (`anthropic-albert/<alias>`), `display_name` = le nom court et la fenêtre
 /// de contexte quand Albert la déclare.
@@ -228,22 +257,21 @@ pub(crate) fn est_modele_vision(type_modele: &str) -> bool {
 /// aussi. Un client écrit pour Albert reconnaît ses modèles par ce champ, le
 /// `type` étant pris par le vocabulaire Anthropic.
 ///
+/// `model_type` rend le type Albert, faute de pouvoir le mettre dans `type`.
+/// Un client qui choisit son modèle par sa nature (OCR, transcription) le lit
+/// là ; c'est le cas d'albert-atelier.
+///
 /// `max_context_length` reprend le nom du champ d'Albert plutôt que d'en
 /// inventer un. Claude Code l'ignore, les champs inconnus ne le gênant pas,
 /// mais un client qui découvre les modèles par cet endpoint en a besoin :
 /// sans elle, il ne peut pas gérer le remplissage du contexte. C'est le cas du
 /// plugin de découverte d'OpenCode (voir `docs/clients/opencode.md`).
-fn entree_modele(
-    prefixe: &str,
-    alias: &str,
-    noms_amont: &[String],
-    fenetre_contexte: Option<u32>,
-) -> serde_json::Value {
+fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     // L'alias d'abord, puis les noms d'Albert que la liste n'a pas déjà. Un
     // client qui apparie `/v1/me/usage`, dont les événements portent
     // l'identifiant amont, ne trouve le modèle que par ce champ.
-    let mut noms = vec![alias.to_string()];
-    for nom in noms_amont {
+    let mut noms = vec![modele.alias.clone()];
+    for nom in &modele.noms_amont {
         if !noms.iter().any(|connu| connu.eq_ignore_ascii_case(nom)) {
             noms.push(nom.clone());
         }
@@ -251,15 +279,20 @@ fn entree_modele(
 
     let mut entree = json!({
         "type": "model",
-        "id": format!("{}{}", prefixe, alias),
-        "display_name": alias,
+        "id": format!("{}{}", prefixe, modele.alias),
+        "display_name": modele.alias,
         "aliases": noms,
     });
 
     // Champ omis plutôt que nul quand Albert ne déclare pas de fenêtre : un
     // consommateur distingue ainsi "inconnue" de "déclarée à zéro".
-    if let Some(fenetre) = fenetre_contexte {
+    if let Some(fenetre) = modele.fenetre {
         entree["max_context_length"] = json!(fenetre);
+    }
+
+    // Omis de même quand le type est inconnu, c'est-à-dire sur le repli.
+    if !modele.model_type.is_empty() {
+        entree["model_type"] = json!(modele.model_type);
     }
 
     entree
@@ -274,7 +307,7 @@ fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     let mut entree = json!({
         "key": format!("{}{}", prefixe, modele.alias),
         "display_name": modele.alias,
-        "capabilities": { "vision": modele.vision },
+        "capabilities": { "vision": est_modele_vision(&modele.model_type) },
     });
 
     if let Some(fenetre) = modele.fenetre {

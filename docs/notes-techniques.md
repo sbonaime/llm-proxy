@@ -60,6 +60,7 @@ Réponse :
       "id": "anthropic-albert/openweight-code",
       "display_name": "openweight-code",
       "aliases": ["openweight-code"],
+      "model_type": "text-generation",
       "max_context_length": 262144
     }
   ],
@@ -70,6 +71,15 @@ Réponse :
 `aliases` donne la forme nue de l'id, que `/v1/chat/completions` accepte aussi
 bien que la forme préfixée. Les clients écrits pour Albert repèrent leurs
 modèles par ce champ, `type` restant à `model` pour Claude Code.
+
+`model_type` porte le type qu'Albert déclare : `text-generation`,
+`image-text-to-text` ou `automatic-speech-recognition`. Un client qui choisit
+son modèle par sa nature le lit là, `type` étant pris. Le champ est omis quand
+Albert est injoignable et que le proxy sert son dernier état connu.
+
+Les modèles de transcription sont servis sous leur id nu, sans le préfixe
+`anthropic-albert/` : ils restent ainsi hors du sélecteur `/model` de Claude
+Code. Ils sont absents de `/api/v1/models`, qui remplit des sélecteurs de chat.
 
 `max_context_length` reprend le nom du champ d'Albert et n'est présent que
 quand Albert le déclare : un modèle sans fenêtre annoncée voit la clé omise

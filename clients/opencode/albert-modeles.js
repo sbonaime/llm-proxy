@@ -43,6 +43,19 @@ async function lireModelesDuProxy(baseUrl) {
   }
 }
 
+/* Types de modèles Albert utilisables en conversation. Les autres, la
+   transcription audio par exemple, n'ont rien à faire dans le sélecteur. */
+const TYPES_CONVERSATION = ["text-generation", "image-text-to-text"];
+
+/* Vrai si l'entrée peut converser. Une entrée sans model_type est gardée : le
+   proxy omet le champ quand il sert son dernier état connu. */
+function saitConverser(entree) {
+  if (!entree.model_type) {
+    return true;
+  }
+  return TYPES_CONVERSATION.includes(entree.model_type);
+}
+
 /* Une entrée de /v1/models vers le couple [alias, modèle OpenCode]. */
 function versModeleOpenCode(entree) {
   const identifiant = entree.id ?? "";
@@ -91,7 +104,9 @@ export const AlbertModeles = async () => {
 
       // Fusion champ par champ, pas modèle par modèle : une entrée écrite à la
       // main peut n'ajouter que `reasoning: true` sans perdre le reste.
-      const decouverts = Object.fromEntries(entrees.map(versModeleOpenCode));
+      const decouverts = Object.fromEntries(
+        entrees.filter(saitConverser).map(versModeleOpenCode),
+      );
       const declares = provider.models ?? {};
       const fusionnes = {};
 

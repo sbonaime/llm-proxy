@@ -16,6 +16,10 @@ pub struct InstantaneSluicer {
     pub en_cours: Vec<VueAttente>,
     pub compteurs: VueCompteurs,
     pub prediction: VuePrediction,
+    /// Consommation depuis minuit UTC, par modèle.
+    pub journee: Vec<VueJournee>,
+    /// Ancienneté du dernier relevé réussi, `None` s'il n'y en a pas eu.
+    pub journee_relevee_il_y_a_secs: Option<u64>,
 }
 
 #[derive(serde::Serialize)]
@@ -28,6 +32,17 @@ pub struct VuePlafonds {
     /// un. Vides tant qu'aucun refus n'en a cité.
     pub rpd: Vec<VuePlafondModele>,
     pub tpd: Vec<VuePlafondModele>,
+}
+
+/// Ce qu'un modèle a consommé depuis minuit UTC, en face de son quota du jour
+/// quand un refus l'a déjà cité.
+#[derive(serde::Serialize)]
+pub struct VueJournee {
+    pub modele: String,
+    pub requetes: u64,
+    pub jetons: u64,
+    pub rpd: Option<u64>,
+    pub tpd: Option<u64>,
 }
 
 #[derive(serde::Serialize)]
@@ -87,6 +102,8 @@ impl Sluicer {
         let tpm = self.plafonds.tpm_pose();
         let (attentes, compteurs) = self.registre.instantane();
         let (derniere_ecart_pct, tours_connus) = self.prediction.instantane();
+        let rpd = self.plafonds.rpd_poses();
+        let tpd = self.plafonds.tpd_poses();
 
         InstantaneSluicer {
             plafonds: VuePlafonds {
@@ -95,9 +112,9 @@ impl Sluicer {
                     source: pose.source.to_string(),
                     depuis_secs: pose.depuis.elapsed().as_secs(),
                 }),
-                rpm: vues_par_modele(self.plafonds.rpm_poses()),
-                rpd: vues_par_modele(self.plafonds.rpd_poses()),
-                tpd: vues_par_modele(self.plafonds.tpd_poses()),
+                rpm: vues_par_modele(&self.plafonds.rpm_poses()),
+                rpd: vues_par_modele(&rpd),
+                tpd: vues_par_modele(&tpd),
             },
             fenetres: self
                 .fenetres
@@ -132,16 +149,40 @@ impl Sluicer {
                 derniere_ecart_pct,
                 tours_connus,
             },
+            journee: self
+                .journee
+                .consommations()
+                .into_iter()
+                .map(|(modele, conso)| VueJournee {
+                    requetes: conso.total_requetes(),
+                    jetons: conso.total_jetons(),
+                    rpd: quota(&rpd, &modele),
+                    tpd: quota(&tpd, &modele),
+                    modele,
+                })
+                .collect(),
+            journee_relevee_il_y_a_secs: self
+                .journee
+                .releve_il_y_a()
+                .map(|depuis| depuis.as_secs()),
         }
     }
 }
 
-/// Les plafonds d'une table, mis en forme pour la page.
-fn vues_par_modele(poses: Vec<(String, super::plafonds::Pose)>) -> Vec<VuePlafondModele> {
+/// Le quota d'un modèle dans une table de plafonds, s'il y figure.
+fn quota(poses: &[(String, super::plafonds::Pose)], modele: &str) -> Option<u64> {
     poses
-        .into_iter()
+        .iter()
+        .find(|(nom, _)| nom == modele)
+        .map(|(_, pose)| pose.valeur)
+}
+
+/// Les plafonds d'une table, mis en forme pour la page.
+fn vues_par_modele(poses: &[(String, super::plafonds::Pose)]) -> Vec<VuePlafondModele> {
+    poses
+        .iter()
         .map(|(modele, pose)| VuePlafondModele {
-            modele,
+            modele: modele.clone(),
             valeur: pose.valeur,
             source: pose.source.to_string(),
             depuis_secs: pose.depuis.elapsed().as_secs(),

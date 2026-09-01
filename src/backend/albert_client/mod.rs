@@ -118,6 +118,7 @@ impl AlbertBackend {
     /// ne fait rien.
     pub fn surveiller_plafonds(&self) {
         self.sluicer.surveiller_plafonds();
+        self.sluicer.surveiller_journee();
     }
 
     /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.

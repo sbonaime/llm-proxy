@@ -1,5 +1,8 @@
 /target
-.env
+# Toutes les variantes : .env2 et consorts portent d'anciennes clés, gardées
+# pour comparer les quotas d'un compte à l'autre.
+.env*
+!.env.example
 /dist
 /dist-arm64
 

@@ -275,7 +275,8 @@ afficherSluicer({
 });
 // `\s` et non l'espace : toLocaleString sépare les milliers par une espace
 // insécable étroite.
-assert.match(cartes.sluicer.innerHTML, /<span class="val">850\s\/\s1\s000<\/span>/);
+// La clé nomme la grandeur : 850 tout seul ne dit pas ce qu'on compte.
+assert.match(cartes.sluicer.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
 // 85 % du quota : la ligne alerte.
 assert.match(cartes.sluicer.innerHTML, /niv warn[^>]*>🗓/);

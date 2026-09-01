@@ -214,7 +214,9 @@ function afficherSluicer(etat) {
     const source = s.journee_relevee_il_y_a_secs === null
       ? ", compté ici seulement"
       : "";
-    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "aujourd'hui",
+    // La clé nomme la grandeur, comme les autres lignes de la carte :
+    // "aujourd'hui" nommait la période et laissait deviner ce qu'on comptait.
+    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
                  nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
                  texte(j.modele) + ", " + jetons + source);
   }).join("");

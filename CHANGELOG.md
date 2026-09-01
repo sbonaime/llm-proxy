@@ -7,6 +7,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.14.0] - 2026-09-02
+
 ### Ajouté
 - Route `POST /v1/audio/transcriptions` : le formulaire multipart part chez Albert tel quel, avec la clé du proxy. Un client de dictée n'a plus de clé Albert à gérer. Ni régulateur ni reprise, Albert rangeant la transcription dans un routeur à part sans plafond de jetons. Corps plafonné à 25 Mo.
 

@@ -183,8 +183,10 @@ function afficherSluicer(etat) {
   html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
                 "depuis le démarrage, " + cumul + " au total", "portillon");
   html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
-  html += ligne("ok", "🔌", "reprises sur panne", nombre(c.panne), "depuis le démarrage", "panne");
   html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
+  // En dernier : c'est le compteur qui reste à zéro le plus souvent, Albert
+  // tombant rarement.
+  html += ligne("ok", "🔌", "reprises sur panne", nombre(c.panne), "depuis le démarrage", "panne");
 
   // Sa propre ligne : la part couvre les quatre natures, la coller sur celle du
   // portillon donnait "0 requêtes retenues, 69 % du temps à retenir".
@@ -214,6 +216,22 @@ function afficherSluicer(etat) {
                  texte(p.modele) + ", " + provenance(p));
   }).join("");
 
+  // Sous les plafonds : c'est un quota de plus, et le lecteur pose la question
+  // "où j'en suis" une seule fois. Le proxy ne retient rien pour un quota du
+  // jour, mais les plafonds au-dessus sont eux aussi de l'information pure.
+  html += s.journee.map(function (j) {
+    const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
+    const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
+    // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
+    // autre instance sur la même clé n'y figure pas.
+    const source = s.journee_relevee_il_y_a_secs === null
+      ? ", compté ici seulement"
+      : "";
+    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
+                 nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
+                 texte(j.modele) + ", " + jetons + source);
+  }).join("");
+
   cible.innerHTML = html;
 
   // La prédiction ne se voit nulle part ailleurs : sans cette ligne, rien ne
@@ -232,23 +250,6 @@ function afficherRetry(etat) {
   const cible = document.getElementById("retry");
   const note = document.getElementById("note-retry");
   let html = "";
-
-  // La consommation du jour ouvre la carte : c'est l'indicateur avancé de ce
-  // qui suit. Un quota journalier épuisé part en abandon, sans reprise, et
-  // seule cette ligne le voit venir.
-  const s = etat.sluicer;
-  html += s.journee.map(function (j) {
-    const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
-    const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
-    // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
-    // autre instance sur la même clé n'y figure pas.
-    const source = s.journee_relevee_il_y_a_secs === null
-      ? ", compté ici seulement"
-      : "";
-    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
-                 nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
-                 texte(j.modele) + ", " + jetons + source);
-  }).join("");
 
   html += etat.refus_429.map(function (r) {
     return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
@@ -286,9 +287,13 @@ function afficherRetry(etat) {
                  anciennete(e.derniere_il_y_a_secs));
   }).join("");
 
-  // Carte toujours visible depuis qu'elle porte la consommation du jour : elle
-  // sert justement quand tout va bien, à voir venir le quota.
-  document.getElementById("carte-retry").hidden = false;
+  // Même règle que pour la traduction : rien à signaler, pas de carte. Un 429,
+  // un cooldown ou une erreur rendue la font revenir d'elle-même.
+  const carte = document.getElementById("carte-retry");
+  carte.hidden = html === "" && etat.reprises_coupees === 0;
+  if (carte.hidden) {
+    return;
+  }
 
   cible.innerHTML = html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client.");
   note.textContent = etat.reprises_coupees === 0

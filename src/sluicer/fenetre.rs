@@ -203,8 +203,9 @@ impl FenetreModele {
         let Some(position) = self.reserves.iter().position(|(_, _, r)| *r == id) else {
             return;
         };
-        let (depart, _, _) = self.reserves.remove(position).expect("position valide");
-        self.comptes.push_back((depart, jetons_reels));
+        if let Some((depart, _, _)) = self.reserves.remove(position) {
+            self.comptes.push_back((depart, jetons_reels));
+        }
     }
 
     /// Jetons comptés par Albert dans la minute, réservations exclues.

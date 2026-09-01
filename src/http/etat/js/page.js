@@ -38,6 +38,7 @@ function afficher(etat) {
 
   PLAFOND = etat.tpm_plafond || null;
   afficherSluicer(etat);
+  afficherCompte(etat);
   afficherQuota(etat.modeles);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);

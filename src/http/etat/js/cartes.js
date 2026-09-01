@@ -197,41 +197,6 @@ function afficherSluicer(etat) {
   html += ligne("ok", "🕰", "temps à retenir", part + " %",
                 "du temps de fonctionnement, toutes retenues confondues");
 
-  // Le total des 429, repris de la carte des refus : c'est le chiffre auquel
-  // les attentes ci-dessus se comparent.
-  const refus = etat.refus_429.reduce(function (t, r) { return t + r.total; }, 0);
-  html += ligne(refus > 0 ? "warn" : "ok", "⚠️", "429 reçus", nombre(refus),
-                refus === 0 ? "aucun refus d'Albert" : null);
-
-  if (s.plafonds.tpm === null) {
-    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
-  } else {
-    html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
-                  provenance(s.plafonds.tpm));
-  }
-  // Le modèle est au complément et non dans la clé : plusieurs modèles font
-  // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
-  html += s.plafonds.rpm.map(function (p) {
-    return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
-                 texte(p.modele) + ", " + provenance(p));
-  }).join("");
-
-  // Sous les plafonds : c'est un quota de plus, et le lecteur pose la question
-  // "où j'en suis" une seule fois. Le proxy ne retient rien pour un quota du
-  // jour, mais les plafonds au-dessus sont eux aussi de l'information pure.
-  html += s.journee.map(function (j) {
-    const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
-    const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
-    // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
-    // autre instance sur la même clé n'y figure pas.
-    const source = s.journee_relevee_il_y_a_secs === null
-      ? ", compté ici seulement"
-      : "";
-    return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
-                 nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
-                 texte(j.modele) + ", " + jetons + source);
-  }).join("");
-
   cible.innerHTML = html;
 
   // La prédiction ne se voit nulle part ailleurs : sans cette ligne, rien ne
@@ -244,6 +209,48 @@ function afficherSluicer(etat) {
           : "dernier écart de prédiction "
             + (s.prediction.derniere_ecart_pct >= 0 ? "+" : "")
             + s.prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.");
+}
+
+/* Ce que le compte Albert autorise et ce qu'on en a consommé. Séparée du
+   régulateur parce que ces lignes grandissent avec le nombre de modèles, là où
+   les siennes sont fixes. Toujours visible : "plafond TPM inconnu" est un
+   avertissement qui ne doit pas disparaître avec la carte. */
+function afficherCompte(etat) {
+  const s = etat.sluicer;
+  let html = "";
+
+  if (s.plafonds.tpm === null) {
+    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
+  } else {
+    html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
+                  provenance(s.plafonds.tpm));
+  }
+
+  // Le modèle est au complément et non dans la clé : plusieurs modèles font
+  // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
+  html += s.plafonds.rpm.map(function (p) {
+    return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
+                 texte(p.modele) + ", " + provenance(p));
+  }).join("");
+
+  // Du plus stable au plus mouvant, l'avertissement à 80 % finissant en bas.
+  // Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
+  // ouvre une entrée dès le premier appel, que le relevé ramène à zéro.
+  html += s.journee.filter(function (j) { return j.requetes > 0 || j.jetons > 0; })
+    .map(function (j) {
+      const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
+      const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
+      // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
+      // autre instance sur la même clé n'y figure pas.
+      const source = s.journee_relevee_il_y_a_secs === null
+        ? ", compté ici seulement"
+        : "";
+      return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
+                   nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
+                   texte(j.modele) + ", " + jetons + source);
+    }).join("");
+
+  document.getElementById("compte").innerHTML = html;
 }
 
 function afficherRetry(etat) {

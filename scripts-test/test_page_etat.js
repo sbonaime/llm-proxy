@@ -280,13 +280,14 @@ assert.match(cartes.sluicer.innerHTML, /requêtes retenues<\/span><span class="v
 
 // 13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
 //     ligne doit passer en avertissement bien avant.
-afficherSluicer({
+afficherCompte({
   ...base,
   sluicer: {
     ...base.sluicer,
     journee: [
       { modele: "openweight-large", requetes: 850, jetons: 900000, rpd: 1000, tpd: 1280000 },
       { modele: "deepseek-v4-flash", requetes: 665, jetons: 4293940, rpd: null, tpd: null },
+      { modele: "openweight-small", requetes: 0, jetons: 0, rpd: null, tpd: null },
     ],
     journee_relevee_il_y_a_secs: 42,
   },
@@ -294,17 +295,21 @@ afficherSluicer({
 // `\s` et non l'espace : toLocaleString sépare les milliers par une espace
 // insécable étroite.
 // La clé nomme la grandeur : 850 tout seul ne dit pas ce qu'on compte.
-assert.match(cartes.sluicer.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
+assert.match(cartes.compte.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
+assert.match(cartes.compte.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
 // 85 % du quota : la ligne alerte.
-assert.match(cartes.sluicer.innerHTML, /niv warn[^>]*>🗓/);
+assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓/);
 // Sans quota connu, le compte s'affiche seul, sans barre de fraction.
-assert.match(cartes.sluicer.innerHTML, /<span class="val">665<\/span>/);
+assert.match(cartes.compte.innerHTML, /<span class="val">665<\/span>/);
 // Le relevé a eu lieu : le compte vaut pour toute la clé, pas seulement ce proxy.
-assert.ok(!cartes.sluicer.innerHTML.includes("compté ici seulement"));
+assert.ok(!cartes.compte.innerHTML.includes("compté ici seulement"));
+// Un modèle qui n'a rien consommé n'occupe pas de ligne.
+assert.ok(!cartes.compte.innerHTML.includes("openweight-small"));
+// Ces lignes ont quitté le régulateur, qui ne dit plus que ce qu'il retient.
+assert.ok(!cartes.sluicer.innerHTML.includes("requêtes du jour"));
 
 // 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit.
-afficherSluicer({
+afficherCompte({
   ...base,
   sluicer: {
     ...base.sluicer,
@@ -312,7 +317,9 @@ afficherSluicer({
     journee_relevee_il_y_a_secs: null,
   },
 });
-assert.match(cartes.sluicer.innerHTML, /compté ici seulement/);
+assert.match(cartes.compte.innerHTML, /compté ici seulement/);
+// Le plafond TPM inconnu reste affiché : c'est un avertissement.
+assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inconnu<\/span>/);
 
 // 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
 afficherSluicer(base);
@@ -370,7 +377,7 @@ assert.doesNotMatch(cartes.sluicer.innerHTML, /Albert injoignable/);
 
 // 13 quinquies. Les plafonds : source abrégée dans le complément, libellé
 //     complet au survol, le modèle en tête pour le RPM.
-afficherSluicer({
+afficherCompte({
   ...base,
   sluicer: {
     ...base.sluicer,
@@ -380,11 +387,11 @@ afficherSluicer({
     },
   },
 });
-assert.match(cartes.sluicer.innerHTML, /compte il y a 1 h 2 min/);
-assert.match(cartes.sluicer.innerHTML, /title="relevé sur le compte"/);
+assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
+assert.match(cartes.compte.innerHTML, /title="relevé sur le compte"/);
 // Le modèle précède la source, que son info-bulle sépare dans le balisage.
-assert.match(cartes.sluicer.innerHTML, /deepseek-v4-flash, <span[^>]*>refus il y a 29 min/);
-assert.match(cartes.sluicer.innerHTML, /title="cité par un refus"/);
+assert.match(cartes.compte.innerHTML, /deepseek-v4-flash, <span[^>]*>refus il y a 29 min/);
+assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
 
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.

@@ -69,6 +69,28 @@ fn le_plafond_ne_s_applique_que_s_il_est_unique() {
     assert_eq!(plafond_unique(&[128000, 246000]), None);
 }
 
+/// Le plafond posé par `TPM_LIMITES=<nombre>` s'affiche avec sa source, et un
+/// refus d'Albert l'écrase : lui seul mesure la vérité.
+#[test]
+fn un_plafond_configure_cede_devant_un_refus() {
+    let sluicer = sluicer_de_test();
+    sluicer
+        .plafonds
+        .retenir_tpm(246_000, plafonds::SOURCE_CONFIG);
+
+    let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
+    assert_eq!(pose.valeur, 246_000);
+    assert_eq!(pose.source, plafonds::SOURCE_CONFIG);
+
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
+    assert_eq!(pose.valeur, 128_000);
+    assert_eq!(pose.source, plafonds::SOURCE_REFUS);
+}
+
 /// Depuis que le compte est hétérogène, abandonner tout contrôle laissait
 /// partir les requêtes vers un 429 TPM. Le plus bas plafond est prudent : il ne
 /// dépasse jamais le vrai, quel que soit le modèle visé.

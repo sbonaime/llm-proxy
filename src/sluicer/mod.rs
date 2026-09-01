@@ -82,14 +82,23 @@ impl Sluicer {
     /// `client` est celui du backend : `reqwest` partage son pool de connexions
     /// derrière un `Arc`, en cloner un ici n'en ouvre pas d'autre.
     pub fn new(config: &Config, client: Client) -> Self {
-        Self::depuis(
+        let sluicer = Self::depuis(
             client,
             config.albert_api_url.clone(),
             config.albert_api_key.clone(),
             config.tpm_auto,
             config.spreader_enabled,
             config.spreader_lissage,
-        )
+        );
+
+        // Le plafond posé à la main tient dès le démarrage. Un refus d'Albert
+        // citant autre chose l'écrasera : lui seul mesure la vérité.
+        if let Some(valeur) = config.tpm_fixe {
+            sluicer
+                .plafonds
+                .retenir_tpm(valeur, plafonds::SOURCE_CONFIG);
+        }
+        sluicer
     }
 
     /// Un portillon sans compte joignable, pour les tests d'autres modules.

@@ -81,6 +81,9 @@ pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
 /// pour les modèles mieux dotés.
 pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
 
+/// Posé à la main par `TPM_LIMITES`.
+pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
+
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
     client: Client,

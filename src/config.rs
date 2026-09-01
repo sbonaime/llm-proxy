@@ -145,6 +145,10 @@ pub struct Config {
     /// `AlbertBackend::resoudre_plafonds`.
     pub tpm_auto: bool,
 
+    /// `TPM_LIMITES=<nombre>` : plafond posé à la main, quand le relevé du
+    /// compte se trompe. Un refus d'Albert citant une autre valeur l'emporte.
+    pub tpm_fixe: Option<u64>,
+
     /// Retient la fin d'une réponse le temps que la fenêtre de quota ait la
     /// place pour la requête suivante de la même conversation.
     ///
@@ -217,6 +221,7 @@ impl Config {
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
+            tpm_fixe: env_ou_defaut("TPM_LIMITES", "").trim().parse().ok(),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
             spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),

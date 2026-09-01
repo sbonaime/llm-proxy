@@ -133,6 +133,7 @@ mod tests {
             anthropic_modeles_prefixe: true,
             stream_enabled: true,
             tpm_auto: false,
+            tpm_fixe: None,
             spreader_enabled: false,
             spreader_message: false,
             spreader_lissage: 0,

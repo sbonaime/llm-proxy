@@ -45,6 +45,13 @@ use std::time::Duration;
 /// 2026-08-29).
 const MARGE_FENETRE: Duration = Duration::from_secs(3);
 
+/// Tentatives de prise de place avant de partir sans attendre.
+///
+/// Chaque tour attend au moins la libération suivante, donc dix tours couvrent
+/// largement une fenêtre. La borne existe pour le cas où un plafond abaissé
+/// pendant l'attente rendrait la place inatteignable.
+const TOURS_PLACE_MAX: usize = 10;
+
 /// Le portillon d'entrée vers Albert.
 ///
 /// Clonable et partagé, comme `ThrottleState` : l'état est derrière des `Arc`,
@@ -263,16 +270,65 @@ impl Sluicer {
         (requetes, jetons)
     }
 
+    /// Une tentative de prise de place, plafonds du moment compris.
+    ///
+    /// Les attentes rendues portent [`MARGE_FENETRE`], comme celles de
+    /// [`Self::attentes`].
+    fn tenter_place(
+        &self,
+        nom: &str,
+        predits: u32,
+        octets: usize,
+        cle: u64,
+    ) -> Result<Reservation, (Option<Duration>, Option<Duration>)> {
+        let plafond_requetes = self.plafonds.rpm_connu(nom).map(|limite| limite as u64);
+
+        // La place de la requête est retirée du plafond : attendre d'être sous
+        // le plafond ne suffit pas, Albert compte aussi les jetons qui partent.
+        // Une requête plus grosse que le plafond ne gagne rien à attendre.
+        let plafond_jetons = self
+            .plafonds
+            .tpm()
+            .and_then(|limite| limite.checked_sub(predits as u64));
+
+        self.fenetres
+            .tenter(nom, plafond_requetes, plafond_jetons, predits, octets, cle)
+            .map_err(|(requetes, jetons)| {
+                (
+                    requetes.map(|attente| attente + MARGE_FENETRE),
+                    jetons.map(|attente| attente + MARGE_FENETRE),
+                )
+            })
+    }
+
     /// Retient la requête tant qu'une des fenêtres du modèle est pleine, puis
     /// prend sa place.
     ///
-    /// La réservation vient après l'attente : la place se prend au moment de
-    /// partir, sinon elle pèserait sur la fenêtre pendant l'attente même.
+    /// Chaque tour vérifie et réserve sous le même verrou : la place n'est
+    /// jamais prise sur un calcul vieilli par le sommeil. Les attendants qui la
+    /// manquent recalculent et obtiennent le temps de la libération suivante,
+    /// si bien que la cohorte s'étale sur le rythme réel d'Albert au lieu de
+    /// repartir en bloc.
     pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
-        let (requetes, jetons) = self.attentes(nom, predits, None);
+        let mut tour = 0;
 
-        if let Some(attente) = requetes.max(jetons) {
+        // Un seul garde pour toute l'attente, ajusté à chaque tour : la page
+        // d'état compte une requête retenue, pas une par tentative.
+        let mut garde: Option<GardeAttente> = None;
+
+        while tour < TOURS_PLACE_MAX {
+            let (requetes, jetons) = match self.tenter_place(nom, predits, octets, cle) {
+                Ok(place) => return place,
+                Err(attentes) => attentes,
+            };
+
+            // L'échec pose au moins une des deux attentes ; sans elle il n'y a
+            // rien à attendre et la boucle tournerait à vide.
+            let Some(attente) = requetes.max(jetons) else {
+                break;
+            };
+
             // Les deux seuils valent la même chose ; celui de la fenêtre qui
             // commande est retenu pour que le message dise laquelle.
             let (fenetre, seuil) = if requetes >= jetons {
@@ -288,16 +344,42 @@ impl Sluicer {
                     nom,
                     attente.as_secs_f32()
                 );
-            } else {
+                break;
+            }
+
+            // Le premier tour porte la ligne visible ; les suivants ne sont que
+            // le rattrapage d'une place prise de vitesse par un autre attendant.
+            if tour == 0 {
                 tracing::info!(
                     "⏳ Fenêtre {} de {} pleine, attente de {:.1} s avant envoi",
                     fenetre,
                     nom,
                     attente.as_secs_f32()
                 );
-                let _garde = self.registre.ouvrir(nom, Nature::Portillon, attente);
-                tokio::time::sleep(attente).await;
+            } else {
+                tracing::debug!(
+                    "⏳ Fenêtre {} de {} reprise de vitesse, {:.1} s de plus (tour {})",
+                    fenetre,
+                    nom,
+                    attente.as_secs_f32(),
+                    tour + 1
+                );
             }
+
+            match &garde {
+                Some(ouverte) => ouverte.ajuster(attente),
+                None => garde = Some(self.registre.ouvrir(nom, Nature::Portillon, attente)),
+            }
+            tokio::time::sleep(attente).await;
+            tour += 1;
+        }
+
+        if tour == TOURS_PLACE_MAX {
+            tracing::warn!(
+                "⚠  Fenêtre de {} toujours pleine après {} tentatives, requête envoyée sans attendre",
+                nom,
+                TOURS_PLACE_MAX
+            );
         }
 
         self.fenetres.reserver(nom, predits, octets, cle)

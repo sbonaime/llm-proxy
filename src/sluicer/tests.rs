@@ -349,6 +349,31 @@ fn une_requete_en_vol_occupe_la_fenetre() {
     );
 }
 
+/// L'autre moitié de la même course : occuper la fenêtre ne suffit pas si le
+/// calcul et la réservation se font en deux prises de verrou. Les attendants
+/// d'une fenêtre pleine visent tous le même instant de libération, se
+/// réveillent ensemble et prennent la même place ; Albert refuse le surnombre.
+/// `tenter` les enchaîne sous un seul verrou, la seconde repart donc en attente.
+#[test]
+fn deux_tentatives_ne_prennent_pas_la_meme_place() {
+    let fenetres = Fenetres::default();
+    fenetres.compte("m", 1);
+
+    // Plafond de 2 requêtes et une entrée : il reste une place, la première la
+    // prend.
+    assert!(fenetres.tenter("m", Some(2), None, 0, 0, CLE).is_ok());
+
+    // La fenêtre est pleine depuis la ligne précédente : la seconde attend la
+    // sortie de la plus ancienne des deux entrées, arrivée à l'instant.
+    let Err((requetes, jetons)) = fenetres.tenter("m", Some(2), None, 0, 0, CLE) else {
+        panic!("la seconde tentative devait rendre une attente");
+    };
+    assert!(jetons.is_none(), "aucun plafond de jetons n'a été posé");
+    let attente = requetes.expect("l'attente des requêtes");
+    assert!(attente <= FENETRE_QUOTA);
+    assert!(attente > FENETRE_QUOTA - Duration::from_secs(1));
+}
+
 /// La place ne se rend pas : une requête perdue en route a pu arriver chez
 /// Albert, qui compte à l'admission. Elle sort par la purge, pas avant.
 #[test]

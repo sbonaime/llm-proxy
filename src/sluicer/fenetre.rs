@@ -86,6 +86,64 @@ impl Fenetres {
         }
     }
 
+    /// Prend la place sous le même verrou que le calcul d'attente.
+    ///
+    /// Calculer puis réserver en deux prises de verrou laisse tous les
+    /// attendants d'une fenêtre pleine viser le même instant de libération :
+    /// ils se réveillent ensemble, prennent la même place et Albert refuse le
+    /// surnombre. En cas d'échec, les deux attentes sont rendues séparément
+    /// pour que le journal nomme celle qui commande.
+    ///
+    /// Un plafond à `None` ne contraint pas : plafond inconnu pour les
+    /// requêtes, requête plus grosse que le plafond pour les jetons.
+    pub(super) fn tenter(
+        &self,
+        modele: &str,
+        plafond_requetes: Option<u64>,
+        plafond_jetons: Option<u64>,
+        jetons_predits: u32,
+        octets: usize,
+        cle: u64,
+    ) -> Result<Reservation, (Option<Duration>, Option<Duration>)> {
+        let id = PROCHAINE_RESERVATION.fetch_add(1, Ordering::Relaxed);
+        let place = || Reservation {
+            modele: modele.to_string(),
+            id,
+            jetons: jetons_predits,
+            octets,
+            cle,
+        };
+
+        // Verrou empoisonné : la place part sans être enregistrée, comme dans
+        // `reserver`. Rendre une attente ferait tourner l'appelant sans fin.
+        let Ok(mut modeles) = self.modeles.lock() else {
+            return Ok(place());
+        };
+
+        // Un seul instant pour la purge et les deux calculs : deux appels à
+        // `Instant::now()` dateraient différemment la même tentative.
+        let maintenant = Instant::now();
+        let (requetes, jetons) = match modeles.get_mut(modele) {
+            Some(fenetre) => (
+                plafond_requetes
+                    .and_then(|limite| fenetre.attente_requetes(limite, maintenant, None)),
+                plafond_jetons.and_then(|limite| fenetre.attente_jetons(limite, maintenant, None)),
+            ),
+            // Modèle jamais appelé : la fenêtre est vide, rien ne retient.
+            None => (None, None),
+        };
+
+        if requetes.is_some() || jetons.is_some() {
+            return Err((requetes, jetons));
+        }
+
+        modeles
+            .entry(modele.to_string())
+            .or_default()
+            .reserver(jetons_predits, id, maintenant);
+        Ok(place())
+    }
+
     /// Ce que chaque fenêtre vivante porte : jetons et requêtes de la minute,
     /// réservations comprises. Trié par jetons décroissants.
     pub(super) fn instantane(&self) -> Vec<(String, u64, u64)> {

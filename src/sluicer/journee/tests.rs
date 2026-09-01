@@ -103,6 +103,53 @@ fn un_releve_de_la_veille_est_ecarte() {
     assert_eq!(journee.consommations()[0].1.total_jetons(), 30);
 }
 
+/// Le témoin : Albert ne peut compter que plus que nous, jamais moins, les
+/// autres clients de la clé s'ajoutant au sien. S'il compte moins, il a changé
+/// d'assiette.
+#[test]
+fn le_temoin_signale_quand_albert_compte_moins() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    // Premier relevé : point zéro, pas une mesure.
+    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+
+    // Le proxy voit 400 000 jetons, Albert n'en facture que 200 000.
+    journee.noter(MODELE, 400_000);
+    journee.ranger(jour, vec![enregistrement(200, 200_000)]);
+
+    let etat = journee.etat.lock().expect("verrou");
+    assert!(etat.temoin_signale, "50 % d'écart doit alerter");
+}
+
+/// Un écart normal ne dit rien : Albert compte au moins autant que nous.
+#[test]
+fn le_temoin_se_tait_quand_les_comptes_concordent() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.noter(MODELE, 300_000);
+    journee.ranger(jour, vec![enregistrement(200, 300_000)]);
+
+    let etat = journee.etat.lock().expect("verrou");
+    assert!(!etat.temoin_signale);
+}
+
+/// Sous le seuil, un écart ne veut rien dire : deux requêtes ne mesurent rien.
+#[test]
+fn le_temoin_attend_d_avoir_assez_de_jetons() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.noter(MODELE, 1000);
+    journee.ranger(jour, vec![enregistrement(200, 10)]);
+
+    let etat = journee.etat.lock().expect("verrou");
+    assert!(!etat.temoin_signale);
+}
+
 /// Un enregistrement sans modèle ou sans jetons ne fait pas échouer le relevé.
 #[test]
 fn un_enregistrement_incomplet_est_ignore_sans_casser_le_reste() {

@@ -33,6 +33,14 @@ const SECONDES_PAR_JOUR: u64 = 86_400;
 /// Délai de l'appel. Le relevé est de fond, il ne retarde rien.
 const TIMEOUT_USAGE: Duration = Duration::from_secs(15);
 
+/// Jetons à avoir vus avant de comparer notre compte à celui d'Albert. En deçà,
+/// un écart ne veut rien dire.
+const SEUIL_TEMOIN: u64 = 200_000;
+
+/// Sous cette part, Albert compte nettement moins que nous. Voir "Assiette du
+/// comptage TPM" dans `docs/notes-techniques.md`.
+const PART_TEMOIN: f64 = 0.9;
+
 /// Ce qu'un modèle a consommé aujourd'hui.
 #[derive(Default, Clone, Copy)]
 pub(super) struct Consommation {
@@ -70,6 +78,13 @@ struct Etat {
     /// enregistrements reviennent une seconde fois.
     vus: HashSet<Empreinte>,
     releve: Option<Instant>,
+    /// Total d'Albert au premier relevé, point de départ de la comparaison.
+    reference: Option<u64>,
+    /// Jetons vus par ce proxy depuis ce point. Les autres clients de la clé ne
+    /// peuvent qu'ajouter au compte d'Albert : s'il compte moins que nous,
+    /// c'est qu'il ne compte plus la même chose.
+    jetons_proxy: u64,
+    temoin_signale: bool,
 }
 
 /// La consommation du jour, partagée avec le reste du sluicer.
@@ -97,6 +112,7 @@ impl Journee {
             let entree = etat.modeles.entry(modele.to_string()).or_default();
             entree.requetes_depuis += 1;
             entree.jetons_depuis += jetons;
+            etat.jetons_proxy += jetons;
         }
     }
 
@@ -253,6 +269,40 @@ impl Journee {
             etat.vus.extend(vus);
         }
         etat.releve = Some(Instant::now());
+        comparer(&mut etat);
+    }
+}
+
+/// Compare ce qu'Albert facture à ce que le proxy a compté sur la même période.
+///
+/// Un écart franc veut dire qu'Albert a changé d'assiette : voir "Assiette du
+/// comptage TPM" dans `docs/notes-techniques.md`.
+fn comparer(etat: &mut Etat) {
+    let albert: u64 = etat.modeles.values().map(|conso| conso.jetons).sum();
+
+    // Premier relevé : il porte la journée entière, dont ce qui a précédé le
+    // démarrage. C'est le point zéro, pas une mesure.
+    let Some(reference) = etat.reference else {
+        etat.reference = Some(albert);
+        etat.jetons_proxy = 0;
+        return;
+    };
+
+    let vus_albert = albert.saturating_sub(reference);
+    if etat.temoin_signale || etat.jetons_proxy < SEUIL_TEMOIN {
+        return;
+    }
+
+    let part = vus_albert as f64 / etat.jetons_proxy as f64;
+    if part < PART_TEMOIN {
+        etat.temoin_signale = true;
+        tracing::warn!(
+            "⚖ Albert compte {:.0} % des jetons que le proxy a vus ({} contre {}). \
+             Assiette du comptage TPM changée ? Voir docs/notes-techniques.md",
+            part * 100.0,
+            vus_albert,
+            etat.jetons_proxy
+        );
     }
 }
 

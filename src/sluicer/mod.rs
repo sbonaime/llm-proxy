@@ -210,6 +210,9 @@ impl Sluicer {
     ///
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
     /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
+    /// La fenêtre compte l'entrée complète, assiette du quota d'Albert
+    /// aujourd'hui. Etalab veut n'y garder que les jetons recalculés : voir
+    /// "Assiette du comptage TPM" dans `docs/notes-techniques.md`.
     pub fn confirmer(&self, place: &Reservation, prompt_tokens: u32, completion_tokens: u32) {
         let total = self
             .fenetres

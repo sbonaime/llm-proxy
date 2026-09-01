@@ -258,6 +258,24 @@ dette se solder par une dernière pause. Mesuré le
 54 à 19 secondes, sans refus dans les deux cas ; `SPREADER_LISSAGE=0` rend la
 conduite d'avant.
 
+### Assiette du comptage TPM
+
+La fenêtre compte `prompt_tokens`, l'entrée complète, datée au départ de la
+requête. C'est ce qu'Albert facture aujourd'hui.
+
+Etalab a annoncé le 1er septembre 2026 vouloir ne plus compter que les jetons
+réellement recalculés par vLLM, sans date de bascule. Le jour venu, notre
+fenêtre surestimera la consommation, surtout en usage agentique où le même
+contexte repart à chaque tour.
+
+Symptôme : le portillon retient beaucoup, le compteur de 429 reste à zéro, le
+plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee.rs` le dit
+explicitement, en comparant ce qu'Albert facture à ce que le proxy a vu.
+
+Correction : retrancher les jetons servis par le cache. Albert ne les expose
+pas encore — mesuré le 1er septembre 2026, `usage` n'a pas de
+`prompt_tokens_details`. C'est ce champ à guetter.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

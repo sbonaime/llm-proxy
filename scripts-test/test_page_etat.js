@@ -268,13 +268,15 @@ afficherSluicer({
   fonctionne_depuis_secs: 600,
   sluicer: {
     ...base.sluicer,
-    compteurs: { portillon: 20, reprise: 0, panne: 0, spreader: 0,
+    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 20,
                  total_ms: 1200000, occupe_ms: 60000 },
   },
 });
-assert.match(cartes.sluicer.innerHTML, /10 % du temps à retenir/);
+assert.match(cartes.sluicer.innerHTML, /temps à retenir<\/span><span class="val">10 %<\/span>/);
 // Le cumul reste affiché, il dit autre chose : 20 minutes d'attente subies.
 assert.match(cartes.sluicer.innerHTML, /20 min 0 s au total/);
+// Sa propre ligne : ici le portillon n'a rien retenu, c'est le spreader.
+assert.match(cartes.sluicer.innerHTML, /requêtes retenues<\/span><span class="val">0<\/span>/);
 
 // 13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
 //     ligne doit passer en avertissement bien avant.

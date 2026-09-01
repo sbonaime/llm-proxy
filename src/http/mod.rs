@@ -8,9 +8,11 @@
 //! - `anthropic` : `/v1/messages` (format Anthropic / Claude Code) ;
 //! - `count_tokens` : `/v1/messages/count_tokens` ;
 //! - `responses` : `/v1/responses` (API Responses d'OpenAI) ;
-//! - `models` : `/v1/models` (découverte des modèles Albert).
+//! - `models` : `/v1/models` (découverte des modèles Albert) ;
+//! - `audio` : `/v1/audio/transcriptions` (relais de la transcription).
 
 pub mod anthropic;
+mod audio;
 pub mod count_tokens;
 mod erreurs;
 mod etat;
@@ -27,6 +29,7 @@ use crate::interceptors::traits::InterceptorPipeline;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
 use crate::paliers::PaliersRepli;
 use axum::{
+    extract::DefaultBodyLimit,
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -161,7 +164,7 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
-/// Les quatre routes de l'API, celles qui reçoivent le CORS permissif.
+/// Les routes de l'API, celles qui reçoivent le CORS permissif.
 ///
 /// Ce CORS autorise les widgets web (origine `file://` ou autre) à appeler le
 /// proxy en repli quand l'API Albert, elle, n'émet aucun en-tête CORS. Pas de
@@ -178,6 +181,13 @@ fn routes_api() -> Router<AppState> {
         .route(
             "/v1/messages/count_tokens",
             post(count_tokens::count_tokens_handler),
+        )
+        .route(
+            "/v1/audio/transcriptions",
+            // Plafond propre à cette route : le défaut d'axum (2 Mo) refuserait
+            // le moindre enregistrement.
+            post(audio::transcriptions_handler)
+                .layer(DefaultBodyLimit::max(audio::TAILLE_MAX_AUDIO)),
         )
         .route("/v1/models", get(models::models_handler))
         .route("/api/v1/models", get(models::api_models_handler))

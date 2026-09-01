@@ -8,6 +8,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Route `POST /v1/audio/transcriptions` : le formulaire multipart part chez Albert tel quel, avec la clé du proxy. Un client de dictée n'a plus de clé Albert à gérer. Ni régulateur ni reprise, Albert rangeant la transcription dans un routeur à part sans plafond de jetons. Corps plafonné à 25 Mo.
+
 - `/v1/models` porte le type Albert de chaque modèle dans `model_type` (`text-generation`, `image-text-to-text`, `automatic-speech-recognition`), `type` restant au mot Anthropic que lit Claude Code. Sans lui, un client qui choisit son modèle par sa nature n'en trouvait aucun : c'est ce qui cassait l'OCR d'albert-atelier à travers le proxy.
 
 - Les modèles de transcription apparaissent sur `/v1/models`, sous leur id nu, ce qui les laisse hors du sélecteur `/model` de Claude Code. Ils restent absents de `/api/v1/models`.

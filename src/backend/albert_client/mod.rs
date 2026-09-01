@@ -42,6 +42,12 @@ use std::time::Duration;
 /// quelques secondes, alors qu'un modèle qui réfléchit a droit à des minutes.
 const CONNEXION_TIMEOUT_SECS: u64 = 10;
 
+/// Délai maximal d'une transcription audio.
+///
+/// Albert lit le fichier entier avant de répondre : quelques minutes d'audio
+/// prennent bien plus que les dix secondes des routes de compte.
+const TRANSCRIPTION_TIMEOUT_SECS: u64 = 300;
+
 #[derive(Clone)]
 pub struct AlbertBackend {
     client: Client,
@@ -422,6 +428,32 @@ impl AlbertBackend {
             .send()
             .await
             .with_context(|| format!("Appel de /{}", chemin))
+    }
+
+    /// Relaie un formulaire multipart vers `POST /v1/audio/transcriptions`.
+    ///
+    /// Le corps repart intact, frontière comprise : le proxy ne démonte pas le
+    /// formulaire, il pose seulement la clé du compte. Ni sluicer ni reprise,
+    /// cet endpoint ayant son propre routeur chez Albert.
+    pub async fn poster_transcription(
+        &self,
+        type_contenu: &str,
+        corps: bytes::Bytes,
+    ) -> Result<reqwest::Response> {
+        let url = crate::utils::joindre_url(&self.config.albert_api_url, "audio/transcriptions");
+
+        self.client
+            .post(&url)
+            .header(
+                "Authorization",
+                format!("Bearer {}", self.config.albert_api_key),
+            )
+            .header(reqwest::header::CONTENT_TYPE, type_contenu)
+            .timeout(Duration::from_secs(TRANSCRIPTION_TIMEOUT_SECS))
+            .body(corps)
+            .send()
+            .await
+            .context("Appel de /audio/transcriptions")
     }
 
     /// Récupère la liste des modèles exposés par Albert (`GET /v1/models`).

@@ -178,6 +178,7 @@ async fn main() -> anyhow::Result<()> {
     info!("     POST /v1/responses          (API Responses d'OpenAI)");
     info!("     POST /v1/messages           (format Anthropic / Claude Code)");
     info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
+    info!("     POST /v1/audio/transcriptions   (relais de la transcription audio)");
     // Annoncé dans les deux cas : le préfixe décide si Claude Code voit les
     // modèles ou non.
     let prefixe = if config.anthropic_modeles_prefixe {

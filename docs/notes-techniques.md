@@ -87,6 +87,30 @@ plutôt que nulle. Claude Code l'ignore, mais un client qui découvre les modèl
 par cette route en a besoin pour gérer le remplissage du contexte, ce dont se
 sert le plugin OpenCode du dépôt (voir `docs/clients/opencode.md`).
 
+## Transcription audio
+
+`POST /v1/audio/transcriptions` relaie le formulaire multipart chez Albert, tel
+quel, avec la clé du proxy. Le client n'a donc pas de clé Albert à gérer.
+
+```bash
+curl -sS http://127.0.0.1:8080/v1/audio/transcriptions \
+  -F "file=@enregistrement.wav" \
+  -F "model=openweight-audio" \
+  -F "language=fr"
+```
+
+Le modèle se prend dans `/v1/models`, parmi les entrées dont le `model_type`
+vaut `automatic-speech-recognition`, sous son id nu.
+
+Ni régulateur ni reprise sur cette route, contrairement au chat : Albert range
+la transcription dans un routeur à part sans plafond de jetons. L'appel reste
+même absent de `/v1/me/usage`, donc le compter fausserait le témoin d'assiette
+TPM, qui compare les compteurs du proxy à ce relevé.
+
+Corps plafonné à 25 Mo, au-delà le proxy répond 413. Un corps qui n'est pas un
+`multipart/form-data` est refusé par un 400 sans appeler Albert. Le reste des
+erreurs vient d'Albert, statut et corps relayés tels quels.
+
 ## Log d'usage du contexte et de la génération
 
 Après chaque réponse, le proxy journalise le pourcentage de contexte utilisé et

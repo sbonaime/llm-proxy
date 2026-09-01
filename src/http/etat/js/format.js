@@ -38,7 +38,7 @@ const ECHEC_PROXY = ["arguments_json_irreparables"];
 const ICONE_ENDPOINT = {
   "/v1/messages": "📥", "/v1/chat/completions": "📥",
   "/v1/messages/count_tokens": "🔢", "/v1/models": "📚",
-  "/api/v1/models": "📚"
+  "/api/v1/models": "📚", "/v1/audio/transcriptions": "🎙️"
 };
 
 /* Poids optique de chaque glyphe, pour la classe CSS qui le corrige. Les

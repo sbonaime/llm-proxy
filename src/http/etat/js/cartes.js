@@ -83,6 +83,14 @@ function provenance(plafond) {
     + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
 }
 
+/* Les deux bornes du décompte d'un groupe d'attentes. Bornes confondues, une
+   seule valeur : c'est le signe que les requêtes repartiront toutes ensemble. */
+function fourchette(min, max) {
+  return min === max
+    ? duree(max, true)
+    : duree(min, true) + " - " + duree(max, true);
+}
+
 /* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
    aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
    et une carte absente se lit comme un non. */
@@ -105,6 +113,10 @@ function afficherSluicer(etat) {
   // continue tant qu'il ne répond pas.
   const LIBELLE = { portillon: "retenue en cours", spreader: "retenue en cours", reprise: "reprise en cours", panne: "Albert injoignable" };
   const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
+  // Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas : son
+  // compte part au complément.
+  const LIBELLE_N = { portillon: "retenues", spreader: "retenues", reprise: "reprises" };
+  const OBJET_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
 
   /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
      En tête de la carte toujours visible : c'est la première chose à savoir,
@@ -122,15 +134,40 @@ function afficherSluicer(etat) {
     // c'est l'instant présent n'apprend rien.
     html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
+    // Regroupé par nature et par modèle : une rafale de soixante-dix requêtes
+    // faisait vingt-quatre lignes identiques qui chassaient les compteurs hors
+    // de l'écran. La Map garde l'ordre d'apparition, donc la plus ancienne
+    // reste en tête.
+    const groupes = new Map();
+    s.en_cours.forEach(function (a) {
+      const cle = a.nature + " " + a.modele;
+      const g = groupes.get(cle)
+        || { nature: a.nature, modele: a.modele, n: 0, min: a.reste_secs, max: a.reste_secs };
+      g.n += 1;
+      g.min = Math.min(g.min, a.reste_secs);
+      g.max = Math.max(g.max, a.reste_secs);
+      groupes.set(cle, g);
+    });
+
     // Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
     // requête repart, pas depuis combien de temps elle patiente.
-    html += s.en_cours.map(function (a) {
+    html += Array.from(groupes.values()).map(function (g) {
+      const seul = g.n === 1;
+
       // `??` et non `||` : les compléments de reprise et de panne sont vides,
       // et un `||` les remplaçait par celui du portillon. Une reprise
       // annonçait donc "requête, <modèle>".
-      const objet = OBJET[a.nature] ?? OBJET.portillon;
-      return ligne("warn", ICONE[a.nature] || "⏳", LIBELLE[a.nature] || LIBELLE.portillon,
-                   duree(a.reste_secs, true), objet + texte(a.modele), a.nature);
+      const objets = seul ? OBJET : OBJET_N;
+      const objet = objets[g.nature] ?? objets.portillon;
+
+      const pluriel = LIBELLE_N[g.nature];
+      const cle = !seul && pluriel
+        ? g.n + " " + pluriel
+        : (LIBELLE[g.nature] || LIBELLE.portillon);
+      const compte = !seul && !pluriel ? g.n + " reprises, " : "";
+
+      return ligne("warn", ICONE[g.nature] || "⏳", cle, fourchette(g.min, g.max),
+                   compte + objet + texte(g.modele), g.nature);
     }).join("");
   }
 

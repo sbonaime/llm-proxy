@@ -212,6 +212,52 @@ assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 // Le mot technique reste consultable sans occuper la ligne.
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 
+// 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
+//     Sans ça, soixante-dix requêtes lancées ensemble donnaient vingt-quatre
+//     lignes identiques qui chassaient les compteurs hors de l'écran.
+const rafale = (n, reste) => Array.from({ length: n }, () => ({
+  modele: "deepseek-v4-flash", nature: "portillon", depuis_secs: 1, reste_secs: reste,
+}));
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [...rafale(20, 4), ...rafale(4, 63)],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /24 retenues/);
+assert.match(cartes.sluicer.innerHTML, /requêtes, deepseek-v4-flash/);
+// Les deux bornes : le plus long seul dirait quand la dernière repart, mais
+// effacerait la forme de l'attente.
+assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
+// Une seule ligne, pas vingt-quatre.
+assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
+
+// 13 sexies. Bornes confondues : une seule valeur, et c'est le diagnostic. Des
+//     attentes qui affichent toutes le même décompte repartiront ensemble.
+afficherSluicer({
+  ...base,
+  sluicer: { ...base.sluicer, en_cours: rafale(7, 21) },
+});
+assert.match(cartes.sluicer.innerHTML, /7 retenues<\/span><span class="val">21 s<\/span>/);
+assert.ok(!cartes.sluicer.innerHTML.includes("21 s - "));
+
+// 13 septies. Deux modèles ne se mélangent pas : un groupe chacun.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [
+      ...rafale(3, 5),
+      { modele: "openweight-large", nature: "portillon", depuis_secs: 1, reste_secs: 12 },
+    ],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /3 retenues/);
+// Le groupe d'une seule attente garde le libellé au singulier.
+assert.match(cartes.sluicer.innerHTML, /retenue en cours<\/span><span class="val">12 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
+
 // 13 quater. Rien en attente : la carte le dit au lieu de rester vide.
 afficherSluicer(base);
 assert.match(cartes.sluicer.innerHTML, /aucune retenue/);

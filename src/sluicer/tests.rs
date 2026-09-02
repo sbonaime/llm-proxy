@@ -5,6 +5,7 @@ use super::plafonds::{
     aligner, plafond_applicable, plafond_unique, quotas_par_routeur, rpd_cite, rpm_cite, tpd_cite,
     tpm_declares, SOURCE_COMPTE, SOURCE_PRUDENT,
 };
+use super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
 use super::prediction::Prediction;
 use super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use super::*;

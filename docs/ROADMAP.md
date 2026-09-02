@@ -33,8 +33,8 @@ Le plafond RPM au démarrage est livré : le proxy le déduit du compte en
 alignant les routeurs sur les modèles par rang de création. `ALBERT_RPM` ne
 sert plus qu'à corriger une déduction fausse.
 
-- [ ] Le même alignement donnerait le TPM par modèle, 128k contre 246k, et
-  retirerait l'avertissement sur les plafonds TPM sans nom de modèle.
+Le TPM par modèle est livré : même rang, même garde-fou. L'avertissement sur
+les plafonds sans nom de modèle ne sort plus que si le rattachement échoue.
 - [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
   par des capacités et touche au concept de routeur dont dépend l'alignement.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code

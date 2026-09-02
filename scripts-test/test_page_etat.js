@@ -64,7 +64,7 @@ const base = {
   passes_traduction: 0,
   fonctionne_depuis_secs: 3600,
   sluicer: {
-    plafonds: { tpm: null, rpm: [], rpd: [], tpd: [] },
+    plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [] },
     fenetres: [],
     en_cours: [],
     compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0 },
@@ -515,7 +515,44 @@ assert.match(cartes.compte.innerHTML, /req\/min, <span[^>]*>refus il y a 29 min/
 assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
 // Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
 // l'autre, là où la consommation change à chaque appel.
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000, 1 RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000 pour tous, 1 RPM<\/summary>/);
+
+// 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
+// de requêtes, et le plafond commun n'a plus lieu d'être affiché.
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      tpm: { valeur: 128000, source: "plus bas plafond du compte", depuis_secs: 10 },
+      compte_aligne: true,
+      tpm_modeles: [
+        { modele: "deepseek-v4-flash", valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 },
+        { modele: "openweight-medium", valeur: 128000, source: "relevé sur le compte", depuis_secs: 10 },
+      ],
+      rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "relevé sur le compte", depuis_secs: 10 }],
+      rpd: [], tpd: [],
+    },
+  },
+});
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 TPM, 1 RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">jetons\/min/);
+// Le commun ne paraît plus : chaque modèle a le sien.
+assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
+
+// 14 quater. Sans rattachement, le plus bas plafond revient, pour tous.
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      tpm: { valeur: 128000, source: "plus bas plafond du compte", depuis_secs: 10 },
+      compte_aligne: false, tpm_modeles: [], rpm: [], rpd: [], tpd: [],
+    },
+  },
+});
+assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">128\s000<\/span>/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 128\s000 pour tous<\/summary>/);
 
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
@@ -875,4 +912,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 70 états vérifiés");
+console.log("page d'état : 75 états vérifiés");

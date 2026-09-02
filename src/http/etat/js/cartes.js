@@ -242,21 +242,30 @@ function afficherCompte(etat) {
                  "req/min, " + provenance(p), "Plafond de requêtes par minute");
   }).join("");
 
+  /* Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux de
+     requêtes. Le plafond commun ne paraît que si le rattachement a échoué : il
+     s'applique alors à tous, et c'est le plus bas du compte. */
+  const lignesTpm = s.plafonds.compte_aligne
+    ? s.plafonds.tpm_modeles.map(function (p) {
+        return ligne("ok", "📉", p.modele, nombre(p.valeur),
+                     "jetons/min, " + provenance(p), "Plafond de jetons par minute");
+      }).join("")
+    : "";
+
   // Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
   // où la consommation change à chaque appel. Un plafond TPM inconnu est un
   // avertissement, lui reste dehors.
-  if (s.plafonds.tpm === null) {
+  if (s.plafonds.tpm === null && !s.plafonds.compte_aligne) {
     html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
     html += lignesRpm;
   } else {
-    html += '<details data-cle="plafonds"><summary>plafonds du compte : TPM '
-      + nombre(s.plafonds.tpm.valeur)
-      + (s.plafonds.rpm.length > 0 ? ", " + s.plafonds.rpm.length + " RPM" : "")
-      + "</summary>"
-      + ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
-              "jetons/min, " + provenance(s.plafonds.tpm))
-      + lignesRpm
-      + "</details>";
+    const commun = s.plafonds.compte_aligne || s.plafonds.tpm === null
+      ? ""
+      : ligne("ok", "📉", "plafond TPM commun", nombre(s.plafonds.tpm.valeur),
+              "jetons/min, " + provenance(s.plafonds.tpm));
+    html += '<details data-cle="plafonds"><summary>'
+      + resumePlafonds(s.plafonds)
+      + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
   }
 
   // Du plus stable au plus mouvant, l'avertissement à 80 % finissant en bas.
@@ -467,6 +476,20 @@ function afficherConfig(config, backend) {
         : '<details data-cle="config-non"><summary>' + plus.length
           + " réglage" + (plus.length > 1 ? "s" : "") + " coupé"
           + (plus.length > 1 ? "s" : "") + "</summary>" + plus.join("") + "</details>"));
+}
+
+/* Le résumé du pli des plafonds : ce qu'on vient y chercher sans l'ouvrir. */
+function resumePlafonds(plafonds) {
+  const parties = [];
+  if (plafonds.compte_aligne) {
+    parties.push(plafonds.tpm_modeles.length + " TPM");
+  } else if (plafonds.tpm !== null) {
+    parties.push("TPM " + nombre(plafonds.tpm.valeur) + " pour tous");
+  }
+  if (plafonds.rpm.length > 0) {
+    parties.push(plafonds.rpm.length + " RPM");
+  }
+  return "plafonds du compte : " + parties.join(", ");
 }
 
 /* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé

@@ -500,7 +500,7 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 \subsubsection{Le plafond de jetons par minute}
 
-\verb|TPM_LIMITES=auto| commande le relevé sur \verb|/v1/me/info|, au démarrage puis toutes les six heures. Le compte ne nomme pas les modèles : la valeur n'est retenue que s'il en donne une seule. Le plafond s'apprend aussi des refus, avec ou sans ce réglage. Un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
+\verb|TPM_LIMITES=auto| commande le relevé sur \verb|/v1/me/info|, au démarrage puis toutes les six heures. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Un nombre à la place de \verb|auto| s'applique, lui, à tous les modèles. Le plafond s'apprend aussi des refus, avec ou sans ce réglage. Un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
 
 \subsubsection{Le plafond de requêtes par minute}
 

@@ -34,7 +34,12 @@
 
       startScript = pkgs.writeShellScript "llm-proxy-start" ''
         ${lib.concatMapStrings (s: ''
-          export ${s.env}="$(cat "$CREDENTIALS_DIRECTORY/${s.credential}")"
+          ${s.env}="$(cat "$CREDENTIALS_DIRECTORY/${s.credential}")"
+          if [ -z "${"$" + s.env}" ]; then
+            echo "llm-proxy: ${s.file} is empty, refusing to start with an empty ${s.env}" >&2
+            exit 1
+          fi
+          export ${s.env}
         '') secrets}exec "${wrapped}/bin/llm-proxy"
       '';
     in

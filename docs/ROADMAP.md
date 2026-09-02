@@ -41,8 +41,8 @@ les plafonds sans nom de modèle ne sort plus que si le rattachement échoue.
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.
 - [ ] Assiette du comptage TPM. Etalab veut ne plus compter que les jetons
-  recalculés par vLLM, sans date. Le témoin de `src/sluicer/journee.rs` le
-  signalera ; voir `docs/notes-techniques.md`.
+  recalculés par vLLM, sans date. Le témoin de `src/sluicer/journee/releve.rs`
+  le signalera ; voir `docs/notes-techniques.md`.
 
 ## Contournements d'Albert : lesquels servent encore
 

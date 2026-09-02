@@ -309,7 +309,7 @@ fenêtre surestimera la consommation, surtout en usage agentique où le même
 contexte repart à chaque tour.
 
 Symptôme : le portillon retient beaucoup, le compteur de 429 reste à zéro, le
-plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee.rs` le dit
+plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee/releve.rs` le dit
 explicitement, en comparant ce qu'Albert facture à ce que le proxy a vu.
 
 Correction : retrancher les jetons servis par le cache. Albert ne les expose
@@ -339,6 +339,20 @@ c'est ce nom que `ALBERT_RPM` attend.
 
 Le compte peut changer sans prévenir : redater la mesure avant de recopier ces
 valeurs ailleurs.
+
+### Ce que la régulation donne sous charge, mesuré le 2 septembre 2026
+
+Une session Crush de 39 requêtes, en pointe 16 requêtes et 237 000 jetons dans
+la minute pour un plafond de 246 000. Le spreader a retenu 30 fois, le
+portillon aucune. Aucun 429 n'est tombé. La fenêtre est donc restée sous son
+plafond sans jamais le toucher, ce qui est exactement ce que la retenue de fin
+de réponse doit produire : l'attente a lieu de toute façon, elle est prise sur
+une connexion ouverte plutôt que sur un refus.
+
+Le témoin d'assiette du même jour, à 16 h 30 : 77 %, soit 267 227 jetons vus
+par le proxy contre 348 189 facturés par Albert. C'est le premier point de
+comparaison entre les deux comptages ; il ne dit encore rien de la bascule vers
+les jetons recalculés par vLLM, il donne le point de départ pour la voir venir.
 
 ## Statuts HTTP et `Retry-After` relayés au client
 

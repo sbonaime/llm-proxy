@@ -315,9 +315,13 @@ impl Plafonds {
         let Ok(mut table) = self.rpm.lock() else {
             return false;
         };
+        // Le repli de configuration compte comme connu : sans lui, un premier
+        // refus citant la valeur configurée s'annoncerait comme un nouveau
+        // plafond.
         let connu = table
             .get(modele)
             .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .or_else(|| self.rpm_config.get(modele))
             .map(|pose| pose.valeur);
         table.insert(
             modele.to_string(),

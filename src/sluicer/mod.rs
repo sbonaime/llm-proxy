@@ -100,6 +100,18 @@ impl Sluicer {
                 .plafonds
                 .retenir_tpm(valeur, plafonds::SOURCE_CONFIG);
         }
+
+        // Les plafonds RPM entrent en silence dans leur table : sans cette
+        // ligne, rien ne dirait qu'ALBERT_RPM a été lu.
+        if !config.albert_rpm.is_empty() {
+            let mut poses: Vec<String> = config
+                .albert_rpm
+                .iter()
+                .map(|(modele, plafond)| format!("{}={}", modele, plafond))
+                .collect();
+            poses.sort();
+            tracing::info!("🚦 Plafonds RPM posés : {}", poses.join(", "));
+        }
         sluicer
     }
 

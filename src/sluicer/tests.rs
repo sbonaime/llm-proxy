@@ -103,7 +103,10 @@ fn un_rpm_configure_reprend_la_main_a_la_peremption() {
     let sluicer = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 20)]));
     assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(20));
 
-    sluicer.plafonds.retenir_rpm("m", 5);
+    // Un refus qui cite la valeur configurée n'annonce pas un nouveau plafond.
+    assert!(!sluicer.plafonds.retenir_rpm("m", 20));
+
+    assert!(sluicer.plafonds.retenir_rpm("m", 5));
     assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(5));
     let poses = sluicer.plafonds.rpm_poses();
     assert_eq!(poses.len(), 1);

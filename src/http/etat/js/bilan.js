@@ -1,5 +1,26 @@
 /* Carte de bilan : ce qu'un branchement direct aurait coûté. */
 
+/*
+Les corrections rangées par niveau de certitude (voir REJET_ALBERT). Des
+interventions, et non des requêtes : une même requête peut en demander
+plusieurs, à l'aller comme au retour.
+*/
+function comptesCorrections(corrections) {
+  return {
+    rejets: somme(corrections.filter(function (correction) {
+      return REJET_ALBERT.indexOf(correction.nom) >= 0;
+    })),
+    tokenizer: somme(corrections.filter(function (correction) {
+      return REJET_TOKENIZER.indexOf(correction.nom) >= 0;
+    })),
+    redresses: somme(corrections.filter(function (correction) {
+      return REJET_ALBERT.indexOf(correction.nom) < 0
+        && REJET_TOKENIZER.indexOf(correction.nom) < 0
+        && ECHEC_PROXY.indexOf(correction.nom) < 0;
+    })),
+  };
+}
+
 /* Ce que la ligne 429 dit du sort des refus essuyés. */
 function detailRefus(refus, rendus) {
   if (refus === 0) {
@@ -41,22 +62,7 @@ function afficherBilan(etat) {
     return;
   }
 
-  /*
-  Deux comptes, deux niveaux de certitude (voir REJET_ALBERT). Des
-  interventions, et non des requêtes : une même requête peut en demander
-  plusieurs, à l'aller comme au retour.
-  */
-  const rejets = somme(etat.corrections.filter(function (correction) {
-    return REJET_ALBERT.indexOf(correction.nom) >= 0;
-  }));
-  const tokenizer = somme(etat.corrections.filter(function (correction) {
-    return REJET_TOKENIZER.indexOf(correction.nom) >= 0;
-  }));
-  const redresses = somme(etat.corrections.filter(function (correction) {
-    return REJET_ALBERT.indexOf(correction.nom) < 0
-      && REJET_TOKENIZER.indexOf(correction.nom) < 0
-      && ECHEC_PROXY.indexOf(correction.nom) < 0;
-  }));
+  const { rejets, tokenizer, redresses } = comptesCorrections(etat.corrections);
 
   /*
   Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
@@ -64,25 +70,21 @@ function afficherBilan(etat) {
   ils se retranchent de ce qu'il a encaissé pour de bon.
   */
   const refus = somme(etat.refus_429);
-  const rendus = etat.erreurs_client.reduce(function (total, e) {
-    return e.nom === "429" ? total + e.total : total;
+  const rendus = etat.erreurs_client.reduce(function (total, erreur) {
+    return erreur.nom === "429" ? total + erreur.total : total;
   }, 0);
   const encaisses = Math.max(0, refus - rendus);
 
   /*
   Le régulateur compte ses deux versants. Le portillon seul affichait zéro
-  pendant que le spreader travaillait : la carte disait "rien fait" là où le
-  lissage venait justement d'éviter que la fenêtre se remplisse.
+  pendant que le spreader travaillait, alors que le lissage venait justement
+  d'éviter que la fenêtre se remplisse.
   */
   const compteurs = etat.sluicer
     ? etat.sluicer.compteurs
     : { portillon: 0, spreader: 0 };
   const retenues = compteurs.portillon + compteurs.spreader;
 
-  /*
-  Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
-  en dénominateur ne dirait rien de plus que la valeur déjà affichée.
-  */
   const detail429 = detailRefus(refus, rendus);
 
   /*

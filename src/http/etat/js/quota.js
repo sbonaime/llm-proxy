@@ -149,21 +149,11 @@ function afficherQuota(modeles) {
   releverQuota(modeles, Date.now());
   afficherCourbeQuota(PLAFOND);
 
-  const actifs = modeles.filter(function (m) { return m.jetons_entree_minute > 0; });
+  const actifs = modeles.filter(function (modele) {
+    return modele.jetons_entree_minute > 0;
+  });
   if (actifs.length === 0) {
-    /*
-    La carte garde sa structure au repos : réduite à une phrase, elle
-    donnait l'impression d'une page cassée alors que le silence est
-    l'état normal entre deux sessions.
-    */
-    entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
-    corps.innerHTML =
-      ligne("info", "INFO", "jetons d'entrée consommés", "0", "aucun appel")
-      + (PLAFOND
-          ? ligne("info", "INFO", "jetons d'entrée disponibles", nombre(PLAFOND),
-                  "plafond du compte")
-          : "");
-    verdict.textContent = "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
+    afficherQuotaAuRepos(entete, corps, verdict);
     return;
   }
 
@@ -171,68 +161,89 @@ function afficherQuota(modeles) {
   Une ligne par modèle actif : le quota d'Albert se compte par modèle, et
   n'en montrer qu'un masquait le second quand deux tournaient ensemble.
   */
-  actifs.sort(function (a, b) { return b.jetons_entree_minute - a.jetons_entree_minute; });
+  actifs.sort(function (gauche, droite) {
+    return droite.jetons_entree_minute - gauche.jetons_entree_minute;
+  });
 
   entete.innerHTML = "<b>quota</b>"
     + (actifs.length === 1 ? "{" + texte(actifs[0].modele) + "}" : "")
     + ": fenêtre glissante de 60 s, jetons d'entrée"
     + (PLAFOND ? " / " + nombre(PLAFOND) : "");
 
-  corps.innerHTML = actifs.map(function (m) {
-    /* Sans plafond connu, la ligne se limite à ce qui est mesuré. */
-    if (!PLAFOND) {
-      return ligne("info", "INFO", m.modele, nombre(m.jetons_entree_minute) + " jetons",
-                   nombre(m.requetes_minute) + " appel(s)", m.modele);
-    }
+  corps.innerHTML = actifs.map(ligneQuota).join("");
+  verdict.innerHTML = verdictQuota(actifs[0]);
+}
 
-    const part = Math.round((m.jetons_entree_minute / PLAFOND) * 100);
-    const marge = Math.max(0, PLAFOND - m.jetons_entree_minute);
-    const taille = m.requetes_minute > 0
-      ? Math.round(m.jetons_entree_minute / m.requetes_minute)
-      : 0;
-    const [niveau, etiquette] = paliersQuota(part);
+/*
+La carte garde sa structure au repos : réduite à une phrase, elle donnait
+l'impression d'une page cassée alors que le silence est l'état normal entre
+deux sessions.
+*/
+function afficherQuotaAuRepos(entete, corps, verdict) {
+  entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
+  corps.innerHTML =
+    ligne("info", "INFO", "jetons d'entrée consommés", "0", "aucun appel")
+    + (PLAFOND
+        ? ligne("info", "INFO", "jetons d'entrée disponibles", nombre(PLAFOND),
+                "plafond du compte")
+        : "");
+  verdict.textContent = "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
+}
 
-    /*
-    La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
-    marge entamée : plus bas, elle allonge la ligne pour rien.
-    */
-    const details = [nombre(m.jetons_entree_minute) + " jetons",
-                     nombre(m.requetes_minute) + " appel(s)"];
-    if (part >= 60 && taille > 0) {
-      details.push("reste " + nombre(marge) + " jetons ≈ "
-                   + Math.floor(marge / taille) + " appel(s)");
-    } else {
-      details.push("reste " + nombre(marge) + " jetons");
-    }
-
-    return ligne(niveau, etiquette, m.modele,
-                 '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
-                 details.join(" · "), m.modele)
-      + '<span class="barre"><span class="' + chaleur(part)
-        + '" style="width:' + Math.min(100, part) + '%"></span></span>';
-  }).join("");
-
+/* La ligne d'un modèle actif, et sa barre de saturation. */
+function ligneQuota(modele) {
+  /* Sans plafond connu, la ligne se limite à ce qui est mesuré. */
   if (!PLAFOND) {
-    verdict.textContent = "Aucun plafond connu : TPM_LIMITES=auto le relève sur le compte Albert.";
-    return;
+    return ligne("info", "INFO", modele.modele,
+                 nombre(modele.jetons_entree_minute) + " jetons",
+                 nombre(modele.requetes_minute) + " appel(s)", modele.modele);
   }
+
+  const part = Math.round((modele.jetons_entree_minute / PLAFOND) * 100);
+  const marge = Math.max(0, PLAFOND - modele.jetons_entree_minute);
+  const taille = modele.requetes_minute > 0
+    ? Math.round(modele.jetons_entree_minute / modele.requetes_minute)
+    : 0;
+  const [niveau, etiquette] = paliersQuota(part);
 
   /*
-  Verdict porté par le modèle le plus chargé, celui qui touchera le quota
-  en premier.
+  La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
+  marge entamée : plus bas, elle allonge la ligne pour rien.
   */
-  const part = Math.round((actifs[0].jetons_entree_minute / PLAFOND) * 100);
-
-  if (part >= 85) {
-    verdict.innerHTML = '<span class="niv err">🛑'
-      + "</span> La prochaine requête de taille comparable franchit le quota : Albert répondra 429.";
-  } else if (part >= 60) {
-    verdict.innerHTML = '<span class="niv warn">⚠️'
-      + "</span> Au rythme actuel, la marge se referme avant la fin de la minute.";
+  const details = [nombre(modele.jetons_entree_minute) + " jetons",
+                   nombre(modele.requetes_minute) + " appel(s)"];
+  if (part >= 60 && taille > 0) {
+    details.push("reste " + nombre(marge) + " jetons ≈ "
+                 + Math.floor(marge / taille) + " appel(s)");
   } else {
-    verdict.textContent = "Plafond relevé sur le compte Albert : " + nombre(PLAFOND)
-      + " jetons par minute et par modèle.";
+    details.push("reste " + nombre(marge) + " jetons");
   }
+
+  return ligne(niveau, etiquette, modele.modele,
+               '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
+               details.join(" · "), modele.modele)
+    + '<span class="barre"><span class="' + chaleur(part)
+      + '" style="width:' + Math.min(100, part) + '%"></span></span>';
+}
+
+/* Verdict porté par le modèle le plus chargé, celui qui touchera le quota en
+   premier. */
+function verdictQuota(plusCharge) {
+  if (!PLAFOND) {
+    return "Aucun plafond connu : TPM_LIMITES=auto le relève sur le compte Albert.";
+  }
+
+  const part = Math.round((plusCharge.jetons_entree_minute / PLAFOND) * 100);
+  if (part >= 85) {
+    return '<span class="niv err">🛑'
+      + "</span> La prochaine requête de taille comparable franchit le quota : Albert répondra 429.";
+  }
+  if (part >= 60) {
+    return '<span class="niv warn">⚠️'
+      + "</span> Au rythme actuel, la marge se referme avant la fin de la minute.";
+  }
+  return "Plafond relevé sur le compte Albert : " + nombre(PLAFOND)
+    + " jetons par minute et par modèle.";
 }
 
 /* Deux façons d'être pénible, deux signes.
@@ -286,58 +297,65 @@ function afficherModeles(modeles) {
     note.textContent = "";
     return;
   }
-  cible.innerHTML = modeles.map(function (m) {
-    const complements = [];
-    /*
-    Le débit avant les latences : c'est lui qui distingue une réponse lente
-    d'une réponse longue, et le temps de réponse d'Albert se lit là.
-    La ligne porte le chiffre, la note sous la carte porte la comparaison :
-    "au lieu de N" y répétait ce que la note dit déjà, et poussait le nom
-    du modèle sous son plancher lisible.
-    */
-    if (m.debit_minute !== null) {
-      const chiffre = debitTexte(m.debit_minute);
-      if (ralenti(m)) {
-        complements.push('<span class="saturation chaud">' + chiffre + "</span>");
-      } else if (irregulier(m)) {
-        complements.push(chiffre + ', <span class="saturation tiede">creux '
-                         + debitTexte(m.debit_creux) + "</span>");
-      } else {
-        complements.push(chiffre);
-      }
-    }
-    /*
-    Le p95 seul : depuis que le débit est là, la médiane dit la même chose que
-    lui, alors que le pire cas est ce qu'une session agentique subit vraiment.
-    Les deux centiles restent dans /status.
-    */
-    if (m.latence_p95_ms !== null) {
-      complements.push("p95 " + secondes(m.latence_p95_ms));
-    }
-    /* Un pic à zéro n'apprend rien et prend la place du nom du modèle. */
-    if (m.pic_contexte_pct) {
-      complements.push("ctx " + m.pic_contexte_pct + " %");
-    }
-    /*
-    La valeur ne répète pas "appels" : l'en-tête de la carte le dit, et ces
-    deux mots par ligne se prenaient sur le nom du modèle.
-    */
-    const alerte = ralenti(m) || irregulier(m);
-    return ligne(alerte ? "warn" : "ok", iconeDebit(m),
-                 m.modele, nombre(m.requetes),
-                 complements.join(" · ") || null);
-  }).join("");
+  cible.innerHTML = modeles.map(ligneModele).join("");
 
-  const ennuis = modeles.filter(function (m) { return ralenti(m) || irregulier(m); });
-  note.textContent = ennuis.length === 0
-    ? ""
-    : ennuis.map(function (m) {
-        return ralenti(m)
-          ? m.modele + " débite " + debitPhrase(m.debit_minute) + " contre "
-            + m.debit_habituel + " d'ordinaire"
-          : m.modele + " est irrégulier, jusqu'à " + debitPhrase(m.debit_creux) + " sur un appel";
-      }).join(", ") + ". Cela vient d'Albert : le proxy relaie au fil de l'eau, "
-      + "il n'ajoute rien à cette attente.";
+  const ennuis = modeles.filter(function (modele) {
+    return ralenti(modele) || irregulier(modele);
+  });
+  note.textContent = ennuis.length === 0 ? "" : noteEnnuis(ennuis);
+}
+
+/*
+Le débit avant les latences : c'est lui qui distingue une réponse lente d'une
+réponse longue. La ligne porte le chiffre, la note porte la comparaison.
+*/
+function complementsModele(modele) {
+  const complements = [];
+
+  if (modele.debit_minute !== null) {
+    const chiffre = debitTexte(modele.debit_minute);
+    if (ralenti(modele)) {
+      complements.push('<span class="saturation chaud">' + chiffre + "</span>");
+    } else if (irregulier(modele)) {
+      complements.push(chiffre + ', <span class="saturation tiede">creux '
+                       + debitTexte(modele.debit_creux) + "</span>");
+    } else {
+      complements.push(chiffre);
+    }
+  }
+
+  /* Le p95 seul : la médiane dit la même chose que le débit, alors que le pire
+     cas est ce qu'une session agentique subit vraiment. */
+  if (modele.latence_p95_ms !== null) {
+    complements.push("p95 " + secondes(modele.latence_p95_ms));
+  }
+  /* Un pic à zéro n'apprend rien et prend la place du nom du modèle. */
+  if (modele.pic_contexte_pct) {
+    complements.push("ctx " + modele.pic_contexte_pct + " %");
+  }
+  return complements;
+}
+
+/* La valeur ne répète pas "appels" : l'en-tête de la carte le dit déjà. */
+function ligneModele(modele) {
+  const alerte = ralenti(modele) || irregulier(modele);
+  return ligne(alerte ? "warn" : "ok", iconeDebit(modele),
+               modele.modele, nombre(modele.requetes),
+               complementsModele(modele).join(" · ") || null);
+}
+
+/* La phrase sous la carte : ce qui cloche vient d'Albert, pas du proxy. */
+function noteEnnuis(ennuis) {
+  const phrases = ennuis.map(function (modele) {
+    if (ralenti(modele)) {
+      return modele.modele + " débite " + debitPhrase(modele.debit_minute)
+        + " contre " + modele.debit_habituel + " d'ordinaire";
+    }
+    return modele.modele + " est irrégulier, jusqu'à "
+      + debitPhrase(modele.debit_creux) + " sur un appel";
+  });
+  return phrases.join(", ") + ". Cela vient d'Albert : le proxy relaie au fil "
+    + "de l'eau, il n'ajoute rien à cette attente.";
 }
 
 /* Part du proxy dans ce que la clé consomme.

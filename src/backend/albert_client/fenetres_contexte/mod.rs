@@ -33,10 +33,8 @@ pub(crate) struct ModeleDeclare {
     /// Fenêtre retenue : celle qu'Albert déclare ou celle qu'un refus a
     /// corrigée.
     pub fenetre: u32,
-    /// Fenêtre telle qu'Albert l'annonce dans `/v1/models`, jamais corrigée.
-    ///
-    /// Garde la trace de l'écart : la page d'état signale en rouge un modèle
-    /// dont la fenêtre servie n'est pas celle annoncée.
+    /// Fenêtre annoncée par Albert, jamais corrigée : la page d'état signale
+    /// en rouge l'écart avec celle qui est servie.
     pub declaree: u32,
     /// Nature déclarée par Albert (`text-generation`, `text-embeddings-inference`,
     /// `automatic-speech-recognition`...). La page d'état atténue les modèles
@@ -47,28 +45,18 @@ pub(crate) struct ModeleDeclare {
     pub vision: bool,
 }
 
-/// Délai minimal entre deux tentatives de chargement.
-///
-/// Sans ce délai, un Albert durablement injoignable ferait interroger
-/// `/v1/models` à chaque requête de conversation, sans aucune chance de succès
-/// supplémentaire.
+/// Délai minimal entre deux tentatives : sans lui, un Albert injoignable
+/// ferait interroger `/v1/models` à chaque requête, pour rien.
 #[cfg(not(test))]
 pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_secs(60);
 
-/// En test, la même cadence, ramenée à une durée observable.
-///
-/// Les tests de reprise interrogent un vrai serveur de mock : l'horloge virtuelle
-/// de tokio ne convient pas ici, car elle avance pendant l'attente réseau et
-/// déclenche le délai de garde de `list_models`. Raccourcir la cadence est le
-/// seul écart entre la boucle testée et celle qui tourne en production.
+/// En test, la même cadence en plus court : les tests de reprise interrogent
+/// un vrai serveur de mock, où l'horloge virtuelle de tokio ne convient pas.
 #[cfg(test)]
 pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_millis(50);
 
-/// Durée de validité d'un chargement abouti.
-///
-/// Reprend ce qu'aucun refus ne signale, une fenêtre élargie ou un modèle
-/// ajouté. Efface les rabattements, réappris au prochain refus. Les planchers
-/// observés, eux, survivent.
+/// Durée de validité d'un chargement : reprend ce qu'aucun refus ne signale,
+/// une fenêtre élargie ou un modèle ajouté. Les planchers observés survivent.
 const PEREMPTION: Duration = Duration::from_secs(3600);
 
 /// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
@@ -94,26 +82,17 @@ pub(super) struct Refus {
 struct Etat {
     /// Table `alias|id de modèle -> fenêtre de contexte`.
     table: HashMap<String, u32>,
-    /// Les modèles tels qu'Albert les déclare, un par entrée, avec tous leurs
-    /// noms. La table ci-dessus est plate pour être interrogeable par n'importe
-    /// lequel de ces noms ; cette liste-ci garde le regroupement, sans quoi la
-    /// page d'état montrerait trois lignes pour un seul modèle.
+    /// Les modèles avec tous leurs noms. La table ci-dessus est plate pour
+    /// être interrogeable ; celle-ci garde le regroupement, sans quoi la page
+    /// montrerait trois lignes pour un modèle.
     modeles: Vec<ModeleDeclare>,
-    /// Instant du dernier chargement abouti, `None` tant qu'aucun n'a abouti.
+    /// Instant du dernier chargement abouti.
     ///
-    /// Sert à distinguer deux situations que la seule table ne permet pas de
-    /// départager : un modèle absent parce qu'Albert ne lui déclare pas de
-    /// fenêtre (cas des modèles audio) et un modèle absent parce que la table
-    /// n'a jamais pu être remplie. Seul le second cas justifie une nouvelle
-    /// tentative.
-    ///
-    /// Datée, et non un simple booléen, pour que la table périme : voir
-    /// [`PEREMPTION`].
+    /// Distingue "Albert ne déclare pas de fenêtre pour ce modèle" de "la table
+    /// n'a jamais été remplie" ; daté, pour que la table périme.
     charge_le: Option<Instant>,
-    /// Modèles dont la fenêtre a été corrigée depuis le dernier chargement.
-    ///
-    /// Un rechargement les perd : la liste sert à le dire dans le journal, au
-    /// lieu de laisser la fenêtre remonter en silence.
+    /// Modèles corrigés depuis le dernier chargement. Un rechargement les
+    /// perd : le journal le dit, au lieu de laisser la fenêtre remonter.
     corriges: HashSet<String>,
     /// Plus grand `prompt_tokens` accepté par Albert, par nom canonique.
     ///
@@ -231,21 +210,16 @@ impl Etat {
 
 /// Table partagée entre les clones du backend.
 ///
-/// Le verrou n'est jamais tenu à travers un `await` : chaque méthode le prend et
-/// le relâche, l'appel réseau restant à la charge de l'appelant. Un `Mutex` de
-/// la bibliothèque standard suffit donc et un verrou empoisonné est traité
-/// comme une absence d'information plutôt que comme une panne.
+/// Le verrou n'est jamais tenu à travers un `await` : un `Mutex` standard
+/// suffit, et un verrou empoisonné vaut absence d'information.
 #[derive(Clone, Default)]
 pub(super) struct TableFenetres {
     etat: Arc<Mutex<Etat>>,
 }
 
 impl TableFenetres {
-    /// Autorise ou refuse une tentative de chargement.
-    ///
-    /// Refuse dans deux cas : la table est déjà chargée, donc un modèle absent
-    /// l'est réellement ; ou la tentative précédente est trop récente, ce qui
-    /// évite de marteler Albert quand il ne répond pas.
+    /// Autorise une tentative de chargement : refusée si la table est fraîche,
+    /// ou si la précédente est trop récente.
     pub(super) fn reclamer_chargement(&self) -> bool {
         let Ok(mut etat) = self.etat.lock() else {
             return false;
@@ -253,10 +227,8 @@ impl TableFenetres {
         etat.reclamer(DELAI_ENTRE_TENTATIVES)
     }
 
-    /// Remplace le contenu de la table par les fenêtres annoncées par Albert.
-    ///
-    /// Chaque modèle est inscrit sous son identifiant et sous chacun de ses
-    /// alias, puisque le client peut demander n'importe lequel des deux.
+    /// Remplace la table par les fenêtres annoncées, chaque modèle inscrit
+    /// sous son identifiant et sous chacun de ses alias.
     pub(super) fn remplir(&self, modeles: Vec<ModelEntry>) {
         let Ok(mut etat) = self.etat.lock() else {
             return;
@@ -285,10 +257,8 @@ impl TableFenetres {
         journaliser_rechargement(&precedents, &corriges, &etat.modeles);
     }
 
-    /// Vrai dès qu'un chargement a abouti.
-    ///
-    /// Distinct de `reclamer_chargement`, qui refuse aussi une tentative encore
-    /// trop récente : seul cet accesseur dit si la table tient l'information.
+    /// Vrai dès qu'un chargement a abouti, contrairement à
+    /// `reclamer_chargement` qui juge aussi la cadence.
     pub(super) fn chargee(&self) -> bool {
         match self.etat.lock() {
             Ok(etat) => etat.charge_le.is_some(),
@@ -296,12 +266,8 @@ impl TableFenetres {
         }
     }
 
-    /// Note un compte de jetons qu'Albert vient d'accepter.
-    ///
-    /// Relève la fenêtre si elle est plus étroite : sinon l'occupation
-    /// dépasserait 100 % et un rabattement trop bas ne se rouvrirait jamais.
-    ///
-    /// Rend `true` si la fenêtre a été relevée.
+    /// Note un compte de jetons accepté et relève la fenêtre si elle est plus
+    /// étroite. Rend `true` si elle a bougé.
     pub(super) fn observer(&self, modele: &str, prompt_tokens: u32) -> bool {
         let Ok(mut etat) = self.etat.lock() else {
             return false;
@@ -322,15 +288,9 @@ impl TableFenetres {
         }
     }
 
-    /// Fixe la fenêtre d'un modèle après un refus de contexte.
-    ///
-    /// Le plancher observé prime sur la valeur citée : `openweight-code` citait
-    /// 262 144 et servait 126 098. Exception : un refus que l'entrée plus la
-    /// sortie demandée expliquent ne change rien, un modèle honnête refuserait
-    /// aussi. `deepseek-v4-flash` (cité 131 072, servi 109 000) n'est donc plus
-    /// appris.
-    ///
-    /// Rend la valeur retenue si la table a changé, `None` sinon.
+    /// Fixe la fenêtre après un refus de contexte, le plancher observé primant
+    /// sur la valeur citée. Un refus que la sortie demandée explique ne change
+    /// rien : un modèle honnête refuserait aussi.
     pub(super) fn corriger(&self, modele: &str, refus: Refus) -> Option<u32> {
         let Ok(mut etat) = self.etat.lock() else {
             return None;
@@ -371,11 +331,8 @@ impl TableFenetres {
         etat.table.get(modele).copied()
     }
 
-    /// Renvoie le nom stable d'un modèle, quel que soit le nom demandé.
-    ///
-    /// Un client peut viser `qwen3-coder-30b-A3b-instruct` pendant qu'un autre
-    /// vise `openweight-code` : c'est le même modèle et sans cette résolution
-    /// les compteurs en font deux lignes.
+    /// Le nom stable d'un modèle, quel que soit l'alias demandé : sans lui,
+    /// deux clients visant le même modèle font deux lignes.
     pub(super) fn nom_canonique(&self, modele: &str) -> Option<String> {
         let etat = self.etat.lock().ok()?;
         etat.rang(modele).map(|rang| etat.modeles[rang].nom.clone())
@@ -392,16 +349,10 @@ impl TableFenetres {
     }
 }
 
-/// Choisit, parmi les noms d'un modèle, celui sous lequel le nommer.
+/// Choisit le nom sous lequel afficher un modèle.
 ///
-/// L'alias `openweight-*` prime : c'est le nom court et stable qu'Albert
-/// documente et sous lequel les clients sont configurés. Les modèles qui n'en
-/// ont pas, comme `qwen3-vl-embedding-8b`, retombent sur leur nom le plus
-/// court, l'identifiant complet du dépôt d'origine étant le moins parlant.
-///
-/// Sans cette règle, la liste mêlait trois conventions de nommage : un alias
-/// Albert ici, un identifiant normalisé là, selon lequel se trouvait être le
-/// plus court.
+/// L'alias `openweight-*` prime, c'est celui qu'Albert documente ; sinon le
+/// nom le plus court, l'identifiant du dépôt d'origine étant le moins parlant.
 fn choisir_nom(noms: &[String]) -> usize {
     let stable = noms
         .iter()
@@ -419,11 +370,9 @@ fn choisir_nom(noms: &[String]) -> usize {
 
 /// Tous les modèles dans l'ordre de leur création, nom canonique puis alias.
 ///
-/// L'ordre rattache les quotas du compte à leur modèle, voir
-/// `sluicer::plafonds::aligner` ; les alias servent au compteur du jour, qui
-/// reçoit d'Albert des identifiants complets. Garde les modèles sans fenêtre,
-/// whisper ou les embeddings : ils occupent leur rang sans être servis. Tri
-/// stable, pour deux modèles créés dans la même seconde.
+/// L'ordre rattache les quotas à leur modèle (`sluicer::plafonds::aligner`),
+/// les alias servent au compteur du jour. Garde les modèles sans fenêtre, qui
+/// occupent leur rang sans être servis.
 pub(super) fn noms_par_creation(modeles: &[ModelEntry]) -> crate::sluicer::NomsModeles {
     let mut ordonnes: Vec<&ModelEntry> = modeles.iter().collect();
     ordonnes.sort_by_key(|modele| modele.created);

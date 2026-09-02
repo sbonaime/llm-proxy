@@ -109,25 +109,7 @@ impl Sluicer {
                 );
                 break;
             }
-
-            // Le premier tour porte la ligne visible ; les suivants ne sont que
-            // le rattrapage d'une place prise de vitesse par un autre attendant.
-            if tour == 0 {
-                tracing::info!(
-                    "⏳ Fenêtre {} de {} pleine, attente de {:.1} s avant envoi",
-                    fenetre,
-                    nom,
-                    attente.as_secs_f32()
-                );
-            } else {
-                tracing::debug!(
-                    "⏳ Fenêtre {} de {} reprise de vitesse, {:.1} s de plus (tour {})",
-                    fenetre,
-                    nom,
-                    attente.as_secs_f32(),
-                    tour + 1
-                );
-            }
+            journaliser_attente(fenetre, nom, attente, tour);
 
             match &garde {
                 Some(ouverte) => ouverte.ajuster(attente),
@@ -151,5 +133,26 @@ impl Sluicer {
         }
 
         self.fenetres.reserver(nom, predits, octets, cle)
+    }
+}
+
+/// Dit l'attente au journal : une ligne visible au premier tour, un simple
+/// debug ensuite, les suivants n'étant que du rattrapage.
+fn journaliser_attente(fenetre: &str, nom: &str, attente: Duration, tour: usize) {
+    if tour == 0 {
+        tracing::info!(
+            "⏳ Fenêtre {} de {} pleine, attente de {:.1} s avant envoi",
+            fenetre,
+            nom,
+            attente.as_secs_f32()
+        );
+    } else {
+        tracing::debug!(
+            "⏳ Fenêtre {} de {} reprise de vitesse, {:.1} s de plus (tour {})",
+            fenetre,
+            nom,
+            attente.as_secs_f32(),
+            tour + 1
+        );
     }
 }

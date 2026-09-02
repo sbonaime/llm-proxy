@@ -69,37 +69,36 @@ pub(crate) fn parse_rpm_env(name: &str) -> HashMap<String, u32> {
     brut.split(',')
         .map(str::trim)
         .filter(|entree| !entree.is_empty())
-        .filter_map(|entree| {
-            match entree.rsplit_once(':') {
-                Some((modele, valeur)) => {
-                    let modele = modele.trim();
-                    // Zéro exclu : il ne bloquerait pas le modèle, il ferait
-                    // attendre chaque requête sans fin.
-                    match (modele.is_empty(), valeur.trim().parse::<u32>()) {
-                        (false, Ok(plafond)) if plafond > 0 => {
-                            Some((modele.to_string(), plafond))
-                        }
-                        _ => {
-                            tracing::warn!(
-                                "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre, nombre supérieur à zéro)",
-                                name,
-                                entree
-                            );
-                            None
-                        }
-                    }
-                }
-                None => {
-                    tracing::warn!(
-                        "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre)",
-                        name,
-                        entree
-                    );
-                    None
-                }
-            }
-        })
+        .filter_map(|entree| lire_plafond(name, entree))
         .collect()
+}
+
+/// Lit une entrée `modele:valeur`, ou la signale et rend `None`.
+fn lire_plafond(name: &str, entree: &str) -> Option<(String, u32)> {
+    let Some((modele, valeur)) = entree.rsplit_once(':') else {
+        tracing::warn!(
+            "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre)",
+            name,
+            entree
+        );
+        return None;
+    };
+
+    let modele = modele.trim();
+    // Zéro exclu : il ne bloquerait pas le modèle, il ferait attendre chaque
+    // requête sans fin.
+    let plafond = valeur.trim().parse::<u32>().ok().filter(|&p| p > 0);
+    match (modele.is_empty(), plafond) {
+        (false, Some(plafond)) => Some((modele.to_string(), plafond)),
+        _ => {
+            tracing::warn!(
+                "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre, nombre supérieur à zéro)",
+                name,
+                entree
+            );
+            None
+        }
+    }
 }
 
 pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {

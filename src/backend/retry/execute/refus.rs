@@ -203,33 +203,11 @@ async fn handle_429_decision(
             // La fenêtre de quota sait quand la place se libère, le backoff ne
             // fait que doubler à l'aveugle. Le plus long des deux : repartir
             // avant la réouverture ne ramène qu'un autre 429.
-            let fenetre = (suivi.attente)();
-            let sommeil = fenetre.map_or(delay, |a| a.max(delay));
+            let sommeil = (suivi.attente)().map_or(delay, |a| a.max(delay));
             // Inscrite au registre du sluicer le temps du sommeil : c'est ce
             // qui la rend visible sur la page d'état.
             let _garde = (suivi.retenir)(sommeil);
-            if sommeil > delay {
-                tracing::warn!(
-                    "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s (fenêtre de quota, backoff {}s)",
-                    refus.kind,
-                    refus.model,
-                    refus.attempt,
-                    MAX_RETRIES,
-                    refus.detail,
-                    sommeil.as_secs(),
-                    delay.as_secs()
-                );
-            } else {
-                tracing::warn!(
-                    "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s",
-                    refus.kind,
-                    refus.model,
-                    refus.attempt,
-                    MAX_RETRIES,
-                    refus.detail,
-                    sommeil.as_secs()
-                );
-            }
+            journaliser_attente(refus, sommeil, delay);
             tokio::time::sleep(sommeil).await;
             Ok(())
         }
@@ -257,6 +235,37 @@ async fn handle_429_decision(
             );
             Err(erreur_429(refus.body, refus.retry_after))
         }
+    }
+}
+
+/// Annonce l'attente avant la tentative suivante, en citant le backoff quand
+/// la fenêtre de quota l'a emporté sur lui.
+fn journaliser_attente(
+    refus: &Refus429<'_>,
+    sommeil: std::time::Duration,
+    backoff: std::time::Duration,
+) {
+    if sommeil > backoff {
+        tracing::warn!(
+            "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s (fenêtre de quota, backoff {}s)",
+            refus.kind,
+            refus.model,
+            refus.attempt,
+            MAX_RETRIES,
+            refus.detail,
+            sommeil.as_secs(),
+            backoff.as_secs()
+        );
+    } else {
+        tracing::warn!(
+            "⚠️ Albert 429 [{}] sur {} tentative {}/{}, \"{}\" → attente {}s",
+            refus.kind,
+            refus.model,
+            refus.attempt,
+            MAX_RETRIES,
+            refus.detail,
+            sommeil.as_secs()
+        );
     }
 }
 

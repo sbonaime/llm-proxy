@@ -60,29 +60,8 @@ impl AlbertBackend {
             )
             .await?;
 
-        let response_body = reponse
-            .text()
-            .await
-            .context("Impossible de lire le corps de la réponse")?;
-
+        let completion_response = lire_reponse(reponse).await?;
         let duree_appel = debut_appel.elapsed();
-
-        tracing::trace!("Réponse brute: {}", response_body);
-
-        let completion_response: ChatCompletionResponse = serde_json::from_str(&response_body)
-            .with_context(|| {
-                format!(
-                    "Impossible de désérialiser la réponse d'Albert. Corps: {}",
-                    format_body_preview(&response_body, 200)
-                )
-            })?;
-
-        tracing::debug!(
-            "Réponse reçue: id={}, model={}, choices={}",
-            completion_response.id,
-            completion_response.model,
-            completion_response.choices.len()
-        );
 
         self.journaliser(
             &request.model,
@@ -195,51 +174,9 @@ impl AlbertBackend {
         // quel que soit son sort.
         let place = self.sluicer.attendre_sa_place(canonique, octets, cle).await;
 
-        let en_tetes = retry::EnTetes {
-            auth_token: &self.config.albert_api_key,
-            user_agent: &user_agent,
-        };
-
-        // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Le
-        // corps cite les plafonds, la seule source qui les nomme par modèle, et
-        // le refus a consommé son volume : la fenêtre doit le savoir.
-        let sur_refus = |corps: &str| {
-            self.corriger_fenetre_apres_refus(modele, corps);
-            self.sluicer.apprendre_du_refus(canonique, corps);
-            self.sluicer.noter_refus(&place);
-        };
-
-        // La reprise attend la fenêtre plutôt qu'un backoff aveugle quand
-        // celle-ci est plus longue. La place déjà posée est exclue du calcul :
-        // c'est celle de la requête qu'on s'apprête à renvoyer.
-        let attente = || self.sluicer.attente_reprise(&place);
-        let retenir = |prevue| self.sluicer.retenir_reprise(canonique, prevue);
-        let retenir_panne = |prevue| self.sluicer.retenir_panne(canonique, prevue);
-
-        let resultat = if self.config.retry_enabled {
-            retry::execute_with_retry(
-                http,
-                url,
-                en_tetes,
-                body,
-                retry::SuiviModele {
-                    model: modele,
-                    throttle: &self.throttle,
-                    metriques: &self.metriques,
-                    sante: &self.sante,
-                    sur_refus: &sur_refus,
-                    attente: &attente,
-                    retenir: &retenir,
-                    retenir_panne: &retenir_panne,
-                    intervalle_panne: std::time::Duration::from_secs(
-                        self.config.retry_panne_intervalle_secs,
-                    ),
-                },
-            )
-            .await
-        } else {
-            retry::execute_simple(http, url, en_tetes, body).await
-        };
+        let resultat = self
+            .envoyer(http, url, body, &user_agent, modele, canonique, &place)
+            .await;
 
         // Le chemin sans reprise ne passe pas par `sur_refus` et un refus de
         // fenêtre est un 400, jamais repris. `retenir` dédoublonne, un double
@@ -252,6 +189,89 @@ impl AlbertBackend {
 
         resultat.map(|reponse| (reponse, place))
     }
+
+    /// L'envoi lui-même, avec ou sans la couche de résilience 429.
+    #[allow(clippy::too_many_arguments)]
+    async fn envoyer(
+        &self,
+        http: &reqwest::Client,
+        url: &str,
+        body: bytes::Bytes,
+        user_agent: &str,
+        modele: &str,
+        canonique: &str,
+        place: &Reservation,
+    ) -> Result<reqwest::Response> {
+        let en_tetes = retry::EnTetes {
+            auth_token: &self.config.albert_api_key,
+            user_agent,
+        };
+
+        if !self.config.retry_enabled {
+            return retry::execute_simple(http, url, en_tetes, body).await;
+        }
+
+        // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Le
+        // corps cite les plafonds, la seule source qui les nomme par modèle, et
+        // le refus a consommé son volume : la fenêtre doit le savoir.
+        let sur_refus = |corps: &str| {
+            self.corriger_fenetre_apres_refus(modele, corps);
+            self.sluicer.apprendre_du_refus(canonique, corps);
+            self.sluicer.noter_refus(place);
+        };
+
+        // La reprise attend la fenêtre plutôt qu'un backoff aveugle quand
+        // celle-ci est plus longue. La place déjà posée est exclue du calcul :
+        // c'est celle de la requête qu'on s'apprête à renvoyer.
+        let attente = || self.sluicer.attente_reprise(place);
+        let retenir = |prevue| self.sluicer.retenir_reprise(canonique, prevue);
+        let retenir_panne = |prevue| self.sluicer.retenir_panne(canonique, prevue);
+
+        retry::execute_with_retry(
+            http,
+            url,
+            en_tetes,
+            body,
+            retry::SuiviModele {
+                model: modele,
+                throttle: &self.throttle,
+                metriques: &self.metriques,
+                sante: &self.sante,
+                sur_refus: &sur_refus,
+                attente: &attente,
+                retenir: &retenir,
+                retenir_panne: &retenir_panne,
+                intervalle_panne: std::time::Duration::from_secs(
+                    self.config.retry_panne_intervalle_secs,
+                ),
+            },
+        )
+        .await
+    }
+}
+
+/// Lit et désérialise la réponse complète d'Albert.
+async fn lire_reponse(reponse: reqwest::Response) -> Result<ChatCompletionResponse> {
+    let corps = reponse
+        .text()
+        .await
+        .context("Impossible de lire le corps de la réponse")?;
+    tracing::trace!("Réponse brute: {}", corps);
+
+    let completion: ChatCompletionResponse = serde_json::from_str(&corps).with_context(|| {
+        format!(
+            "Impossible de désérialiser la réponse d'Albert. Corps: {}",
+            format_body_preview(&corps, 200)
+        )
+    })?;
+
+    tracing::debug!(
+        "Réponse reçue: id={}, model={}, choices={}",
+        completion.id,
+        completion.model,
+        completion.choices.len()
+    );
+    Ok(completion)
 }
 
 /// Étiquette annoncée à Albert : le client d'origine, puis le proxy.

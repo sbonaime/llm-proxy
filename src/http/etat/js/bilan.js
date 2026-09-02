@@ -22,48 +22,55 @@ function comptesCorrections(corrections) {
 }
 
 /*
-Ce que la régulation a retenu, et ce qu'un 429 derrière une retenue dirait :
-que le plafond appliqué est faux. C'est la seule mesure qui puisse la démentir,
-et elle passe la ligne en avertissement.
+Ce que la régulation a retenu. Des retenues, et non des refus évités : rien ne
+dit qu'un 429 serait tombé sans elles, surtout pour le spreader, qui garde la
+fin d'une réponse sur un tour suivant qui peut ne jamais venir. Un 429 derrière
+une retenue, lui, est une vraie mesure : il dit que le plafond appliqué est
+faux, et passe la ligne en avertissement.
 */
-function ligneRefusEvites(compteurs) {
+function ligneRetenues(compteurs) {
   const retenues = compteurs.portillon + compteurs.spreader;
   const essuyes = compteurs.refus_apres_retenue;
   if (retenues === 0) {
-    return ligne("info", "🛟", "refus évités", "0", "aucune requête retenue");
+    return ligne("info", "🛟", "retenues", "0", "aucune requête retenue");
   }
-  return ligne(essuyes > 0 ? "warn" : "ok", "🛟", "refus évités", nombre(retenues),
-               nombre(essuyes) + " essuyé(s) malgré la régulation");
+  const detail = duree(Math.round(compteurs.ms_retenue / 1000)) + " au total, "
+    + (essuyes > 0 ? nombre(essuyes) + " refus derrière" : "aucun refus derrière");
+  return ligne(essuyes > 0 ? "warn" : "ok", "🛟", "retenues", nombre(retenues), detail);
 }
 
 /*
-Le temps que la régulation fait gagner : chaque retenue attend moins qu'une
-reprise après 429. Tant qu'aucune reprise n'a eu lieu, la comparaison se fait
-sur le premier palier du proxy, et la ligne le dit.
+Ce que la retenue a coûté, en face de ce qu'une reprise après 429 coûte. Les
+deux moyennes ne se comparent que si des reprises ont réellement eu lieu : sans
+elles il n'y a pas de terme de comparaison, et prendre le premier palier du
+proxy reviendrait à mesurer un gain contre un nombre inventé.
 */
-function gainRegulation(compteurs) {
+function comparaisonRetenue(compteurs) {
   const retenues = compteurs.portillon + compteurs.spreader;
-  if (retenues === 0) {
+  if (retenues === 0 || compteurs.reprise === 0) {
     return null;
   }
-  const parRetenue = compteurs.ms_retenue / retenues / 1000;
-  const mesuree = compteurs.reprise > 0;
-  const parReprise = mesuree
-    ? compteurs.ms_reprise / compteurs.reprise / 1000
-    : compteurs.reprise_palier_secs;
-  const gagne = Math.max(0, Math.round(retenues * (parReprise - parRetenue)));
-  return { gagne, parRetenue, parReprise, mesuree };
+  return {
+    parRetenue: compteurs.ms_retenue / retenues / 1000,
+    parReprise: compteurs.ms_reprise / compteurs.reprise / 1000,
+  };
 }
 
-function ligneTempsGagne(compteurs) {
-  const gain = gainRegulation(compteurs);
-  if (!gain) {
+/*
+La ligne n'existe que si les deux termes sont mesurés. Le reste du temps, la
+ligne des retenues dit déjà ce qu'elles ont coûté, ce qui est le seul chiffre
+que la page connaisse. Le nom porte "moyenne" pour ne pas heurter le
+`ligneAttente` du régulateur : tous les fichiers finissent dans un seul script.
+*/
+function ligneAttenteMoyenne(compteurs) {
+  const mesure = comparaisonRetenue(compteurs);
+  if (!mesure) {
     return "";
   }
-  const detail = secondesTexte(gain.parRetenue) + " d'attente au lieu de "
-    + secondesTexte(gain.parReprise) + (gain.mesuree ? "" : " (reprise estimée)");
-  return ligne(gain.gagne > 0 ? "ok" : "info", "⏱", "temps gagné",
-               duree(gain.gagne), detail);
+  const ecart = mesure.parReprise - mesure.parRetenue;
+  return ligne(ecart > 0 ? "ok" : "info", "⏱", "attente par requête",
+               secondesTexte(mesure.parRetenue),
+               "retenue, contre " + secondesTexte(mesure.parReprise) + " par reprise");
 }
 
 /* Une durée courte à la décimale : "0,8 s" plutôt que "1 s". */
@@ -82,22 +89,24 @@ function detailRefus(refus, rendus) {
   return "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
 }
 
-/* La phrase du verdict sur la régulation, vide quand rien n'a été retenu. */
+/*
+La phrase du verdict sur la régulation, vide quand rien n'a été retenu. Elle
+dit ce qui a été mesuré, des retenues et leur coût, pas ce qu'elles auraient
+évité : la page ne sait pas ce qu'Albert aurait répondu sans elles.
+*/
 function phraseRegulation(retenues, compteurs) {
   if (retenues === 0) {
     return "";
   }
-  const gain = gainRegulation(compteurs);
   const essuyes = compteurs.refus_apres_retenue;
+  const cout = duree(Math.round(compteurs.ms_retenue / 1000));
   if (essuyes > 0) {
-    return " Le régulateur a retenu " + nombre(retenues) + " requêtes, et "
-      + nombre(essuyes) + " ont pris un 429 malgré tout : un plafond est faux.";
+    return " Le régulateur a retenu " + nombre(retenues) + " requêtes, " + cout
+      + " au total, dont " + nombre(essuyes) + " ont pris un 429 malgré tout :"
+      + " un plafond est faux.";
   }
-  if (!gain || gain.gagne === 0) {
-    return " Le régulateur a évité " + nombre(retenues) + " refus.";
-  }
-  return " Le régulateur a évité " + nombre(retenues) + " refus et fait gagner "
-    + duree(gain.gagne) + " à vos clients.";
+  return " Le régulateur a retenu " + nombre(retenues) + " requêtes, " + cout
+    + " au total, sans qu'aucun 429 ne tombe.";
 }
 
 /* Répond à "je branche mon agent en direct et tout va bien". Cinq raisons
@@ -168,9 +177,9 @@ function lignesBilan(etat, comptes) {
        que le client fait des outils. */
     + ligne(comptes.redresses > 0 ? "warn" : "info", "🔧", "redressements",
             nombre(comptes.redresses), "sorties inexploitables")
-    /* Ce que la régulation du débit apporte, sur ses propres compteurs. */
-    + ligneRefusEvites(comptes.compteurs)
-    + ligneTempsGagne(comptes.compteurs);
+    /* Ce que la régulation du débit a retenu, sur ses propres compteurs. */
+    + ligneRetenues(comptes.compteurs)
+    + ligneAttenteMoyenne(comptes.compteurs);
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il

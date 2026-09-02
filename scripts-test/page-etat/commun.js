@@ -43,6 +43,22 @@ function lireScript(fichier) {
 const source = FICHIERS.map(lireScript).join("");
 
 /*
+Les onze fichiers finissent dans un seul script : deux fonctions de même nom ne
+lèvent rien, la dernière chargée gagne et l'autre disparaît sans bruit. C'est
+arrivé une fois avec `ligneAttente`, présent dans le régulateur et dans le
+bilan. Le doublon s'arrête ici plutôt qu'au premier symptôme.
+*/
+const noms = [...source.matchAll(/^function ([A-Za-z_$][\w$]*)/gm)].map(function (t) {
+  return t[1];
+});
+const doublons = noms.filter(function (nom, rang) {
+  return noms.indexOf(nom) !== rang;
+});
+if (doublons.length > 0) {
+  throw new Error("fonctions en double dans les fichiers js : " + doublons.join(", "));
+}
+
+/*
 Une carte factice. `innerHTML` relit les plis à chaque écriture, comme le
 ferait le navigateur : c'est la seule mécanique du DOM dont la page dépende
 vraiment, le report des plis ouverts d'un relevé au suivant.

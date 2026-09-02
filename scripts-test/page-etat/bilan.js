@@ -38,9 +38,8 @@ assert.match(cartes.bilan.innerHTML, /sur 30 essuyé\(s\), 2 rendu\(s\) au clien
 
 /*
 3 bis. Le jeu de données du stress du 2026-09-02 : 30 retenues du spreader,
-aucun 429 derrière, 3 s d'attente par retenue contre le premier palier de
-reprise à 6 s. La ligne annonce le gain, la carte du régulateur permet de le
-recouper.
+aucun 429 derrière. La ligne dit ce qu'elles ont coûté, pas ce qu'elles
+auraient évité : sans reprise observée, rien ne dit qu'un 429 serait tombé.
 */
 afficherBilan({
   ...base,
@@ -50,12 +49,15 @@ afficherBilan({
     compteurs: { ...base.sluicer.compteurs, spreader: 30, ms_retenue: 89000 },
   },
 });
-assert.match(cartes.bilan.innerHTML, /refus évités<\/span><span class="val">30<\/span>/);
-assert.match(cartes.bilan.innerHTML, /0 essuyé\(s\) malgré la régulation/);
-/* 30 x (6 - 2,97) vaut 91 s, et la reprise n'ayant pas été observée on le dit. */
-assert.match(cartes.bilan.innerHTML, /temps gagné<\/span><span class="val">1 min 31 s<\/span>/);
-assert.match(cartes.bilan.innerHTML, /3,0 s d'attente au lieu de 6,0 s \(reprise estimée\)/);
-assert.match(cartes["note-bilan"].textContent, /a évité 30 refus et fait gagner 1 min 31 s/);
+assert.match(cartes.bilan.innerHTML, /retenues<\/span><span class="val">30<\/span>/);
+assert.match(cartes.bilan.innerHTML, /1 min 29 s au total, aucun refus derrière/);
+/* Aucune reprise : pas de terme de comparaison, donc pas de ligne d'attente. */
+assert.ok(!cartes.bilan.innerHTML.includes("attente par requête"));
+assert.match(cartes["note-bilan"].textContent,
+             /a retenu 30 requêtes, 1 min 29 s au total, sans qu'aucun 429 ne tombe/);
+/* Ni "refus évités" ni "temps gagné" : la page ne mesure ni l'un ni l'autre. */
+assert.ok(!cartes.bilan.innerHTML.includes("refus évités"));
+assert.ok(!cartes.bilan.innerHTML.includes("temps gagné"));
 
 /*
 3 ter. Un 429 derrière une retenue dément la régulation : la ligne passe en
@@ -72,20 +74,24 @@ afficherBilan({
   },
 });
 assert.match(cartes.bilan.innerHTML, /niv warn[^>]*>🛟/);
-assert.match(cartes.bilan.innerHTML, /2 essuyé\(s\) malgré la régulation/);
+assert.match(cartes.bilan.innerHTML, /47 s au total, 2 refus derrière/);
 assert.match(cartes["note-bilan"].textContent, /2 ont pris un 429 malgré tout : un plafond est faux/);
-/* La reprise mesurée sert alors de référence : 6,4 s contre 1,0 s. */
-assert.match(cartes.bilan.innerHTML, /1,0 s d'attente au lieu de 6,4 s/);
-assert.doesNotMatch(cartes.bilan.innerHTML, /reprise estimée/);
+/*
+Trois reprises ont eu lieu : les deux moyennes sont mesurées, la ligne peut
+les mettre en regard sans rien inventer.
+*/
+assert.match(cartes.bilan.innerHTML,
+             /attente par requête<\/span><span class="val">1,0 s<\/span>/);
+assert.match(cartes.bilan.innerHTML, /retenue, contre 6,4 s par reprise/);
 
 /*
-3 quater. Sans aucune retenue, la ligne reste à zéro et ne prétend rien : le
-temps gagné disparaît faute de dénominateur.
+3 quater. Sans aucune retenue, la ligne reste à zéro et ne prétend rien : la
+comparaison disparaît faute de dénominateur.
 */
 afficherBilan({ ...base, requetes_traitees: 100 });
-assert.match(cartes.bilan.innerHTML, /refus évités<\/span><span class="val">0<\/span>/);
+assert.match(cartes.bilan.innerHTML, /retenues<\/span><span class="val">0<\/span>/);
 assert.match(cartes.bilan.innerHTML, /aucune requête retenue/);
-assert.ok(!cartes.bilan.innerHTML.includes("temps gagné"));
+assert.ok(!cartes.bilan.innerHTML.includes("attente par requête"));
 assert.doesNotMatch(cartes["note-bilan"].textContent, /Le régulateur/);
 
 /*

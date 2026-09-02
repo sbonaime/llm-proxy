@@ -1,8 +1,9 @@
 # flake-parts module: declare programs.llm-proxy and services.llm-proxy home-manager modules
 { self, inputs, ... }:
 {
-  flake.homeModules.llm-proxy = { config, lib, pkgs, system, ... }:
+  flake.homeModules.llm-proxy = { config, lib, pkgs, ... }:
     let
+      system = pkgs.stdenv.hostPlatform.system;
       cfg = config.programs.llm-proxy;
       svc = config.services.llm-proxy;
       ocCfg = cfg.opencode;

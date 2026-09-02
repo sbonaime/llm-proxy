@@ -6,6 +6,9 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:vic/import-tree";
     wrapper-modules.url = "github:BirdeeHub/nix-wrapper-modules";
+    # Sinon le lock embarque un second nixpkgs complet, retéléchargé à chaque
+    # évaluation fraîche.
+    wrapper-modules.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = inputs:

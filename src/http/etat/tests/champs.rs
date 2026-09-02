@@ -1,0 +1,87 @@
+//! Concordance entre ce que `/status` sert et ce que le script y lit.
+
+use super::super::assemblage::SCRIPT;
+use super::super::*;
+
+/// Le script lit l'état par `etat.<chemin>` : un champ absent du JSON donne
+/// `undefined`, qui se propage en `NaN` ou en `undefined` affiché, sans que
+/// rien n'échoue. Le cas s'est produit deux fois, une mesure oubliée à la
+/// sérialisation puis un champ déplacé de `proxy` vers la racine. La
+/// correspondance se vérifie donc ici plutôt qu'à l'oeil sur la page.
+///
+/// Le chemin entier est suivi, et non son premier segment : c'est le second
+/// qui manquait la dernière fois.
+#[test]
+fn le_script_ne_lit_que_des_champs_reellement_servis() {
+    let servis = serde_json::to_value(corps_de_reference()).expect("corps sérialisable");
+
+    for chemin in chemins_lus_par_le_script() {
+        let mut courant = &servis;
+        for segment in chemin.split('.') {
+            courant = courant.get(segment).unwrap_or_else(|| {
+                panic!("le script lit `etat.{}`, que /status ne sert pas", chemin)
+            });
+        }
+    }
+}
+
+/// Corps de `/status` de même forme que celui du handler, valeurs vides.
+fn corps_de_reference() -> CorpsStatus {
+    CorpsStatus {
+        proxy: json!({ "version": "", "commit": "", "compile_le": "", "nom": "" }),
+        backend: json!({ "url": "", "retry_actif": false, "panne": null }),
+        config: json!({
+            "flux": false,
+            "prefixe_modeles": false,
+            "passthrough": false,
+            "repli_defaut": "",
+            "raisonnement": "",
+            "timeout_secs": 0,
+        }),
+        tpm_plafond: json!(null),
+        sluicer: crate::sluicer::Sluicer::pour_test().instantane(),
+        throttle: Vec::new(),
+        fenetres_contexte: Vec::new(),
+        activite: crate::metriques::Metriques::new().instantane(),
+    }
+}
+
+/// Méthodes JavaScript appelées sur une valeur lue : elles terminent un
+/// chemin sans en faire partie.
+const METHODES_JS: [&str; 8] = [
+    "map", "reduce", "filter", "find", "forEach", "some", "join", "length",
+];
+
+/// Relève les chemins `etat.<a>.<b>` du script, sans dépendre d'un moteur
+/// d'expressions régulières que le projet n'embarque pas.
+fn chemins_lus_par_le_script() -> Vec<String> {
+    let mut chemins: Vec<String> = Vec::new();
+
+    for morceau in SCRIPT.split("etat.").skip(1) {
+        let brut: String = morceau
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
+            .collect();
+
+        let segments: Vec<&str> = brut
+            .split('.')
+            .filter(|s| !s.is_empty())
+            .take_while(|s| !METHODES_JS.contains(s))
+            .collect();
+
+        if segments.is_empty() {
+            continue;
+        }
+        let chemin = segments.join(".");
+        if !chemins.contains(&chemin) {
+            chemins.push(chemin);
+        }
+    }
+
+    assert!(
+        chemins.len() > 5,
+        "relevé suspect : {} chemin(s) seulement",
+        chemins.len()
+    );
+    chemins
+}

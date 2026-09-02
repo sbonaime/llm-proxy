@@ -1,33 +1,7 @@
-//! Tests des pages locales : garde sur le bouclage, assemblage des trois
-//! fichiers et concordance entre le JSON servi et ce que le script y lit.
+//! Les trois pages servies : autonomie, assemblage, bandeau et routes citées.
 
-use super::assemblage::{nav, page_assemblee, CHAT, LOG, PAGES, SCRIPT, SQUELETTE};
-use super::*;
-
-#[test]
-fn le_bouclage_ipv4_et_ipv6_est_accepte() {
-    assert!(refus_hors_bouclage("127.0.0.1:52000".parse().unwrap()).is_none());
-    assert!(refus_hors_bouclage("127.0.0.53:52000".parse().unwrap()).is_none());
-    assert!(refus_hors_bouclage("[::1]:52000".parse().unwrap()).is_none());
-}
-
-#[test]
-fn une_adresse_de_reseau_local_est_refusee() {
-    for adresse in ["192.168.1.20:52000", "10.0.0.5:52000", "172.16.3.1:52000"] {
-        let refus = refus_hors_bouclage(adresse.parse().unwrap());
-        assert_eq!(
-            refus.map(|reponse| reponse.status()),
-            Some(StatusCode::FORBIDDEN),
-            "adresse {}",
-            adresse
-        );
-    }
-}
-
-#[test]
-fn une_adresse_publique_est_refusee() {
-    assert!(refus_hors_bouclage("203.0.113.7:52000".parse().unwrap()).is_some());
-}
+use super::super::assemblage::{nav, page_assemblee, CHAT, LOG, PAGES, SQUELETTE};
+use super::super::*;
 
 /// Les pages sont embarquées : elles ne doivent charger aucune ressource
 /// externe, qu'un proxy sur une machine sans accès réseau n'obtiendrait
@@ -67,89 +41,6 @@ fn la_page_est_autonome() {
             );
         }
     }
-}
-
-/// Le script lit l'état par `etat.<chemin>` : un champ absent du JSON donne
-/// `undefined`, qui se propage en `NaN` ou en `undefined` affiché, sans que
-/// rien n'échoue. Le cas s'est produit deux fois, une mesure oubliée à la
-/// sérialisation puis un champ déplacé de `proxy` vers la racine. La
-/// correspondance se vérifie donc ici plutôt qu'à l'oeil sur la page.
-///
-/// Le chemin entier est suivi, et non son premier segment : c'est le second
-/// qui manquait la dernière fois.
-#[test]
-fn le_script_ne_lit_que_des_champs_reellement_servis() {
-    let servis = serde_json::to_value(corps_de_reference()).expect("corps sérialisable");
-
-    for chemin in chemins_lus_par_le_script() {
-        let mut courant = &servis;
-        for segment in chemin.split('.') {
-            courant = courant.get(segment).unwrap_or_else(|| {
-                panic!("le script lit `etat.{}`, que /status ne sert pas", chemin)
-            });
-        }
-    }
-}
-
-/// Corps de `/status` de même forme que celui du handler, valeurs vides.
-fn corps_de_reference() -> CorpsStatus {
-    CorpsStatus {
-        proxy: json!({ "version": "", "commit": "", "compile_le": "", "nom": "" }),
-        backend: json!({ "url": "", "retry_actif": false, "panne": null }),
-        config: json!({
-            "flux": false,
-            "prefixe_modeles": false,
-            "passthrough": false,
-            "repli_defaut": "",
-            "raisonnement": "",
-            "timeout_secs": 0,
-        }),
-        tpm_plafond: json!(null),
-        sluicer: crate::sluicer::Sluicer::pour_test().instantane(),
-        throttle: Vec::new(),
-        fenetres_contexte: Vec::new(),
-        activite: crate::metriques::Metriques::new().instantane(),
-    }
-}
-
-/// Méthodes JavaScript appelées sur une valeur lue : elles terminent un
-/// chemin sans en faire partie.
-const METHODES_JS: [&str; 8] = [
-    "map", "reduce", "filter", "find", "forEach", "some", "join", "length",
-];
-
-/// Relève les chemins `etat.<a>.<b>` du script, sans dépendre d'un moteur
-/// d'expressions régulières que le projet n'embarque pas.
-fn chemins_lus_par_le_script() -> Vec<String> {
-    let mut chemins: Vec<String> = Vec::new();
-
-    for morceau in SCRIPT.split("etat.").skip(1) {
-        let brut: String = morceau
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
-            .collect();
-
-        let segments: Vec<&str> = brut
-            .split('.')
-            .filter(|s| !s.is_empty())
-            .take_while(|s| !METHODES_JS.contains(s))
-            .collect();
-
-        if segments.is_empty() {
-            continue;
-        }
-        let chemin = segments.join(".");
-        if !chemins.contains(&chemin) {
-            chemins.push(chemin);
-        }
-    }
-
-    assert!(
-        chemins.len() > 5,
-        "relevé suspect : {} chemin(s) seulement",
-        chemins.len()
-    );
-    chemins
 }
 
 /// Un marqueur mal orthographié laisserait une page sans style ni script,
@@ -272,7 +163,7 @@ fn chaque_page_porte_les_trois_onglets_et_se_marque() {
 /// pouvoir énumérer les routes d'un `Router` axum.
 #[test]
 fn le_bac_a_sable_n_appelle_que_des_routes_montees() {
-    const ROUTES_DECLAREES: &str = include_str!("../mod.rs");
+    const ROUTES_DECLAREES: &str = include_str!("../../mod.rs");
 
     for route in ["/v1/models", "/v1/chat/completions"] {
         let cite = format!("\"{}\"", route);
@@ -293,7 +184,7 @@ fn le_bac_a_sable_n_appelle_que_des_routes_montees() {
 /// chemin cité par le bandeau ou par le script doit être monté.
 #[test]
 fn les_pages_locales_ne_citent_que_des_routes_montees() {
-    const ROUTES_DECLAREES: &str = include_str!("../mod.rs");
+    const ROUTES_DECLAREES: &str = include_str!("../../mod.rs");
 
     assert!(
         LOG.contains("\"/journal\""),

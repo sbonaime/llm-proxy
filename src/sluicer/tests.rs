@@ -2,7 +2,7 @@
 
 use super::fenetre::FenetreModele;
 use super::plafonds::{
-    aligner, plafond_applicable, plafond_unique, rpd_cite, rpm_cite, rpm_par_routeur, tpd_cite,
+    aligner, plafond_applicable, plafond_unique, quotas_par_routeur, rpd_cite, rpm_cite, tpd_cite,
     tpm_declares, SOURCE_COMPTE, SOURCE_PRUDENT,
 };
 use super::prediction::Prediction;
@@ -102,10 +102,10 @@ fn un_plafond_configure_cede_devant_un_refus() {
 #[test]
 fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
     let routeurs = vec![
-        (337, Some(10)),
-        (338, Some(50)),
-        (342, Some(500)),
-        (420, Some(50)),
+        (337, Some(10), Some(128_000)),
+        (338, Some(50), Some(128_000)),
+        (342, Some(500), None),
+        (420, Some(50), Some(246_000)),
     ];
     let modeles = vec![
         "openweight-large".to_string(),
@@ -114,10 +114,19 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
         "openweight-medium".to_string(),
     ];
 
-    let deduits = aligner(&routeurs, &modeles).expect("les deux listes ont la même longueur");
-    assert_eq!(deduits.get("openweight-large"), Some(&10));
-    assert_eq!(deduits.get("bge-m3"), Some(&500));
-    assert_eq!(deduits.get("openweight-medium"), Some(&50));
+    let rpm = aligner(&routeurs, &modeles, |(_, rpm, _)| *rpm)
+        .expect("les deux listes ont la même longueur");
+    assert_eq!(rpm.get("openweight-large"), Some(&10));
+    assert_eq!(rpm.get("bge-m3"), Some(&500));
+    assert_eq!(rpm.get("openweight-medium"), Some(&50));
+
+    // La même mécanique sert les jetons : c'est le rang qui rattache, pas la
+    // grandeur.
+    let tpm = aligner(&routeurs, &modeles, |(_, _, tpm)| *tpm).expect("même longueur");
+    assert_eq!(tpm.get("openweight-medium"), Some(&246_000));
+    // Le routeur d'embeddings ne déclare pas de TPM : pas de plafond, et non un
+    // plafond inconnu.
+    assert_eq!(tpm.get("bge-m3"), None);
 }
 
 /// Un routeur sans backend garde son quota mais disparaît de `/v1/models` :
@@ -125,10 +134,11 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
 /// modèle. Mieux vaut ne rien déduire.
 #[test]
 fn un_ecart_de_longueur_annule_la_deduction() {
-    let routeurs = vec![(337, Some(10)), (338, Some(50))];
-    assert_eq!(aligner(&routeurs, &["seul".to_string()]), None);
-    assert_eq!(aligner(&routeurs, &[]), None);
-    assert_eq!(aligner(&[], &["seul".to_string()]), None);
+    let routeurs = vec![(337, Some(10), None), (338, Some(50), None)];
+    let rpm = |r: &(u64, Option<u32>, Option<u64>)| r.1;
+    assert_eq!(aligner(&routeurs, &["seul".to_string()], rpm), None);
+    assert_eq!(aligner(&routeurs, &[], rpm), None);
+    assert_eq!(aligner(&Vec::new(), &["seul".to_string()], rpm), None);
 }
 
 /// Un routeur sans plafond RPM garde sa place : c'est le rang qui porte le
@@ -142,14 +152,18 @@ fn un_routeur_sans_plafond_garde_son_rang() {
         {"router_id":420,"type":"rpm","value":50}
     ]}"#;
 
-    let routeurs = rpm_par_routeur(corps).expect("corps lisible");
+    let routeurs = quotas_par_routeur(corps).expect("corps lisible");
     assert_eq!(
         routeurs,
-        vec![(337, Some(10)), (420, Some(50)), (1085, None)]
+        vec![
+            (337, Some(10), Some(128_000)),
+            (420, Some(50), None),
+            (1085, None, None)
+        ]
     );
 
     let modeles = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-    let deduits = aligner(&routeurs, &modeles).expect("trois pour trois");
+    let deduits = aligner(&routeurs, &modeles, |(_, rpm, _)| *rpm).expect("trois pour trois");
     assert_eq!(deduits.get("a"), Some(&10));
     assert_eq!(deduits.get("b"), Some(&50));
     // Le troisième n'a pas de plafond, mais il a occupé son rang.
@@ -165,7 +179,7 @@ fn la_deduction_attend_les_deux_moities_et_cede_a_la_configuration() {
 
     sluicer
         .plafonds
-        .retenir_routeurs(vec![(1, Some(10)), (2, Some(50))]);
+        .retenir_routeurs(vec![(1, Some(10), None), (2, Some(50), None)]);
     // Sans les modèles, rien à rattacher.
     assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
 

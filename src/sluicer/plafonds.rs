@@ -83,9 +83,11 @@ pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
 /// Posé à la main par `TPM_LIMITES`.
 pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 
-/// Les plafonds RPM du compte, un par routeur, dans l'ordre des `router_id`.
-/// `None` quand le routeur n'en déclare pas : sa place compte quand même.
-pub(super) type QuotasRouteurs = Vec<(u64, Option<u32>)>;
+/// Les plafonds du compte, un par routeur, dans l'ordre des `router_id` :
+/// identifiant, requêtes par minute, jetons par minute. `None` quand le routeur
+/// ne déclare pas la grandeur ; sa place compte quand même, c'est le rang qui
+/// rattache le quota au modèle.
+pub(super) type QuotasRouteurs = Vec<(u64, Option<u32>, Option<u64>)>;
 
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
@@ -108,26 +110,199 @@ pub(super) struct Pose {
     pub(super) depuis: Instant,
 }
 
+/// Un plafond par modèle, avec ses trois provenances.
+///
+/// Même chaîne pour les requêtes et pour les jetons : le refus l'emporte tant
+/// qu'il est frais, sinon la valeur posée à la main, sinon celle déduite du
+/// compte. Rien en dessous, l'appelant décide de son propre repli.
+#[derive(Clone)]
+pub(super) struct PlafondParModele {
+    /// Appris d'un refus, périmé au bout d'une heure : Albert change ses quotas
+    /// sans préavis.
+    appris: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Déduit du compte par rang de création, recalculé à chaque relevé.
+    compte: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Posé à la main, jamais périmé : c'est une correction délibérée.
+    config: Arc<HashMap<String, Pose>>,
+}
+
+impl PlafondParModele {
+    fn new(config: HashMap<String, u64>) -> Self {
+        PlafondParModele {
+            appris: Arc::new(Mutex::new(HashMap::new())),
+            compte: Arc::new(Mutex::new(HashMap::new())),
+            config: Arc::new(
+                config
+                    .into_iter()
+                    .map(|(modele, valeur)| {
+                        (
+                            modele,
+                            Pose {
+                                valeur,
+                                source: SOURCE_CONFIG,
+                                depuis: Instant::now(),
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+        }
+    }
+
+    /// Le plafond qui décide pour ce modèle.
+    pub(super) fn connu(&self, modele: &str) -> Option<u64> {
+        self.pose(modele).map(|pose| pose.valeur)
+    }
+
+    fn pose(&self, modele: &str) -> Option<Pose> {
+        let appris = self.appris.lock().ok().and_then(|table| {
+            table
+                .get(modele)
+                .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+                .copied()
+        });
+        appris.or_else(|| self.repli(modele))
+    }
+
+    /// Ce qui reste quand aucun refus frais ne parle.
+    fn repli(&self, modele: &str) -> Option<Pose> {
+        if let Some(pose) = self.config.get(modele) {
+            return Some(*pose);
+        }
+        self.compte.lock().ok()?.get(modele).copied()
+    }
+
+    /// Retient la valeur citée par un refus. Rend vrai si elle est nouvelle.
+    pub(super) fn retenir(&self, modele: &str, valeur: u64, grandeur: &str) -> bool {
+        let Ok(mut table) = self.appris.lock() else {
+            return false;
+        };
+        // Le repli compte comme connu : sans lui, un premier refus citant la
+        // valeur du repli s'annoncerait comme un nouveau plafond.
+        let repli = self.repli(modele);
+        let connu = table
+            .get(modele)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .copied()
+            .or(repli)
+            .map(|pose| pose.valeur);
+
+        // Un refus qui contredit la déduction prouve qu'au moins un rang est
+        // faux. Le refus l'emporte pour ce modèle ; le reste de la table est
+        // probablement bon, on ne la jette pas.
+        if let Some(pose) = repli {
+            if pose.source == SOURCE_COMPTE && pose.valeur != valeur {
+                tracing::warn!(
+                    "⚠  Plafond {} déduit du compte contredit par un refus sur {} : {} contre {}",
+                    grandeur,
+                    modele,
+                    pose.valeur,
+                    valeur
+                );
+            }
+        }
+        table.insert(
+            modele.to_string(),
+            Pose {
+                valeur,
+                source: SOURCE_REFUS,
+                depuis: Instant::now(),
+            },
+        );
+        connu != Some(valeur)
+    }
+
+    /// Les plafonds qui décident, par modèle, pour la page d'état.
+    pub(super) fn poses(&self) -> Vec<(String, Pose)> {
+        let mut noms: Vec<String> = self.config.keys().cloned().collect();
+        if let Ok(table) = self.compte.lock() {
+            noms.extend(table.keys().cloned());
+        }
+        if let Ok(table) = self.appris.lock() {
+            noms.extend(
+                table
+                    .iter()
+                    .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
+                    .map(|(modele, _)| modele.clone()),
+            );
+        }
+        noms.sort();
+        noms.dedup();
+        let mut poses: Vec<(String, Pose)> = noms
+            .into_iter()
+            .filter_map(|modele| self.pose(&modele).map(|pose| (modele, pose)))
+            .collect();
+        poses.sort_by(|a, b| a.0.cmp(&b.0));
+        poses
+    }
+
+    /// Remplace la table déduite et annonce ce qui a changé. Le silence est
+    /// voulu quand rien ne bouge : le relevé passe toutes les six heures.
+    fn poser_compte(&self, deduits: Option<HashMap<String, u64>>, icone: &str, grandeur: &str) {
+        let Ok(mut table) = self.compte.lock() else {
+            return;
+        };
+        let ancien: HashMap<String, u64> = table
+            .iter()
+            .map(|(modele, pose)| (modele.clone(), pose.valeur))
+            .collect();
+        *table = deduits
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(modele, valeur)| {
+                (
+                    modele,
+                    Pose {
+                        valeur,
+                        source: SOURCE_COMPTE,
+                        depuis: Instant::now(),
+                    },
+                )
+            })
+            .collect();
+
+        let nouveau: HashMap<String, u64> = table
+            .iter()
+            .map(|(modele, pose)| (modele.clone(), pose.valeur))
+            .collect();
+        if !table.is_empty() && nouveau != ancien {
+            let mut lignes: Vec<String> = nouveau
+                .iter()
+                .map(|(modele, valeur)| format!("{}={}", modele, valeur))
+                .collect();
+            lignes.sort();
+            tracing::info!(
+                "{} Plafonds {} déduits du compte : {}",
+                icone,
+                grandeur,
+                lignes.join(", ")
+            );
+        }
+    }
+
+    /// Vieillit le plafond appris au-delà de la péremption, pour les tests :
+    /// l'horloge ne se remonte pas.
+    #[cfg(test)]
+    pub(super) fn perimer(&self, modele: &str) {
+        let mut table = self.appris.lock().expect("verrou des plafonds");
+        if let Some(pose) = table.get_mut(modele) {
+            pose.depuis = pose
+                .depuis
+                .checked_sub(PEREMPTION + Duration::from_secs(1))
+                .expect("horloge trop jeune pour le test");
+        }
+    }
+}
+
 /// Plafonds connus : celui du compte pour les jetons, ceux appris des refus
 /// pour les requêtes.
 #[derive(Clone)]
 pub(super) struct Plafonds {
-    /// `None` tant qu'il n'a pas été relevé ou quand le compte en déclare
-    /// plusieurs.
+    /// Plafond de jetons commun, quand la déduction par rang n'a pas pu se
+    /// faire : relevé du compte, plus bas plafond prudent, ou `TPM_LIMITES`.
     tpm: Arc<Mutex<Option<Pose>>>,
-    /// Par nom canonique de modèle. La source est toujours le refus, qui ne
-    /// nomme pas le modèle : c'est celui de la requête refusée qui sert de clé.
-    rpm: Arc<Mutex<HashMap<String, Pose>>>,
-    /// Plafonds RPM posés par `ALBERT_RPM`, jamais périmés. Ils servent de
-    /// repli : un refus frais l'emporte ; à sa péremption on retombe ici
-    /// plutôt que de repartir en rafale de 429.
-    ///
-    /// Poses figées au démarrage, pour que la page d'état les date de là et non
-    /// de l'instant où elle les lit.
-    rpm_config: Arc<HashMap<String, Pose>>,
-    /// Plafonds RPM déduits du compte (voir [`aligner`]), recalculés à chaque
-    /// relevé. Même rôle de repli qu'`ALBERT_RPM`, qui l'emporte sur eux.
-    rpm_compte: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Le plafond de requêtes par modèle. Le TPM prendra la même structure.
+    rpm: PlafondParModele,
     /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
     modeles: Arc<Mutex<Vec<String>>>,
@@ -146,21 +321,14 @@ impl Plafonds {
         auto: bool,
         rpm_config: HashMap<String, u32>,
     ) -> Self {
-        let pose_config = |plafond: u32| Pose {
-            valeur: plafond as u64,
-            source: SOURCE_CONFIG,
-            depuis: Instant::now(),
-        };
         Plafonds {
             tpm: Arc::new(Mutex::new(None)),
-            rpm: Arc::new(Mutex::new(HashMap::new())),
-            rpm_config: Arc::new(
+            rpm: PlafondParModele::new(
                 rpm_config
                     .into_iter()
-                    .map(|(modele, plafond)| (modele, pose_config(plafond)))
+                    .map(|(modele, plafond)| (modele, plafond as u64))
                     .collect(),
             ),
-            rpm_compte: Arc::new(Mutex::new(HashMap::new())),
             routeurs: Arc::new(Mutex::new(Vec::new())),
             modeles: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
@@ -198,24 +366,7 @@ impl Plafonds {
     /// Même règle que [`Self::rpm_connu`] : le refus tant qu'il est frais,
     /// sinon `ALBERT_RPM`. La page montre ainsi la valeur qui décide.
     pub(super) fn rpm_poses(&self) -> Vec<(String, Pose)> {
-        let Ok(table) = self.rpm.lock() else {
-            return Vec::new();
-        };
-        let mut poses: HashMap<String, Pose> = self
-            .rpm_compte
-            .lock()
-            .map(|deduits| deduits.clone())
-            .unwrap_or_default();
-        poses.extend(self.rpm_config.iter().map(|(m, p)| (m.clone(), *p)));
-        for (modele, pose) in table
-            .iter()
-            .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
-        {
-            poses.insert(modele.clone(), *pose);
-        }
-        let mut poses: Vec<(String, Pose)> = poses.into_iter().collect();
-        poses.sort_by(|a, b| a.0.cmp(&b.0));
-        poses
+        self.rpm.poses()
     }
 
     /// Pose un plafond de jetons sans passer par le compte, pour les tests.
@@ -325,7 +476,7 @@ impl Plafonds {
 
         // Un seul appel pour les deux lectures : les plafonds TPM, et les
         // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
-        match rpm_par_routeur(&corps) {
+        match quotas_par_routeur(&corps) {
             Ok(routeurs) => self.retenir_routeurs(routeurs),
             Err(e) => tracing::warn!("⚠  Plafonds RPM du compte illisibles : {:#}", e),
         }
@@ -336,62 +487,12 @@ impl Plafonds {
     /// Retient un plafond RPM pour un modèle. Rend vrai si la valeur est
     /// nouvelle.
     pub(super) fn retenir_rpm(&self, modele: &str, plafond: u32) -> bool {
-        let Ok(mut table) = self.rpm.lock() else {
-            return false;
-        };
-        // Le repli compte comme connu : sans lui, un premier refus citant la
-        // valeur du repli s'annoncerait comme un nouveau plafond.
-        let repli = self.repli_rpm(modele);
-        let connu = table
-            .get(modele)
-            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
-            .copied()
-            .or(repli)
-            .map(|pose| pose.valeur);
-
-        // Un refus qui contredit la déduction prouve qu'au moins un rang est
-        // faux. Le refus l'emporte pour ce modèle ; le reste de la table est
-        // probablement bon, on ne la jette pas.
-        if let Some(pose) = repli {
-            if pose.source == SOURCE_COMPTE && pose.valeur != plafond as u64 {
-                tracing::warn!(
-                    "⚠  Plafond RPM déduit du compte contredit par un refus sur {} : {} contre {}",
-                    modele,
-                    pose.valeur,
-                    plafond
-                );
-            }
-        }
-        table.insert(
-            modele.to_string(),
-            Pose {
-                valeur: plafond as u64,
-                source: SOURCE_REFUS,
-                depuis: Instant::now(),
-            },
-        );
-        connu != Some(plafond as u64)
+        self.rpm.retenir(modele, plafond as u64, "RPM")
     }
 
-    /// Plafond RPM connu pour ce modèle : celui appris d'un refus tant qu'il
-    /// est frais, sinon celui de `ALBERT_RPM`.
+    /// Plafond RPM connu pour ce modèle.
     pub(super) fn rpm_connu(&self, modele: &str) -> Option<u32> {
-        let appris = self.rpm.lock().ok().and_then(|table| {
-            table
-                .get(modele)
-                .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
-                .map(|pose| pose.valeur as u32)
-        });
-        appris.or_else(|| self.repli_rpm(modele).map(|pose| pose.valeur as u32))
-    }
-
-    /// Le repli d'un modèle : `ALBERT_RPM` s'il le nomme, sinon la déduction du
-    /// compte. Aucun des deux ne périme.
-    fn repli_rpm(&self, modele: &str) -> Option<Pose> {
-        if let Some(pose) = self.rpm_config.get(modele) {
-            return Some(*pose);
-        }
-        self.rpm_compte.lock().ok()?.get(modele).copied()
+        self.rpm.connu(modele).map(|valeur| valeur as u32)
     }
 
     /// Retient les routeurs du compte, puis recalcule les plafonds déduits.
@@ -420,8 +521,8 @@ impl Plafonds {
             return;
         }
 
-        let deduits = aligner(&routeurs, &modeles);
-        if deduits.is_none() {
+        let rpm = aligner(&routeurs, &modeles, |(_, rpm, _)| rpm.map(|v| v as u64));
+        if rpm.is_none() {
             tracing::warn!(
                 "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s), plafonds RPM non déduits",
                 routeurs.len(),
@@ -429,53 +530,16 @@ impl Plafonds {
             );
         }
 
-        let Ok(mut table) = self.rpm_compte.lock() else {
-            return;
-        };
-        let ancien: HashMap<String, u64> = table
-            .iter()
-            .map(|(modele, pose)| (modele.clone(), pose.valeur))
-            .collect();
-        *table = deduits
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(modele, plafond)| {
-                (
-                    modele,
-                    Pose {
-                        valeur: plafond as u64,
-                        source: SOURCE_COMPTE,
-                        depuis: Instant::now(),
-                    },
-                )
-            })
-            .collect();
-
-        let nouveau: HashMap<String, u64> = table
-            .iter()
-            .map(|(modele, pose)| (modele.clone(), pose.valeur))
-            .collect();
-        if !table.is_empty() && nouveau != ancien {
-            let mut lignes: Vec<String> = nouveau
-                .iter()
-                .map(|(modele, valeur)| format!("{}={}", modele, valeur))
-                .collect();
-            lignes.sort();
-            tracing::info!("🚦 Plafonds RPM déduits du compte : {}", lignes.join(", "));
-        }
+        // Le TPM déduit attend son lot : le portillon lit encore le plafond
+        // commun, et poser la table sans le lire n'apprendrait rien.
+        self.rpm.poser_compte(rpm, "🚦", "RPM");
     }
 
     /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,
     /// pour les tests : l'horloge ne se remonte pas.
     #[cfg(test)]
     pub(super) fn perimer_rpm(&self, modele: &str) {
-        let mut table = self.rpm.lock().expect("verrou des plafonds");
-        if let Some(pose) = table.get_mut(modele) {
-            pose.depuis = pose
-                .depuis
-                .checked_sub(PEREMPTION + Duration::from_secs(1))
-                .expect("horloge trop jeune pour le test");
-        }
+        self.rpm.perimer(modele);
     }
 
     /// Retient un quota journalier. Rend vrai si la valeur est nouvelle.
@@ -571,20 +635,25 @@ pub(super) fn plafond_applicable(declares: &[u64]) -> (Option<u64>, &'static str
     }
 }
 
-/// Lit les plafonds RPM du corps de `/me/info`, un par routeur, triés par id.
-pub(super) fn rpm_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
+/// Lit les plafonds du corps de `/me/info`, un par routeur, triés par id.
+pub(super) fn quotas_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
     let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
 
-    let mut par_routeur: HashMap<u64, Option<u32>> = HashMap::new();
+    let mut par_routeur: HashMap<u64, (Option<u32>, Option<u64>)> = HashMap::new();
     for limite in info.limits {
-        let entree = par_routeur.entry(limite.router_id).or_insert(None);
-        if limite.genre == "rpm" {
-            *entree = limite.value.map(|valeur| valeur as u32);
+        let entree = par_routeur.entry(limite.router_id).or_insert((None, None));
+        match limite.genre.as_str() {
+            "rpm" => entree.0 = limite.value.map(|valeur| valeur as u32),
+            "tpm" => entree.1 = limite.value,
+            _ => {}
         }
     }
 
-    let mut routeurs: Vec<(u64, Option<u32>)> = par_routeur.into_iter().collect();
-    routeurs.sort_by_key(|(id, _)| *id);
+    let mut routeurs: QuotasRouteurs = par_routeur
+        .into_iter()
+        .map(|(id, (rpm, tpm))| (id, rpm, tpm))
+        .collect();
+    routeurs.sort_by_key(|(id, _, _)| *id);
     Ok(routeurs)
 }
 
@@ -594,10 +663,11 @@ pub(super) fn rpm_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
 /// `None` si les longueurs diffèrent. Un routeur sans backend garde son quota
 /// mais sort de `/v1/models` : un seul décalage donnerait à chaque modèle le
 /// plafond du voisin.
-pub(super) fn aligner(
-    routeurs: &[(u64, Option<u32>)],
+pub(super) fn aligner<T: Copy>(
+    routeurs: &QuotasRouteurs,
     modeles: &[String],
-) -> Option<HashMap<String, u32>> {
+    grandeur: impl Fn(&(u64, Option<u32>, Option<u64>)) -> Option<T>,
+) -> Option<HashMap<String, T>> {
     if routeurs.is_empty() || routeurs.len() != modeles.len() {
         return None;
     }
@@ -606,7 +676,9 @@ pub(super) fn aligner(
         routeurs
             .iter()
             .zip(modeles)
-            .filter_map(|((_, plafond), modele)| plafond.map(|valeur| (modele.clone(), valeur)))
+            .filter_map(|(routeur, modele)| {
+                grandeur(routeur).map(|valeur| (modele.clone(), valeur))
+            })
             .collect(),
     )
 }

@@ -16,7 +16,7 @@
 //! ```
 
 use crate::models::anthropic::{ContentBlock, MessagesResponse};
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// Convertit une réponse Anthropic complète en flux SSE.
 pub fn convert_to_sse(reponse: MessagesResponse) -> Result<String, anyhow::Error> {
@@ -77,78 +77,59 @@ fn ajouter_bloc(flux: &mut String, index: usize, bloc: &ContentBlock) {
             thinking,
             signature,
         } => {
-            let debut = json!({
-                "type": "content_block_start",
-                "index": index,
-                "content_block": {"type": "thinking", "thinking": ""}
-            });
-            ajouter_evenement(flux, "content_block_start", &debut);
-
-            let delta = json!({
-                "type": "content_block_delta",
-                "index": index,
-                "delta": {"type": "thinking_delta", "thinking": thinking}
-            });
-            ajouter_evenement(flux, "content_block_delta", &delta);
-
+            ouvrir_bloc(
+                flux,
+                index,
+                json!({"type": "thinking", "thinking": ""}),
+                json!({"type": "thinking_delta", "thinking": thinking}),
+            );
             // Anthropic clôt ses blocs de raisonnement par un `signature_delta`.
             // Le proxy n'en produit pas, mais relaie celle qu'il aurait reçue.
             if let Some(signature) = signature {
-                let delta_signature = json!({
-                    "type": "content_block_delta",
-                    "index": index,
-                    "delta": {"type": "signature_delta", "signature": signature}
-                });
-                ajouter_evenement(flux, "content_block_delta", &delta_signature);
+                ajouter_delta(
+                    flux,
+                    index,
+                    json!({"type": "signature_delta", "signature": signature}),
+                );
             }
-
-            ajouter_fin_de_bloc(flux, index);
         }
-        ContentBlock::Text { text } => {
-            let debut = json!({
-                "type": "content_block_start",
-                "index": index,
-                "content_block": {"type": "text", "text": ""}
-            });
-            ajouter_evenement(flux, "content_block_start", &debut);
-
-            let delta = json!({
-                "type": "content_block_delta",
-                "index": index,
-                "delta": {"type": "text_delta", "text": text}
-            });
-            ajouter_evenement(flux, "content_block_delta", &delta);
-
-            ajouter_fin_de_bloc(flux, index);
-        }
-        ContentBlock::ToolUse { id, name, input } => {
-            let debut = json!({
-                "type": "content_block_start",
-                "index": index,
-                "content_block": {
-                    "type": "tool_use",
-                    "id": id,
-                    "name": name,
-                    "input": {}
-                }
-            });
-            ajouter_evenement(flux, "content_block_start", &debut);
-
-            let delta = json!({
-                "type": "content_block_delta",
-                "index": index,
-                "delta": {
-                    "type": "input_json_delta",
-                    "partial_json": input.to_string()
-                }
-            });
-            ajouter_evenement(flux, "content_block_delta", &delta);
-
-            ajouter_fin_de_bloc(flux, index);
-        }
+        ContentBlock::Text { text } => ouvrir_bloc(
+            flux,
+            index,
+            json!({"type": "text", "text": ""}),
+            json!({"type": "text_delta", "text": text}),
+        ),
+        ContentBlock::ToolUse { id, name, input } => ouvrir_bloc(
+            flux,
+            index,
+            json!({"type": "tool_use", "id": id, "name": name, "input": {}}),
+            json!({"type": "input_json_delta", "partial_json": input.to_string()}),
+        ),
         // Blocs d'entrée uniquement : jamais présents dans une réponse.
-        _ => {}
+        _ => return,
     }
+    ajouter_fin_de_bloc(flux, index);
+}
+
+/// Émet le `content_block_start` d'un bloc, puis son premier delta.
+fn ouvrir_bloc(flux: &mut String, index: usize, contenu: Value, delta: Value) {
+    let debut = json!({
+        "type": "content_block_start",
+        "index": index,
+        "content_block": contenu
+    });
+    ajouter_evenement(flux, "content_block_start", &debut);
+    ajouter_delta(flux, index, delta);
+}
+
+/// Émet un `content_block_delta` sur le bloc d'indice donné.
+fn ajouter_delta(flux: &mut String, index: usize, delta: Value) {
+    let evenement = json!({
+        "type": "content_block_delta",
+        "index": index,
+        "delta": delta
+    });
+    ajouter_evenement(flux, "content_block_delta", &evenement);
 }
 
 /// Émet l'événement `content_block_stop` d'un bloc donné.

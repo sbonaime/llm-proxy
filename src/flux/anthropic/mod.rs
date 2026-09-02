@@ -46,22 +46,7 @@ impl Emetteur for EmetteurAnthropic {
 
         match evenement {
             Evenement::Debut { id, modele, .. } => {
-                let message_start = json!({
-                    "type": "message_start",
-                    "message": {
-                        "id": id,
-                        "type": "message",
-                        "role": "assistant",
-                        "model": modele,
-                        "content": [],
-                        "stop_reason": null,
-                        "stop_sequence": null,
-                        // L'usage n'arrive qu'en fin de flux chez Albert : les
-                        // vrais comptes partent dans le `message_delta` final.
-                        "usage": {"input_tokens": 0, "output_tokens": 0}
-                    }
-                });
-                ajouter_evenement(&mut flux, "message_start", &message_start);
+                ajouter_message_start(&mut flux, id, modele);
             }
             Evenement::Raisonnement { morceau, champ: _ } => {
                 let index = self.ouvrir_bloc(&mut flux, Bloc::Raisonnement);
@@ -101,6 +86,25 @@ impl Emetteur for EmetteurAnthropic {
     }
 }
 
+/// Ouvre le message. L'usage n'arrive qu'en fin de flux chez Albert : les vrais
+/// comptes partent dans le `message_delta` final.
+fn ajouter_message_start(flux: &mut String, id: &str, modele: &str) {
+    let message_start = json!({
+        "type": "message_start",
+        "message": {
+            "id": id,
+            "type": "message",
+            "role": "assistant",
+            "model": modele,
+            "content": [],
+            "stop_reason": null,
+            "stop_sequence": null,
+            "usage": {"input_tokens": 0, "output_tokens": 0}
+        }
+    });
+    ajouter_evenement(flux, "message_start", &message_start);
+}
+
 impl EmetteurAnthropic {
     /// Ouvre le bloc demandé s'il ne l'est pas déjà, en fermant l'autre au
     /// besoin et rend son index.
@@ -127,6 +131,37 @@ impl EmetteurAnthropic {
         index
     }
 
+    /// Émet les appels d'outils, chacun dans son bloc. Ils n'ont pas été
+    /// relayés au fil de l'eau et sortent ici, une fois corrigés.
+    fn emettre_outils(&mut self, flux: &mut String, blocs: &[ant::ContentBlock]) {
+        for bloc in blocs {
+            let ant::ContentBlock::ToolUse { id, name, input } = bloc else {
+                continue;
+            };
+            let index = self.prochain_index;
+            self.prochain_index += 1;
+            ajouter_evenement(
+                flux,
+                "content_block_start",
+                &json!({
+                    "type": "content_block_start",
+                    "index": index,
+                    "content_block": {"type": "tool_use", "id": id, "name": name, "input": {}}
+                }),
+            );
+            ajouter_delta(
+                flux,
+                index,
+                json!({"type": "input_json_delta", "partial_json": input.to_string()}),
+            );
+            ajouter_evenement(
+                flux,
+                "content_block_stop",
+                &json!({"type": "content_block_stop", "index": index}),
+            );
+        }
+    }
+
     /// Ferme le bloc ouvert, s'il y en a un.
     fn fermer_bloc(&mut self, flux: &mut String) {
         if let Some((index, _)) = self.bloc_ouvert.take() {
@@ -139,12 +174,8 @@ impl EmetteurAnthropic {
     }
 
     /// Dernier acte : le texte que le portillon retenait, les appels d'outils
-    /// corrigés, le motif d'arrêt et l'usage.
-    ///
-    /// La réponse corrigée est retraduite par le chemin habituel plutôt que
-    /// démontée à la main : les blocs `tool_use`, le motif d'arrêt et les pertes
-    /// de traduction sont ainsi calculés exactement comme sur le chemin non
-    /// streamé.
+    /// corrigés, le motif d'arrêt et l'usage. La réponse passe par la
+    /// retraduction habituelle, pour donner exactement le chemin non streamé.
     fn clore(&mut self, flux: &mut String, reponse: &ChatCompletionResponse, texte_emis: usize) {
         let traduite = match translate::openai_to_anthropic(reponse.clone()) {
             Ok(traduite) => traduite,
@@ -167,33 +198,7 @@ impl EmetteurAnthropic {
         }
         self.fermer_bloc(flux);
 
-        // Les appels d'outils n'ont pas été relayés au fil de l'eau : ils
-        // sortent ici, une fois corrigés, chacun dans son propre bloc.
-        for bloc in &traduite.reponse.content {
-            if let ant::ContentBlock::ToolUse { id, name, input } = bloc {
-                let index = self.prochain_index;
-                self.prochain_index += 1;
-                ajouter_evenement(
-                    flux,
-                    "content_block_start",
-                    &json!({
-                        "type": "content_block_start",
-                        "index": index,
-                        "content_block": {"type": "tool_use", "id": id, "name": name, "input": {}}
-                    }),
-                );
-                ajouter_delta(
-                    flux,
-                    index,
-                    json!({"type": "input_json_delta", "partial_json": input.to_string()}),
-                );
-                ajouter_evenement(
-                    flux,
-                    "content_block_stop",
-                    &json!({"type": "content_block_stop", "index": index}),
-                );
-            }
-        }
+        self.emettre_outils(flux, &traduite.reponse.content);
 
         let message_delta = json!({
             "type": "message_delta",

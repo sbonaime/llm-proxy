@@ -227,18 +227,25 @@ function afficherCompte(etat) {
                   provenance(s.plafonds.tpm));
   }
 
-  // Le modèle est au complément et non dans la clé : plusieurs modèles font
-  // plusieurs lignes de même intitulé, que la colonne des valeurs aligne.
-  html += s.plafonds.rpm.map(function (p) {
-    return ligne("ok", "🚦", "plafond RPM", nombre(p.valeur),
-                 texte(p.modele) + ", " + provenance(p));
-  }).join("");
+  // Le modèle en clé : depuis que les plafonds se déduisent du compte, il y a
+  // une ligne par modèle et "plafond RPM" onze fois de suite ne disait rien.
+  // Sous un pli : onze lignes déroulées noyaient le reste de la carte.
+  if (s.plafonds.rpm.length > 0) {
+    const lignes = s.plafonds.rpm.map(function (p) {
+      return ligne("ok", "🚦", p.modele, nombre(p.valeur),
+                   "req/min, " + provenance(p), "Plafond de requêtes par minute");
+    }).join("");
+    const n = s.plafonds.rpm.length;
+    html += '<details data-cle="rpm"><summary>'
+      + n + " plafond" + (n > 1 ? "s" : "") + " RPM, par modèle</summary>"
+      + lignes + "</details>";
+  }
 
   // Du plus stable au plus mouvant, l'avertissement à 80 % finissant en bas.
   // Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
   // ouvre une entrée dès le premier appel, que le relevé ramène à zéro.
-  html += s.journee.filter(function (j) { return j.requetes > 0 || j.jetons > 0; })
-    .map(function (j) {
+  const consommes = s.journee.filter(function (j) { return j.requetes > 0 || j.jetons > 0; });
+  const ligneJournee = function (j) {
       const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
       const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
       // Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
@@ -252,9 +259,25 @@ function afficherCompte(etat) {
                    nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
                    "requêtes, " + jetons + source,
                    "Depuis le reset UTC de minuit");
-    }).join("");
+  };
 
-  document.getElementById("compte").innerHTML = html;
+  // Un modèle près de son quota reste à l'air libre : un avertissement sous un
+  // pli fermé ne prévient personne. Les autres se replient au-delà de trois.
+  const alerte = consommes.filter(function (j) {
+    return j.rpd && Math.round((j.requetes / j.rpd) * 100) >= SEUIL_QUOTA_JOUR;
+  });
+  const calmes = consommes.filter(function (j) { return alerte.indexOf(j) === -1; });
+  html += alerte.map(ligneJournee).join("");
+  if (calmes.length > 3) {
+    html += '<details data-cle="journee"><summary>'
+      + calmes.length + " modèles appelés aujourd'hui</summary>"
+      + calmes.map(ligneJournee).join("") + "</details>";
+  } else {
+    html += calmes.map(ligneJournee).join("");
+  }
+
+  // Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre.
+  rendreEnGardantLesPlis(document.getElementById("compte"), html);
 }
 
 function afficherRetry(etat) {

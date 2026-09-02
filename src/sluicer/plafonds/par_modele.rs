@@ -88,6 +88,20 @@ impl PlafondParModele {
         self.pose(modele).map(|pose| pose.valeur)
     }
 
+    /// La seule valeur apprise d'un refus, tant qu'elle est fraîche.
+    pub fn appris(&self, modele: &str) -> Option<u64> {
+        let table = self.appris.lock().ok()?;
+        table
+            .get(modele)
+            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+            .map(|pose| pose.valeur)
+    }
+
+    /// La seule valeur déduite du compte, sans les autres provenances.
+    pub fn deduit(&self, modele: &str) -> Option<u64> {
+        Some(self.compte.lock().ok()?.get(modele)?.valeur)
+    }
+
     fn pose(&self, modele: &str) -> Option<Pose> {
         let appris = self.appris.lock().ok().and_then(|table| {
             table
@@ -144,6 +158,22 @@ impl PlafondParModele {
             },
         );
         connu != Some(valeur)
+    }
+
+    /// Pose une valeur observée, sans la comparer au repli : le trafic accepté
+    /// prouve que le plafond est au moins celui-là.
+    pub fn relever(&self, modele: &str, valeur: u64, source: &'static str) {
+        let Ok(mut table) = self.appris.lock() else {
+            return;
+        };
+        table.insert(
+            modele.to_string(),
+            Pose {
+                valeur,
+                source,
+                depuis: Instant::now(),
+            },
+        );
     }
 
     /// Les plafonds qui décident, par modèle, pour la page d'état.

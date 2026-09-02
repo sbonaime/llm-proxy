@@ -27,7 +27,12 @@ pub struct VuePlafonds {
     /// Un seul plafond de jetons pour tous les modèles : le compte n'en nomme
     /// aucun.
     pub tpm: Option<VuePlafond>,
+    /// Les plafonds de jetons par modèle, quand la déduction les a rattachés.
+    pub tpm_modeles: Vec<VuePlafondModele>,
     pub rpm: Vec<VuePlafondModele>,
+    /// Vrai quand la déduction a réussi : `tpm` ne sert plus alors que de
+    /// repli, et la page n'a pas à l'afficher.
+    pub compte_aligne: bool,
     /// Quotas journaliers, connus seulement des modèles qui en ont déjà refusé
     /// un. Vides tant qu'aucun refus n'en a cité.
     pub rpd: Vec<VuePlafondModele>,
@@ -122,7 +127,9 @@ impl Sluicer {
                     source: pose.source.to_string(),
                     depuis_secs: pose.depuis.elapsed().as_secs(),
                 }),
+                tpm_modeles: vues_par_modele(&self.plafonds.tpm_poses()),
                 rpm: vues_par_modele(&self.plafonds.rpm_poses()),
+                compte_aligne: self.plafonds.aligne(),
                 rpd: vues_par_modele(&rpd),
                 tpd: vues_par_modele(&tpd),
             },

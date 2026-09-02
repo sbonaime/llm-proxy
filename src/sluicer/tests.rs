@@ -91,9 +91,14 @@ fn un_plafond_configure_cede_devant_un_refus() {
         "m",
         r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
     );
-    let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
-    assert_eq!(pose.valeur, 128_000);
-    assert_eq!(pose.source, plafonds::SOURCE_REFUS);
+    // Le refus range sous son modèle, la valeur posée à la main reste globale.
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(128_000));
+    assert_eq!(
+        sluicer.plafonds.tpm_pose().expect("plafond posé").source,
+        plafonds::SOURCE_CONFIG
+    );
+    // Un autre modèle garde la valeur posée à la main.
+    assert_eq!(sluicer.plafonds.tpm_de("autre"), Some(246_000));
 }
 
 /// Le compte donne ses quotas par routeur sans nommer le modèle. Chez Albert un
@@ -127,6 +132,75 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
     // Le routeur d'embeddings ne déclare pas de TPM : pas de plafond, et non un
     // plafond inconnu.
     assert_eq!(tpm.get("bge-m3"), None);
+}
+
+/// Le compte hétérogène ne bride plus les modèles mieux dotés : chacun prend le
+/// plafond de son routeur. Valeurs du compte d'Olivier, mesurées le 2026-09-02.
+#[test]
+fn chaque_modele_prend_le_plafond_de_jetons_de_son_routeur() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_routeurs(vec![
+        (1, Some(50), Some(128_000)),
+        (2, Some(50), Some(246_000)),
+        (3, Some(500), None),
+    ]);
+    sluicer.declarer_modeles(vec![
+        ("openweight-medium".to_string(), Vec::new()),
+        ("deepseek-v4-flash".to_string(), Vec::new()),
+        ("openweight-embeddings".to_string(), Vec::new()),
+    ]);
+
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
+    assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
+    // Routeur sans plafond de jetons : aucune retenue, et non le plus bas des
+    // autres, qui aurait bridé les embeddings sans raison.
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-embeddings"), None);
+}
+
+/// Un refus ne parle que du modèle refusé. Rangé globalement, il bridait tous
+/// les autres jusqu'à sa péremption.
+#[test]
+fn un_refus_de_jetons_ne_bride_que_son_modele() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_routeurs(vec![
+        (1, Some(50), Some(128_000)),
+        (2, Some(50), Some(246_000)),
+    ]);
+    sluicer.declarer_modeles(vec![
+        ("openweight-medium".to_string(), Vec::new()),
+        ("deepseek-v4-flash".to_string(), Vec::new()),
+    ]);
+
+    sluicer.apprendre_du_refus(
+        "openweight-medium",
+        r#"{"detail":"100000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(100_000));
+    assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
+
+    // Le refus périmé, la déduction du compte reprend la main.
+    sluicer.plafonds.perimer_tpm("openweight-medium");
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
+}
+
+/// Déduction impossible : le plus bas plafond du compte revient, pour tous.
+/// C'est prudent et faux, mais c'est tout ce que le compte permet de dire.
+#[test]
+fn sans_alignement_le_plus_bas_plafond_sert_a_tous() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
+    // Douze routeurs pour deux modèles servis : le garde-fou refuse.
+    sluicer
+        .plafonds
+        .retenir_routeurs(vec![(1, Some(50), Some(128_000)); 12]);
+    sluicer.declarer_modeles(vec![
+        ("openweight-medium".to_string(), Vec::new()),
+        ("deepseek-v4-flash".to_string(), Vec::new()),
+    ]);
+
+    assert!(!sluicer.plafonds.aligne());
+    assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(128_000));
+    assert_eq!(sluicer.plafonds.tpm_de("inconnu"), Some(128_000));
 }
 
 /// Un routeur sans backend garde son quota mais disparaît de `/v1/models` :
@@ -480,19 +554,19 @@ fn l_attente_de_reprise_exclut_la_place_de_la_requete() {
 #[test]
 fn un_tpm_cite_remplace_le_plafond_dans_les_deux_sens() {
     let sluicer = sluicer_de_test();
-    assert_eq!(sluicer.tpm_plafond(), None);
+    assert_eq!(sluicer.plafonds.tpm_de("m"), None);
 
     sluicer.apprendre_du_refus(
         "m",
         r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#,
     );
-    assert_eq!(sluicer.tpm_plafond(), Some(246_000));
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
 
     sluicer.apprendre_du_refus(
         "m",
         r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
     );
-    assert_eq!(sluicer.tpm_plafond(), Some(128_000));
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(128_000));
 }
 
 /// Un chiffre hors de toute vraisemblance vient d'une phrase mal découpée :
@@ -503,7 +577,7 @@ fn un_plafond_cite_invraisemblable_est_ignore() {
     sluicer.plafonds.poser_tpm(246_000);
 
     sluicer.apprendre_du_refus("m", r#"{"detail":"12 input tokens per minute exceeded."}"#);
-    assert_eq!(sluicer.tpm_plafond(), Some(246_000));
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
 }
 
 /// Albert a accepté plus que le plafond connu : c'est le plafond qui est faux.
@@ -516,7 +590,10 @@ fn un_total_accepte_au_dessus_du_plafond_le_releve() {
     let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
     sluicer.confirmer(&place, 150_000, 0);
 
-    assert_eq!(sluicer.tpm_plafond(), Some(150_000));
+    // Relevé sous le modèle servi : un autre modèle n'a rien à voir avec ce
+    // qu'Albert vient d'accepter ici.
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(150_000));
+    assert_eq!(sluicer.tpm_plafond(), Some(100_000));
 }
 
 #[test]
@@ -1031,7 +1108,12 @@ fn l_instantane_porte_les_plafonds_avec_leur_source() {
     );
 
     let vue = sluicer.instantane();
-    let tpm = vue.plafonds.tpm.expect("plafond appris du refus");
+    // Le plafond de jetons est maintenant rangé sous son modèle, comme le RPM.
+    let tpm = vue
+        .plafonds
+        .tpm_modeles
+        .first()
+        .expect("plafond appris du refus");
     assert_eq!(tpm.valeur, 246_000);
     assert_eq!(tpm.source, "cité par un refus");
     assert_eq!(vue.plafonds.rpm.len(), 1);

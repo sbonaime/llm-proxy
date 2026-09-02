@@ -230,8 +230,10 @@ impl Sluicer {
                 );
             }
         }
+        // Rangé sous le modèle refusé : globalement, un refus sur medium
+        // bridait deepseek, mieux doté.
         if let Some(plafond) = plafonds::tpm_cite(corps) {
-            self.plafonds.retenir_tpm(plafond, plafonds::SOURCE_REFUS);
+            self.plafonds.retenir_tpm_du_refus(nom, plafond);
         }
 
         // Les quotas journaliers ne servent pas à retenir la requête : attendre
@@ -269,8 +271,14 @@ impl Sluicer {
             .fenetres
             .confirmer(place.modele(), place.id(), prompt_tokens);
 
-        if self.plafonds.tpm().is_some_and(|plafond| total > plafond) {
-            self.plafonds.retenir_tpm(total, plafonds::SOURCE_TRAFIC);
+        // Albert a accepté plus que le plafond connu : c'est ce modèle qui est
+        // mieux doté, pas tous.
+        if self
+            .plafonds
+            .tpm_de(place.modele())
+            .is_some_and(|plafond| total > plafond)
+        {
+            self.plafonds.relever_tpm_du_trafic(place.modele(), total);
         }
 
         tracing::debug!(
@@ -356,7 +364,7 @@ impl Sluicer {
         // Une requête plus grosse que le plafond ne gagne rien à attendre.
         let jetons = self
             .plafonds
-            .tpm()
+            .tpm_de(nom)
             .and_then(|limite| limite.checked_sub(estimation as u64))
             .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile, exclure))
             .map(|attente| attente + MARGE_FENETRE);
@@ -382,7 +390,7 @@ impl Sluicer {
         // Une requête plus grosse que le plafond ne gagne rien à attendre.
         let plafond_jetons = self
             .plafonds
-            .tpm()
+            .tpm_de(nom)
             .and_then(|limite| limite.checked_sub(predits as u64));
 
         self.fenetres

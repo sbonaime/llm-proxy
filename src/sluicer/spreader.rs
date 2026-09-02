@@ -112,7 +112,7 @@ impl Sluicer {
     /// secondes, le lissage n'évite aucun refus.
     pub(super) fn lissage(&self, nom: &str, predit: u32) -> Option<Duration> {
         let seuil = (self.lissage > 0).then_some(self.lissage)?;
-        let plafond = self.plafonds.tpm()?;
+        let plafond = self.plafonds.tpm_de(nom)?;
         let seuil_jetons = plafond * seuil as u64 / 100;
 
         // Un seul appel pour deux réponses : rien sous le seuil, sinon le temps

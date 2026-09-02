@@ -113,8 +113,14 @@ pub(super) struct Plafonds {
     /// Plafond de jetons commun, quand la déduction par rang n'a pas pu se
     /// faire : relevé du compte, plus bas plafond prudent, ou `TPM_LIMITES`.
     tpm: Arc<Mutex<Option<Pose>>>,
-    /// Le plafond de requêtes par modèle. Le TPM prendra la même structure.
+    /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,
+    tpm_par_modele: PlafondParModele,
+    /// Vrai quand le dernier relevé a pu rattacher les quotas aux modèles. Il
+    /// distingue "ce modèle n'a pas de plafond" de "on ne sait pas encore" :
+    /// sans lui, les embeddings prendraient le plus bas plafond des modèles de
+    /// conversation.
+    compte_aligne: Arc<Mutex<bool>>,
     /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
     modeles: Arc<Mutex<Vec<String>>>,
@@ -141,6 +147,10 @@ impl Plafonds {
                     .map(|(modele, plafond)| (modele, plafond as u64))
                     .collect(),
             ),
+            // `TPM_LIMITES` reste global : il vaut pour tous les modèles, là
+            // où la déduction et les refus nomment le leur.
+            tpm_par_modele: PlafondParModele::new(HashMap::new()),
+            compte_aligne: Arc::new(Mutex::new(false)),
             routeurs: Arc::new(Mutex::new(Vec::new())),
             modeles: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
@@ -171,6 +181,60 @@ impl Plafonds {
     /// Le plafond de jetons avec sa provenance, pour la page d'état.
     pub(super) fn tpm_pose(&self) -> Option<Pose> {
         *self.tpm.lock().ok()?
+    }
+
+    /// Le plafond de jetons qui décide pour ce modèle : le refus, puis
+    /// `TPM_LIMITES`, puis la déduction du compte.
+    ///
+    /// Déduction réussie mais muette sur ce modèle : son routeur ne déclare pas
+    /// de plafond de jetons, donc aucune retenue.
+    pub(super) fn tpm_de(&self, modele: &str) -> Option<u64> {
+        if let Some(valeur) = self.tpm_par_modele.appris(modele) {
+            return Some(valeur);
+        }
+        if let Some(pose) = self.tpm_pose() {
+            if pose.source == SOURCE_CONFIG {
+                return Some(pose.valeur);
+            }
+        }
+        if let Some(valeur) = self.tpm_par_modele.deduit(modele) {
+            return Some(valeur);
+        }
+        if self.aligne() {
+            return None;
+        }
+        self.tpm()
+    }
+
+    /// Vrai quand le dernier relevé a rattaché les quotas à leurs modèles.
+    pub(super) fn aligne(&self) -> bool {
+        self.compte_aligne.lock().map(|etat| *etat).unwrap_or(false)
+    }
+
+    /// Retient le plafond de jetons cité par un refus, pour ce modèle seul.
+    ///
+    /// Rangé globalement, un refus sur un modèle bridait tous les autres.
+    pub(super) fn retenir_tpm_du_refus(&self, modele: &str, plafond: u64) -> bool {
+        if !TPM_VRAISEMBLABLE.contains(&plafond) {
+            SIGNALER_INVRAISEMBLABLE.call_once(|| {
+                tracing::warn!(
+                    "⚠  Plafond TPM invraisemblable cité par un refus : {}, ignoré",
+                    plafond
+                );
+            });
+            return false;
+        }
+        self.tpm_par_modele.retenir(modele, plafond, "TPM")
+    }
+
+    /// Relève le plafond d'un modèle sur un total qu'Albert vient d'accepter.
+    pub(super) fn relever_tpm_du_trafic(&self, modele: &str, total: u64) {
+        self.tpm_par_modele.relever(modele, total, SOURCE_TRAFIC);
+    }
+
+    /// Les plafonds de jetons connus, par modèle, pour la page d'état.
+    pub(super) fn tpm_poses(&self) -> Vec<(String, Pose)> {
+        self.tpm_par_modele.poses()
     }
 
     /// Les plafonds de requêtes connus, par modèle, pour la page d'état.
@@ -239,7 +303,7 @@ impl Plafonds {
         if let Ok(mut cache) = self.routeurs.lock() {
             *cache = routeurs;
         }
-        self.deduire_rpm();
+        self.deduire_plafonds();
     }
 
     /// Retient les modèles dans l'ordre de leur création, puis recalcule.
@@ -247,12 +311,12 @@ impl Plafonds {
         if let Ok(mut cache) = self.modeles.lock() {
             *cache = modeles;
         }
-        self.deduire_rpm();
+        self.deduire_plafonds();
     }
 
     /// Rattache les plafonds aux modèles dès que les deux moitiés sont là. Un
     /// désaccord de longueur vide la table : on retombe alors sur les refus.
-    fn deduire_rpm(&self) {
+    fn deduire_plafonds(&self) {
         let (Ok(routeurs), Ok(modeles)) = (self.routeurs.lock(), self.modeles.lock()) else {
             return;
         };
@@ -261,17 +325,21 @@ impl Plafonds {
         }
 
         let rpm = aligner(&routeurs, &modeles, |(_, rpm, _)| rpm.map(|v| v as u64));
+        let tpm = aligner(&routeurs, &modeles, |(_, _, tpm)| *tpm);
         if rpm.is_none() {
             tracing::warn!(
-                "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s), plafonds RPM non déduits",
+                "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s) : \
+                 déduction impossible, plus bas plafond TPM appliqué à tous",
                 routeurs.len(),
                 modeles.len()
             );
         }
 
-        // Le TPM déduit attend son lot : le portillon lit encore le plafond
-        // commun, et poser la table sans le lire n'apprendrait rien.
+        if let Ok(mut aligne) = self.compte_aligne.lock() {
+            *aligne = rpm.is_some();
+        }
         self.rpm.poser_compte(rpm, "🚦", "RPM");
+        self.tpm_par_modele.poser_compte(tpm, "📉", "TPM");
     }
 
     /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,
@@ -279,5 +347,10 @@ impl Plafonds {
     #[cfg(test)]
     pub(super) fn perimer_rpm(&self, modele: &str) {
         self.rpm.perimer(modele);
+    }
+
+    #[cfg(test)]
+    pub(super) fn perimer_tpm(&self, modele: &str) {
+        self.tpm_par_modele.perimer(modele);
     }
 }

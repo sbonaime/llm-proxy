@@ -350,6 +350,16 @@ Témoin d'assiette, même jour, 16 h 30 : 77 %, soit 267 227 jetons vus par le
 proxy contre 348 189 facturés par Albert. Premier point de comparaison, avant
 la bascule vers les jetons recalculés par vLLM.
 
+Crush, 2 septembre 2026 au soir : 48 requêtes, 46 sur deepseek-v4-flash,
+1,2 million de jetons d'entrée. Pic : 240 088 jetons dans la minute pour un
+plafond de 246 000. Spreader : 40 retenues (15 fenêtre pleine, 26 lissages).
+Portillon : 0. Refus 429 : 0. Refus après retenue : 0.
+
+OpenCode, même soir, openweight-code : 17 tours, contexte de 585 à 35 244
+jetons. Pic : 127 301 jetons dans la minute pour un plafond de 128 000.
+Spreader : 14 retenues (8 fenêtre pleine, 6 lissages), la plus longue 30 s.
+Refus 429 : 0. Une correction tool_calls_xml.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

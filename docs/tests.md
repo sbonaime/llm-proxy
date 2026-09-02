@@ -92,7 +92,7 @@ La suite compte plus de trois cents tests et couvre :
 - les adaptations de requête exigées par Albert et le journal d'usage du
   contexte (`src/backend/albert_client/`) ;
 - la mise en forme des journaux console (`src/telemetry/`) ;
-- la lecture de la configuration (`src/config.rs`) et la normalisation des URL
+- la lecture de la configuration (`src/config/`) et la normalisation des URL
   (`joindre_url`).
 
 ## Tests d'intégration end-to-end
@@ -105,10 +105,21 @@ cargo run
 ./scripts-test/test_proxy_wellformed.sh   # Test passthrough réponse correcte
 ```
 
-La page d'état a son propre test, sans proxy ni navigateur : il charge les cinq
+Ces deux scripts portent `set -euo pipefail` : ils s'arrêtent à la première
+commande en échec au lieu de dérouler jusqu'au bout sur un état faux. Un proxy
+qui n'est pas démarré fait donc échouer le script tout de suite, avec le code de
+retour de `curl`, au lieu d'afficher une comparaison sur une réponse vide.
+
+La page d'état a son propre test, sans proxy ni navigateur : il charge les onze
 fichiers de `src/http/etat/js/` et vérifie ce que la page juge plutôt que ce
 qu'elle compte.
 
 ```bash
 node scripts-test/test_page_etat.js
 ```
+
+Le lanceur ne contient plus que la liste des fichiers à charger ; les cas vivent
+dans `scripts-test/page-etat/`, un fichier par carte, chargés dans l'ordre
+d'origine parce que plusieurs d'entre eux se passent l'état du faux DOM. Le
+script imprime le nombre de vérifications passées, compté à l'exécution : si le
+nombre bouge sans qu'on ait touché aux cas, c'est qu'un cas ne s'exécute plus.

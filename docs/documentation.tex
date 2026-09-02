@@ -181,7 +181,7 @@ Deux scripts du dépôt installent le proxy en démarrage automatique, sans droi
 
 \subsection{Installation via Nix}
 
-Le dépôt fournit un flake Nix (\verb|flake.nix|, modules dans \verb|nix/|) : \verb|nix run|, \verb|nix build| ou \verb|nix profile install| pour le binaire, et un module home-manager (\verb|flake.homeModules.llm-proxy|) qui déclare \verb|programs.llm-proxy| et \verb|services.llm-proxy| (service systemd utilisateur), avec une intégration optionnelle à \verb|programs.opencode|. Détails dans \verb|docs/nix.md| et \verb|nix/README.md|.
+Le dépôt fournit un flake Nix (\verb|flake.nix|, modules dans \verb|nix/|) : \verb|nix run|, \verb|nix build| ou \verb|nix profile install| pour le binaire ; un module home-manager (\verb|flake.homeModules.llm-proxy|) qui déclare \verb|programs.llm-proxy| et \verb|services.llm-proxy| (service systemd utilisateur), avec une intégration optionnelle à \verb|programs.opencode|. Détails dans \verb|docs/nix.md| et \verb|nix/README.md|.
 
 %
 % Configuration
@@ -439,7 +439,7 @@ Les clients demandent le plus souvent une réponse en flux (\verb|stream: true|)
 
 Un portillon retient les octets qui peuvent ouvrir un marqueur XML de tool call et coupe le flux dès qu'un marqueur complet apparaît.
 
-Le premier octet ne part qu'avec le premier delta d'Albert. Les erreurs et les réessais 429 se jouent avant, sur les en-têtes, et peuvent donc encore répondre autre chose qu'un 200.
+Le premier octet ne part qu'avec le premier delta d'Albert. Les erreurs et les réessais 429 se jouent avant, sur les en-têtes : ils peuvent donc encore répondre autre chose qu'un 200.
 
 Chaque protocole client a son émetteur, qui traduit les mêmes événements internes : \code{src/flux/openai/}, \code{src/flux/anthropic/} et \code{src/flux/responses/}. Ce dernier ne pose aucun marqueur \verb|[DONE]| en fin de flux, contrairement aux deux autres : un client Responses lit chaque ligne \verb|data:| comme du JSON.
 
@@ -506,7 +506,7 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 Le plafond de requêtes par minute se déduit du compte. \verb|/v1/me/info| le donne par \verb|router_id| sans nommer le modèle, mais chez Albert un modèle \emph{est} un routeur et les identifiants suivent l'ordre de création : le n-ième routeur du compte sert le n-ième modèle déclaré. Le proxy aligne les deux listes à chaque relevé du compte et à chaque rechargement des modèles.
 
-Le garde-fou est le comptage. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| ; les longueurs diffèrent alors, et un seul décalage donnerait à chaque modèle le plafond de son voisin. Dans ce cas le proxy ne déduit rien, le dit dans le journal, et retombe sur l'apprentissage par les refus.
+Le garde-fou est le comptage. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| ; les longueurs diffèrent alors. Un seul décalage donnerait à chaque modèle le plafond de son voisin. Dans ce cas le proxy ne déduit rien, le dit dans le journal et retombe sur l'apprentissage par les refus.
 
 Le refus reste au-dessus : il est retenu une heure, puis la déduction reprend la main. Un refus qui contredit la valeur déduite est signalé, ce qui trahit un rang faux sans jeter le reste de la table.
 

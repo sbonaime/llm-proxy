@@ -119,7 +119,7 @@ Après cinq échecs en une minute, il reste en `failed` : une clé vide ne se
 répare pas en redémarrant. Le relancer demande alors `systemctl --user
 reset-failed llm-proxy`, ou la prochaine session.
 
-Le service a besoin de la clé Albert pour démarrer, et éventuellement d'un
+Le service a besoin de la clé Albert pour démarrer et éventuellement d'un
 jeton pour ses propres routes ou d'une clé Anthropic (passthrough) : c'est
 l'objet des options `*File` ci-dessous.
 

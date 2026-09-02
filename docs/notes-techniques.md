@@ -125,7 +125,7 @@ reconnaissable dans un journal qui défile ; le contexte, lui, ne garde que les
 attributs utiles à l'oeil, les autres restant réservés à l'export OTLP.
 
 Le nombre de tokens d'entrée est le compte **exact** renvoyé par Albert
-(`usage.prompt_tokens`), et non une estimation. La fenêtre de contexte du modèle
+(`usage.prompt_tokens`) et non une estimation. La fenêtre de contexte du modèle
 (`max_context_length`) est chargée depuis `/v1/models` au démarrage.
 Au-delà de 85 %, la ligne passe en `WARN` et suggère de compacter la conversation
 (`/compact`, `/new` côté client), pour anticiper le rejet 400 "input tokens >
@@ -149,7 +149,7 @@ avec les 429 du plafond TPM.
 
 Trois libellés relevés le 22 août 2026, en sondant les cinq modèles de
 conversation : `maximum context length is 16384 tokens`, `context length is
-only 128000 tokens`, et sur `openweight-large` un refus qui ne cite aucune
+only 128000 tokens`. Sur `openweight-large`, un refus qui ne cite aucune
 fenêtre, `max_tokens must be at least 1, got -3830`. Le troisième n'est pas
 rattrapable, la valeur ne s'y déduirait que par soustraction.
 
@@ -161,7 +161,7 @@ qui sous-estime la requête refusée.
 Second cas, mesuré le 26 août 2026 : `openweight-code`, qui sert alors
 qwen3-coder, est déclaré à 262 144 jetons et refuse vers 131 072. Dichotomie :
 accepté à 126 098, refusé à 133 025. La correction par le refus ne mord pas ici :
-le refus cite 262 144, la fenêtre déclarée, et non celle que le modèle sert.
+le refus cite 262 144, la fenêtre déclarée, non celle que le modèle sert.
 C'est le cas qui motive le plancher observé.
 
 Ce sont les seules valeurs de référence : la déclaration de

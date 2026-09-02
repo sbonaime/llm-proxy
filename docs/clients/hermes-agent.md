@@ -14,7 +14,7 @@ model:
   main: "anthropic-albert/openweight-large"
   default: "anthropic-albert/openweight-small"
   provider: llm-proxy
-  # Répétés ici, et pas seulement sous providers : la découverte lit
+  # Répétés ici et pas seulement sous providers : la découverte lit
   # l'adresse dans cette section.
   base_url: "http://127.0.0.1:8080/v1"
   api_key: "none"  # ignoré par le proxy, mais une valeur doit être présente

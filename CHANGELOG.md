@@ -100,7 +100,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Le plafond de jetons cité par un refus s'applique, à la hausse comme à la baisse et sans `TPM_LIMITES=auto`. Un total accepté au-dessus du plafond connu le relève.
 
-- Le plafond de requêtes par minute est appris de chaque refus vu, et non du seul abandon. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
+- Le plafond de requêtes par minute est appris de chaque refus vu et non du seul abandon. Sur 70 requêtes en rafale, les 429 tombent de 33 à 12.
 
 - L'attente devant une fenêtre pleine va jusqu'à 65 secondes au lieu de 20, jetons comme requêtes. La fenêtre glissante fait 60 secondes : à 20, le seuil coupait l'attente là où elle sert.
 
@@ -128,7 +128,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - En-tête `User-Agent` sur les appels à Albert, de la forme `claude-cli/2.0.1 llm-proxy/0.10.0` : le client d'origine puis le proxy. Rien n'était envoyé jusqu'ici, Albert voyait des appels sans savoir de quel outil ils venaient ni qu'un proxy s'interposait. La valeur venant du client, elle est réduite à son premier jeton, tronquée à 60 caractères et filtrée aux seuls ASCII imprimables : un retour chariot y aurait ajouté un en-tête de son cru. Client inconnu, le proxy s'annonce seul.
 
 ### Corrigé
-- En flux, les jetons d'entrée retiennent le plus grand compte vu, et non le dernier. Une passerelle qui clôt le flux par un usage à zéro rendait la fenêtre TPM et l'occupation du contexte aveugles. Le cas est signalé sur une autre instance d'Albert, pas sur la passerelle publique, où le comportement ne change pas.
+- En flux, les jetons d'entrée retiennent le plus grand compte vu et non le dernier. Une passerelle qui clôt le flux par un usage à zéro rendait la fenêtre TPM et l'occupation du contexte aveugles. Le cas est signalé sur une autre instance d'Albert, pas sur la passerelle publique, où le comportement ne change pas.
 
 - Le commentaire de `GET /v1/me/usage` annonçait une pagination par `page`. Albert ignore ce paramètre, seul `offset` décale les résultats.
 
@@ -181,7 +181,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - Carte `models` de la page d'état : les modèles qu'Albert déclare mais que le proxy ne sert pas (embeddings, reclassement) restent listés, atténués et marqués "hors conversation". Rien ne disait jusqu'ici pourquoi ils n'apparaissent pas dans `/v1/models`.
-- Lanceur Claude Code : le compactage automatique se déclenche à 90 % de la fenêtre du modèle, et non à son bord. L'opération consomme elle-même du contexte et Albert refuse au premier jeton de trop.
+- Lanceur Claude Code : le compactage automatique se déclenche à 90 % de la fenêtre du modèle et non à son bord. L'opération consomme elle-même du contexte et Albert refuse au premier jeton de trop.
 - Les aides exécutables des clients sont réunies sous `clients/` : `clients/claude-code/` pour les lanceurs, `clients/opencode/` pour le greffon de découverte des modèles. `docs/clients/` garde les guides. Un dossier se lit, l'autre se copie.
 - Définition du projet reprise de l'équipe Albert : assurer la compatibilité entre les harnais agentiques et l'API Albert là où elle n'est pas native. Elle couvre les quatre fonctions du proxy, quand l'ancien sous-titre en nommait deux. Reportée dans le README, la documentation PDF et la page de présentation.
 - La raison du préfixe est documentée dans `.env.example`, `docs/configuration.md` et la documentation PDF. Albert, lui, sert ses modèles sous des noms nus.
@@ -300,7 +300,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Revue des en-têtes de module : huit fichiers n'en avaient aucun, quatre étaient devenus faux. Les cinq avertissements de `cargo doc` disparaissent au passage.
 - Carte des modules de `docs/architecture.md` remise en concordance avec l'arborescence et mêmes corrections de chemin dans la documentation LaTeX.
 - Les 246 000 jetons par minute sont la valeur de `DeepSeek-V4-Flash` tous rôles, pas une caractéristique de compte : précisé dans `docs/clients/claude-code.md`, avec le régime particulier de ce modèle.
-- Correction d'une affirmation fausse sur le streaming dans `docs/notes-techniques.md` : Claude Code coupe chaque tentative vers 300 secondes et réémet, et non 600. La conclusion pratique ne change pas, le backoff restant largement en deçà.
+- Correction d'une affirmation fausse sur le streaming dans `docs/notes-techniques.md` : Claude Code coupe chaque tentative vers 300 secondes et réémet, non 600. La conclusion pratique ne change pas, le backoff restant largement en deçà.
 - Documentation LaTeX mise en concordance avec le code de la 0.4.1 : le pipeline compte trois intercepteurs et non deux et la normalisation de `tools` / `tool_choice` y manquait.
 - Deux pièges de consommation documentés pour Claude Code : le classifieur du mode "auto", environ 25 000 jetons d'entrée par commande et le catalogue d'outils, environ 87 % du corps de la requête.
 

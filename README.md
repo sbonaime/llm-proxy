@@ -123,7 +123,7 @@ ALBERT_API_KEY=votre_clé_api_ici
 
 Puis lancez `llm-proxy` et pointez votre client sur l'adresse locale.
 
-Sur Nix, voir [docs/nix.md](docs/nix.md) : `nix run`, `nix build`, et un
+Sur Nix, voir [docs/nix.md](docs/nix.md) : `nix run`, `nix build` et un
 module home-manager pour l'intégrer à sa session.
 
 ## Documentation

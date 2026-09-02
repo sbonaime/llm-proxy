@@ -1,0 +1,63 @@
+/*
+La carte du quota. Le dénominateur est le plafond du modèle, jamais le repli
+commun : les deux diffèrent d'un facteur deux sur deepseek-v4-flash, et la
+carte annonçait un 429 certain à 44 % du quota réel.
+*/
+
+const { assert } = require("./commun");
+
+/* Le proxy sert ces deux valeurs séparément, la page les gardait confondues. */
+const PAR_MODELE = [
+  { modele: "deepseek-v4-flash", valeur: 246000 },
+  { modele: "openweight-medium", valeur: 128000 },
+];
+poserPlafonds(128000, PAR_MODELE);
+
+function actif(nom, jetons) {
+  return { modele: nom, jetons_entree_minute: jetons, requetes_minute: 4 };
+}
+
+/* 48. Chaque modèle se mesure à son propre plafond. */
+assert.strictEqual(partQuota(actif("deepseek-v4-flash", 108800)), 44);
+assert.strictEqual(partQuota(actif("openweight-medium", 108800)), 85);
+
+/* 49. Modèle inconnu du compte : le repli commun sert de dénominateur. */
+assert.strictEqual(partQuota(actif("modele-neuf", 64000)), 50);
+
+/*
+50. Le verdict rouge annonce un refus certain. Il ne doit pas tomber sur un
+modèle à moins de la moitié de son quota, ce que faisait le repli commun.
+*/
+assert.doesNotMatch(verdictQuota(actif("deepseek-v4-flash", 108800)), /Albert répondra 429/);
+assert.match(verdictQuota(actif("deepseek-v4-flash", 108800)), /246\s000 jetons par minute/);
+assert.match(verdictQuota(actif("openweight-medium", 108800)), /Albert répondra 429/);
+
+/* 51. La ligne porte la part et la marge du modèle, pas celles du repli. */
+const ligneDeepseek = ligneQuota(actif("deepseek-v4-flash", 108800));
+assert.match(ligneDeepseek, />44 %</);
+assert.match(ligneDeepseek, /reste 137\s200 jetons/);
+
+/*
+52. Sans aucun plafond connu, la ligne se limite à ce qui est mesuré : ni
+part, ni marge.
+*/
+poserPlafonds(null, []);
+const ligneNue = ligneQuota(actif("modele-neuf", 64000));
+assert.doesNotMatch(ligneNue, /%/);
+assert.doesNotMatch(ligneNue, /reste/);
+assert.match(verdictQuota(actif("modele-neuf", 64000)), /Aucun plafond connu/);
+
+/*
+53. Le relevé de la courbe retient le modèle le plus près de SA limite, pas le
+plus bavard. deepseek consomme deux fois plus de jetons et occupe deux fois
+moins son quota.
+*/
+poserPlafonds(128000, PAR_MODELE);
+const avant = quotaRelevesStockes(Date.now()) || { v: [] };
+releverQuota([actif("deepseek-v4-flash", 120000), actif("openweight-medium", 100000)],
+             Date.now() + 30000 * 200);
+const apres = quotaRelevesStockes(Date.now() + 30000 * 200);
+assert.ok(apres.v.length > avant.v.length, "le relevé n'a pas été rangé");
+/* 100 000 sur 128 000 vaut 78 %, contre 49 % pour deepseek : c'est lui le pic. */
+assert.strictEqual(apres.v[apres.v.length - 1], 100000);
+assert.strictEqual(apres.p[apres.p.length - 1], 78);

@@ -42,7 +42,8 @@ function afficher(etat) {
   pouls.className = "pouls";
   pouls.textContent = "● relevé à l'instant";
 
-  PLAFOND = etat.tpm_plafond || null;
+  poserPlafonds(etat.tpm_plafond,
+                etat.sluicer ? etat.sluicer.plafonds.tpm_modeles : []);
   afficherSluicer(etat);
   afficherCompte(etat);
   afficherQuota(etat.modeles);

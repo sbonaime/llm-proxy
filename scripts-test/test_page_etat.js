@@ -25,6 +25,7 @@ require("./page-etat/plafonds");
 require("./page-etat/retry-traduction");
 require("./page-etat/fenetres");
 require("./page-etat/quota");
+require("./page-etat/quota-carte");
 require("./page-etat/empreinte");
 require("./page-etat/reglages");
 

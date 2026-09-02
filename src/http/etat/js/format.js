@@ -4,8 +4,34 @@
 Plafond de jetons par minute relevé sur le compte, null tant que le proxy
 n'en connaît aucun. Sans lui, la carte quota montre la consommation sans
 pourcentage : un dénominateur inventé donnerait une fausse marge.
+
+C'est le plus bas plafond du compte, celui qui sert de repli. Il ne vaut
+comme dénominateur que pour un modèle dont on ignore le sien.
 */
 let PLAFOND = null;
+
+/* Les plafonds rattachés à leur modèle, quand la déduction par rang a réussi. */
+let PLAFONDS_MODELES = {};
+
+/* Pose les deux d'un coup, à chaque relevé. Une fonction plutôt qu'une
+   affectation directe : le script est évalué à part, ses `let` ne sortent pas
+   de cette portée et resteraient hors de portée des vérifications. */
+function poserPlafonds(commun, parModele) {
+  PLAFOND = commun || null;
+  PLAFONDS_MODELES = {};
+  (parModele || []).forEach(function (pose) {
+    PLAFONDS_MODELES[pose.modele] = pose.valeur;
+  });
+}
+
+/*
+Le plafond qui s'applique à un modèle. Le repli commun ne sert qu'à défaut :
+mesurer deepseek-v4-flash, à 246 000, contre le repli à 128 000 doublait sa
+part et annonçait un 429 certain à 44 % de son quota.
+*/
+function plafondDe(modele) {
+  return PLAFONDS_MODELES[modele] || PLAFOND;
+}
 
 /* Icônes reprises du journal du proxy : une ligne de la page se reconnaît à la
    même chose qu'une ligne de `journalctl`. */

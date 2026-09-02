@@ -8,16 +8,40 @@
 const QUOTA_PAS_MS = 30000;
 const QUOTA_POINTS = 60;
 const quotaHistorique = [];
+/* La part du plafond de chaque point, `null` quand le plafond était inconnu.
+   Les jetons seuls ne suffisent pas : deux modèles n'ont pas le même plafond,
+   et 200 000 jetons valent 81 % chez deepseek-v4-flash pour 100 % ailleurs. */
+const quotaParts = [];
 let quotaDernierPoint = 0;
 
 /* Le modèle le plus chargé, celui que le verdict commente déjà : c'est lui qui
-   touchera le quota en premier, et le quota d'Albert se compte par modèle. */
+   touchera le quota en premier. Le quota d'Albert se comptant par modèle, le
+   plus chargé est celui qui occupe la plus grande part de son propre plafond. */
 function releverQuota(modeles, maintenant) {
   if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return; }
   quotaDernierPoint = maintenant;
-  const pics = modeles.map(function (modele) { return modele.jetons_entree_minute; });
-  quotaHistorique.push(pics.length ? Math.max.apply(null, pics) : 0);
-  if (quotaHistorique.length > QUOTA_POINTS) { quotaHistorique.shift(); }
+
+  let pic = { jetons: 0, part: null };
+  modeles.forEach(function (modele) {
+    const plafond = plafondDe(modele.modele);
+    const part = plafond
+      ? Math.round((modele.jetons_entree_minute / plafond) * 100)
+      : null;
+    /* À part connue, elle décide ; sinon on retombe sur les jetons bruts. */
+    const gagne = pic.part === null || part === null
+      ? modele.jetons_entree_minute > pic.jetons
+      : part > pic.part;
+    if (gagne) {
+      pic = { jetons: modele.jetons_entree_minute, part: part };
+    }
+  });
+
+  quotaHistorique.push(pic.jetons);
+  quotaParts.push(pic.part);
+  if (quotaHistorique.length > QUOTA_POINTS) {
+    quotaHistorique.shift();
+    quotaParts.shift();
+  }
   quotaSauver();
 }
 
@@ -28,7 +52,9 @@ const QUOTA_CLE = "quota-historique";
 
 function quotaSauver() {
   try {
-    localStorage[QUOTA_CLE] = JSON.stringify({ t: quotaDernierPoint, v: quotaHistorique });
+    localStorage[QUOTA_CLE] = JSON.stringify({
+      t: quotaDernierPoint, v: quotaHistorique, p: quotaParts,
+    });
   } catch (e) { /* stockage indisponible */ }
 }
 
@@ -40,7 +66,12 @@ function quotaRelevesStockes(maintenant) {
     if (!brut || !Array.isArray(brut.v)) { return null; }
     /* Passé la fenêtre affichée, ces relevés décrivent une autre session. */
     if (maintenant - brut.t > QUOTA_PAS_MS * QUOTA_POINTS) { return null; }
-    return { t: brut.t, v: brut.v.slice(-QUOTA_POINTS) };
+    const v = brut.v.slice(-QUOTA_POINTS);
+    /* Un historique d'avant les parts n'en porte pas : ces points-là gardent
+       une part inconnue plutôt qu'une part inventée. */
+    const p = Array.isArray(brut.p) ? brut.p.slice(-QUOTA_POINTS) : [];
+    while (p.length < v.length) { p.push(null); }
+    return { t: brut.t, v: v, p: p };
   } catch (e) { return null; /* entrée illisible */ }
 }
 
@@ -48,6 +79,7 @@ function quotaRestaurer(maintenant) {
   const repris = quotaRelevesStockes(maintenant);
   if (!repris) { return; }
   quotaHistorique.push.apply(quotaHistorique, repris.v);
+  quotaParts.push.apply(quotaParts, repris.p);
   quotaDernierPoint = repris.t;
 }
 
@@ -63,19 +95,26 @@ function quotaTranche(part) {
 }
 
 /*
-Une barre par relevé. Sans plafond la couleur mentirait : une barre haute ne
-dirait alors que "le plus chargé des relevés", pas "près de la limite".
+Une barre par relevé, à la part de son propre plafond. Sans plafond connu la
+hauteur suit le pic observé et la couleur se tait : une barre haute ne dirait
+alors que "le plus chargé des relevés", pas "près de la limite".
 */
 function barresQuota(echelle, plafond) {
-  return quotaHistorique.map(function (jetons) {
-    const part = Math.min(100, Math.round((jetons / echelle) * 100));
-    const tranche = plafond ? quotaTranche(part) : "";
+  return quotaHistorique.map(function (jetons, rang) {
+    const connue = quotaParts[rang] !== null && quotaParts[rang] !== undefined;
+    const part = connue
+      ? Math.min(100, quotaParts[rang])
+      : Math.min(100, Math.round((jetons / echelle) * 100));
+    /* La couleur demande un dénominateur réel : celui du point, ou à défaut
+       le plafond commun passé à la courbe. */
+    const tranche = connue || plafond ? quotaTranche(part) : "";
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part) + '%"></span>';
   });
 }
 
 /* Le plafond est passé plutôt que lu dans le global : la fonction devient
-   vérifiable sans monter toute la page. */
+   vérifiable sans monter toute la page. Il ne sert plus que d'échelle de
+   secours, chaque point portant la part de son propre modèle. */
 function afficherCourbeQuota(plafond) {
   const figure = document.getElementById("courbe-quota");
   const trace = document.getElementById("trace-quota");
@@ -85,10 +124,10 @@ function afficherCourbeQuota(plafond) {
   if (quotaHistorique.length < 2) { figure.hidden = true; return; }
   figure.hidden = false;
 
-  const pic = Math.max.apply(null, quotaHistorique);
+  const pic = picQuota();
   /* Sans plafond connu, l'échelle suit le pic observé : la forme reste
      lisible, seule la hauteur perd son sens absolu. */
-  const echelle = plafond || pic || 1;
+  const echelle = plafond || Math.max.apply(null, quotaHistorique) || 1;
   const remplies = barresQuota(echelle, plafond);
 
   /*
@@ -100,9 +139,30 @@ function afficherCourbeQuota(plafond) {
     .fill('<span class="vide"></span>').join("");
   trace.innerHTML = vides + remplies.join("");
 
-  const partPic = Math.round((pic / echelle) * 100);
+  const partPic = pic.part === null && plafond
+    ? Math.round((pic.jetons / echelle) * 100)
+    : pic.part;
   const minutes = Math.round((quotaHistorique.length - 1) * QUOTA_PAS_MS / 60000);
   legende.textContent = (minutes < 1 ? "moins d'une minute" : minutes + " min")
-    + " · pic " + nombre(pic) + " jetons/min"
-    + (plafond ? " (" + partPic + " % du plafond)" : "");
+    + " · pic " + nombre(pic.jetons) + " jetons/min"
+    + (partPic === null ? "" : " (" + partPic + " % du plafond)");
+}
+
+/*
+Le point de plus forte charge et les jetons qui vont avec. La part prime sur
+les jetons : le relevé le plus bavard n'est pas le plus près de sa limite quand
+deux modèles n'ont pas le même plafond.
+*/
+function picQuota() {
+  let pic = { jetons: 0, part: null };
+  quotaHistorique.forEach(function (jetons, rang) {
+    const part = quotaParts[rang] === undefined ? null : quotaParts[rang];
+    const gagne = pic.part === null || part === null
+      ? jetons > pic.jetons
+      : part > pic.part;
+    if (gagne) {
+      pic = { jetons: jetons, part: part };
+    }
+  });
+  return pic;
 }

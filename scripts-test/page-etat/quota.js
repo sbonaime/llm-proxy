@@ -1,0 +1,110 @@
+/*
+Courbe du quota. Elle est le seul endroit de la page qui garde un état d'un
+relevé à l'autre. Trois choses doivent tenir : la cadence d'un point toutes les
+30 s, l'échelle rapportée au plafond, et le plafonnement du tampon.
+*/
+
+const { assert, cartes } = require("./commun");
+
+const PLAFOND_TEST = 100000;
+let horloge = 1000000;
+const releve = (jetons) => {
+  horloge += 30000;
+  releverQuota([{ jetons_entree_minute: jetons }], horloge);
+  afficherCourbeQuota(PLAFOND_TEST);
+};
+/* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche. */
+const BARRE = /<span class="([a-e]?)" style="height:(\d+)%">/g;
+function barres() {
+  const trouvees = [...cartes["trace-quota"].innerHTML.matchAll(BARRE)];
+  return trouvees.map(function (barre) {
+    return { tranche: barre[1], hauteur: +barre[2] };
+  });
+}
+
+releve(0);
+assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé seul ne fait pas un histogramme");
+
+/*
+Un relevé arrivé 5 s après le précédent ne doit pas créer de barre : la
+mesure porte sur une fenêtre de 60 s, six barres par minute la redessinent.
+*/
+releverQuota([{ jetons_entree_minute: 50000 }], horloge + 5000);
+afficherCourbeQuota(PLAFOND_TEST);
+assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé trop rapproché a créé une barre");
+
+releve(50000);
+assert.strictEqual(cartes["courbe-quota"].hidden, false);
+assert.strictEqual(barres().length, 2);
+/* La moitié du plafond fait une barre à mi-hauteur, tranche C. */
+assert.strictEqual(barres()[1].hauteur, 50, "l'échelle ne suit pas le plafond");
+assert.strictEqual(barres()[1].tranche, "c");
+/*
+Un relevé à zéro garde un trait de base : une barre absente se lirait comme
+un trou dans la mesure, alors que c'est une minute sans appel.
+*/
+assert.strictEqual(barres()[0].hauteur, 2, "le relevé à zéro ne laisse pas de trace");
+assert.strictEqual(barres()[0].tranche, "", "le repos devrait être en tranche A");
+/*
+Les emplacements vides sont à gauche : le relevé le plus récent reste collé
+au bord droit, au même endroit d'un relevé à l'autre.
+*/
+assert.strictEqual(
+  cartes["trace-quota"].innerHTML.indexOf('class="vide"') <
+    cartes["trace-quota"].innerHTML.indexOf('style="height:'),
+  true,
+  "l'histogramme se remplit vers la droite au lieu d'y rester collé"
+);
+/*
+Le séparateur de milliers de fr-FR est une espace fine insécable, pas une
+espace ordinaire : le motif ne s'y attache pas.
+*/
+assert.match(cartes["legende-quota"].textContent, /pic 50.000 jetons\/min \(50 % du plafond\)/);
+
+/* Au-delà du plafond, la barre est écrêtée à 100 % plutôt que de déborder. */
+releve(300000);
+assert.strictEqual(barres()[2].hauteur, 100, "un dépassement déborde du cadre");
+assert.strictEqual(barres()[2].tranche, "e");
+
+/*
+Sans plafond, la hauteur suit le pic observé mais la couleur se tait : une
+barre haute ne dirait alors que "le plus chargé", pas "près de la limite".
+*/
+afficherCourbeQuota(null);
+assert.strictEqual(barres()[2].hauteur, 100);
+assert.strictEqual(barres()[2].tranche, "", "la couleur ment sans plafond connu");
+afficherCourbeQuota(PLAFOND_TEST);
+
+/*
+L'historique survit au passage sur une autre page locale : sans cela, un
+aller-retour sur le journal effaçait la demi-heure observée. Les constantes
+du script ne sortent pas de son eval, d'où les valeurs en clair : un point
+toutes les 30 s, soixante points.
+*/
+const repris = quotaRelevesStockes(horloge + 1000);
+assert.deepStrictEqual(repris.v, [0, 50000, 300000], "l'historique n'a pas été rangé");
+
+/*
+Passé la fenêtre affichée, les relevés décrivent une autre session : les
+reprendre daterait de trente minutes une charge vieille de trois heures.
+*/
+assert.strictEqual(
+  quotaRelevesStockes(horloge + 30000 * 60 + 1000), null,
+  "un historique périmé a été repris"
+);
+
+/*
+Stockage indisponible, en navigation privée par exemple : la courbe repart
+de zéro au lieu de faire échouer la page.
+*/
+const rangement = globalThis.localStorage;
+globalThis.localStorage = null;
+assert.strictEqual(quotaRelevesStockes(horloge), null, "un stockage absent devrait être toléré");
+releve(1000); /* ne doit pas jeter */
+globalThis.localStorage = rangement;
+
+/* Le tampon garde une demi-heure et pas davantage. */
+for (let i = 0; i < 80; i += 1) { releve(1000); }
+assert.strictEqual(barres().length, 60, "le tampon de l'histogramme n'est pas borné");
+/* 60 relevés espacés de 30 s couvrent 29 min 30, arrondies à la minute. */
+assert.match(cartes["legende-quota"].textContent, /^30 min · /);

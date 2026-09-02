@@ -1,0 +1,141 @@
+/*
+Le harnais commun aux vérifications de la page d'état : un DOM réduit à ce que
+la page touche, le script de la page chargé tel quel, et un état de départ sans
+trafic.
+
+Le script est évalué en portée globale, de sorte que les fonctions de la page
+(`afficherBilan`, `afficherModeles`...) soient visibles depuis chaque fichier de
+vérification sans avoir à les exporter une par une.
+*/
+
+const fs = require("fs");
+const path = require("path");
+
+/* Le compte des vérifications réellement passées. Le script annonçait un
+   nombre en dur, qui ne bougeait pas quand on ajoutait des cas : on le lisait
+   comme une mesure alors que c'était une constante. */
+let verifications = 0;
+const assert = new Proxy(require("assert"), {
+  get(module, nom) {
+    const membre = module[nom];
+    if (typeof membre !== "function") {
+      return membre;
+    }
+    return function (...arguments_) {
+      verifications += 1;
+      return membre.apply(module, arguments_);
+    };
+  },
+});
+
+/* Les fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
+const FICHIERS = ["format.js", "courbe.js", "quota.js", "modeles.js",
+                  "cartes.js", "regulateur.js", "compte.js", "reglages.js",
+                  "fenetres.js", "bilan.js", "page.js"];
+function lireScript(fichier) {
+  const chemin = path.join(__dirname, "..", "..", "src", "http", "etat", "js", fichier);
+  return fs.readFileSync(chemin, "utf8");
+}
+
+const source = FICHIERS.map(lireScript).join("");
+
+/*
+Une carte factice. `innerHTML` relit les plis à chaque écriture, comme le
+ferait le navigateur : c'est la seule mécanique du DOM dont la page dépende
+vraiment, le report des plis ouverts d'un relevé au suivant.
+*/
+function carteFactice() {
+  const el = { textContent: "", _html: "", _plis: [] };
+  Object.defineProperty(el, "innerHTML", {
+    get: () => el._html,
+    set(html) {
+      el._html = html;
+      el._plis = [...html.matchAll(/<details[^>]*data-cle="([^"]+)"/g)]
+        .map(function (trouve) {
+          return { open: false, dataset: { cle: trouve[1] } };
+        });
+    },
+  });
+  el.querySelectorAll = function (selecteur) {
+    if (selecteur !== "details[open]") {
+      return el._plis;
+    }
+    return el._plis.filter(function (pli) { return pli.open; });
+  };
+  /* La courbe du quota écrit ses points par attribut, pas par innerHTML. */
+  el._attrs = {};
+  el.setAttribute = (nom, valeur) => { el._attrs[nom] = valeur; };
+  el.getAttribute = (nom) => el._attrs[nom];
+  return el;
+}
+
+const cartes = {};
+
+/* La carte d'un identifiant, créée au premier accès comme le ferait le DOM. */
+function carte(id) {
+  if (!cartes[id]) {
+    cartes[id] = carteFactice();
+  }
+  return cartes[id];
+}
+
+globalThis.document = {
+  getElementById: carte,
+  querySelector: () => ({ textContent: "" }),
+  querySelectorAll: () => [],
+};
+globalThis.window = { addEventListener() {} };
+/* L'historique du quota s'y range pour survivre au passage sur une autre page. */
+globalThis.localStorage = {};
+globalThis.setInterval = () => 0;
+/*
+Le premier relevé part au chargement du script : il est neutralisé ici, la
+vérification appelant elle-même la fonction d'affichage.
+*/
+function promesseMuette() {
+  return {
+    then: promesseMuette,
+    catch() {},
+  };
+}
+globalThis.fetch = promesseMuette;
+
+/* Portée globale, pour que chaque fichier de vérification y accède. */
+(0, eval)(source);
+
+const base = {
+  requetes_traitees: 0,
+  corrections: [],
+  refus_429: [],
+  erreurs_client: [],
+  passes_traduction: 0,
+  fonctionne_depuis_secs: 3600,
+  sluicer: {
+    plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [] },
+    fenetres: [],
+    en_cours: [],
+    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0,
+                 ms_retenue: 0, ms_reprise: 0, refus_apres_retenue: 0, reprise_palier_secs: 6 },
+    prediction: { derniere_ecart_pct: null, tours_connus: 0 },
+    journee: [],
+    journee_relevee_il_y_a_secs: null,
+  },
+};
+
+/* Un modèle de la carte "modèles", réduit aux champs que le débit regarde. */
+function modele(nom, minute, habituel, creux) {
+  return {
+    modele: nom, requetes: 12, requetes_minute: 6,
+    latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
+    debit_minute: minute, debit_habituel: habituel,
+    debit_creux: creux === undefined ? minute : creux,
+  };
+}
+
+module.exports = {
+  assert,
+  cartes,
+  base,
+  modele,
+  total: () => verifications,
+};

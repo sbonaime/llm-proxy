@@ -1,0 +1,134 @@
+/* La consommation du jour sur la carte du compte, puis les pannes d'Albert sur
+   celle du régulateur. */
+
+const { assert, cartes, base } = require("./commun");
+
+/*
+13 octies. La journée : un quota journalier épuisé ne se rattrape pas, la
+    ligne doit passer en avertissement bien avant.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [
+      { modele: "openweight-large", requetes: 850, jetons: 900000, rpd: 1000, tpd: 1280000 },
+      { modele: "deepseek-v4-flash", requetes: 665, jetons: 4293940, rpd: null, tpd: null },
+      { modele: "openweight-small", requetes: 0, jetons: 0, rpd: null, tpd: null },
+    ],
+    journee_relevee_il_y_a_secs: 42,
+  },
+});
+/*
+`\s` et non l'espace : toLocaleString sépare les milliers par une espace
+insécable étroite.
+La clé nomme le modèle, le suffixe la grandeur : 850 tout seul ne dit rien.
+*/
+assert.match(cartes.compte.innerHTML, /openweight-large<\/span><span class="val">850\s\/\s1\s000<\/span>/);
+assert.match(cartes.compte.innerHTML, /requêtes, 900\s000\s\/\s1\s280\s000 jetons/);
+/* "du jour" ne se répète plus par modèle : il est dans la bulle de la clé. */
+assert.match(cartes.compte.innerHTML, /title="Depuis le reset UTC de minuit"/);
+/* 85 % du quota : la ligne alerte. */
+assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓/);
+/* Sans quota connu, le compte s'affiche seul, sans barre de fraction. */
+assert.match(cartes.compte.innerHTML, /<span class="val">665<\/span>/);
+/* Le relevé a eu lieu : le compte vaut pour toute la clé, pas seulement ce proxy. */
+assert.ok(!cartes.compte.innerHTML.includes("compté ici seulement"));
+/* Un modèle qui n'a rien consommé n'occupe pas de ligne. */
+assert.ok(!cartes.compte.innerHTML.includes("openweight-small"));
+/* Ces lignes ont quitté le régulateur, qui ne dit plus que ce qu'il retient. */
+assert.ok(!cartes.sluicer.innerHTML.includes("Depuis le reset UTC"));
+
+/*
+13 octies bis. Les lignes du jour restent dépliées, quel qu'en soit le
+nombre : c'est ce qui bouge, et un modèle près de son quota doit se voir.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [
+      { modele: "presse", requetes: 900, jetons: 10, rpd: 1000, tpd: null },
+      { modele: "a", requetes: 1, jetons: 10, rpd: null, tpd: null },
+      { modele: "b", requetes: 2, jetons: 10, rpd: null, tpd: null },
+      { modele: "c", requetes: 3, jetons: 10, rpd: null, tpd: null },
+      { modele: "d", requetes: 4, jetons: 10, rpd: null, tpd: null },
+    ],
+    journee_relevee_il_y_a_secs: 1,
+  },
+});
+assert.ok(!cartes.compte.innerHTML.includes('data-cle="journee"'));
+assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓<\/span><span class="cle"[^>]*>presse/);
+
+/* 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit. */
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 3, jetons: 900, rpd: null, tpd: null }],
+    journee_relevee_il_y_a_secs: null,
+  },
+});
+assert.match(cartes.compte.innerHTML, /compté ici seulement/);
+/* Le plafond TPM inconnu reste affiché : c'est un avertissement. */
+assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inconnu<\/span>/);
+
+/* 13 quater. Rien en attente : la carte le dit au lieu de rester vide. */
+afficherSluicer(base);
+assert.match(cartes.sluicer.innerHTML, /aucune retenue/);
+assert.match(cartes.sluicer.innerHTML, /les requêtes partent sans délai/);
+/* La valeur reste vide : le rafraîchissement dit déjà que c'est l'instant. */
+assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
+assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
+/* Les compteurs cumulent depuis le démarrage, ce que leur complément dit. */
+for (const libelle of ["requêtes retenues", "reprises retardées", "reprises sur panne", "réponses retenues"]) {
+  assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
+}
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 4);
+assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
+
+/*
+13 sexies. Une attente de panne ne se lit pas comme une attente de quota :
+    la reprise sur panne ne s'arrête pas d'elle-même, "reprise en cours"
+    laisserait croire à une saturation passagère.
+*/
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{
+      modele: "openweight-large", nature: "panne",
+      depuis_secs: 120, reste_secs: 42,
+    }],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /Albert injoignable/);
+assert.match(cartes.sluicer.innerHTML, /title="panne"/);
+assert.doesNotMatch(cartes.sluicer.innerHTML, /reprise en cours/);
+/*
+Le modèle va seul au complément : ni "requête," du portillon, ni "réponse,"
+du spreader. Un `||` sur un complément vide y remettait "requête,".
+*/
+assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large</);
+
+/*
+13 septies. Un 502 vient du frontal : il touche tout Albert et mérite sa
+    ligne, en tête de la carte, même sans requête en vol.
+*/
+afficherSluicer({
+  ...base,
+  backend: { panne: { statut: 502, motif: "Bad Gateway", depuis_secs: 360, tentatives: 7, tout_albert: true } },
+});
+assert.match(cartes.sluicer.innerHTML, /Albert injoignable/);
+assert.match(cartes.sluicer.innerHTML, /statut 502, 7 tentative\(s\)/);
+assert.match(cartes.sluicer.innerHTML, /6 min/);
+/* La panne passe avant l'état des retenues. */
+assert.ok(
+  cartes.sluicer.innerHTML.indexOf("Albert injoignable")
+    < cartes.sluicer.innerHTML.indexOf("aucune retenue"),
+  "la ligne de panne devrait ouvrir la carte"
+);
+
+/* 13 octies. Albert debout : aucune ligne de panne ne s'invite. */
+afficherSluicer({ ...base, backend: { panne: null } });
+assert.doesNotMatch(cartes.sluicer.innerHTML, /Albert injoignable/);

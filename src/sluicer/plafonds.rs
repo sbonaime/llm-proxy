@@ -115,6 +115,13 @@ pub(super) struct Plafonds {
     /// Par nom canonique de modèle. La source est toujours le refus, seul à
     /// nommer le modèle.
     rpm: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Plafonds RPM posés par `ALBERT_RPM`, jamais périmés. Ils servent de
+    /// repli : un refus frais l'emporte ; à sa péremption on retombe ici
+    /// plutôt que de repartir en rafale de 429.
+    ///
+    /// Poses figées au démarrage, pour que la page d'état les date de là et non
+    /// de l'instant où elle les lit.
+    rpm_config: Arc<HashMap<String, Pose>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
     /// bougent qu'avec le compte, et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
@@ -123,10 +130,27 @@ pub(super) struct Plafonds {
 }
 
 impl Plafonds {
-    pub(super) fn new(client: Client, url_base: String, cle: String, auto: bool) -> Self {
+    pub(super) fn new(
+        client: Client,
+        url_base: String,
+        cle: String,
+        auto: bool,
+        rpm_config: HashMap<String, u32>,
+    ) -> Self {
+        let pose_config = |plafond: u32| Pose {
+            valeur: plafond as u64,
+            source: SOURCE_CONFIG,
+            depuis: Instant::now(),
+        };
         Plafonds {
             tpm: Arc::new(Mutex::new(None)),
             rpm: Arc::new(Mutex::new(HashMap::new())),
+            rpm_config: Arc::new(
+                rpm_config
+                    .into_iter()
+                    .map(|(modele, plafond)| (modele, pose_config(plafond)))
+                    .collect(),
+            ),
             rpd: Arc::new(Mutex::new(HashMap::new())),
             tpd: Arc::new(Mutex::new(HashMap::new())),
             compte: Arc::new(Compte {
@@ -158,15 +182,21 @@ impl Plafonds {
     }
 
     /// Les plafonds de requêtes connus, par modèle, pour la page d'état.
+    ///
+    /// Même règle que [`Self::rpm_connu`] : le refus tant qu'il est frais,
+    /// sinon `ALBERT_RPM`. La page montre ainsi la valeur qui décide.
     pub(super) fn rpm_poses(&self) -> Vec<(String, Pose)> {
         let Ok(table) = self.rpm.lock() else {
             return Vec::new();
         };
-        let mut poses: Vec<(String, Pose)> = table
+        let mut poses: HashMap<String, Pose> = (*self.rpm_config).clone();
+        for (modele, pose) in table
             .iter()
             .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
-            .map(|(modele, pose)| (modele.clone(), *pose))
-            .collect();
+        {
+            poses.insert(modele.clone(), *pose);
+        }
+        let mut poses: Vec<(String, Pose)> = poses.into_iter().collect();
         poses.sort_by(|a, b| a.0.cmp(&b.0));
         poses
     }
@@ -300,13 +330,29 @@ impl Plafonds {
         connu != Some(plafond as u64)
     }
 
-    /// Plafond RPM connu et encore valide pour ce modèle.
+    /// Plafond RPM connu pour ce modèle : celui appris d'un refus tant qu'il
+    /// est frais, sinon celui de `ALBERT_RPM`.
     pub(super) fn rpm_connu(&self, modele: &str) -> Option<u32> {
-        let table = self.rpm.lock().ok()?;
-        table
-            .get(modele)
-            .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
-            .map(|pose| pose.valeur as u32)
+        let appris = self.rpm.lock().ok().and_then(|table| {
+            table
+                .get(modele)
+                .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
+                .map(|pose| pose.valeur as u32)
+        });
+        appris.or_else(|| self.rpm_config.get(modele).map(|pose| pose.valeur as u32))
+    }
+
+    /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,
+    /// pour les tests : l'horloge ne se remonte pas.
+    #[cfg(test)]
+    pub(super) fn perimer_rpm(&self, modele: &str) {
+        let mut table = self.rpm.lock().expect("verrou des plafonds");
+        if let Some(pose) = table.get_mut(modele) {
+            pose.depuis = pose
+                .depuis
+                .checked_sub(PEREMPTION + Duration::from_secs(1))
+                .expect("horloge trop jeune pour le test");
+        }
     }
 
     /// Retient un quota journalier. Rend vrai si la valeur est nouvelle.

@@ -209,6 +209,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-medium| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
+\verb|ALBERT_RPM| & Plafonds de requêtes par minute posés à la main, \verb|modele:valeur,...| & \emph{vide} \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
@@ -503,7 +504,9 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 \subsubsection{Le plafond de requêtes par minute}
 
-Le plafond de requêtes par minute, lui, ne s'apprend que du refus. Le compte reste muet là où le refus nomme le modèle et cite le chiffre. Il est retenu à la première réponse 429 qui le mentionne et vaut une heure. Il fait attendre les envois suivants. Le premier refus reste nécessaire pour l'apprendre.
+Le plafond de requêtes par minute, lui, ne s'apprend que du refus. Le compte reste muet là où le refus nomme le modèle et cite le chiffre. Il est retenu à la première réponse 429 qui le mentionne et vaut une heure. Il fait attendre les envois suivants.
+
+\verb|ALBERT_RPM| évite ce premier refus : \verb|modele:valeur,...| pose les plafonds au démarrage, sous le nom qu'Albert cite dans ses refus et non l'alias du client. La valeur configurée est un repli et non une pose : un refus l'emporte tant qu'il est frais, puis on y revient au lieu de repartir en rafale de 429. La page d'état montre celle qui décide, avec sa provenance. Une entrée mal formée est signalée dans le journal et sautée.
 
 \subsubsection{Durée de validité}
 

@@ -134,6 +134,7 @@ mod tests {
             stream_enabled: true,
             tpm_auto: false,
             tpm_fixe: None,
+            albert_rpm: std::collections::HashMap::new(),
             spreader_enabled: false,
             spreader_message: false,
             spreader_lissage: 0,

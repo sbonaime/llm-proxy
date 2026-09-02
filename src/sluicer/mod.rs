@@ -38,6 +38,7 @@ use journee::{Journee, RELEVE_JOURNEE};
 use plafonds::{Plafonds, ATTENTE_RPM_MAX, ATTENTE_TPM_MAX, RELEVE_PLAFONDS};
 use prediction::Prediction;
 use reqwest::Client;
+use std::collections::HashMap;
 use std::time::Duration;
 
 /// Marge ajoutée à toute attente calculée sur la fenêtre.
@@ -89,6 +90,7 @@ impl Sluicer {
             config.tpm_auto,
             config.spreader_enabled,
             config.spreader_lissage,
+            config.albert_rpm.clone(),
         );
 
         // Le plafond posé à la main tient dès le démarrage. Un refus d'Albert
@@ -111,6 +113,7 @@ impl Sluicer {
             false,
             true,
             0,
+            HashMap::new(),
         )
     }
 
@@ -121,9 +124,16 @@ impl Sluicer {
         tpm_auto: bool,
         spreader: bool,
         lissage: u8,
+        rpm_config: HashMap<String, u32>,
     ) -> Self {
         Sluicer {
-            plafonds: Plafonds::new(client.clone(), url_base.clone(), cle.clone(), tpm_auto),
+            plafonds: Plafonds::new(
+                client.clone(),
+                url_base.clone(),
+                cle.clone(),
+                tpm_auto,
+                rpm_config,
+            ),
             fenetres: Fenetres::default(),
             prediction: Prediction::default(),
             spreader,

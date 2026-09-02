@@ -26,6 +26,10 @@ fn sluicer_avec_spreader(spreader: bool) -> Sluicer {
 }
 
 fn sluicer_avec_lissage(spreader: bool, lissage: u8) -> Sluicer {
+    sluicer_avec_rpm(spreader, lissage, HashMap::new())
+}
+
+fn sluicer_avec_rpm(spreader: bool, lissage: u8, rpm_config: HashMap<String, u32>) -> Sluicer {
     Sluicer::depuis(
         Client::new(),
         "http://127.0.0.1:1/v1".to_string(),
@@ -33,6 +37,7 @@ fn sluicer_avec_lissage(spreader: bool, lissage: u8) -> Sluicer {
         false,
         spreader,
         lissage,
+        rpm_config,
     )
 }
 
@@ -89,6 +94,30 @@ fn un_plafond_configure_cede_devant_un_refus() {
     let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
     assert_eq!(pose.valeur, 128_000);
     assert_eq!(pose.source, plafonds::SOURCE_REFUS);
+}
+
+/// Le plafond de `ALBERT_RPM` sert de repli : un refus l'emporte tant qu'il est
+/// frais, et à sa péremption on y retombe au lieu de repartir en rafale de 429.
+#[test]
+fn un_rpm_configure_reprend_la_main_a_la_peremption() {
+    let sluicer = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 20)]));
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(20));
+
+    sluicer.plafonds.retenir_rpm("m", 5);
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(5));
+    let poses = sluicer.plafonds.rpm_poses();
+    assert_eq!(poses.len(), 1);
+    assert_eq!(poses[0].1.source, plafonds::SOURCE_REFUS);
+
+    sluicer.plafonds.perimer_rpm("m");
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(20));
+    let poses = sluicer.plafonds.rpm_poses();
+    assert_eq!(poses.len(), 1);
+    assert_eq!(poses[0].1.valeur, 20);
+    assert_eq!(poses[0].1.source, plafonds::SOURCE_CONFIG);
+
+    // Un modèle absent de la configuration reste sans plafond connu.
+    assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
 }
 
 /// Depuis que le compte est hétérogène, abandonner tout contrôle laissait

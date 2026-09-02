@@ -13,6 +13,7 @@
 
 use crate::paliers::PaliersRepli;
 use anyhow::{Context, Result};
+use std::collections::HashMap;
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -149,6 +150,15 @@ pub struct Config {
     /// compte se trompe. Un refus d'Albert citant une autre valeur l'emporte.
     pub tpm_fixe: Option<u64>,
 
+    /// `ALBERT_RPM="modele:valeur,..."` : plafonds de requêtes par minute posés
+    /// à la main, par modèle. Ils ne s'apprennent sinon que d'un refus, donc
+    /// chaque redémarrage coûtait une rafale de 429.
+    ///
+    /// Le nom est celui qu'Albert cite dans ses refus, pas l'alias du client.
+    /// Un refus l'emporte tant qu'il est frais ; à sa péremption on retombe
+    /// ici plutôt que dans le vide.
+    pub albert_rpm: HashMap<String, u32>,
+
     /// Retient la fin d'une réponse le temps que la fenêtre de quota ait la
     /// place pour la requête suivante de la même conversation.
     ///
@@ -222,6 +232,7 @@ impl Config {
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
             tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
             tpm_fixe: env_ou_defaut("TPM_LIMITES", "").trim().parse().ok(),
+            albert_rpm: parse_rpm_env("ALBERT_RPM"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
             spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),
@@ -288,6 +299,52 @@ pub(crate) fn parse_pourcentage_env(name: &str, defaut: u8) -> u8 {
             defaut
         }
     }
+}
+
+/// Lit `modele:valeur,...`. Une entrée mal formée est signalée et sautée : un
+/// plafond recopié de travers ne doit pas empêcher le démarrage.
+///
+/// `rsplit_once` et non `split_once` : un nom de modèle peut porter des
+/// deux-points, la valeur est ce qui suit le dernier.
+pub(crate) fn parse_rpm_env(name: &str) -> HashMap<String, u32> {
+    let Ok(brut) = env::var(name) else {
+        return HashMap::new();
+    };
+
+    brut.split(',')
+        .map(str::trim)
+        .filter(|entree| !entree.is_empty())
+        .filter_map(|entree| {
+            match entree.rsplit_once(':') {
+                Some((modele, valeur)) => {
+                    let modele = modele.trim();
+                    // Zéro exclu : il ne bloquerait pas le modèle, il ferait
+                    // attendre chaque requête sans fin.
+                    match (modele.is_empty(), valeur.trim().parse::<u32>()) {
+                        (false, Ok(plafond)) if plafond > 0 => {
+                            Some((modele.to_string(), plafond))
+                        }
+                        _ => {
+                            tracing::warn!(
+                                "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre, nombre supérieur à zéro)",
+                                name,
+                                entree
+                            );
+                            None
+                        }
+                    }
+                }
+                None => {
+                    tracing::warn!(
+                        "⚠  {}: entrée '{}' ignorée (attendu : modele:nombre)",
+                        name,
+                        entree
+                    );
+                    None
+                }
+            }
+        })
+        .collect()
 }
 
 pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {

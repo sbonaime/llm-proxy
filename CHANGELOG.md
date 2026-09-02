@@ -8,7 +8,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Paquet Nix et module home-manager (`flake.nix`, `nix/`) : `nix run` ou `nix build` pour le binaire, `programs.llm-proxy` pour la configuration, `services.llm-proxy` pour un service systemd utilisateur qui lit les clés par `LoadCredential`, et une intégration facultative à `programs.opencode`. Voir `docs/nix.md` et `nix/README.md`.
+- `ALBERT_RPM="modele:valeur,..."` : plafonds de requêtes par minute posés à la main. Ils ne s'apprenaient que d'un refus, donc chaque redémarrage coûtait une rafale de 429 (20 mesurés le 2026-09-01) et un modèle resté silencieux une heure y retombait par péremption. La valeur configurée sert de repli : un refus l'emporte tant qu'il est frais, puis on revient à elle. La page d'état montre celle qui décide, avec sa provenance.
+
+- Paquet Nix et module home-manager (`flake.nix`, `nix/`) : `nix run` ou `nix build` pour le binaire, `programs.llm-proxy` pour la configuration, `services.llm-proxy` pour un service systemd utilisateur qui lit les clés par `LoadCredential`, plus une intégration facultative à `programs.opencode`. Voir `docs/nix.md` et `nix/README.md`.
 
 ## [0.14.0] - 2026-09-02
 

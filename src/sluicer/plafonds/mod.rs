@@ -15,18 +15,18 @@
 //! l'observation tranche.
 
 mod compte;
+mod journalier;
 mod par_modele;
 mod refus;
 
-/// Seuls les tests l'appellent directement : la production passe par
-/// [`plafond_applicable`], qui décide aussi de la source à afficher.
+pub(super) use compte::aligner;
+/// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
+/// la sollicitent de l'extérieur.
 #[cfg(test)]
-pub(super) use compte::plafond_unique;
-pub(super) use compte::{aligner, plafond_applicable, quotas_par_routeur, tpm_declares};
+pub(super) use compte::{plafond_applicable, plafond_unique, quotas_par_routeur, tpm_declares};
 pub(super) use par_modele::PlafondParModele;
 pub(super) use refus::{rpd_cite, rpm_cite, tpd_cite, tpm_cite};
 
-use anyhow::{Context, Result};
 use reqwest::Client;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -223,79 +223,6 @@ impl Plafonds {
         });
     }
 
-    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
-    ///
-    /// Limite connue : le compte rend ses limites par `router_id`, sans nom de
-    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
-    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
-    /// hasard.
-    pub(super) async fn resoudre_tpm(&self) {
-        let declares = match self.lire_limites_compte().await {
-            Ok(valeurs) => valeurs,
-            Err(e) => {
-                tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
-                return;
-            }
-        };
-
-        let (retenu, source) = plafond_applicable(&declares);
-
-        if source == SOURCE_PRUDENT && retenu.is_some() {
-            tracing::warn!(
-                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : \
-                 le plus bas est appliqué à tous",
-                declares
-            );
-        }
-
-        let Ok(mut courant) = self.tpm.lock() else {
-            return;
-        };
-        if courant.map(|pose| pose.valeur) != retenu {
-            match retenu {
-                Some(valeur) => tracing::info!(
-                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
-                    valeur
-                ),
-                None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
-            }
-            *courant = retenu.map(|valeur| Pose {
-                valeur,
-                source,
-                depuis: Instant::now(),
-            });
-        }
-    }
-
-    /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
-    async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
-        let url = crate::utils::joindre_url(&self.compte.url_base, "me/info");
-
-        let corps = self
-            .compte
-            .client
-            .get(&url)
-            .header("Authorization", format!("Bearer {}", self.compte.cle))
-            .timeout(TIMEOUT_ME_INFO)
-            .send()
-            .await
-            .context("Appel de /me/info")?
-            .error_for_status()
-            .context("Statut de /me/info")?
-            .text()
-            .await
-            .context("Lecture de /me/info")?;
-
-        // Un seul appel pour les deux lectures : les plafonds TPM, et les
-        // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
-        match quotas_par_routeur(&corps) {
-            Ok(routeurs) => self.retenir_routeurs(routeurs),
-            Err(e) => tracing::warn!("⚠  Plafonds RPM du compte illisibles : {:#}", e),
-        }
-
-        tpm_declares(&corps)
-    }
-
     /// Retient un plafond RPM pour un modèle. Rend vrai si la valeur est
     /// nouvelle.
     pub(super) fn retenir_rpm(&self, modele: &str, plafond: u32) -> bool {
@@ -352,55 +279,5 @@ impl Plafonds {
     #[cfg(test)]
     pub(super) fn perimer_rpm(&self, modele: &str) {
         self.rpm.perimer(modele);
-    }
-
-    /// Retient un quota journalier. Rend vrai si la valeur est nouvelle.
-    fn retenir_journalier(
-        table: &Mutex<HashMap<String, Pose>>,
-        modele: &str,
-        plafond: u64,
-    ) -> bool {
-        let Ok(mut table) = table.lock() else {
-            return false;
-        };
-        let connu = table.get(modele).map(|pose| pose.valeur);
-        table.insert(
-            modele.to_string(),
-            Pose {
-                valeur: plafond,
-                source: SOURCE_REFUS,
-                depuis: Instant::now(),
-            },
-        );
-        connu != Some(plafond)
-    }
-
-    pub(super) fn retenir_rpd(&self, modele: &str, plafond: u64) -> bool {
-        Self::retenir_journalier(&self.rpd, modele, plafond)
-    }
-
-    pub(super) fn retenir_tpd(&self, modele: &str, plafond: u64) -> bool {
-        Self::retenir_journalier(&self.tpd, modele, plafond)
-    }
-
-    /// Les quotas journaliers connus, par modèle, pour la page d'état.
-    fn journaliers(table: &Mutex<HashMap<String, Pose>>) -> Vec<(String, Pose)> {
-        let Ok(table) = table.lock() else {
-            return Vec::new();
-        };
-        let mut poses: Vec<(String, Pose)> = table
-            .iter()
-            .map(|(modele, pose)| (modele.clone(), *pose))
-            .collect();
-        poses.sort_by(|a, b| a.0.cmp(&b.0));
-        poses
-    }
-
-    pub(super) fn rpd_poses(&self) -> Vec<(String, Pose)> {
-        Self::journaliers(&self.rpd)
-    }
-
-    pub(super) fn tpd_poses(&self) -> Vec<(String, Pose)> {
-        Self::journaliers(&self.tpd)
     }
 }

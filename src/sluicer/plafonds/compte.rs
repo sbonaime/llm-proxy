@@ -4,9 +4,10 @@
 //! Albert un modèle est un routeur et les identifiants suivent l'ordre de
 //! création : le rang comble ce trou, voir [`aligner`].
 
-use super::{QuotasRouteurs, SOURCE_COMPTE, SOURCE_PRUDENT};
+use super::{Plafonds, Pose, QuotasRouteurs, SOURCE_COMPTE, SOURCE_PRUDENT, TIMEOUT_ME_INFO};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
+use std::time::Instant;
 
 /// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
 #[derive(serde::Deserialize)]
@@ -111,4 +112,79 @@ pub fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
     valeurs.sort_unstable();
     valeurs.dedup();
     Ok(valeurs)
+}
+
+impl Plafonds {
+    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
+    ///
+    /// Limite connue : le compte rend ses limites par `router_id`, sans nom de
+    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
+    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
+    /// hasard.
+    pub async fn resoudre_tpm(&self) {
+        let declares = match self.lire_limites_compte().await {
+            Ok(valeurs) => valeurs,
+            Err(e) => {
+                tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
+                return;
+            }
+        };
+
+        let (retenu, source) = plafond_applicable(&declares);
+
+        if source == SOURCE_PRUDENT && retenu.is_some() {
+            tracing::warn!(
+                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : \
+                 le plus bas est appliqué à tous",
+                declares
+            );
+        }
+
+        let Ok(mut courant) = self.tpm.lock() else {
+            return;
+        };
+        if courant.map(|pose| pose.valeur) != retenu {
+            match retenu {
+                Some(valeur) => tracing::info!(
+                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
+                    valeur
+                ),
+                None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),
+            }
+            *courant = retenu.map(|valeur| Pose {
+                valeur,
+                source,
+                depuis: Instant::now(),
+            });
+        }
+    }
+
+    /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.
+    async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
+        let url = crate::utils::joindre_url(&self.compte.url_base, "me/info");
+
+        let corps = self
+            .compte
+            .client
+            .get(&url)
+            .header("Authorization", format!("Bearer {}", self.compte.cle))
+            .timeout(TIMEOUT_ME_INFO)
+            .send()
+            .await
+            .context("Appel de /me/info")?
+            .error_for_status()
+            .context("Statut de /me/info")?
+            .text()
+            .await
+            .context("Lecture de /me/info")?;
+
+        // Un seul appel pour les deux lectures : les plafonds TPM, et les
+        // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
+        match quotas_par_routeur(&corps) {
+            Ok(routeurs) => self.retenir_routeurs(routeurs),
+            Err(e) => tracing::warn!("⚠  Plafonds RPM du compte illisibles : {:#}", e),
+        }
+
+        tpm_declares(&corps)
+    }
 }

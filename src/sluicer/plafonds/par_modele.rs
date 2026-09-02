@@ -11,6 +11,39 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::time::Instant;
 
+/// La valeur de chaque pose, sans sa provenance ni sa date : de quoi comparer
+/// deux états de la table.
+fn valeurs(table: &HashMap<String, Pose>) -> HashMap<String, u64> {
+    table
+        .iter()
+        .map(|(modele, pose)| (modele.clone(), pose.valeur))
+        .collect()
+}
+
+/// Annonce la table déduite quand elle change. Le silence est voulu sinon : le
+/// relevé repasse toutes les six heures et rendrait le journal illisible.
+fn annoncer(
+    nouveau: &HashMap<String, u64>,
+    ancien: &HashMap<String, u64>,
+    icone: &str,
+    grandeur: &str,
+) {
+    if nouveau.is_empty() || nouveau == ancien {
+        return;
+    }
+    let mut lignes: Vec<String> = nouveau
+        .iter()
+        .map(|(modele, valeur)| format!("{}={}", modele, valeur))
+        .collect();
+    lignes.sort();
+    tracing::info!(
+        "{} Plafonds {} déduits du compte : {}",
+        icone,
+        grandeur,
+        lignes.join(", ")
+    );
+}
+
 /// Un plafond par modèle, avec ses trois provenances.
 ///
 /// Même chaîne pour les requêtes et pour les jetons : le refus l'emporte tant
@@ -137,16 +170,12 @@ impl PlafondParModele {
         poses
     }
 
-    /// Remplace la table déduite et annonce ce qui a changé. Le silence est
-    /// voulu quand rien ne bouge : le relevé passe toutes les six heures.
+    /// Remplace la table déduite et annonce ce qui a changé.
     pub fn poser_compte(&self, deduits: Option<HashMap<String, u64>>, icone: &str, grandeur: &str) {
         let Ok(mut table) = self.compte.lock() else {
             return;
         };
-        let ancien: HashMap<String, u64> = table
-            .iter()
-            .map(|(modele, pose)| (modele.clone(), pose.valeur))
-            .collect();
+        let ancien = valeurs(&table);
         *table = deduits
             .unwrap_or_default()
             .into_iter()
@@ -161,24 +190,7 @@ impl PlafondParModele {
                 )
             })
             .collect();
-
-        let nouveau: HashMap<String, u64> = table
-            .iter()
-            .map(|(modele, pose)| (modele.clone(), pose.valeur))
-            .collect();
-        if !table.is_empty() && nouveau != ancien {
-            let mut lignes: Vec<String> = nouveau
-                .iter()
-                .map(|(modele, valeur)| format!("{}={}", modele, valeur))
-                .collect();
-            lignes.sort();
-            tracing::info!(
-                "{} Plafonds {} déduits du compte : {}",
-                icone,
-                grandeur,
-                lignes.join(", ")
-            );
-        }
+        annoncer(&valeurs(&table), &ancien, icone, grandeur);
     }
 
     /// Vieillit le plafond appris au-delà de la péremption, pour les tests :

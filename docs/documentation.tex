@@ -179,6 +179,10 @@ La bannière de démarrage donne la version, l'empreinte git, la date de compila
 
 Deux scripts du dépôt installent le proxy en démarrage automatique, sans droits administrateur : \code{services/service_linux.sh} en service systemd utilisateur, \code{services/autostart_windows.ps1} en tâche planifiée Windows. Ils installent le binaire posé à côté d'eux ou celui dont on leur donne le chemin. Ils ne sont pas livrés dans les archives de release, il faut les prendre sur la forge (.sh ou .cmd + .ps1) et les poser dans l'archive extraite.
 
+\subsection{Installation via Nix}
+
+Le dépôt fournit un flake Nix (\verb|flake.nix|, modules dans \verb|nix/|) : \verb|nix run|, \verb|nix build| ou \verb|nix profile install| pour le binaire, et un module home-manager (\verb|flake.homeModules.llm-proxy|) qui déclare \verb|programs.llm-proxy| et \verb|services.llm-proxy| (service systemd utilisateur), avec une intégration optionnelle à \verb|programs.opencode|. Détails dans \verb|docs/nix.md| et \verb|nix/README.md|.
+
 %
 % Configuration
 %

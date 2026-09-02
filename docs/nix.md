@@ -41,3 +41,13 @@ environnement de développement avec `rust-analyzer`, `clippy` et `rustfmt`.
 `services.llm-proxy` (service systemd utilisateur), avec une intégration
 optionnelle à `programs.opencode`. Détails et exemple dans
 [nix/README.md](../nix/README.md).
+
+### Un `.env` local n'a aucun effet sur le binaire installé par le module
+
+`programs.llm-proxy` fige `PROXY_HOST`, `PROXY_PORT`, `ALBERT_API_URL` et le
+reste dans le script du binaire installé (`home.packages`), en dur, pas en
+valeur par défaut. `dotenvy` (le chargeur de `.env` du proxy) n'écrase
+jamais une variable déjà présente dans l'environnement : ces valeurs
+l'emportent donc toujours sur un `.env` posé à côté du binaire, y compris en
+lancement manuel. Pour changer un réglage, passez par les options du module
+(`extraSettings` pour celles sans option dédiée), pas par un `.env` local.

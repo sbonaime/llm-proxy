@@ -123,6 +123,9 @@ ALBERT_API_KEY=votre_clé_api_ici
 
 Puis lancez `llm-proxy` et pointez votre client sur l'adresse locale.
 
+Sur Nix, voir [docs/nix.md](docs/nix.md) : `nix run`, `nix build`, et un
+module home-manager pour l'intégrer à sa session.
+
 ## Documentation
 
 - [Documentation générale](docs/documentation.pdf) (PDF) : installation,
@@ -130,6 +133,8 @@ Puis lancez `llm-proxy` et pointez votre client sur l'adresse locale.
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
   Crush, DBeaver, Hermes Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode.
+- [Installation via Nix](docs/nix.md), avec le module home-manager
+  [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),
   [tests](docs/tests.md). Les variables d'environnement sont commentées une à
   une dans [.env.example](.env.example) et récapitulées dans le PDF.

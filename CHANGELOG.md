@@ -12,7 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Plafonds RPM déduits du compte, sans rien écrire à la main : chez Albert un modèle est un routeur et le proxy aligne les deux listes à chaque relevé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
 
-- Deux lignes de gain sur le bilan : les refus évités et le temps que la régulation fait gagner. Une requête retenue qui prend un 429 quand même passe la ligne en avertissement, seule mesure de la page qui puisse démentir le régulateur.
+- Le bilan dit ce que la régulation a retenu : le nombre de retenues, leur coût et les 429 tombés derrière. Des retenues, pas des refus évités : la page ne sait pas ce qu'Albert aurait répondu sans elles. L'attente d'une retenue ne se compare à celle d'une reprise que si des reprises ont eu lieu.
 
 - La carte du régulateur nomme la cause de chaque retenue : plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Le cumul se détaille lui aussi par plafond. Un total seul ne disait pas lequel des deux freine, alors que les remèdes diffèrent.
 

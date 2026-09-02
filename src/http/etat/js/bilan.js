@@ -1,4 +1,4 @@
-// Carte de bilan : ce qu'un branchement direct aurait coûté.
+/* Carte de bilan : ce qu'un branchement direct aurait coûté. */
 
 /* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
    ce que ce direct aurait coûté sur le trafic écoulé.
@@ -18,9 +18,11 @@ function afficherBilan(etat) {
     return;
   }
 
-  // Deux comptes, deux niveaux de certitude (voir REJET_ALBERT). Des
-  // interventions, et non des requêtes : une même requête peut en demander
-  // plusieurs, à l'aller comme au retour.
+  /*
+  Deux comptes, deux niveaux de certitude (voir REJET_ALBERT). Des
+  interventions, et non des requêtes : une même requête peut en demander
+  plusieurs, à l'aller comme au retour.
+  */
   const rejets = somme(etat.corrections.filter(function (correction) {
     return REJET_ALBERT.indexOf(correction.nom) >= 0;
   }));
@@ -33,46 +35,56 @@ function afficherBilan(etat) {
       && ECHEC_PROXY.indexOf(correction.nom) < 0;
   }));
 
-  // Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
-  // de passer. Ceux que le proxy a fini par rendre au client sont ses échecs,
-  // ils se retranchent de ce qu'il a encaissé pour de bon.
+  /*
+  Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
+  de passer. Ceux que le proxy a fini par rendre au client sont ses échecs,
+  ils se retranchent de ce qu'il a encaissé pour de bon.
+  */
   const refus = somme(etat.refus_429);
   const rendus = etat.erreurs_client.reduce(function (total, e) {
     return e.nom === "429" ? total + e.total : total;
   }, 0);
   const encaisses = Math.max(0, refus - rendus);
 
-  // Le régulateur compte ses deux versants. Le portillon seul affichait zéro
-  // pendant que le spreader travaillait : la carte disait "rien fait" là où le
-  // lissage venait justement d'éviter que la fenêtre se remplisse.
+  /*
+  Le régulateur compte ses deux versants. Le portillon seul affichait zéro
+  pendant que le spreader travaillait : la carte disait "rien fait" là où le
+  lissage venait justement d'éviter que la fenêtre se remplisse.
+  */
   const compteurs = etat.sluicer
     ? etat.sluicer.compteurs
     : { portillon: 0, spreader: 0 };
   const retenues = compteurs.portillon + compteurs.spreader;
 
-  // Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
-  // en dénominateur ne dirait rien de plus que la valeur déjà affichée.
+  /*
+  Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
+  en dénominateur ne dirait rien de plus que la valeur déjà affichée.
+  */
   const detail429 = refus === 0
     ? "aucun refus essuyé"
     : rendus === 0
       ? "tous encaissés"
       : "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
 
-  // Classées par certitude décroissante de l'échec évité, la même échelle que
-  // le verdict : d'abord ce qui aurait échoué à coup sûr sans le proxy, puis ce
-  // dont l'échec dépend de l'usage, enfin ce qui n'évite qu'un risque.
+  /*
+  Classées par certitude décroissante de l'échec évité, la même échelle que
+  le verdict : d'abord ce qui aurait échoué à coup sûr sans le proxy, puis ce
+  dont l'échec dépend de l'usage, enfin ce qui n'évite qu'un risque.
+  */
   cible.innerHTML =
-    // Certain : Albert refuse ces requêtes en 400.
+    /* Certain : Albert refuse ces requêtes en 400. */
     ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),
           "requêtes refusées en 400")
-    // Certain : un client Anthropic ne trouve aucun endpoint en face.
+    /* Certain : un client Anthropic ne trouve aucun endpoint en face. */
     + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
             nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI")
-    // Certain : ces refus ont eu lieu et le client ne les a pas vus.
+    /* Certain : ces refus ont eu lieu et le client ne les a pas vus. */
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
-    // Probable : refusé par le tokenizer Mistral, accepté par les autres. La
-    // correction part quand même, le proxy ne sait pas qui la sert.
+    /*
+    Probable : refusé par le tokenizer Mistral, accepté par les autres. La
+    correction part quand même, le proxy ne sait pas qui la sert.
+    */
     + ligne(tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer", nombre(tokenizer),
             "utiles sur openweight-medium et -small seulement")
     /* Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
@@ -92,12 +104,14 @@ function afficherBilan(etat) {
    encore ce proxy". Au conditionnel passé, seule forme qui réponde à quelqu'un
    pour qui tout marche déjà. */
 function verdict(rejets, redresses, encaisses, passes, requetes, secondes, retenues, refus) {
-  // Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
-  // client Anthropic ne trouve aucun endpoint en face.
+  /*
+  Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
+  client Anthropic ne trouve aucun endpoint en face.
+  */
   const certains = [];
   if (rejets > 0) { certains.push(nombre(rejets) + " requêtes refusées en 400"); }
   if (encaisses > 0) { certains.push(nombre(encaisses) + " refus 429 pour le client"); }
-  // Des passes, pas des échanges : une requête aboutie en produit deux.
+  /* Des passes, pas des échanges : une requête aboutie en produit deux. */
   if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
 
   /* La régulation se raconte à part : une retenue est un refus probablement
@@ -117,8 +131,10 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
 
   const phrases = [];
   if (certains.length > 0) { phrases.push(certains.join(", ") + "."); }
-  // Celles-là seraient reparties sans erreur HTTP : l'échec dépend de l'usage
-  // que le client fait des outils, ce que la page ne sait pas.
+  /*
+  Celles-là seraient reparties sans erreur HTTP : l'échec dépend de l'usage
+  que le client fait des outils, ce que la page ne sait pas.
+  */
   if (redresses > 0) {
     phrases.push(nombre(redresses) + " réponses à redresser, gênantes pour un client à outils.");
   }
@@ -158,8 +174,10 @@ function afficherEmpreinte(etat) {
             petiteUnite(etat.empreinte_kwh / appels, "kWh", "Wh"),
             petiteUnite(etat.empreinte_kgco2 / appels, "kgCO2eq", "gCO2eq"));
 
-  // Le total des appels aboutis est le seul dénominateur honnête : les appels
-  // sans empreinte ont bien eu lieu, ils manquent seulement à la mesure.
+  /*
+  Le total des appels aboutis est le seul dénominateur honnête : les appels
+  sans empreinte ont bien eu lieu, ils manquent seulement à la mesure.
+  */
   const aboutis = etat.modeles.reduce(function (t, m) { return t + m.requetes; }, 0);
   note.textContent = aboutis > appels
     ? "Empreinte rendue par Albert, cumulée depuis le démarrage, sur " + nombre(appels)

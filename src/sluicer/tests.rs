@@ -181,6 +181,27 @@ fn un_refus_de_jetons_ne_bride_que_son_modele() {
     // Le refus périmé, la déduction du compte reprend la main.
     sluicer.plafonds.perimer_tpm("openweight-medium");
     assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
+    // Le voisin n'a jamais bougé.
+    assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
+}
+
+/// Routeur sans plafond de jetons et compte rattaché : aucune retenue pour ce
+/// modèle. Le repli global lui imposerait celui des modèles de conversation.
+#[test]
+fn un_routeur_sans_jetons_ne_retombe_pas_sur_le_plafond_commun() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
+    sluicer
+        .plafonds
+        .retenir_routeurs(vec![(1, Some(50), Some(128_000)), (2, Some(500), None)]);
+    sluicer.declarer_modeles(vec![
+        ("openweight-medium".to_string(), Vec::new()),
+        ("openweight-embeddings".to_string(), Vec::new()),
+    ]);
+
+    assert!(sluicer.plafonds.aligne());
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-embeddings"), None);
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
 }
 
 /// Déduction impossible : le plus bas plafond du compte revient, pour tous.

@@ -90,6 +90,11 @@ codée en dur dans `albert-modeles.js`, pas une option.
 par ailleurs mettre `programs.opencode.enable = true`, option de son propre
 module, hors du périmètre de celui-ci.
 
+Elle est incompatible avec `apiKeyFile` (assertion) : le provider est écrit
+avec un `apiKey` vide, donc 401 à chaque appel. Pour les deux, laissez
+`opencode.enable = false` et déclarez le provider vous-même avec le jeton dans
+`options.apiKey`.
+
 ```nix
 programs.opencode.enable = true;
 programs.llm-proxy = {
@@ -118,6 +123,14 @@ l'objet des options `*File` ci-dessous.
 vers un fichier contenant la valeur brute du secret (typiquement
 `config.sops.secrets.<nom>.path`), jamais la valeur elle-même : une valeur
 directe finirait en clair et lisible par tous dans le store Nix.
+
+Le chemin est une chaîne, pas un littéral Nix : `"/run/secrets/albert_api_key"`
+et non `./albert.key`, qui copierait le fichier dans le store. Le type `str`
+rejette le second.
+
+Le fichier doit être lisible par l'utilisateur du service. Un secret sops-nix
+système est `root:root` en `0400` par défaut : sans `owner`, `LoadCredential`
+échoue et le service ne démarre pas.
 
 Ces trois options ne s'appliquent qu'à `services.llm-proxy` : le service
 systemd utilisateur charge chaque fichier avec `LoadCredential` au démarrage

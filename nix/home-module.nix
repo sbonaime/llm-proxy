@@ -84,32 +84,37 @@
             description = "Relay requests for models matching the passthrough prefix straight to the real Anthropic API instead of translating them to Albert. Requires anthropicApiKeyFile.";
           };
 
+          # str and not path on the three key files: a path literal
+          # (./albert.key) would be copied into the store, readable by all.
           apiKeyFile = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
+            type = lib.types.nullOr lib.types.str;
             default = null;
+            example = "/run/user/1000/secrets/llm-proxy-token";
             description = ''
-              File containing the bearer token required on the proxy's own API routes
-              (checked as `Authorization: Bearer` or `x-api-key`).
+              Path, as a string, to the file containing the bearer token required on the
+              proxy's own API routes (checked as `Authorization: Bearer` or `x-api-key`).
               Unset: no check, anyone reaching the proxy can use it.
               Only applied to services.llm-proxy.
             '';
           };
 
           albertApiKeyFile = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
+            type = lib.types.nullOr lib.types.str;
             default = null;
+            example = "/run/user/1000/secrets/albert-api-key";
             description = ''
-              File containing the Albert API key. Required by services.llm-proxy.
-              Only applied to services.llm-proxy.
+              Path, as a string, to the file containing the Albert API key.
+              Required by services.llm-proxy. Only applied to services.llm-proxy.
             '';
           };
 
           anthropicApiKeyFile = lib.mkOption {
-            type = lib.types.nullOr lib.types.path;
+            type = lib.types.nullOr lib.types.str;
             default = null;
+            example = "/run/user/1000/secrets/anthropic-api-key";
             description = ''
-              File containing the Anthropic API key, required when passthroughEnabled is true.
-              Only applied to services.llm-proxy.
+              Path, as a string, to the file containing the Anthropic API key, required
+              when passthroughEnabled is true. Only applied to services.llm-proxy.
             '';
           };
 
@@ -199,6 +204,10 @@
             Unit = {
               Description = "LLM proxy for Albert API";
               After = [ "network.target" ];
+              # Without a window wider than RestartSec, the burst is never
+              # reached: a misconfigured proxy would restart every 5 s forever.
+              StartLimitIntervalSec = "60s";
+              StartLimitBurst = 5;
             };
             Service = {
               ExecStart = "${startScript}";
@@ -212,10 +221,18 @@
           };
         })
         (lib.mkIf ocCfg.enable {
-          assertions = [{
-            assertion = cfg.enable;
-            message = "programs.llm-proxy.opencode.enable requires programs.llm-proxy.enable = true";
-          }];
+          assertions = [
+            {
+              assertion = cfg.enable;
+              message = "programs.llm-proxy.opencode.enable requires programs.llm-proxy.enable = true";
+            }
+            # The provider is written with an empty apiKey; it cannot be read
+            # from the file here, OpenCode's settings landing in the store.
+            {
+              assertion = cfg.apiKeyFile == null;
+              message = "programs.llm-proxy.opencode.enable with apiKeyFile set would take a 401 on every call (empty apiKey). Declare the provider yourself with the token in options.apiKey.";
+            }
+          ];
 
           programs.opencode.settings = lib.mkMerge [
             {

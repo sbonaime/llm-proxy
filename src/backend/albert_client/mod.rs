@@ -198,6 +198,23 @@ impl AlbertBackend {
         self.config.albert_timeout_secs
     }
 
+    /// Adresse d'écoute, pour la page d'état : `0.0.0.0` sert la clé Albert à
+    /// qui atteint le port, la loopback non.
+    pub fn ecoute(&self) -> String {
+        format!("{}:{}", self.config.proxy_host, self.config.proxy_port)
+    }
+
+    /// Vrai si le spreader retient la fin des réponses. Faux, le seuil de
+    /// lissage ne s'applique pas.
+    pub fn spreader_actif(&self) -> bool {
+        self.config.spreader_enabled
+    }
+
+    /// Intervalle des tentatives sur panne d'Albert, en secondes.
+    pub fn retry_panne_intervalle_secs(&self) -> u64 {
+        self.config.retry_panne_intervalle_secs
+    }
+
     /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
     ///
     /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la

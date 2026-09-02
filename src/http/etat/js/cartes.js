@@ -405,20 +405,42 @@ function afficherConfig(config, backend) {
   document.getElementById("entete-config").innerHTML =
     "<b>config</b>: "
     + texte(config.fichier || "environnement, aucun .env chargé");
-  document.getElementById("config").innerHTML = [
-    ligne("info", "🌊", "relais du flux", oui(config.flux)),
-    ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)),
-    ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif)),
-    ligne("info", "↪️", "passthrough", oui(config.passthrough)),
-    ligne("info", "🔐", "accès par jeton",
-          config.jeton_api ? "exigé" : "aucun"),
+  // L'écoute d'abord : hors de la boucle locale, le proxy sert la clé Albert à
+  // qui atteint le port. Puis ce qui change le comportement, du plus lourd au
+  // plus discret. Ce qui est coupé finit sous un pli : c'est le réglage par
+  // défaut, il n'apprend rien tant qu'on ne le cherche pas.
+  const locale = config.ecoute && /^(127\.|\[?::1)/.test(config.ecoute);
+  const actifs = [
+    ligne(locale ? "info" : "warn", "🌐", "écoute", texte(config.ecoute || "?"),
+          locale ? "boucle locale" : "ouvert sur le réseau"),
+    ligne("info", "🔐", "accès par jeton", config.jeton_api ? "exigé" : "aucun"),
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
           "raisonnement " + texte(config.raisonnement)),
     ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
-    ligne("info", "🪣", "lissage",
-          config.lissage ? config.lissage + " %" : "coupé",
-          config.lissage ? "seuil d'occupation de la fenêtre" : null),
-  ].join("");
+  ];
+  const plus = [];
+
+  (backend.retry_actif ? actifs : plus).push(
+    ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif),
+          backend.retry_actif ? "puis toutes les " + config.reprise_panne_secs + " s sur panne" : null));
+  (config.spreader ? actifs : plus).push(
+    ligne("info", "🪣", "spreader", oui(config.spreader),
+          config.spreader
+            ? (config.lissage ? "lissage à " + config.lissage + " %" : "lissage coupé")
+            : null));
+  (config.flux ? actifs : plus).push(ligne("info", "🌊", "relais du flux", oui(config.flux)));
+  (config.passthrough ? actifs : plus).push(
+    ligne("info", "↪️", "passthrough", oui(config.passthrough)));
+  (config.prefixe_modeles ? actifs : plus).push(
+    ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)));
+
+  rendreEnGardantLesPlis(document.getElementById("config"),
+    actifs.join("")
+    + (plus.length === 0
+        ? ""
+        : '<details data-cle="config-non"><summary>' + plus.length
+          + " réglage" + (plus.length > 1 ? "s" : "") + " coupé"
+          + (plus.length > 1 ? "s" : "") + "</summary>" + plus.join("") + "</details>"));
 }
 
 /* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé

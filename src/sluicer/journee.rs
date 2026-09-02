@@ -85,16 +85,19 @@ struct Etat {
     /// c'est qu'il ne compte plus la même chose.
     jetons_proxy: u64,
     temoin_signale: bool,
-    /// Chaque nom d'Albert vers le nom court. Le compteur local emploie le nom
-    /// court, le relevé rend l'identifiant complet : sans cette table, le même
-    /// modèle occuperait deux lignes et sa consommation serait coupée en deux.
-    alias: HashMap<String, String>,
 }
 
 /// La consommation du jour, partagée avec le reste du sluicer.
 #[derive(Clone)]
 pub(super) struct Journee {
     etat: Arc<Mutex<Etat>>,
+    /// Chaque nom d'Albert vers le nom court. Le compteur local emploie le nom
+    /// court, le relevé rend l'identifiant complet : sans cette table, le même
+    /// modèle tiendrait deux lignes.
+    ///
+    /// Hors de [`Etat`], que le changement de jour remet à zéro : la table des
+    /// alias, elle, ne dépend pas du jour.
+    alias: Arc<Mutex<HashMap<String, String>>>,
     client: Client,
     url_base: String,
     cle: String,
@@ -104,6 +107,7 @@ impl Journee {
     pub(super) fn new(client: Client, url_base: String, cle: String) -> Self {
         Journee {
             etat: Arc::new(Mutex::new(Etat::default())),
+            alias: Arc::new(Mutex::new(HashMap::new())),
             client,
             url_base,
             cle,
@@ -113,10 +117,10 @@ impl Journee {
     /// Retient les autres noms de chaque modèle, pour ramener au nom court ce
     /// que le relevé rend en identifiants complets.
     pub(super) fn retenir_alias(&self, modeles: super::NomsModeles) {
-        let Ok(mut etat) = self.etat.lock() else {
+        let Ok(mut alias) = self.alias.lock() else {
             return;
         };
-        etat.alias = modeles
+        *alias = modeles
             .into_iter()
             .flat_map(|(canonique, autres)| {
                 autres
@@ -124,19 +128,6 @@ impl Journee {
                     .map(move |autre| (autre, canonique.clone()))
             })
             .collect();
-
-        // Les lignes déjà comptées sous un identifiant complet rejoignent leur
-        // nom court, sans quoi le pli du jour garderait deux lignes.
-        let mut fusionnes: HashMap<String, Consommation> = HashMap::new();
-        for (nom, conso) in std::mem::take(&mut etat.modeles) {
-            let court = etat.alias.get(&nom).cloned().unwrap_or(nom);
-            let entree = fusionnes.entry(court).or_default();
-            entree.requetes += conso.requetes;
-            entree.jetons += conso.jetons;
-            entree.requetes_depuis += conso.requetes_depuis;
-            entree.jetons_depuis += conso.jetons_depuis;
-        }
-        etat.modeles = fusionnes;
     }
 
     /// Compte une requête partie, en attendant qu'un relevé la confirme.
@@ -154,11 +145,23 @@ impl Journee {
         let Ok(etat) = self.etat.lock() else {
             return Vec::new();
         };
-        let mut vues: Vec<(String, Consommation)> = etat
-            .modeles
-            .iter()
-            .map(|(modele, conso)| (modele.clone(), *conso))
-            .collect();
+        // Résolution ici et non à l'écriture : les lignes entrent par le
+        // compteur local, sous le nom court, et par le relevé, sous
+        // l'identifiant complet d'Albert. Un seul endroit à couvrir.
+        let alias = self.alias.lock().ok();
+        let mut par_modele: HashMap<String, Consommation> = HashMap::new();
+        for (nom, conso) in etat.modeles.iter() {
+            let court = alias
+                .as_ref()
+                .and_then(|table| table.get(nom))
+                .unwrap_or(nom);
+            let entree = par_modele.entry(court.clone()).or_default();
+            entree.requetes += conso.requetes;
+            entree.jetons += conso.jetons;
+            entree.requetes_depuis += conso.requetes_depuis;
+            entree.jetons_depuis += conso.jetons_depuis;
+        }
+        let mut vues: Vec<(String, Consommation)> = par_modele.into_iter().collect();
         vues.sort_by(|a, b| a.0.cmp(&b.0));
         vues
     }
@@ -258,14 +261,7 @@ impl Journee {
         let mut vus = HashSet::new();
 
         for enr in page {
-            // Albert rend l'identifiant complet, le compteur local le nom
-            // court : sans ce passage, le modèle occuperait deux lignes.
-            let Some(modele) = enr
-                .model
-                .map(|nom| etat.alias.get(&nom).cloned().unwrap_or(nom))
-            else {
-                continue;
-            };
+            let Some(modele) = enr.model else { continue };
             let jetons = enr.usage.and_then(|u| u.total_tokens).unwrap_or(0);
             let empreinte = (enr.created, modele.clone(), jetons);
 

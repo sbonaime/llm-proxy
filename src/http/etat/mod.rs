@@ -93,6 +93,11 @@ pub(super) async fn status_handler(
             "raisonnement": state.paliers.defaut().raisonnement.to_string(),
             "timeout_secs": state.backend.timeout_secs(),
             "lissage": state.backend.spreader_lissage(),
+            "spreader": state.backend.spreader_actif(),
+            "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
+            // Réglage à portée de sécurité : hors de la boucle locale, le proxy
+            // sert la clé Albert à qui atteint le port.
+            "ecoute": state.backend.ecoute(),
             // Nul si aucun `.env` n'a été trouvé.
             "fichier": crate::config::fichier_config_affiche(),
         }),

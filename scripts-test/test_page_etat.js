@@ -721,4 +721,33 @@ assert.strictEqual(cliquerBascule(), "");
 // Retour au système : le choix mémorisé disparaît.
 assert.strictEqual(localStorage.theme, undefined);
 
-console.log("page d'état : 51 états vérifiés");
+// 22. Carte config : l'écoute passe en tête, et ce qui est coupé se replie.
+afficherConfig(
+  {
+    ecoute: "127.0.0.1:8080", flux: true, prefixe_modeles: true, passthrough: false,
+    jeton_api: false, repli_defaut: "openweight-medium", raisonnement: "defaut",
+    timeout_secs: 300, lissage: 25, spreader: true, reprise_panne_secs: 60,
+    fichier: "~/.env",
+  },
+  { retry_actif: true },
+);
+assert.match(cartes.config.innerHTML, /écoute<\/span><span class="val">127\.0\.0\.1:8080/);
+assert.match(cartes.config.innerHTML, /niv info[^>]*>🌐/);
+// Un seul réglage coupé, le passthrough : il passe sous le pli.
+assert.match(cartes.config.innerHTML, /<summary>1 réglage coupé<\/summary>/);
+assert.match(cartes.config.innerHTML, /puis toutes les 60 s sur panne/);
+
+// 22 bis. Hors de la boucle locale, l'écoute est un avertissement.
+afficherConfig(
+  {
+    ecoute: "0.0.0.0:8080", flux: false, prefixe_modeles: false, passthrough: false,
+    jeton_api: true, repli_defaut: "openweight-medium", raisonnement: "defaut",
+    timeout_secs: 300, lissage: 0, spreader: false, reprise_panne_secs: 60,
+  },
+  { retry_actif: false },
+);
+assert.match(cartes.config.innerHTML, /niv warn[^>]*>🌐/);
+assert.match(cartes.config.innerHTML, /ouvert sur le réseau/);
+assert.match(cartes.config.innerHTML, /<summary>5 réglages coupés<\/summary>/);
+
+console.log("page d'état : 53 états vérifiés");

@@ -6,6 +6,9 @@ trafic.
 Le script est évalué en portée globale, de sorte que les fonctions de la page
 (`afficherBilan`, `afficherModeles`...) soient visibles depuis chaque fichier de
 vérification sans avoir à les exporter une par une.
+
+Les fichiers sont découpés par position dans le script d'origine, pas par carte :
+les cas se passent l'état du faux DOM, et regrouper par carte les réordonnerait.
 */
 
 const fs = require("fs");

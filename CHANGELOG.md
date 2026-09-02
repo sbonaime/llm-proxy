@@ -12,6 +12,28 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Plafonds RPM déduits du compte, sans rien écrire à la main. `/v1/me/info` les donne par `router_id` sans nommer le modèle, mais chez Albert un modèle est un routeur et les identifiants suivent l'ordre de création : le proxy aligne les deux listes à chaque relevé. Un routeur sans backend sort de `/v1/models` et fausserait l'alignement ; les longueurs diffèrent alors, le proxy ne déduit rien et le dit. Un refus qui contredit une valeur déduite est signalé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
 
+- Deux lignes de gain sur le bilan : les refus évités et le temps que la régulation fait gagner. La comparaison se fait entre l'attente moyenne d'une retenue et celle d'une reprise après 429 ; tant qu'aucune reprise n'a eu lieu, c'est le premier palier du proxy qui sert de référence et la ligne écrit "reprise estimée". Une requête retenue qui prend un 429 quand même passe la ligne en avertissement et le dit dans le verdict : c'est la seule mesure de la page qui puisse démentir le régulateur.
+
+- La carte du régulateur nomme la cause de chaque retenue : plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Le cumul se détaille lui aussi par plafond. Un total seul ne disait pas lequel des deux freine, alors que les remèdes diffèrent.
+
+- Les plafonds TPM par modèle paraissent sur la page, sous le pli du compte. L'occupation d'une fenêtre se rapporte au plafond de son modèle : rapportée au repli commun, elle affichait `deepseek-v4-flash` à 49 % quand il était à 25 %.
+
+- Le bilan classe ses lignes par certitude de l'échec évité : le certain d'abord, le probable ensuite. Les adaptations au tokenizer Mistral passent en probable, `openweight-large` et `-code` les acceptant.
+
+- L'écoute hors de la boucle locale n'est signalée que si aucun jeton n'est posé : c'est alors la clé Albert qui est servie à qui atteint le port. Avec `PROXY_API_KEY`, la ligne reste informative.
+
+- Le plugin OpenCode porte le jeton du proxy jusqu'à la découverte des modèles, qui échouait sur un proxy protégé.
+
+### Corrigé
+- La carte du compte nomme les modèles par leur nom court. Le relevé d'Albert rendait l'identifiant complet, qui doublait chaque ligne.
+
+- Plus d'avertissement "plus bas plafond du compte" quand la déduction par rang a rattaché les quotas à leurs modèles : il contredisait la ligne juste au-dessus.
+
+- Module Nix home-manager : chemins de secrets passés en chaîne, sinon le littéral partait dans le store ; fenêtre de `StartLimit` plus large que `RestartSec`, sinon le service redémarrait toutes les 5 s sans fin ; OpenCode refusé avec `apiKeyFile`, qui lui valait un 401 ; `programs.opencode` défini seulement si l'option existe, une option inconnue étant refusée même sous `mkIf`.
+
+### Modifié
+- 48 commits de qualité, sans changement de comportement : fichiers de production et de tests découpés sous 200 lignes, fonctions longues coupées, commentaires JS en blocs, ponctuation ASCII, scripts dotés d'un en-tête et de `set -euo pipefail`.
+
 ## [0.15.0] - 2026-09-02
 
 ### Ajouté

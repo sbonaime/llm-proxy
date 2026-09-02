@@ -4,7 +4,8 @@
 
 mod fenetre;
 mod instantane;
-mod plafonds;
+mod plafonds_compte;
+mod plafonds_refus;
 mod portillon;
 mod prediction;
 mod spreader;

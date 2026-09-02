@@ -9,6 +9,9 @@ flake-parts :
 - [`home-module.nix`](home-module.nix) : `flake.homeModules.llm-proxy`, le
   module home-manager documenté ci-dessous.
 
+Le module veut un nixpkgs récent : sur 25.05, `wrapper-modules` échoue sur
+`pkgs.lndir`, qui n'y est pas encore au premier niveau. Vérifié le 2026-09-02.
+
 ## Utilisation
 
 ```nix

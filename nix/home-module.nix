@@ -1,9 +1,12 @@
 # flake-parts module: declare programs.llm-proxy and services.llm-proxy home-manager modules
 { self, inputs, ... }:
 {
-  flake.homeModules.llm-proxy = { config, lib, pkgs, ... }:
+  flake.homeModules.llm-proxy = { config, options, lib, pkgs, ... }:
     let
       system = pkgs.stdenv.hostPlatform.system;
+      # An option that does not exist is refused even under mkIf: without this
+      # guard, importing the module breaks on a home-manager without opencode.
+      aOpencode = options.programs ? opencode;
       cfg = config.programs.llm-proxy;
       svc = config.services.llm-proxy;
       ocCfg = cfg.opencode;
@@ -220,11 +223,15 @@
             };
           };
         })
-        (lib.mkIf ocCfg.enable {
+        (lib.mkIf ocCfg.enable ({
           assertions = [
             {
               assertion = cfg.enable;
               message = "programs.llm-proxy.opencode.enable requires programs.llm-proxy.enable = true";
+            }
+            {
+              assertion = aOpencode;
+              message = "programs.llm-proxy.opencode.enable requires a home-manager providing programs.opencode.";
             }
             # The provider is written with an empty apiKey; it cannot be read
             # from the file here, OpenCode's settings landing in the store.
@@ -234,6 +241,7 @@
             }
           ];
 
+        } // lib.optionalAttrs aOpencode {
           programs.opencode.settings = lib.mkMerge [
             {
               provider.${opencodeProviderName} = lib.mkDefault (
@@ -255,7 +263,7 @@
               plugin = [ ../clients/opencode/albert-modeles.js ];
             })
           ];
-        })
+        }))
       ];
     };
 }

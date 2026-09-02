@@ -136,6 +136,20 @@ afficherBilan({
 assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">12<\/span>/);
 assert.match(cartes.bilan.innerHTML, /12 lissages, 0 avant envoi/);
 
+// 3 quinquies. L'ordre des lignes suit la certitude de l'échec évité : le
+// certain d'abord, le probable ensuite, le possible en dernier.
+afficherBilan({
+  ...base,
+  requetes_traitees: 100,
+  passes_traduction: 10,
+  corrections: [{ nom: "system_replie", total: 1 }, { nom: "tool_calls_xml", total: 1 }],
+  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, spreader: 5 } },
+});
+const rangs = ["rejets évités", "traduction", "résilience 429", "redressements", "régulation débit"]
+  .map(function (mot) { return cartes.bilan.innerHTML.indexOf(mot); });
+assert.ok(rangs.every(function (r) { return r >= 0; }), "les cinq lignes sont présentes");
+assert.deepStrictEqual(rangs.slice().sort(function (a, b) { return a - b; }), rangs);
+
 // 4. Albert devenu conforme : les corrections s'éteignent, les raisons
 //    structurelles subsistent. C'est l'état que le harnais d'Albert vise.
 afficherBilan({ ...base, requetes_traitees: 200, passes_traduction: 400 });
@@ -845,4 +859,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 65 états vérifiés");
+console.log("page d'état : 67 états vérifiés");

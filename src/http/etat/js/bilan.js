@@ -51,22 +51,30 @@ function afficherBilan(etat) {
       ? "tous encaissés"
       : "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
 
+  // Classées par certitude décroissante de l'échec évité, la même échelle que
+  // le verdict : d'abord ce qui aurait échoué à coup sûr sans le proxy, puis ce
+  // dont l'échec dépend de l'usage, enfin ce qui n'évite qu'un risque.
   cible.innerHTML =
+    // Certain : Albert refuse ces requêtes en 400.
     ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),
           "requêtes refusées en 400")
-    + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
-            "sorties inexploitables")
+    // Certain : un client Anthropic ne trouve aucun endpoint en face.
+    + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
+            nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI")
+    // Certain : ces refus ont eu lieu et le client ne les a pas vus.
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
-    // Les chiffres côte à côte, sans conclure : une retenue est un refus
-    // probablement évité, pas un refus prouvé évité.
+    // Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
+    // que le client fait des outils.
+    + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
+            "sorties inexploitables")
+    // Possible : une retenue est un refus probablement évité, pas un refus
+    // prouvé évité. Les chiffres côte à côte, sans conclure.
     + ligne(retenues > 0 ? "ok" : "info", "⏳", "régulation débit", nombre(retenues),
             (retenues === 0
               ? "aucune retenue"
               : nombre(c.spreader) + " lissages, " + nombre(c.portillon) + " avant envoi")
-            + (refus === 0 ? ", aucun refus essuyé" : ", " + nombre(refus) + " refus essuyé(s)"))
-    + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
-            nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI");
+            + (refus === 0 ? ", aucun refus essuyé" : ", " + nombre(refus) + " refus essuyé(s)"));
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
                              requetes, etat.fonctionne_depuis_secs, retenues, refus);

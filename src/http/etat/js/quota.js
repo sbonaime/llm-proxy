@@ -1,4 +1,4 @@
-// Cartes du quota par minute et des appels aboutis par modèle.
+/* Cartes du quota par minute et des appels aboutis par modèle. */
 
 /* Historique du quota, tenu dans la page et nulle part ailleurs : le proxy ne
    garde qu'un instantané, l'historique relevant de l'export OTLP. La courbe
@@ -44,8 +44,10 @@ function quotaRelevesStockes(maintenant) {
   try {
     const brut = JSON.parse(localStorage[QUOTA_CLE] || "null");
     if (!brut || !Array.isArray(brut.v)) { return null; }
-    // Passé la fenêtre affichée, ces relevés décrivent une autre session : les
-    // reprendre daterait de trente minutes une charge vieille de trois heures.
+    /*
+    Passé la fenêtre affichée, ces relevés décrivent une autre session : les
+    reprendre daterait de trente minutes une charge vieille de trois heures.
+    */
     if (maintenant - brut.t > QUOTA_PAS_MS * QUOTA_POINTS) { return null; }
     return { t: brut.t, v: brut.v.slice(-QUOTA_POINTS) };
   } catch (e) { return null; /* entrée illisible */ }
@@ -76,32 +78,40 @@ function afficherCourbeQuota(plafond) {
   const trace = document.getElementById("trace-quota");
   const legende = document.getElementById("legende-quota");
 
-  // Deux points sont le minimum pour une ligne. En dessous, la figure reste
-  // masquée plutôt que d'afficher un cadre vide.
+  /*
+  Deux points sont le minimum pour une ligne. En dessous, la figure reste
+  masquée plutôt que d'afficher un cadre vide.
+  */
   if (quotaHistorique.length < 2) { figure.hidden = true; return; }
   figure.hidden = false;
 
   const pic = Math.max.apply(null, quotaHistorique);
-  // Sans plafond connu, l'échelle suit le pic observé : la forme reste lisible,
-  // seule la hauteur perd son sens absolu.
+  /*
+  Sans plafond connu, l'échelle suit le pic observé : la forme reste lisible,
+  seule la hauteur perd son sens absolu.
+  */
   const echelle = plafond || pic || 1;
 
   const remplies = quotaHistorique.map(function (v) {
     const part = Math.min(100, Math.round((v / echelle) * 100));
-    // Sans plafond, la couleur mentirait : une barre haute ne dit alors que
-    // "le plus chargé des relevés", pas "près de la limite". Tout reste en A.
+    /*
+    Sans plafond, la couleur mentirait : une barre haute ne dit alors que
+    "le plus chargé des relevés", pas "près de la limite". Tout reste en A.
+    */
     const tranche = plafond ? quotaTranche(part) : "";
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part) + '%"></span>';
   });
 
-  // Les emplacements non encore relevés sont rendus vides plutôt qu'omis. Sans
-  // eux, trois relevés se partageaient toute la largeur de la carte : les
-  // barres naissaient énormes et rétrécissaient à chaque relevé, si bien que
-  // leur largeur changeait de sens d'une minute à l'autre.
-  //
-  // Ils sont posés à gauche, pas à droite : le relevé le plus récent reste
-  // ainsi collé au bord droit, toujours au même endroit, et la zone vide se lit
-  // comme le temps d'avant la mesure.
+  /*
+  Les emplacements non encore relevés sont rendus vides plutôt qu'omis. Sans
+  eux, trois relevés se partageaient toute la largeur de la carte : les
+  barres naissaient énormes et rétrécissaient à chaque relevé, si bien que
+  leur largeur changeait de sens d'une minute à l'autre.
+
+  Ils sont posés à gauche, pas à droite : le relevé le plus récent reste
+  ainsi collé au bord droit, toujours au même endroit, et la zone vide se lit
+  comme le temps d'avant la mesure.
+  */
   const vides = new Array(QUOTA_POINTS - remplies.length)
     .fill('<span class="vide"></span>').join("");
   trace.innerHTML = vides + remplies.join("");
@@ -121,16 +131,20 @@ function afficherQuota(modeles) {
   const corps = document.getElementById("quota");
   const verdict = document.getElementById("verdict");
 
-  // Avant le tri et avant tout retour anticipé : une minute sans appel est un
-  // point à zéro, pas un trou dans la courbe.
+  /*
+  Avant le tri et avant tout retour anticipé : une minute sans appel est un
+  point à zéro, pas un trou dans la courbe.
+  */
   releverQuota(modeles, Date.now());
   afficherCourbeQuota(PLAFOND);
 
   const actifs = modeles.filter(function (m) { return m.jetons_entree_minute > 0; });
   if (actifs.length === 0) {
-    // La carte garde sa structure au repos : réduite à une phrase, elle
-    // donnait l'impression d'une page cassée alors que le silence est
-    // l'état normal entre deux sessions.
+    /*
+    La carte garde sa structure au repos : réduite à une phrase, elle
+    donnait l'impression d'une page cassée alors que le silence est
+    l'état normal entre deux sessions.
+    */
     entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
     corps.innerHTML =
       ligne("info", "INFO", "jetons d'entrée consommés", "0", "aucun appel")
@@ -142,8 +156,10 @@ function afficherQuota(modeles) {
     return;
   }
 
-  // Une ligne par modèle actif : le quota d'Albert se compte par modèle, et
-  // n'en montrer qu'un masquait le second quand deux tournaient ensemble.
+  /*
+  Une ligne par modèle actif : le quota d'Albert se compte par modèle, et
+  n'en montrer qu'un masquait le second quand deux tournaient ensemble.
+  */
   actifs.sort(function (a, b) { return b.jetons_entree_minute - a.jetons_entree_minute; });
 
   entete.innerHTML = "<b>quota</b>"
@@ -152,7 +168,7 @@ function afficherQuota(modeles) {
     + (PLAFOND ? " / " + nombre(PLAFOND) : "");
 
   corps.innerHTML = actifs.map(function (m) {
-    // Sans plafond connu, la ligne se limite à ce qui est mesuré.
+    /* Sans plafond connu, la ligne se limite à ce qui est mesuré. */
     if (!PLAFOND) {
       return ligne("info", "INFO", m.modele, nombre(m.jetons_entree_minute) + " jetons",
                    nombre(m.requetes_minute) + " appel(s)", m.modele);
@@ -166,8 +182,10 @@ function afficherQuota(modeles) {
     const niveau = part >= 85 ? "err" : part >= 60 ? "warn" : "info";
     const etiquette = part >= 85 ? "ERROR" : part >= 60 ? "WARN" : "INFO";
 
-    // La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
-    // marge entamée : plus bas, elle allonge la ligne pour rien.
+    /*
+    La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
+    marge entamée : plus bas, elle allonge la ligne pour rien.
+    */
     const details = [nombre(m.jetons_entree_minute) + " jetons",
                      nombre(m.requetes_minute) + " appel(s)"];
     if (part >= 60 && taille > 0) {
@@ -189,8 +207,10 @@ function afficherQuota(modeles) {
     return;
   }
 
-  // Verdict porté par le modèle le plus chargé, celui qui touchera le quota
-  // en premier.
+  /*
+  Verdict porté par le modèle le plus chargé, celui qui touchera le quota
+  en premier.
+  */
   const part = Math.round((actifs[0].jetons_entree_minute / PLAFOND) * 100);
 
   if (part >= 85) {
@@ -247,11 +267,13 @@ function afficherModeles(modeles) {
   }
   cible.innerHTML = modeles.map(function (m) {
     const complements = [];
-    // Le débit avant les latences : c'est lui qui distingue une réponse lente
-    // d'une réponse longue, et le temps de réponse d'Albert se lit là.
-    // La ligne porte le chiffre, la note sous la carte porte la comparaison :
-    // "au lieu de N" y répétait ce que la note dit déjà, et poussait le nom
-    // du modèle sous son plancher lisible.
+    /*
+    Le débit avant les latences : c'est lui qui distingue une réponse lente
+    d'une réponse longue, et le temps de réponse d'Albert se lit là.
+    La ligne porte le chiffre, la note sous la carte porte la comparaison :
+    "au lieu de N" y répétait ce que la note dit déjà, et poussait le nom
+    du modèle sous son plancher lisible.
+    */
     if (m.debit_minute !== null) {
       const chiffre = debitTexte(m.debit_minute);
       if (ralenti(m)) {
@@ -263,18 +285,22 @@ function afficherModeles(modeles) {
         complements.push(chiffre);
       }
     }
-    // Le p95 seul : depuis que le débit est là, la médiane dit la même chose que
-    // lui, alors que le pire cas est ce qu'une session agentique subit vraiment.
-    // Les deux centiles restent dans /status.
+    /*
+    Le p95 seul : depuis que le débit est là, la médiane dit la même chose que
+    lui, alors que le pire cas est ce qu'une session agentique subit vraiment.
+    Les deux centiles restent dans /status.
+    */
     if (m.latence_p95_ms !== null) {
       complements.push("p95 " + secondes(m.latence_p95_ms));
     }
-    // Un pic à zéro n'apprend rien et prend la place du nom du modèle.
+    /* Un pic à zéro n'apprend rien et prend la place du nom du modèle. */
     if (m.pic_contexte_pct) {
       complements.push("ctx " + m.pic_contexte_pct + " %");
     }
-    // La valeur ne répète pas "appels" : l'en-tête de la carte le dit, et ces
-    // deux mots par ligne se prenaient sur le nom du modèle.
+    /*
+    La valeur ne répète pas "appels" : l'en-tête de la carte le dit, et ces
+    deux mots par ligne se prenaient sur le nom du modèle.
+    */
     const alerte = ralenti(m) || irregulier(m);
     return ligne(alerte ? "warn" : "ok", ralenti(m) ? "🐢" : irregulier(m) ? "〰️" : "📊",
                  m.modele, nombre(m.requetes),
@@ -312,9 +338,11 @@ function partCompte(appelsProxy, total) {
     return "Plus de " + PART_PAGE + " appels sur la clé depuis le démarrage : part du proxy"
       + " non calculable en une page.";
   }
-  // Albert enregistre avec quelques secondes de retard : le proxy peut compter
-  // un appel que la clé ne montre pas encore. Le rapport est borné plutôt que
-  // de dépasser 100 %.
+  /*
+  Albert enregistre avec quelques secondes de retard : le proxy peut compter
+  un appel que la clé ne montre pas encore. Le rapport est borné plutôt que
+  de dépasser 100 %.
+  */
   if (total === 0) { return ""; }
   const part = Math.min(100, Math.round((appelsProxy / total) * 100));
   return "Le proxy pèse " + part + " % des " + nombre(total)
@@ -339,7 +367,9 @@ function afficherPartCompte(etat) {
     .then(function (usage) {
       cible.textContent = partCompte(appelsProxy, (usage.data || []).length);
     })
-    // Compte injoignable ou route absente : la carte garde ses chiffres locaux,
-    // qui restent justes sans cette ligne.
+    /*
+    Compte injoignable ou route absente : la carte garde ses chiffres locaux,
+    qui restent justes sans cette ligne.
+    */
     .catch(function () { cible.textContent = ""; });
 }

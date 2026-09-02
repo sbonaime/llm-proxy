@@ -1,15 +1,17 @@
-// Les commandes du bandeau, communes aux trois pages locales : la bascule de
-// thème et la vérification de version.
-//
-// Le style écrit ses couleurs en `light-dark()` : forcer `color-scheme` sur la
-// racine suffit à changer de thème, aucune classe ni variable à réécrire.
-//
-// Trois états au clic : système, clair, sombre. À deux états, impossible de
-// revenir au réglage du système. Sans valeur mémorisée, la page le suit.
-//
-// Chargé dans l'en-tête, avant le premier rendu, pour éviter le clignotement.
-// Le bouton n'existe donc pas encore : libellé posé au DOMContentLoaded, clic
-// écouté sur le document.
+/*
+Les commandes du bandeau, communes aux trois pages locales : la bascule de
+thème et la vérification de version.
+
+Le style écrit ses couleurs en `light-dark()` : forcer `color-scheme` sur la
+racine suffit à changer de thème, aucune classe ni variable à réécrire.
+
+Trois états au clic : système, clair, sombre. À deux états, impossible de
+revenir au réglage du système. Sans valeur mémorisée, la page le suit.
+
+Chargé dans l'en-tête, avant le premier rendu, pour éviter le clignotement.
+Le bouton n'existe donc pas encore : libellé posé au DOMContentLoaded, clic
+écouté sur le document.
+*/
 const THEMES = [
   ["", "◐", "Thème : réglage du système"],
   ["light", "☀", "Thème : clair"],
@@ -43,9 +45,11 @@ document.addEventListener("click", function (evenement) {
   appliquerTheme(THEMES[(rang + 1) % THEMES.length][0]);
 });
 
-// Vérification de version, en deux temps : le bouton demande d'abord l'accord,
-// puisque l'appel sort de la machine. L'accord n'est pas mémorisé, la question
-// revient à chaque fois.
+/*
+Vérification de version, en deux temps : le bouton demande d'abord l'accord,
+puisque l'appel sort de la machine. L'accord n'est pas mémorisé, la question
+revient à chaque fois.
+*/
 function boutonMaj() {
   const bouton = document.createElement("button");
   bouton.className = "onglet";

@@ -38,11 +38,9 @@ impl AlbertBackend {
         });
     }
 
-    /// Interroge `/v1/models` et remplace la table des fenêtres de contexte.
+    /// Interroge `/v1/models` et remplace la table des fenêtres.
     ///
-    /// N'échoue jamais : un appel infructueux laisse la table en l'état et se
-    /// contente d'un avertissement, la table vide étant déjà gérée à
-    /// l'affichage.
+    /// N'échoue jamais : un appel manqué laisse la table en l'état.
     async fn charger_fenetres(&self) {
         match self.list_models().await {
             Ok(modeles) => {
@@ -57,11 +55,9 @@ impl AlbertBackend {
         }
     }
 
-    /// Aligne la table sur la fenêtre qu'un refus d'Albert vient de citer.
+    /// Aligne la table sur la fenêtre qu'un refus vient de citer.
     ///
-    /// Appelé sur toute erreur d'appel, quel qu'en soit le motif : c'est la
-    /// lecture du message qui trie et un refus sans fenêtre citée ne change
-    /// rien.
+    /// Appelé sur toute erreur : c'est la lecture du message qui trie.
     pub(super) fn corriger_fenetre_apres_refus(&self, modele: &str, erreur: &str) {
         let Some(reelle) = fenetres_contexte::fenetre_citee(erreur) else {
             return;
@@ -88,13 +84,10 @@ impl AlbertBackend {
         );
     }
 
-    /// Lance un rechargement de la table en tâche de fond, si les conditions
-    /// sont réunies.
+    /// Recharge la table en tâche de fond, si les conditions sont réunies.
     ///
-    /// Volontairement détaché : la réponse d'Albert est déjà construite quand
-    /// cet appel a lieu et attendre `/v1/models` ici retarderait le client
-    /// pour une information qui ne sert qu'aux logs. Le pourcentage réapparaît
-    /// donc à la requête suivante, pas à celle-ci.
+    /// Détaché : attendre `/v1/models` ici retarderait le client pour une
+    /// information qui ne sert qu'au journal.
     pub(super) fn relancer_chargement_fenetres(&self) {
         if !self.fenetres.reclamer_chargement() {
             return;

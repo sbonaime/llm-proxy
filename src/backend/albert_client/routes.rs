@@ -10,12 +10,10 @@ use anyhow::{Context, Result};
 use std::time::Duration;
 
 impl AlbertBackend {
-    /// Appel `GET` brut sur une route du compte Albert, chaîne de requête
-    /// comprise, avec la clé du proxy.
+    /// Appel `GET` brut sur une route du compte, avec la clé du proxy.
     ///
-    /// Rend la réponse `reqwest` sans la lire : l'appelant la relaie telle
-    /// quelle, statut compris. Le corps n'est pas interprété ici, la parité
-    /// avec l'accès direct à Albert étant le but.
+    /// La réponse n'est pas lue : l'appelant la relaie telle quelle, pour que
+    /// le proxy réponde comme Albert.
     pub async fn get_compte(
         &self,
         chemin: &str,
@@ -41,9 +39,8 @@ impl AlbertBackend {
 
     /// Relaie un formulaire multipart vers `POST /v1/audio/transcriptions`.
     ///
-    /// Le corps repart intact, frontière comprise : le proxy ne démonte pas le
-    /// formulaire, il pose seulement la clé du compte. Ni sluicer ni reprise,
-    /// cet endpoint ayant son propre routeur chez Albert.
+    /// Le corps repart intact, seule la clé est posée. Ni régulateur ni
+    /// reprise : cet endpoint a son propre routeur chez Albert.
     pub async fn poster_transcription(
         &self,
         type_contenu: &str,
@@ -65,11 +62,9 @@ impl AlbertBackend {
             .context("Appel de /audio/transcriptions")
     }
 
-    /// Récupère la liste des modèles exposés par Albert (`GET /v1/models`).
+    /// Récupère la liste des modèles (`GET /v1/models`).
     ///
-    /// Sert à alimenter la découverte de modèles de Claude Code. Un délai court
-    /// est appliqué car cette requête doit répondre vite (le client abandonne
-    /// la découverte au bout de quelques secondes).
+    /// Délai court : le client abandonne la découverte en quelques secondes.
     pub async fn list_models(&self) -> Result<Vec<ModelEntry>> {
         let url = crate::utils::joindre_url(&self.config.albert_api_url, "models");
 

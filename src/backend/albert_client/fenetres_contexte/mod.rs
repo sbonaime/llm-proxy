@@ -143,6 +143,49 @@ impl Etat {
         autorisee
     }
 
+    /// Inscrit un modèle déclaré par Albert, sous tous ses noms. Un modèle sans
+    /// fenêtre annoncée, comme l'audio, n'entre pas dans la table.
+    fn inscrire(&mut self, modele: ModelEntry) {
+        let Some(fenetre) = modele.max_context_length else {
+            return;
+        };
+        for alias in &modele.aliases {
+            self.table.insert(alias.clone(), fenetre);
+        }
+        self.table.insert(modele.id.clone(), fenetre);
+
+        let mut noms: Vec<String> = modele.aliases.clone();
+        noms.push(modele.id.clone());
+        let rang = choisir_nom(&noms);
+        let nom = noms.remove(rang);
+        self.modeles.push(ModeleDeclare {
+            nom,
+            autres_noms: noms,
+            fenetre,
+            declaree: fenetre,
+            conversation: crate::http::models::est_modele_conversationnel(&modele.model_type),
+            vision: crate::http::models::est_modele_vision(&modele.model_type),
+        });
+    }
+
+    /// Ramène les planchers sous le nom canonique du modèle.
+    ///
+    /// Un plancher appris table vide porte le nom que le client avait écrit :
+    /// sans ce recalage, `corriger` ne le retrouve pas.
+    fn recaler_planchers(&mut self) {
+        let orphelins = std::mem::take(&mut self.planchers);
+        for (nom, plancher) in orphelins {
+            let canonique = self.canonique(&nom);
+            let retenu = self
+                .planchers
+                .get(&canonique)
+                .copied()
+                .unwrap_or(0)
+                .max(plancher);
+            self.planchers.insert(canonique, retenu);
+        }
+    }
+
     /// Rang du modèle qui répond à ce nom, alias compris.
     fn rang(&self, modele: &str) -> Option<usize> {
         self.modeles.iter().position(|declare| {
@@ -232,45 +275,12 @@ impl TableFenetres {
         let precedents = std::mem::take(&mut etat.modeles);
         let corriges = std::mem::take(&mut etat.corriges);
         for modele in modeles {
-            if let Some(fenetre) = modele.max_context_length {
-                for alias in &modele.aliases {
-                    etat.table.insert(alias.clone(), fenetre);
-                }
-                etat.table.insert(modele.id.clone(), fenetre);
-
-                let mut noms: Vec<String> = modele.aliases.clone();
-                noms.push(modele.id.clone());
-                let rang = choisir_nom(&noms);
-                let nom = noms.remove(rang);
-                etat.modeles.push(ModeleDeclare {
-                    nom,
-                    autres_noms: noms,
-                    fenetre,
-                    declaree: fenetre,
-                    conversation: crate::http::models::est_modele_conversationnel(
-                        &modele.model_type,
-                    ),
-                    vision: crate::http::models::est_modele_vision(&modele.model_type),
-                });
-            }
+            etat.inscrire(modele);
         }
         etat.modeles
             .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
         etat.charge_le = Some(Instant::now());
-
-        // Un plancher appris table vide porte le nom que le client avait écrit.
-        // Le recaler, sinon `corriger` ne le retrouve pas.
-        let orphelins = std::mem::take(&mut etat.planchers);
-        for (nom, plancher) in orphelins {
-            let canonique = etat.canonique(&nom);
-            let retenu = etat
-                .planchers
-                .get(&canonique)
-                .copied()
-                .unwrap_or(0)
-                .max(plancher);
-            etat.planchers.insert(canonique, retenu);
-        }
+        etat.recaler_planchers();
 
         journaliser_rechargement(&precedents, &corriges, &etat.modeles);
     }

@@ -147,6 +147,12 @@ N = `fenêtre - max_tokens + 1`, quelle que soit la taille envoyée. La limite
 réelle se trouve par dichotomie, une sonde par minute pour ne pas la confondre
 avec les 429 du plafond TPM.
 
+Trois libellés relevés le 22 août 2026, en sondant les cinq modèles de
+conversation : `maximum context length is 16384 tokens`, `context length is
+only 128000 tokens`, et sur `openweight-large` un refus qui ne cite aucune
+fenêtre, `max_tokens must be at least 1, got -3830`. Le troisième n'est pas
+rattrapable, la valeur ne s'y déduirait que par soustraction.
+
 Le libellé Mistral, lui, donne l'entrée exacte : `You passed 139117 input
 tokens`. Le proxy la lit pour juger si le refus prouve une fenêtre plus étroite
 que déclarée. Sur le libellé vLLM, il se rabat sur le plus grand compte accepté,

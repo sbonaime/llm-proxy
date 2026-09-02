@@ -11,11 +11,7 @@ use std::time::Duration;
 
 impl Sluicer {
     /// Les deux attentes séparément, pour que le journal nomme celle qui
-    /// commande.
-    ///
-    /// Chacune porte [`MARGE_FENETRE`] : les trois chemins qui relâchent sur ce
-    /// calcul, portillon, reprise et spreader, subissent le même décalage entre
-    /// notre datation au départ et le compte d'Albert à l'arrivée.
+    /// commande. Chacune porte [`MARGE_FENETRE`].
     pub(super) fn attentes(
         &self,
         nom: &str,
@@ -72,14 +68,10 @@ impl Sluicer {
             })
     }
 
-    /// Retient la requête tant qu'une des fenêtres du modèle est pleine, puis
-    /// prend sa place.
+    /// Retient la requête tant qu'une fenêtre est pleine, puis prend sa place.
     ///
-    /// Chaque tour vérifie et réserve sous le même verrou : la place n'est
-    /// jamais prise sur un calcul vieilli par le sommeil. Les attendants qui la
-    /// manquent recalculent et obtiennent le temps de la libération suivante,
-    /// si bien que la cohorte s'étale sur le rythme réel d'Albert au lieu de
-    /// repartir en bloc.
+    /// Vérification et réservation sous le même verrou : la place n'est jamais
+    /// prise sur un calcul vieilli par le sommeil.
     pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
         let mut tour = 0;

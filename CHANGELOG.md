@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Paquet Nix et module home-manager (`flake.nix`, `nix/`) : `nix run` ou `nix build` pour le binaire, `programs.llm-proxy` pour la configuration, `services.llm-proxy` pour un service systemd utilisateur qui lit les clés par `LoadCredential`, et une intégration facultative à `programs.opencode`. Voir `docs/nix.md` et `nix/README.md`.
+
 ## [0.14.0] - 2026-09-02
 
 ### Ajouté

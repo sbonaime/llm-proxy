@@ -310,9 +310,8 @@ assert.ok(!cartes.compte.innerHTML.includes("openweight-small"));
 // Ces lignes ont quitté le régulateur, qui ne dit plus que ce qu'il retient.
 assert.ok(!cartes.sluicer.innerHTML.includes("Depuis le reset UTC"));
 
-// 13 octies bis. Au-delà de trois modèles calmes, les lignes du jour passent
-// sous un pli. Un modèle près de son quota reste dehors : sous un pli fermé,
-// l'avertissement ne préviendrait personne.
+// 13 octies bis. Les lignes du jour restent dépliées, quel qu'en soit le
+// nombre : c'est ce qui bouge, et un modèle près de son quota doit se voir.
 afficherCompte({
   ...base,
   sluicer: {
@@ -327,9 +326,8 @@ afficherCompte({
     journee_relevee_il_y_a_secs: 1,
   },
 });
-assert.match(cartes.compte.innerHTML, /<summary>4 modèles appelés aujourd'hui<\/summary>/);
-// La ligne en alerte précède le pli, donc elle n'est pas dedans.
-assert.ok(cartes.compte.innerHTML.indexOf("presse") < cartes.compte.innerHTML.indexOf("<details data-cle=\"journee\""));
+assert.ok(!cartes.compte.innerHTML.includes('data-cle="journee"'));
+assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓<\/span><span class="cle"[^>]*>presse/);
 
 // 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit.
 afficherCompte({
@@ -416,8 +414,9 @@ assert.match(cartes.compte.innerHTML, /title="relevé sur le compte"/);
 assert.match(cartes.compte.innerHTML, /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val">50</);
 assert.match(cartes.compte.innerHTML, /req\/min, <span[^>]*>refus il y a 29 min/);
 assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
-// Les plafonds sont sous un pli : un par modèle, ils noieraient la carte.
-assert.match(cartes.compte.innerHTML, /<summary>1 plafond RPM, par modèle<\/summary>/);
+// Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
+// l'autre, là où la consommation change à chaque appel.
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000, 1 RPM<\/summary>/);
 
 // 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
 //     sluicer, toujours visible : sans 429 ni abandon, retry se retire.

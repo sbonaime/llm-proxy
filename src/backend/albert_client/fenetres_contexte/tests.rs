@@ -680,14 +680,15 @@ fn les_noms_suivent_l_ordre_de_creation() {
         },
     ];
 
+    let noms = noms_par_creation(&modeles);
+    let canoniques: Vec<&str> = noms.iter().map(|(nom, _)| nom.as_str()).collect();
     assert_eq!(
-        noms_par_creation(&modeles),
-        vec![
-            "whisper-large-v3".to_string(),
-            "bge-m3".to_string(),
-            "openweight-large".to_string(),
-        ]
+        canoniques,
+        vec!["whisper-large-v3", "bge-m3", "openweight-large"]
     );
+    // L'identifiant complet accompagne le nom court : le compteur du jour en a
+    // besoin pour ramener ce qu'Albert lui rend.
+    assert_eq!(noms[2].1, vec!["openai/gpt-oss-120b".to_string()]);
 }
 
 /// Les deux libellés qui citent une fenêtre citent aussi la sortie demandée.

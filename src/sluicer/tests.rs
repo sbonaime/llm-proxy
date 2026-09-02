@@ -169,7 +169,10 @@ fn la_deduction_attend_les_deux_moities_et_cede_a_la_configuration() {
     // Sans les modèles, rien à rattacher.
     assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
 
-    sluicer.declarer_modeles(vec!["m".to_string(), "autre".to_string()]);
+    sluicer.declarer_modeles(vec![
+        ("m".to_string(), Vec::new()),
+        ("autre".to_string(), Vec::new()),
+    ]);
     assert_eq!(sluicer.plafonds.rpm_connu("autre"), Some(50));
     // "m" est nommé par ALBERT_RPM : la configuration prime sur la déduction.
     assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(7));

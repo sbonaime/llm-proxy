@@ -220,25 +220,28 @@ function afficherCompte(etat) {
   const s = etat.sluicer;
   let html = "";
 
-  if (s.plafonds.tpm === null) {
-    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
-  } else {
-    html += ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
-                  provenance(s.plafonds.tpm));
-  }
-
   // Le modèle en clé : depuis que les plafonds se déduisent du compte, il y a
   // une ligne par modèle et "plafond RPM" onze fois de suite ne disait rien.
-  // Sous un pli : onze lignes déroulées noyaient le reste de la carte.
-  if (s.plafonds.rpm.length > 0) {
-    const lignes = s.plafonds.rpm.map(function (p) {
-      return ligne("ok", "🚦", p.modele, nombre(p.valeur),
-                   "req/min, " + provenance(p), "Plafond de requêtes par minute");
-    }).join("");
-    const n = s.plafonds.rpm.length;
-    html += '<details data-cle="rpm"><summary>'
-      + n + " plafond" + (n > 1 ? "s" : "") + " RPM, par modèle</summary>"
-      + lignes + "</details>";
+  const lignesRpm = s.plafonds.rpm.map(function (p) {
+    return ligne("ok", "🚦", p.modele, nombre(p.valeur),
+                 "req/min, " + provenance(p), "Plafond de requêtes par minute");
+  }).join("");
+
+  // Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
+  // où la consommation change à chaque appel. Un plafond TPM inconnu est un
+  // avertissement, lui reste dehors.
+  if (s.plafonds.tpm === null) {
+    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
+    html += lignesRpm;
+  } else {
+    html += '<details data-cle="plafonds"><summary>plafonds du compte : TPM '
+      + nombre(s.plafonds.tpm.valeur)
+      + (s.plafonds.rpm.length > 0 ? ", " + s.plafonds.rpm.length + " RPM" : "")
+      + "</summary>"
+      + ligne("ok", "📉", "plafond TPM", nombre(s.plafonds.tpm.valeur),
+              "jetons/min, " + provenance(s.plafonds.tpm))
+      + lignesRpm
+      + "</details>";
   }
 
   // Du plus stable au plus mouvant, l'avertissement à 80 % finissant en bas.
@@ -261,20 +264,9 @@ function afficherCompte(etat) {
                    "Depuis le reset UTC de minuit");
   };
 
-  // Un modèle près de son quota reste à l'air libre : un avertissement sous un
-  // pli fermé ne prévient personne. Les autres se replient au-delà de trois.
-  const alerte = consommes.filter(function (j) {
-    return j.rpd && Math.round((j.requetes / j.rpd) * 100) >= SEUIL_QUOTA_JOUR;
-  });
-  const calmes = consommes.filter(function (j) { return alerte.indexOf(j) === -1; });
-  html += alerte.map(ligneJournee).join("");
-  if (calmes.length > 3) {
-    html += '<details data-cle="journee"><summary>'
-      + calmes.length + " modèles appelés aujourd'hui</summary>"
-      + calmes.map(ligneJournee).join("") + "</details>";
-  } else {
-    html += calmes.map(ligneJournee).join("");
-  }
+  // Dépliées : c'est ce qui change d'un appel à l'autre, et ce qu'on vient
+  // regarder. Les plafonds, eux, sont sous leur pli.
+  html += consommes.map(ligneJournee).join("");
 
   // Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre.
   rendreEnGardantLesPlis(document.getElementById("compte"), html);

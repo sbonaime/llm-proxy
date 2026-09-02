@@ -22,6 +22,10 @@ mod spreader;
 #[cfg(test)]
 mod tests;
 
+/// Les modèles d'Albert : nom canonique et autres noms, dans l'ordre de
+/// création. Voir [`Sluicer::declarer_modeles`].
+pub type NomsModeles = Vec<(String, Vec<String>)>;
+
 pub use attentes::GardeAttente;
 pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;
@@ -193,12 +197,21 @@ impl Sluicer {
         self.plafonds.tpm()
     }
 
-    /// Les modèles déclarés par Albert, dans l'ordre de leur création.
+    /// Les modèles déclarés par Albert, dans l'ordre de leur création, chacun
+    /// avec ses autres noms.
     ///
-    /// C'est ce rang qui rattache les plafonds RPM du compte à leur modèle :
-    /// voir `plafonds::aligner`. À rappeler à chaque rechargement de la liste.
-    pub fn declarer_modeles(&self, modeles: Vec<String>) {
-        self.plafonds.retenir_modeles(modeles);
+    /// Le rang rattache les plafonds RPM du compte à leur modèle (voir
+    /// `plafonds::aligner`), les alias donnent au compteur du jour de quoi
+    /// ramener au nom court ce qu'Albert lui rend en identifiants complets.
+    /// À rappeler à chaque rechargement de la liste.
+    pub fn declarer_modeles(&self, modeles: NomsModeles) {
+        self.plafonds.retenir_modeles(
+            modeles
+                .iter()
+                .map(|(canonique, _)| canonique.clone())
+                .collect(),
+        );
+        self.journee.retenir_alias(modeles);
     }
 
     /// Retient les plafonds cités par un refus, pour ne pas y revenir.

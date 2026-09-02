@@ -43,6 +43,56 @@ fn un_releve_compte_ses_enregistrements() {
     assert_eq!(vues[0].1.total_jetons(), 42);
 }
 
+/// Le compteur local emploie le nom court, le relevé rend l'identifiant
+/// complet. Sans la table des alias, le même modèle tenait deux lignes et sa
+/// consommation était coupée en deux.
+#[test]
+fn les_deux_nomenclatures_se_rejoignent_sur_le_nom_court() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    journee.noter("openweight-large", 5);
+    journee.ranger(
+        jour,
+        vec![Enregistrement {
+            model: Some("openai/gpt-oss-120b".to_string()),
+            created: 100,
+            usage: Some(UsageJetons {
+                total_tokens: Some(30),
+            }),
+        }],
+    );
+    // Deux lignes tant que les alias sont inconnus.
+    assert_eq!(journee.consommations().len(), 2);
+
+    journee.retenir_alias(vec![(
+        "openweight-large".to_string(),
+        vec!["openai/gpt-oss-120b".to_string()],
+    )]);
+
+    let vues = journee.consommations();
+    assert_eq!(vues.len(), 1);
+    assert_eq!(vues[0].0, "openweight-large");
+    // 30 et non 35 : le relevé fait foi et efface le compteur local, qui
+    // suivait la même requête sous l'autre nom.
+    assert_eq!(vues[0].1.total_jetons(), 30);
+
+    // Un relevé postérieur tombe directement sur le nom court.
+    journee.ranger(
+        jour,
+        vec![Enregistrement {
+            model: Some("openai/gpt-oss-120b".to_string()),
+            created: 200,
+            usage: Some(UsageJetons {
+                total_tokens: Some(7),
+            }),
+        }],
+    );
+    let vues = journee.consommations();
+    assert_eq!(vues.len(), 1);
+    assert_eq!(vues[0].1.total_jetons(), 37);
+}
+
 /// `start_time` est inclusif (mesuré le 2026-09-01) : le relevé suivant rend à
 /// nouveau les enregistrements de la dernière seconde vue. Sans dédoublonnage,
 /// ils seraient comptés deux fois.

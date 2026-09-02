@@ -48,34 +48,41 @@ fn ligne_version() -> String {
     )
 }
 
+/// Traite `--version` et `--help`, rend `false` s'il n'y a plus rien à faire.
+///
+/// Avant tout le reste : `llm-proxy --version` démarrait le proxy, le binaire
+/// ignorant ses arguments, et échouait à prendre un port déjà tenu.
+fn poursuivre_apres_arguments() -> bool {
+    let Some(arg) = std::env::args().nth(1) else {
+        return true;
+    };
+    match arg.as_str() {
+        "-V" | "--version" => {
+            println!("{}", ligne_version());
+            false
+        }
+        "-h" | "--help" => {
+            println!("{}", ligne_version());
+            println!();
+            println!("Usage : llm-proxy");
+            println!();
+            println!("Le proxy ne prend aucun argument. Il se règle par des");
+            println!("variables d'environnement, lues dans le fichier .env de son");
+            println!("répertoire de travail. Voir .env.example et documentation.pdf.");
+            false
+        }
+        autre => {
+            eprintln!("Argument inconnu : {autre}");
+            eprintln!("Le proxy n'en attend aucun. `llm-proxy --help` pour en savoir plus.");
+            std::process::exit(2);
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    // Traité avant tout le reste : `llm-proxy --version` démarrait le proxy,
-    // le binaire ignorant ses arguments. Sur un poste où il tourne déjà, la
-    // seconde instance échouait à prendre le port.
-    let mut args = std::env::args().skip(1);
-    if let Some(arg) = args.next() {
-        match arg.as_str() {
-            "-V" | "--version" => {
-                println!("{}", ligne_version());
-                return Ok(());
-            }
-            "-h" | "--help" => {
-                println!("{}", ligne_version());
-                println!();
-                println!("Usage : llm-proxy");
-                println!();
-                println!("Le proxy ne prend aucun argument. Il se règle par des");
-                println!("variables d'environnement, lues dans le fichier .env de son");
-                println!("répertoire de travail. Voir .env.example et documentation.pdf.");
-                return Ok(());
-            }
-            autre => {
-                eprintln!("Argument inconnu : {autre}");
-                eprintln!("Le proxy n'en attend aucun. `llm-proxy --help` pour en savoir plus.");
-                std::process::exit(2);
-            }
-        }
+    if !poursuivre_apres_arguments() {
+        return Ok(());
     }
 
     // Charge `.env` AVANT d'initialiser le subscriber tracing. Le module
@@ -173,45 +180,7 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(&addr).await?;
 
     info!("🚀 Serveur démarré sur http://{}", addr);
-    info!("   Routes disponibles:");
-    info!("     POST /v1/chat/completions   (format OpenAI)");
-    info!("     POST /v1/responses          (API Responses d'OpenAI)");
-    info!("     POST /v1/messages           (format Anthropic / Claude Code)");
-    info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
-    info!("     POST /v1/audio/transcriptions   (relais de la transcription audio)");
-    // Annoncé dans les deux cas : le préfixe décide si Claude Code voit les
-    // modèles ou non.
-    let prefixe = if config.anthropic_modeles_prefixe {
-        "avec"
-    } else {
-        "sans"
-    };
-    info!(
-        "     GET  /v1/models             (découverte des modèles Albert, {} préfixe anthropic)",
-        prefixe
-    );
-    info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
-    info!("     GET  /v1/me/info            (relais du compte Albert : plafonds)");
-    info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
-
-    // Adresse en dur sur le bouclage, et non `addr` : ces pages refusent
-    // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.
-    // Afficher l'adresse d'écoute enverrait alors l'utilisateur sur une URL
-    // qui lui répondrait 403.
-    if config.status_enabled {
-        info!(
-            "     GET  http://127.0.0.1:{}/       (page d'état, interface locale)",
-            config.proxy_port
-        );
-        info!(
-            "     GET  http://127.0.0.1:{}/chat   (bac à sable, interface locale)",
-            config.proxy_port
-        );
-        info!(
-            "     GET  http://127.0.0.1:{}/log    (journal en direct, interface locale)",
-            config.proxy_port
-        );
-    }
+    annoncer_routes(&config);
 
     // L'extinction propre sur SIGINT/SIGTERM est indispensable à l'export
     // OTLP : sans elle, axum::serve ne retourne jamais et le tampon de spans
@@ -245,6 +214,51 @@ async fn main() -> anyhow::Result<()> {
     telemetry::arreter(provider_otlp);
 
     Ok(())
+}
+
+/// Liste les routes montées dans le journal de démarrage.
+///
+/// Écrite à la main, faute de pouvoir énumérer les routes d'un `Router` axum :
+/// un test compare cette liste à celle du routeur.
+fn annoncer_routes(config: &Config) {
+    info!("   Routes disponibles:");
+    info!("     POST /v1/chat/completions   (format OpenAI)");
+    info!("     POST /v1/responses          (API Responses d'OpenAI)");
+    info!("     POST /v1/messages           (format Anthropic / Claude Code)");
+    info!("     POST /v1/messages/count_tokens  (estimation du nombre de tokens)");
+    info!("     POST /v1/audio/transcriptions   (relais de la transcription audio)");
+    // Annoncé dans les deux cas : le préfixe décide si Claude Code voit les
+    // modèles ou non.
+    let prefixe = if config.anthropic_modeles_prefixe {
+        "avec"
+    } else {
+        "sans"
+    };
+    info!(
+        "     GET  /v1/models             (découverte des modèles Albert, {} préfixe anthropic)",
+        prefixe
+    );
+    info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
+    info!("     GET  /v1/me/info            (relais du compte Albert : plafonds)");
+    info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
+
+    if !config.status_enabled {
+        return;
+    }
+    // Adresse en dur sur le bouclage, et non celle d'écoute : ces pages refusent
+    // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.
+    info!(
+        "     GET  http://127.0.0.1:{}/       (page d'état, interface locale)",
+        config.proxy_port
+    );
+    info!(
+        "     GET  http://127.0.0.1:{}/chat   (bac à sable, interface locale)",
+        config.proxy_port
+    );
+    info!(
+        "     GET  http://127.0.0.1:{}/log    (journal en direct, interface locale)",
+        config.proxy_port
+    );
 }
 
 /// Résout quand un signal d'arrêt est reçu : SIGINT (Ctrl-C) partout,

@@ -60,90 +60,16 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
         let mut corrections: Vec<&'static str> = Vec::new();
 
         for choice in &mut response.choices {
-            // Extraire le contenu textuel du message
-            let content = match &choice.message.content {
-                Some(MessageContent::Text(text)) if !text.is_empty() => text,
-                Some(MessageContent::Parts(parts)) => {
-                    // Chercher la première partie texte dans les parties multimodales
-                    match parts.iter().find_map(|p| p.text.as_ref()) {
-                        Some(text) if !text.is_empty() => text,
-                        _ => continue,
-                    }
-                }
-                None => continue,
-                _ => continue,
+            let Some(content) = texte_du_message(&choice.message.content) else {
+                continue;
             };
 
-            // Garde anti-faux-positif : ignorer les contenus où un format de
-            // tool call n'apparaît QUE dans des segments entre backticks
-            // (citations markdown, ex: la docstring de ce module lui-même
-            // citée en exemple). On retire tous les segments `...` du contenu
-            // puis on détecte le format sur le texte nettoyé.
-            let stripped = strip_backtick_segments(content);
-            let is_xml = contains_xml_tool_calls(&stripped);
-            let is_bracket = !is_xml && contains_bracket_tool_calls(&stripped);
-
-            if !is_xml && !is_bracket {
+            let Some((parsed_tool_calls, is_xml)) = analyser(content) else {
                 continue;
-            }
-
-            // Parser selon le format détecté. Le parsing s'effectue sur
-            // `content` (non tronqué) : le garde ci-dessus ne sert qu'à
-            // décider *si* on corrige, pas à fournir le texte à parser.
-            let parsed_tool_calls = if is_xml {
-                tracing::debug!("Tool calls XML détectés dans la réponse, correction en cours...");
-                match parse_xml_tool_calls(content) {
-                    Ok(calls) => calls,
-                    Err(e) => {
-                        tracing::warn!("Erreur lors du parsing des tool calls XML: {}", e);
-                        continue;
-                    }
-                }
-            } else {
-                tracing::debug!(
-                    "Tool calls [TOOL_CALLS] détectés dans la réponse, correction en cours..."
-                );
-                match parse_bracket_tool_calls(content) {
-                    Ok(calls) => calls,
-                    Err(e) => {
-                        tracing::warn!("Erreur lors du parsing des tool calls [TOOL_CALLS]: {}", e);
-                        continue;
-                    }
-                }
             };
-
-            if parsed_tool_calls.is_empty() {
-                continue;
-            }
 
             tracing::info!("🔧 Correction de {} tool call(s)", parsed_tool_calls.len());
-
-            // Convertir les tool calls parsés en format OpenAI
-            let mut tool_calls = Vec::new();
-            for parsed in parsed_tool_calls {
-                let arguments = match parameters_to_json(&parsed.parameters) {
-                    Ok(json) => json,
-                    Err(e) => {
-                        tracing::warn!(
-                            "Erreur lors de la conversion des paramètres en JSON pour {}: {}",
-                            parsed.function_name,
-                            e
-                        );
-                        continue;
-                    }
-                };
-
-                tool_calls.push(ToolCall {
-                    id: Self::generate_tool_call_id(),
-                    tool_type: "function".to_string(),
-                    function: FunctionCall {
-                        name: parsed.function_name.clone(),
-                        arguments,
-                    },
-                });
-
-                tracing::debug!("Tool call corrigé: {}", parsed.function_name);
-            }
+            let tool_calls = en_tool_calls(parsed_tool_calls);
 
             // Appliquer les corrections au message
             if !tool_calls.is_empty() {
@@ -175,6 +101,78 @@ impl ResponseInterceptor for ToolCallFixerInterceptor {
     fn name(&self) -> &str {
         "ToolCallFixerInterceptor"
     }
+}
+
+/// Le texte d'un message, quelle que soit sa forme, `None` s'il est vide.
+fn texte_du_message(contenu: &Option<MessageContent>) -> Option<&str> {
+    let texte = match contenu.as_ref()? {
+        MessageContent::Text(texte) => texte.as_str(),
+        MessageContent::Parts(parts) => parts.iter().find_map(|p| p.text.as_deref())?,
+    };
+    (!texte.is_empty()).then_some(texte)
+}
+
+/// Reconnaît le format des tool calls écrits dans le texte et les parse. Rend
+/// aussi `true` si le format est XML, l'étiquette de correction en dépend.
+///
+/// La détection ignore les segments entre backticks : un format seulement cité
+/// dans une réponse en markdown ne doit pas déclencher la correction. Le
+/// parsing, lui, travaille sur le texte entier.
+fn analyser(content: &str) -> Option<(Vec<crate::utils::xml_tool_call::ParsedToolCall>, bool)> {
+    let stripped = strip_backtick_segments(content);
+    let is_xml = contains_xml_tool_calls(&stripped);
+    if !is_xml && !contains_bracket_tool_calls(&stripped) {
+        return None;
+    }
+
+    let format = if is_xml { "XML" } else { "[TOOL_CALLS]" };
+    tracing::debug!("Tool calls {format} détectés dans la réponse, correction en cours...");
+
+    let parse = if is_xml {
+        parse_xml_tool_calls(content)
+    } else {
+        parse_bracket_tool_calls(content)
+    };
+    let calls = match parse {
+        Ok(calls) => calls,
+        Err(e) => {
+            tracing::warn!("Erreur lors du parsing des tool calls {format}: {e}");
+            return None;
+        }
+    };
+
+    (!calls.is_empty()).then_some((calls, is_xml))
+}
+
+/// Convertit les tool calls parsés au format OpenAI, en écartant ceux dont les
+/// paramètres ne se sérialisent pas.
+fn en_tool_calls(parses: Vec<crate::utils::xml_tool_call::ParsedToolCall>) -> Vec<ToolCall> {
+    let mut tool_calls = Vec::new();
+    for parsed in parses {
+        let arguments = match parameters_to_json(&parsed.parameters) {
+            Ok(json) => json,
+            Err(e) => {
+                tracing::warn!(
+                    "Erreur lors de la conversion des paramètres en JSON pour {}: {}",
+                    parsed.function_name,
+                    e
+                );
+                continue;
+            }
+        };
+
+        tool_calls.push(ToolCall {
+            id: ToolCallFixerInterceptor::generate_tool_call_id(),
+            tool_type: "function".to_string(),
+            function: FunctionCall {
+                name: parsed.function_name.clone(),
+                arguments,
+            },
+        });
+
+        tracing::debug!("Tool call corrigé: {}", parsed.function_name);
+    }
+    tool_calls
 }
 
 #[cfg(test)]

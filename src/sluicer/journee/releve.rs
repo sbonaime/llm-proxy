@@ -1,7 +1,7 @@
 //! L'appel à `/v1/me/usage` et ce qu'on en tire : les enregistrements neufs
 //! rangés dans l'état du jour, puis la comparaison avec notre propre compte.
 
-use super::{Etat, Journee, RELEVE_JOURNEE};
+use super::{Empreinte, Etat, Journee, RELEVE_JOURNEE};
 use anyhow::{Context, Result};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -98,35 +98,7 @@ impl Journee {
             return;
         }
 
-        let mut neufs: HashMap<String, (u64, u64)> = HashMap::new();
-        let mut plus_recent = etat.dernier_vu;
-        let mut vus = HashSet::new();
-
-        for enr in page {
-            let Some(modele) = enr.model else { continue };
-            let jetons = enr.usage.and_then(|u| u.total_tokens).unwrap_or(0);
-            let empreinte = (enr.created, modele.clone(), jetons);
-
-            if Some(enr.created) == etat.dernier_vu && etat.vus.contains(&empreinte) {
-                continue;
-            }
-
-            let compte = neufs.entry(modele).or_default();
-            compte.0 += 1;
-            compte.1 += jetons;
-
-            match plus_recent {
-                Some(vu) if vu > enr.created => {}
-                Some(vu) if vu == enr.created => {
-                    vus.insert(empreinte);
-                }
-                _ => {
-                    plus_recent = Some(enr.created);
-                    vus.clear();
-                    vus.insert(empreinte);
-                }
-            }
-        }
+        let (neufs, plus_recent, vus) = trier_neufs(&etat, page);
 
         for (modele, (requetes, jetons)) in neufs {
             let entree = etat.modeles.entry(modele).or_default();
@@ -154,6 +126,47 @@ impl Journee {
     }
 }
 
+/// Ce qu'une page apporte : requêtes et jetons par modèle, le nouvel
+/// horodatage le plus récent et les empreintes qui le portent.
+type Neufs = (HashMap<String, (u64, u64)>, Option<i64>, HashSet<Empreinte>);
+
+/// Écarte les enregistrements déjà vus et compte le reste par modèle. Les
+/// empreintes rendues reviendront au relevé suivant, `start_time` étant
+/// inclusif.
+fn trier_neufs(etat: &Etat, page: Vec<Enregistrement>) -> Neufs {
+    let mut neufs: HashMap<String, (u64, u64)> = HashMap::new();
+    let mut plus_recent = etat.dernier_vu;
+    let mut vus = HashSet::new();
+
+    for enr in page {
+        let Some(modele) = enr.model else { continue };
+        let jetons = enr.usage.and_then(|u| u.total_tokens).unwrap_or(0);
+        let empreinte = (enr.created, modele.clone(), jetons);
+
+        if Some(enr.created) == etat.dernier_vu && etat.vus.contains(&empreinte) {
+            continue;
+        }
+
+        let compte = neufs.entry(modele).or_default();
+        compte.0 += 1;
+        compte.1 += jetons;
+
+        match plus_recent {
+            Some(vu) if vu > enr.created => {}
+            Some(vu) if vu == enr.created => {
+                vus.insert(empreinte);
+            }
+            _ => {
+                plus_recent = Some(enr.created);
+                vus.clear();
+                vus.insert(empreinte);
+            }
+        }
+    }
+
+    (neufs, plus_recent, vus)
+}
+
 /// Compare ce qu'Albert facture à ce que le proxy a compté. Un écart franc veut
 /// dire qu'Albert a changé d'assiette : voir `docs/notes-techniques.md`.
 fn comparer(etat: &mut Etat) {
@@ -172,10 +185,8 @@ fn comparer(etat: &mut Etat) {
         return;
     }
 
-    // Au repos seulement : passé une période de relevé sans requête, `/me/usage`
-    // a rattrapé tout ce que le proxy a compté. Sans cette garde le témoin
-    // criait à chaque grosse session, ce qui est le meilleur moyen de le faire
-    // ignorer le jour où il a raison.
+    // Au repos seulement : passé une période sans requête, `/me/usage` a
+    // rattrapé le proxy. Sans cette garde le témoin criait à chaque session.
     let au_repos = etat
         .dernier_noter
         .is_none_or(|vu| vu.elapsed() >= RELEVE_JOURNEE);

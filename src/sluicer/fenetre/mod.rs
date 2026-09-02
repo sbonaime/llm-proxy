@@ -86,10 +86,8 @@ impl Fenetres {
     }
 
     /// Prend la place sous le même verrou que le calcul d'attente : en deux
-    /// prises, tous les attendants visent le même instant de libération, se
-    /// réveillent ensemble et Albert refuse le surnombre. En cas d'échec les
-    /// deux attentes sont rendues séparément. Un plafond à `None` ne contraint
-    /// pas.
+    /// prises, tous les attendants se réveillent ensemble sur la même place et
+    /// Albert refuse le surnombre. Un plafond à `None` ne contraint pas.
     pub(super) fn tenter(
         &self,
         modele: &str,

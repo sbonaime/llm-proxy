@@ -59,6 +59,15 @@ Toujours nécessaire, ne pas toucher :
   pas de `chat_template_kwargs` : 400 sur medium et small (tokenizer Mistral).
 - Traduction `/v1/messages` et `/v1/responses` : Albert répond 404.
 
+Fréquence sur un agent réel, session Crush du 2026-09-02 : 7 requêtes, 7 ponts
+`tool` -> `user` et 7 raccourcissements d'identifiants. Un agent à outils
+déclenche les deux à chaque tour, pas de temps en temps.
+
+Nuance : openweight-large accepte le `user` après `tool` et l'identifiant
+long (mesuré 200 les deux). Ces deux rejets sont certains sur medium et
+small, pas sur large. Le bilan de la page d'état ne le sait pas, il classe
+sans regarder le modèle.
+
 Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
 variable à `false` par défaut casserait medium, small et code au premier
 appel d'outil : pas d'interrupteur, on supprime quand la mesure dit obsolète.

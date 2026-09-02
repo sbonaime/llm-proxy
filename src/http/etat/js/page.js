@@ -1,5 +1,7 @@
-// Assemblage de la page : relevé toutes les deux secondes, répartition
-// de l'état dans les cartes.
+/*
+Assemblage de la page : relevé toutes les deux secondes, répartition
+de l'état dans les cartes.
+*/
 
 /* Pose une infobulle sur les seuls libellés que le CSS a coupés.
    La troncature dépend de la largeur de la carte : le calcul est donc refait
@@ -19,16 +21,20 @@ function marquerTronques() {
 }
 
 function afficher(etat) {
-  // Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
-  // ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
-  // côte à côte portent le même titre et ne se distinguent pas.
+  /*
+  Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
+  ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
+  côte à côte portent le même titre et ne se distinguent pas.
+  */
   if (etat.proxy.nom) {
     document.title = etat.proxy.nom;
     document.querySelector(".titre").textContent = etat.proxy.nom;
   }
 
-  // Uptime et backend seulement : le bandeau montre ce qui bouge. La reprise
-  // 429 est un réglage figé au démarrage, la carte config le porte déjà.
+  /*
+  Uptime et backend seulement : le bandeau montre ce qui bouge. La reprise
+  429 est un réglage figé au démarrage, la carte config le porte déjà.
+  */
   document.getElementById("meta").textContent =
     "uptime " + duree(etat.fonctionne_depuis_secs) + " · " + etat.backend.url;
 
@@ -65,12 +71,16 @@ function rafraichir() {
     });
 }
 
-// Avant le premier relevé : l'historique du quota reprend là où la page
-// précédente l'avait laissé, navigation entre les trois pages comprise.
+/*
+Avant le premier relevé : l'historique du quota reprend là où la page
+précédente l'avait laissé, navigation entre les trois pages comprise.
+*/
 quotaRestaurer(Date.now());
 rafraichir();
-// Deux secondes : assez pour suivre une retenue du régulateur, qui dure
-// quelques dizaines de secondes. Le relevé coûte 6 ms, tout en mémoire.
+/*
+Deux secondes : assez pour suivre une retenue du régulateur, qui dure
+quelques dizaines de secondes. Le relevé coûte 6 ms, tout en mémoire.
+*/
 setInterval(rafraichir, 2000);
-// Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse.
+/* Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse. */
 window.addEventListener("resize", marquerTronques);

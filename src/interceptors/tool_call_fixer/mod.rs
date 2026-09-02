@@ -112,12 +112,9 @@ fn texte_du_message(contenu: &Option<MessageContent>) -> Option<&str> {
     (!texte.is_empty()).then_some(texte)
 }
 
-/// Reconnaît le format des tool calls écrits dans le texte et les parse. Rend
-/// aussi `true` si le format est XML, l'étiquette de correction en dépend.
-///
-/// La détection ignore les segments entre backticks : un format seulement cité
-/// dans une réponse en markdown ne doit pas déclencher la correction. Le
-/// parsing, lui, travaille sur le texte entier.
+/// Reconnaît le format des tool calls écrits dans le texte et les parse ; rend
+/// aussi `true` si le format est XML. La détection ignore les segments entre
+/// backticks, un format cité en markdown ne doit rien déclencher.
 fn analyser(content: &str) -> Option<(Vec<crate::utils::xml_tool_call::ParsedToolCall>, bool)> {
     let stripped = strip_backtick_segments(content);
     let is_xml = contains_xml_tool_calls(&stripped);

@@ -78,21 +78,9 @@ async fn traiter_messages(
 ) -> Result<Response, AppError> {
     let client = super::client_appelant(headers);
 
-    // Lire le nom du modèle sans désérialiser toute la requête. Une erreur de
-    // parsing est une faute du client : on renvoie un 400 terminal (et non le
-    // 502 générique, que Claude Code retenterait en boucle).
-    let peek: ModelPeek = match serde_json::from_slice(&body) {
+    let peek: ModelPeek = match lire_json(&body, "champ model") {
         Ok(peek) => peek,
-        Err(e) => {
-            // Journalisé, car la ligne "Requête Anthropic reçue" n'est émise
-            // qu'après la désérialisation : sans ce warn, un refus de parsing ne
-            // laisse aucune trace côté proxy et n'est visible que du client.
-            warn!("⚠️  Requête /v1/messages refusée (champ model) : {}", e);
-            return Ok(reponse_erreur(
-                VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
-                &format!("Requête invalide (champ model) : {}", e),
-            ));
-        }
+        Err(refus) => return Ok(*refus),
     };
 
     // Routage passthrough : si actif, les modèles Claude sont relayés vers
@@ -105,15 +93,9 @@ async fn traiter_messages(
     }
 
     // Chemin par défaut : traduction vers Albert.
-    let mut anthropic_request: MessagesRequest = match serde_json::from_slice(&body) {
+    let mut anthropic_request: MessagesRequest = match lire_json(&body, "corps") {
         Ok(requete) => requete,
-        Err(e) => {
-            warn!("⚠️  Requête /v1/messages refusée : {}", e);
-            return Ok(reponse_erreur(
-                VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
-                &format!("Requête invalide : {}", e),
-            ));
-        }
+        Err(refus) => return Ok(*refus),
     };
 
     // Si le modèle vient du sélecteur /model (alias de découverte), retirer le
@@ -144,25 +126,7 @@ async fn traiter_messages(
     // fil de l'eau. Les erreurs d'avant le premier octet (429, cooldown, 5xx
     // amont) remontent par `?` et gardent donc le format d'erreur Anthropic.
     if is_streaming && state.stream_enabled {
-        let modele_demande = traduite.requete.model.clone();
-        let debut = Instant::now();
-        let (reponse_amont, place) = state
-            .backend
-            .send_request_stream(traduite.requete, &client)
-            .await?;
-        info!("🌊 Relais du flux SSE Anthropic");
-        return Ok(flux::relayer(
-            reponse_amont,
-            flux::anthropic::EmetteurAnthropic::nouveau(metriques.clone()),
-            flux::Contexte {
-                backend: state.backend.clone(),
-                pipeline: state.pipeline.clone(),
-                modele_demande,
-                client,
-                debut,
-                place,
-            },
-        ));
+        return relayer_flux(state, traduite.requete, client).await;
     }
 
     // Coeur commun (identique à l'endpoint OpenAI)
@@ -185,6 +149,47 @@ async fn traiter_messages(
         info!("✅ Réponse JSON Anthropic envoyée au client");
         Ok(Json(anthropic_response).into_response())
     }
+}
+
+/// Désérialise le corps, ou rend le 400 à renvoyer au client.
+///
+/// Terminal et non le 502 générique, que Claude Code retenterait en boucle. Le
+/// refus est journalisé : sans ça il n'est visible que du client.
+fn lire_json<T: serde::de::DeserializeOwned>(body: &Bytes, quoi: &str) -> Result<T, Box<Response>> {
+    serde_json::from_slice(body).map_err(|e| {
+        warn!("⚠️  Requête /v1/messages refusée ({quoi}) : {e}");
+        Box::new(reponse_erreur(
+            VerdictErreur::sans_espoir(StatusCode::BAD_REQUEST),
+            &format!("Requête invalide ({quoi}) : {e}"),
+        ))
+    })
+}
+
+/// Interroge Albert en flux et relaie sa réponse au fil de l'eau.
+///
+/// Les erreurs d'avant le premier octet (429, cooldown, 5xx amont) remontent
+/// par `?` et gardent donc le format d'erreur Anthropic.
+async fn relayer_flux(
+    state: &AppState,
+    requete: crate::models::openai::ChatCompletionRequest,
+    client: String,
+) -> Result<Response, AppError> {
+    let modele_demande = requete.model.clone();
+    let debut = Instant::now();
+    let (reponse_amont, place) = state.backend.send_request_stream(requete, &client).await?;
+    info!("🌊 Relais du flux SSE Anthropic");
+    Ok(flux::relayer(
+        reponse_amont,
+        flux::anthropic::EmetteurAnthropic::nouveau(state.backend.metriques().clone()),
+        flux::Contexte {
+            backend: state.backend.clone(),
+            pipeline: state.pipeline.clone(),
+            modele_demande,
+            client,
+            debut,
+            place,
+        },
+    ))
 }
 
 /// Choisit le modèle Albert et la politique de raisonnement de la requête.

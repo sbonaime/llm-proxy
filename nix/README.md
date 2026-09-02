@@ -93,10 +93,9 @@ codée en dur dans `albert-modeles.js`, pas une option.
 par ailleurs mettre `programs.opencode.enable = true`, option de son propre
 module, hors du périmètre de celui-ci.
 
-Elle est incompatible avec `apiKeyFile` (assertion) : le provider est écrit
-avec un `apiKey` vide, donc 401 à chaque appel. Pour les deux, laissez
-`opencode.enable = false` et déclarez le provider vous-même avec le jeton dans
-`options.apiKey`.
+Avec `apiKeyFile`, le provider reçoit `apiKey = "{file:<chemin>}"` : OpenCode
+lit le fichier à son lancement, seul le chemin passe par le store. Le plugin
+de découverte présente le même jeton.
 
 ```nix
 programs.opencode.enable = true;
@@ -115,6 +114,10 @@ programs.llm-proxy = {
 Service systemd utilisateur (`systemd.user.services.llm-proxy`), démarré avec
 la session, avec redémarrage automatique. Requiert `programs.llm-proxy.enable
 = true` (assertion).
+
+Après cinq échecs en une minute, il reste en `failed` : une clé vide ne se
+répare pas en redémarrant. Le relancer demande alors `systemctl --user
+reset-failed llm-proxy`, ou la prochaine session.
 
 Le service a besoin de la clé Albert pour démarrer, et éventuellement d'un
 jeton pour ses propres routes ou d'une clé Anthropic (passthrough) : c'est

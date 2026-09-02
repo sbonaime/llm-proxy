@@ -31,7 +31,7 @@ Ouvrez `~/.config/opencode/opencode.json` et ajoutez dans l'objet `provider` :
 ...
 ```
 
-La configuration déclare ici les modèles `openweight-large` et `openweight-small`, le premier servant de modèle par défaut. Laissez `apiKey` vide : c'est `llm-proxy` qui détient la clé de l'API Albert. Mettez-y le jeton `PROXY_API_KEY` seulement si vous visez un `llm-proxy` installé sur une autre machine et protégé par ce jeton.
+La configuration déclare ici les modèles `openweight-large` et `openweight-small`, le premier servant de modèle par défaut. Laissez `apiKey` vide : c'est `llm-proxy` qui détient la clé de l'API Albert. Mettez-y le jeton `PROXY_API_KEY` seulement si vous visez un `llm-proxy` installé sur une autre machine et protégé par ce jeton. OpenCode accepte `"{file:/chemin/du/jeton}"` et `"{env:VARIABLE}"`, ce qui évite d'écrire le jeton dans le fichier. Le plugin de découverte présente le même `apiKey` que le provider.
 
 ## Découvrir les modèles automatiquement
 

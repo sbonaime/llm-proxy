@@ -24,13 +24,15 @@ const SORTIE_MAX = 32768;
    mieux que dépasser. */
 const FENETRE_PAR_DEFAUT = 32768;
 
-/* Tableau vide en cas d'échec : le plugin ne doit jamais bloquer le démarrage. */
-async function lireModelesDuProxy(baseUrl) {
+/* Tableau vide en cas d'échec : le plugin ne doit jamais bloquer le démarrage.
+   Le jeton est celui du provider : sans lui, un proxy protégé répond 401. */
+async function lireModelesDuProxy(baseUrl, jeton) {
   const url = `${baseUrl.replace(/\/$/, "")}/models`;
   const signal = AbortSignal.timeout(DELAI_MAX_MS);
+  const entetes = jeton ? { Authorization: `Bearer ${jeton}` } : {};
 
   try {
-    const reponse = await fetch(url, { signal });
+    const reponse = await fetch(url, { signal, headers: entetes });
     if (!reponse.ok) {
       console.error(`[albert-modeles] ${url} a répondu ${reponse.status}`);
       return [];
@@ -97,7 +99,8 @@ export const AlbertModeles = async () => {
         return;
       }
 
-      const entrees = await lireModelesDuProxy(baseUrl);
+      // OpenCode a déjà substitué {file:...} ou {env:...} ici.
+      const entrees = await lireModelesDuProxy(baseUrl, provider.options?.apiKey);
       if (entrees.length === 0) {
         return;
       }

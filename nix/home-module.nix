@@ -233,12 +233,6 @@
               assertion = aOpencode;
               message = "programs.llm-proxy.opencode.enable requires a home-manager providing programs.opencode.";
             }
-            # The provider is written with an empty apiKey; it cannot be read
-            # from the file here, OpenCode's settings landing in the store.
-            {
-              assertion = cfg.apiKeyFile == null;
-              message = "programs.llm-proxy.opencode.enable with apiKeyFile set would take a 401 on every call (empty apiKey). Declare the provider yourself with the token in options.apiKey.";
-            }
           ];
 
         } // lib.optionalAttrs aOpencode {
@@ -250,7 +244,9 @@
                   name = opencodeProviderName;
                   options = {
                     baseURL = "http://${cfg.host}:${toString cfg.port}/v1";
-                    apiKey = "";
+                    # OpenCode reads the file itself at startup: only the path
+                    # ends up in the store, never the token.
+                    apiKey = if cfg.apiKeyFile != null then "{file:${cfg.apiKeyFile}}" else "";
                   };
                 }
                 // lib.optionalAttrs (ocCfg.models != { }) { models = ocCfg.models; }

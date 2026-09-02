@@ -243,9 +243,9 @@ function afficherQuota(modeles) {
 
    Irrégulier (〰️) : la moyenne tient, mais l'appel le plus lent débite trois
    fois moins. Une session agentique attend chaque réponse, pas la moyenne. */
-function ralenti(m) {
-  return m.debit_minute !== null && m.debit_habituel !== null
-    && m.debit_minute * 2 < m.debit_habituel;
+function ralenti(modele) {
+  return modele.debit_minute !== null && modele.debit_habituel !== null
+    && modele.debit_minute * 2 < modele.debit_habituel;
 }
 
 /* Abrégé sur la ligne, où la place manque ; en toutes lettres dans la note, qui
@@ -254,25 +254,25 @@ function ralenti(m) {
 
    Le débit est calculé en entier : sous un jeton par seconde il tombe à zéro,
    ce qui se lisait "0 jetons/s", comme si le modèle ne répondait plus. */
-function debitTexte(n) {
-  return n === 0 ? "moins de 1 j/s" : n + " j/s";
+function debitTexte(jetonsParSeconde) {
+  return jetonsParSeconde === 0 ? "moins de 1 j/s" : jetonsParSeconde + " j/s";
 }
 
-function debitPhrase(n) {
-  return n === 0 ? "moins de 1 jeton/s" : n + " jetons/s";
+function debitPhrase(jetonsParSeconde) {
+  return jetonsParSeconde === 0 ? "moins de 1 jeton/s" : jetonsParSeconde + " jetons/s";
 }
 
-function irregulier(m) {
-  return !ralenti(m) && m.debit_creux !== null && m.debit_minute !== null
-    && m.requetes_minute >= 3 && m.debit_creux * 3 <= m.debit_minute;
+function irregulier(modele) {
+  return !ralenti(modele) && modele.debit_creux !== null && modele.debit_minute !== null
+    && modele.requetes_minute >= 3 && modele.debit_creux * 3 <= modele.debit_minute;
 }
 
 /* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord. */
-function iconeDebit(m) {
-  if (ralenti(m)) {
+function iconeDebit(modele) {
+  if (ralenti(modele)) {
     return "🐢";
   }
-  if (irregulier(m)) {
+  if (irregulier(modele)) {
     return "〰️";
   }
   return "📊";

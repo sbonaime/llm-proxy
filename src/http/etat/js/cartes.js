@@ -110,35 +110,112 @@ function fourchette(min, max) {
 /* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
    aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
    et une carte absente se lit comme un non. */
-function afficherSluicer(etat) {
-  const s = etat.sluicer;
-  const cible = document.getElementById("sluicer");
-  const note = document.getElementById("note-sluicer");
-  const ICONE = { portillon: "⏳", reprise: "🔁", panne: "🔌", spreader: "🪣" };
-  let html = "";
+const ICONE_ATTENTE = { portillon: "⏳", reprise: "🔁", panne: "🔌", spreader: "🪣" };
+
+/*
+Clés courtes : dans une colonne de trois cartes, un libellé de plus de vingt
+caractères se coupe. Le portillon porte la fenêtre qui l'a bloqué, et "panne"
+dit qu'Albert est tombé, pas qu'on attend un quota.
+*/
+const LIBELLE_ATTENTE = { portillon: "retenue avant envoi", spreader: "retenue de fin de réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
+const OBJET_ATTENTE = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
+
+/* Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas. */
+const LIBELLE_ATTENTE_N = { portillon: "retenues avant envoi", spreader: "fins de réponse retenues", reprise: "reprises" };
+const OBJET_ATTENTE_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
+
+/*
+Regroupe les attentes par nature, modèle et cause. Une rafale de soixante-dix
+requêtes faisait vingt-quatre lignes identiques ; la cause entre dans la clé,
+deux requêtes du même modèle pouvant attendre l'une le RPM, l'autre le TPM.
+*/
+function grouperAttentes(attentes) {
+  const groupes = new Map();
+  attentes.forEach(function (attente) {
+    const cle = attente.nature + " " + attente.modele + " " + (attente.cause || "");
+    const groupe = groupes.get(cle)
+      || { nature: attente.nature, modele: attente.modele, cause: attente.cause || "",
+           n: 0, min: attente.reste_secs, max: attente.reste_secs };
+    groupe.n += 1;
+    groupe.min = Math.min(groupe.min, attente.reste_secs);
+    groupe.max = Math.max(groupe.max, attente.reste_secs);
+    groupes.set(cle, groupe);
+  });
+  return Array.from(groupes.values());
+}
+
+/*
+La ligne d'un groupe d'attentes. Le décompte seul : ce que le lecteur attend,
+c'est de savoir quand la requête repart, pas depuis quand elle patiente.
+*/
+function ligneAttente(groupe) {
+  const seul = groupe.n === 1;
 
   /*
-  La colonne des valeurs est en gras et ne rétrécit pas : elle ne porte
-  qu'une durée. Le modèle et l'échéance vont au complément, qui se coupe
-  proprement, et le mot technique reste en info-bulle.
-  Clés courtes : dans une colonne de trois cartes, un libellé de plus de
-  vingt caractères se coupe. Le complément, lui, peut l'être : il finit par
-  le moins important.
-  "en cours" distingue la ligne du décompte cumulé plus bas, qui portait
-  les mêmes mots au pluriel.
-  "panne" dit qu'Albert est tombé, pas qu'on attend un quota : la reprise
-  continue tant qu'il ne répond pas.
-  Le portillon porte la fenêtre qui l'a bloqué : "retenue en cours" tout
-  seul ne disait ni de quel mécanisme il s'agissait, ni quel plafond freine.
+  `??` et non `||` : les compléments de reprise et de panne sont vides, et un
+  `||` les remplaçait par celui du portillon.
   */
-  const LIBELLE = { portillon: "retenue avant envoi", spreader: "retenue de fin de réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
-  const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
-  /*
-  Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas : son
-  compte part au complément.
-  */
-  const LIBELLE_N = { portillon: "retenues avant envoi", spreader: "fins de réponse retenues", reprise: "reprises" };
-  const OBJET_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
+  const objets = seul ? OBJET_ATTENTE : OBJET_ATTENTE_N;
+  const objet = objets[groupe.nature] ?? objets.portillon;
+
+  const pluriel = LIBELLE_ATTENTE_N[groupe.nature];
+  const cle = !seul && pluriel
+    ? groupe.n + " " + pluriel
+    : (LIBELLE_ATTENTE[groupe.nature] || LIBELLE_ATTENTE.portillon);
+  const compte = !seul && !pluriel ? groupe.n + " reprises, " : "";
+
+  /* "plafond RPM" et non "RPM" seul : le mot dit ce qui freine. */
+  const cause = groupe.cause ? ", plafond " + texte(groupe.cause) : "";
+  return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
+               fourchette(groupe.min, groupe.max),
+               compte + objet + texte(groupe.modele) + cause, groupe.nature);
+}
+
+/*
+Les quatre compteurs cumulés et la part de temps passée à retenir. Cette part
+se calcule sur `occupe_ms` et non sur `total_ms`, qui additionne les attentes
+simultanées et dépasserait 100 %.
+*/
+function lignesCumulees(compteurs, vie) {
+  const cumul = duree(Math.round(compteurs.total_ms / 1000), true);
+  /* Le détail par plafond en complément : omis quand rien n'a été retenu. */
+  const parPlafond = compteurs.portillon > 0
+    ? ", dont " + nombre(compteurs.portillon_rpm) + " RPM et "
+      + nombre(compteurs.portillon_tpm) + " TPM"
+    : "";
+  const part = vie > 0 ? Math.round((compteurs.occupe_ms / 1000 / vie) * 100) : 0;
+
+  return ligne("ok", "⏳", "requêtes retenues", nombre(compteurs.portillon),
+               "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon")
+    + ligne("ok", "🔁", "reprises retardées", nombre(compteurs.reprise), "depuis le démarrage", "reprise")
+    + ligne("ok", "🪣", "réponses retenues", nombre(compteurs.spreader), "depuis le démarrage", "spreader")
+    /* En dernier : c'est le compteur qui reste à zéro le plus souvent. */
+    + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), "depuis le démarrage", "panne")
+    /* Sa propre ligne : la part couvre les quatre natures. */
+    + ligne("ok", "🕰", "temps à retenir", part + " %",
+            "du temps de fonctionnement, toutes retenues confondues");
+}
+
+/*
+La prédiction ne se voit nulle part ailleurs : sans cette phrase, rien ne dit
+qu'elle tourne ni si elle vise juste.
+*/
+function notePrediction(prediction) {
+  if (prediction.tours_connus === 0) {
+    return "Aucune conversation suivie : le coût des requêtes est estimé sur leur taille.";
+  }
+  const suivies = nombre(prediction.tours_connus) + " conversation(s) suivie(s), ";
+  if (prediction.derniere_ecart_pct === null) {
+    return suivies + "aucune prédiction encore comparée.";
+  }
+  const signe = prediction.derniere_ecart_pct >= 0 ? "+" : "";
+  return suivies + "dernier écart de prédiction " + signe
+    + prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.";
+}
+
+function afficherSluicer(etat) {
+  const sluicer = etat.sluicer;
+  let html = "";
 
   /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
      En tête de la carte toujours visible : c'est la première chose à savoir,
@@ -151,244 +228,141 @@ function afficherSluicer(etat) {
                     + pannePartout.tentatives + " tentative(s), reprise en cours");
   }
 
-  if (s.en_cours.length === 0) {
-    /*
-    Valeur vide : la page se rafraîchit toutes les deux secondes, dire que
-    c'est l'instant présent n'apprend rien.
-    */
+  if (sluicer.en_cours.length === 0) {
+    /* Valeur vide : la page se rafraîchit toutes les deux secondes. */
     html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
-    /*
-    Regroupé par nature et par modèle : une rafale de soixante-dix requêtes
-    faisait vingt-quatre lignes identiques qui chassaient les compteurs hors
-    de l'écran. La Map garde l'ordre d'apparition, donc la plus ancienne
-    reste en tête.
-    */
-    const groupes = new Map();
-    s.en_cours.forEach(function (a) {
-      /*
-      La cause entre dans la clé : deux requêtes du même modèle peuvent
-      attendre l'une le RPM, l'autre le TPM, et les confondre effacerait ce
-      qu'on cherche justement à savoir.
-      */
-      const cle = a.nature + " " + a.modele + " " + (a.cause || "");
-      const g = groupes.get(cle)
-        || { nature: a.nature, modele: a.modele, cause: a.cause || "",
-             n: 0, min: a.reste_secs, max: a.reste_secs };
-      g.n += 1;
-      g.min = Math.min(g.min, a.reste_secs);
-      g.max = Math.max(g.max, a.reste_secs);
-      groupes.set(cle, g);
-    });
-
-    /*
-    Le décompte seul : ce que le lecteur attend, c'est de savoir quand la
-    requête repart, pas depuis combien de temps elle patiente.
-    */
-    html += Array.from(groupes.values()).map(function (g) {
-      const seul = g.n === 1;
-
-      /*
-      `??` et non `||` : les compléments de reprise et de panne sont vides,
-      et un `||` les remplaçait par celui du portillon. Une reprise
-      annonçait donc "requête, <modèle>".
-      */
-      const objets = seul ? OBJET : OBJET_N;
-      const objet = objets[g.nature] ?? objets.portillon;
-
-      const pluriel = LIBELLE_N[g.nature];
-      const cle = !seul && pluriel
-        ? g.n + " " + pluriel
-        : (LIBELLE[g.nature] || LIBELLE.portillon);
-      const compte = !seul && !pluriel ? g.n + " reprises, " : "";
-
-      /*
-      "plafond RPM" et non "RPM" seul : le mot dit ce qui freine, pas
-      seulement lequel des deux compteurs a débordé.
-      */
-      const cause = g.cause ? ", plafond " + texte(g.cause) : "";
-      return ligne("warn", ICONE[g.nature] || "⏳", cle, fourchette(g.min, g.max),
-                   compte + objet + texte(g.modele) + cause, g.nature);
-    }).join("");
+    html += grouperAttentes(sluicer.en_cours).map(ligneAttente).join("");
   }
 
-  const c = s.compteurs;
-  const cumul = duree(Math.round(c.total_ms / 1000), true);
-  /*
-  "depuis le démarrage" marque le cumul, que les lignes d'attente ci-dessus
-  ne portent pas.
-  Le détail par plafond en complément, pas sur une ligne à part : savoir
-  lequel des deux freine change le remède, mais ne vaut pas une ligne de
-  plus. Omis quand rien n'a été retenu, il n'y aurait que des zéros.
-  */
-  const parPlafond = c.portillon > 0
-    ? ", dont " + nombre(c.portillon_rpm) + " RPM et " + nombre(c.portillon_tpm) + " TPM"
-    : "";
-  html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
-                "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon");
-  html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
-  html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
-  /*
-  En dernier : c'est le compteur qui reste à zéro le plus souvent, Albert
-  tombant rarement.
-  */
-  html += ligne("ok", "🔌", "reprises sur panne", nombre(c.panne), "depuis le démarrage", "panne");
+  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
 
-  /*
-  Sa propre ligne : la part couvre les quatre natures, la coller sur celle du
-  portillon donnait "0 requêtes retenues, 69 % du temps à retenir".
-  Calculée sur `occupe_ms` et non sur `total_ms`, qui additionne les attentes
-  simultanées et dépasserait 100 %.
-  */
-  const vie = etat.fonctionne_depuis_secs;
-  const part = vie > 0 ? Math.round((c.occupe_ms / 1000 / vie) * 100) : 0;
-  html += ligne("ok", "🕰", "temps à retenir", part + " %",
-                "du temps de fonctionnement, toutes retenues confondues");
-
-  cible.innerHTML = html;
-
-  /*
-  La prédiction ne se voit nulle part ailleurs : sans cette ligne, rien ne
-  dit qu'elle tourne ni si elle vise juste.
-  */
-  note.textContent = s.prediction.tours_connus === 0
-    ? "Aucune conversation suivie : le coût des requêtes est estimé sur leur taille."
-    : nombre(s.prediction.tours_connus) + " conversation(s) suivie(s), "
-      + (s.prediction.derniere_ecart_pct === null
-          ? "aucune prédiction encore comparée."
-          : "dernier écart de prédiction "
-            + (s.prediction.derniere_ecart_pct >= 0 ? "+" : "")
-            + s.prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.");
+  document.getElementById("sluicer").innerHTML = html;
+  document.getElementById("note-sluicer").textContent = notePrediction(sluicer.prediction);
 }
 
 /* Ce que le compte Albert autorise et ce qu'on en a consommé. Séparée du
    régulateur parce que ces lignes grandissent avec le nombre de modèles, là où
    les siennes sont fixes. Toujours visible : "plafond TPM inconnu" est un
    avertissement qui ne doit pas disparaître avec la carte. */
-function afficherCompte(etat) {
-  const s = etat.sluicer;
-  let html = "";
-
-  /*
-  Le modèle en clé : depuis que les plafonds se déduisent du compte, il y a
-  une ligne par modèle et "plafond RPM" onze fois de suite ne disait rien.
-  */
-  const lignesRpm = s.plafonds.rpm.map(function (p) {
-    return ligne("ok", "🚦", p.modele, nombre(p.valeur),
-                 "req/min, " + provenance(p), "Plafond de requêtes par minute");
+/*
+Les plafonds du compte, sous un pli fermé : ils ne bougent pas d'un jour à
+l'autre, là où la consommation change à chaque appel. Un plafond TPM inconnu
+est un avertissement, lui reste dehors.
+*/
+function lignesPlafonds(plafonds) {
+  /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
+  const lignesRpm = plafonds.rpm.map(function (plafond) {
+    return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),
+                 "req/min, " + provenance(plafond), "Plafond de requêtes par minute");
   }).join("");
 
-  /* Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux de
-     requêtes. Le plafond commun ne paraît que si le rattachement a échoué : il
-     s'applique alors à tous, et c'est le plus bas du compte. */
-  const lignesTpm = s.plafonds.compte_aligne
-    ? s.plafonds.tpm_modeles.map(function (p) {
-        return ligne("ok", "📉", p.modele, nombre(p.valeur),
-                     "jetons/min, " + provenance(p), "Plafond de jetons par minute");
-      }).join("")
-    : "";
-
-  /*
-  Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
-  où la consommation change à chaque appel. Un plafond TPM inconnu est un
-  avertissement, lui reste dehors.
-  */
-  if (s.plafonds.tpm === null && !s.plafonds.compte_aligne) {
-    html += ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
-    html += lignesRpm;
-  } else {
-    const commun = s.plafonds.compte_aligne || s.plafonds.tpm === null
-      ? ""
-      : ligne("ok", "📉", "plafond TPM commun", nombre(s.plafonds.tpm.valeur),
-              "jetons/min, " + provenance(s.plafonds.tpm));
-    html += '<details data-cle="plafonds"><summary>'
-      + resumePlafonds(s.plafonds)
-      + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
+  if (plafonds.tpm === null && !plafonds.compte_aligne) {
+    return ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué")
+      + lignesRpm;
   }
 
+  /* Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux de
+     requêtes. Le plafond commun ne paraît que si le rattachement a échoué. */
+  let lignesTpm = "";
+  if (plafonds.compte_aligne) {
+    lignesTpm = plafonds.tpm_modeles.map(function (plafond) {
+      return ligne("ok", "📉", plafond.modele, nombre(plafond.valeur),
+                   "jetons/min, " + provenance(plafond), "Plafond de jetons par minute");
+    }).join("");
+  }
+
+  let commun = "";
+  if (!plafonds.compte_aligne && plafonds.tpm !== null) {
+    commun = ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
+                   "jetons/min, " + provenance(plafonds.tpm));
+  }
+
+  return '<details data-cle="plafonds"><summary>' + resumePlafonds(plafonds)
+    + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
+}
+
+/*
+La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, et "du
+jour" se répétait autant de fois qu'il y a de modèles.
+*/
+function ligneJournee(conso, releve) {
+  const part = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : null;
+  const jetons = nombre(conso.jetons)
+    + (conso.tpd ? " / " + nombre(conso.tpd) : "") + " jetons";
+  /* Sans relevé, le compte ne porte que ce qui est passé par ce proxy. */
+  const source = releve === null ? ", compté ici seulement" : "";
+
+  return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", conso.modele,
+               nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
+               "requêtes, " + jetons + source,
+               "Depuis le reset UTC de minuit");
+}
+
+function afficherCompte(etat) {
+  const sluicer = etat.sluicer;
+  let html = lignesPlafonds(sluicer.plafonds);
+
   /*
-  Du plus stable au plus mouvant, l'avertissement à 80 % finissant en bas.
   Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
   ouvre une entrée dès le premier appel, que le relevé ramène à zéro.
   */
-  const consommes = s.journee.filter(function (j) { return j.requetes > 0 || j.jetons > 0; });
-  const ligneJournee = function (j) {
-      const part = j.rpd ? Math.round((j.requetes / j.rpd) * 100) : null;
-      const jetons = nombre(j.jetons) + (j.tpd ? " / " + nombre(j.tpd) : "") + " jetons";
-      /*
-      Sans relevé, le compte ne porte que ce qui est passé par ce proxy : une
-      autre instance sur la même clé n'y figure pas.
-      */
-      const source = s.journee_relevee_il_y_a_secs === null
-        ? ", compté ici seulement"
-        : "";
-      /*
-      Le modèle en clé : c'est lui le sujet de la ligne, et "du jour" se
-      répétait autant de fois qu'il y a de modèles. La bulle le rappelle.
-      */
-      return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", j.modele,
-                   nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
-                   "requêtes, " + jetons + source,
-                   "Depuis le reset UTC de minuit");
-  };
+  const consommes = sluicer.journee.filter(function (conso) {
+    return conso.requetes > 0 || conso.jetons > 0;
+  });
 
-  /*
-  Dépliées : c'est ce qui change d'un appel à l'autre, et ce qu'on vient
-  regarder. Les plafonds, eux, sont sous leur pli.
-  */
-  html += consommes.map(ligneJournee).join("");
+  /* Dépliées : c'est ce qui change d'un appel à l'autre. */
+  html += consommes.map(function (conso) {
+    return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs);
+  }).join("");
 
   /* Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre. */
   rendreEnGardantLesPlis(document.getElementById("compte"), html);
 }
 
+/*
+La ligne d'un modèle bridé. Une seule information : quand un cooldown est armé
+c'est lui qui compte, sinon l'ancienneté du dernier abandon. Sans ni l'un ni
+l'autre, pas de ligne : le compteur de 429 dit déjà tout.
+*/
+function ligneThrottle(bride) {
+  if (bride.cooldown_restant_secs !== null) {
+    /*
+    Un quota journalier épuisé et un filet de trente secondes ne se lisent pas
+    pareil : le premier vaut jusqu'au reset, le second passe tout seul.
+    */
+    const motif = bride.cooldown_journalier
+      ? "quota du jour épuisé, jusqu'au reset UTC"
+      : "de cooldown";
+    return ligne("err", "🛑", bride.modele, duree(bride.cooldown_restant_secs), motif);
+  }
+  if (bride.dernier_abandon_il_y_a_secs === null) {
+    return "";
+  }
+  return ligne("warn", "⚠️", bride.modele,
+               anciennete(bride.dernier_abandon_il_y_a_secs), "dernier abandon");
+}
+
 function afficherRetry(etat) {
   const cible = document.getElementById("retry");
   const note = document.getElementById("note-retry");
-  let html = "";
 
-  html += etat.refus_429.map(function (r) {
-    return ligne("warn", "⚠️", "429 [" + r.nom + "]", nombre(r.total), anciennete(r.derniere_il_y_a_secs));
+  let html = etat.refus_429.map(function (refus) {
+    return ligne("warn", "⚠️", "429 [" + refus.nom + "]", nombre(refus.total),
+                 anciennete(refus.derniere_il_y_a_secs));
   }).join("");
 
-  /*
-  Ce que le portillon a retenu vit dans la carte du sluicer, qui est
-  toujours visible : c'est l'envers de ces refus.
-  Une seule information par ligne : quand un cooldown est armé, c'est lui
-  qui compte, l'icône et la couleur le nomment déjà. Sinon, c'est
-  l'ancienneté du dernier abandon.
-  */
-  html += etat.throttle.map(function (t) {
-    if (t.cooldown_restant_secs !== null) {
-      /*
-      Un quota journalier épuisé et un filet de sécurité de trente secondes
-      ne se lisent pas pareil : le premier vaut jusqu'au reset, le second
-      passe tout seul. La durée seule laissait le lecteur trancher.
-      */
-      const motif = t.cooldown_journalier
-        ? "quota du jour épuisé, jusqu'au reset UTC"
-        : "de cooldown";
-      return ligne("err", "🛑", t.modele, duree(t.cooldown_restant_secs), motif);
-    }
-    /*
-    Ni cooldown armé ni abandon : la ligne affichait "jamais · dernier
-    abandon", soit une bonne nouvelle écrite comme un avertissement. Le
-    compteur de 429 au-dessus dit déjà ce qu'il y a à savoir.
-    */
-    if (t.dernier_abandon_il_y_a_secs === null) {
-      return "";
-    }
-    return ligne("warn", "⚠️", t.modele,
-                 anciennete(t.dernier_abandon_il_y_a_secs), "dernier abandon");
-  }).join("");
+  /* Ce que le portillon a retenu vit dans la carte du régulateur : c'est
+     l'envers de ces refus. */
+  html += etat.throttle.map(ligneThrottle).join("");
 
   /*
   Le statut ouvre le libellé : coupé par la fin, il resterait sinon
   "renvoyé au clie...", sans le seul mot qui renseigne.
   */
-  html += etat.erreurs_client.map(function (e) {
-    return ligne("err", "❌", e.nom + " renvoyé au client", nombre(e.total),
-                 anciennete(e.derniere_il_y_a_secs));
+  html += etat.erreurs_client.map(function (erreur) {
+    return ligne("err", "❌", erreur.nom + " renvoyé au client", nombre(erreur.total),
+                 anciennete(erreur.derniere_il_y_a_secs));
   }).join("");
 
   /*
@@ -406,6 +380,35 @@ function afficherRetry(etat) {
     ? "Le proxy n'a jamais eu à demander au client de ne pas relancer."
     : nombre(etat.reprises_coupees) + " réponse(s) portant x-should-retry: false, soit autant d'échecs "
       + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.";
+}
+
+/* La fidélité, l'expansion, les motifs d'arrêt et ce qui s'est perdu. */
+function lignesTraduction(etat) {
+  const fidele = etat.fidelite_pct === 100;
+  let html = ligne(fidele ? "ok" : "warn", fidele ? "INFO" : "WARN",
+                   "passes sans aucune perte",
+                   etat.fidelite_pct + " %",
+                   nombre(etat.passes_traduction) + " passe(s)");
+
+  if (etat.expansion_messages_pct !== null) {
+    const gonfle = etat.expansion_messages_pct > 100;
+    /* Pas de " %" sur la valeur : le libellé dit déjà "pour 100". */
+    html += ligne(gonfle ? "warn" : "info", "INFO", "messages transmis pour 100 reçus",
+                  String(etat.expansion_messages_pct),
+                  gonfle ? "tours ajoutés par la traduction" : null);
+  }
+
+  html += etat.stop_reasons.map(function (arret) {
+    const tronque = arret.nom === "max_tokens";
+    return ligne(tronque ? "err" : "ok", tronque ? "✂️" : "🏁",
+                 "stop_reason · " + arret.nom, nombre(arret.total),
+                 anciennete(arret.derniere_il_y_a_secs));
+  }).join("");
+
+  return html + etat.pertes_traduction.map(function (perte) {
+    return ligne("warn", "🗑️", perte.nom, nombre(perte.total),
+                 anciennete(perte.derniere_il_y_a_secs));
+  }).join("");
 }
 
 /* Ce que la traduction renonce à transmettre, et sous quelle forme les
@@ -427,35 +430,11 @@ function afficherTraduction(etat) {
     return;
   }
 
-  const fidele = etat.fidelite_pct === 100;
-  let html = ligne(fidele ? "ok" : "warn", fidele ? "INFO" : "WARN",
-                   "passes sans aucune perte",
-                   etat.fidelite_pct + " %",
-                   nombre(etat.passes_traduction) + " passe(s)");
+  cible.innerHTML = lignesTraduction(etat);
 
-  if (etat.expansion_messages_pct !== null) {
-    const gonfle = etat.expansion_messages_pct > 100;
-    /* Pas de " %" sur la valeur : le libellé dit déjà "pour 100". */
-    html += ligne(gonfle ? "warn" : "info", "INFO", "messages transmis pour 100 reçus",
-                  String(etat.expansion_messages_pct),
-                  gonfle ? "tours ajoutés par la traduction" : null);
-  }
-
-  html += etat.stop_reasons.map(function (s) {
-    const tronque = s.nom === "max_tokens";
-    return ligne(tronque ? "err" : "ok", tronque ? "✂️" : "🏁",
-                 "stop_reason · " + s.nom, nombre(s.total),
-                 anciennete(s.derniere_il_y_a_secs));
-  }).join("");
-
-  html += etat.pertes_traduction.map(function (perte) {
-    return ligne("warn", "🗑️", perte.nom, nombre(perte.total),
-                 anciennete(perte.derniere_il_y_a_secs));
-  }).join("");
-
-  cible.innerHTML = html;
-
-  const tronquees = etat.stop_reasons.find(function (s) { return s.nom === "max_tokens"; });
+  const tronquees = etat.stop_reasons.find(function (arret) {
+    return arret.nom === "max_tokens";
+  });
   if (tronquees) {
     note.textContent = nombre(tronquees.total) + " réponse(s) coupée(s) par max_tokens : "
       + "le modèle n'a pas fini sa phrase, ce qui explique bien des enchaînements erratiques.";
@@ -480,25 +459,47 @@ function afficherEndpoints(endpoints) {
 /* Les réglages du proxy, fixés au démarrage. Six lignes, celles qui changent
    le comportement visible ; le reste est dans le .env, que la page n'a pas à
    réciter. Aucune clé n'arrive ici, /status n'en sert aucune. */
+function oui(actif) {
+  return actif ? "oui" : "non";
+}
+
+/*
+La ligne d'écoute, absente quand le proxy n'écoute que la boucle locale : la
+barre d'adresse le dit déjà. Ailleurs elle ne le dirait pas, la page restant
+servie en local pendant que le proxy accepte tout le réseau. L'avertissement
+ne vise que l'absence de jeton : c'est alors la clé Albert qui est offerte.
+*/
+function ligneEcoute(config) {
+  const locale = !config.ecoute || /^(127\.|\[?::1|localhost)/.test(config.ecoute);
+  if (locale) {
+    return null;
+  }
+  if (config.jeton_api) {
+    return ligne("info", "🌐", "écoute", texte(config.ecoute), "réseau, jeton exigé");
+  }
+  return ligne("warn", "🌐", "écoute", texte(config.ecoute),
+               "ouvert sur le réseau, la clé Albert avec");
+}
+
+/* Le pli des réglages coupés : c'est le comportement par défaut, il n'apprend
+   rien tant qu'on ne le cherche pas. */
+function pliReglagesCoupes(coupes) {
+  if (coupes.length === 0) {
+    return "";
+  }
+  const s = coupes.length > 1 ? "s" : "";
+  return '<details data-cle="config-non"><summary>' + coupes.length
+    + " réglage" + s + " coupé" + s + "</summary>" + coupes.join("") + "</details>";
+}
+
 function afficherConfig(config, backend) {
-  const oui = function (actif) { return actif ? "oui" : "non"; };
-  /*
-  Le fichier lu tient dans l'en-tête : il situe la carte, il n'est pas un
-  réglage de plus.
-  */
+  /* Le fichier lu situe la carte, il n'est pas un réglage de plus. */
   document.getElementById("entete-config").innerHTML =
     "<b>config</b>: "
     + texte(config.fichier || "environnement, aucun .env chargé");
-  /*
-  L'écoute d'abord : hors de la boucle locale, le proxy sert la clé Albert à
-  qui atteint le port. Puis ce qui change le comportement, du plus lourd au
-  plus discret. Ce qui est coupé finit sous un pli : c'est le réglage par
-  défaut, il n'apprend rien tant qu'on ne le cherche pas.
-  Rien sur l'écoute quand elle est locale : la barre d'adresse le dit déjà.
-  Ailleurs, elle ne le dirait pas : la page reste servie sur la boucle locale
-  pendant que le proxy accepte tout le réseau, clé Albert comprise.
-  */
-  const locale = !config.ecoute || /^(127\.|\[?::1|localhost)/.test(config.ecoute);
+
+  /* L'écoute d'abord, puis ce qui change le comportement, du plus lourd au
+     plus discret. Ce qui est coupé finit sous un pli. */
   const actifs = [
     ligne("info", "🔐", "accès par jeton", config.jeton_api ? "exigé" : "aucun"),
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
@@ -507,16 +508,9 @@ function afficherConfig(config, backend) {
   ];
   const plus = [];
 
-  /*
-  Avertissement seulement sans jeton : c'est alors la clé Albert qui est
-  servie à qui atteint le port. Avec un jeton, écouter le réseau est un
-  choix d'installation, pas une faute.
-  */
-  if (!locale) {
-    actifs.unshift(config.jeton_api
-      ? ligne("info", "🌐", "écoute", texte(config.ecoute), "réseau, jeton exigé")
-      : ligne("warn", "🌐", "écoute", texte(config.ecoute),
-              "ouvert sur le réseau, la clé Albert avec"));
+  const ecoute = ligneEcoute(config);
+  if (ecoute) {
+    actifs.unshift(ecoute);
   }
 
   (backend.retry_actif ? actifs : plus).push(
@@ -537,12 +531,7 @@ function afficherConfig(config, backend) {
     ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)));
 
   rendreEnGardantLesPlis(document.getElementById("config"),
-    actifs.join("")
-    + (plus.length === 0
-        ? ""
-        : '<details data-cle="config-non"><summary>' + plus.length
-          + " réglage" + (plus.length > 1 ? "s" : "") + " coupé"
-          + (plus.length > 1 ? "s" : "") + "</summary>" + plus.join("") + "</details>"));
+    actifs.join("") + pliReglagesCoupes(plus));
 }
 
 /* Le résumé du pli des plafonds : ce qu'on vient y chercher sans l'ouvrir. */
@@ -586,45 +575,92 @@ contexte n'a plus d'intérêt tant qu'il ne répond pas. La panne prime sur le
 vert, et un modèle jamais appelé ne porte aucune des deux : le proxy ne sonde
 pas Albert, "inconnu" n'est pas "sain".
 */
-function pastilleSante(f) {
-  if (f.panne) {
-    return '<span class="badge down" title="' + texte(f.panne.motif) + '">down</span>';
+function pastilleSante(fenetre) {
+  if (fenetre.panne) {
+    return '<span class="badge down" title="' + texte(fenetre.panne.motif) + '">down</span>';
   }
-  if (f.online) {
+  if (fenetre.online) {
     return '<span class="badge online" title="a répondu il y a '
-      + duree(f.online.depuis_secs, true) + '">online</span>';
+      + duree(fenetre.online.depuis_secs, true) + '">online</span>';
   }
   return "";
 }
 
 /* Ce que la ligne dit après la fenêtre : la panne d'abord, l'écart ensuite. */
-function suffixeFenetre(f, ecart) {
-  if (f.panne) {
-    return "indisponible depuis " + duree(f.panne.depuis_secs, true);
+function suffixeFenetre(fenetre, ecart) {
+  if (fenetre.panne) {
+    return "indisponible depuis " + duree(fenetre.panne.depuis_secs, true);
   }
   if (ecart) {
-    return "annoncé " + nombre(f.declaree);
+    return "annoncé " + nombre(fenetre.declaree);
   }
-  if (f.conversation === false) {
+  if (fenetre.conversation === false) {
     return "hors conversation";
   }
   return undefined;
 }
 
+/*
+Les pastilles d'un modèle : son état, les outils qu'il a servis, la vision.
+Albert n'annonce rien sur les outils, la pastille vient des appels déjà passés.
+*/
+function pastillesFenetre(fenetre, outils) {
+  let badges = pastilleSante(fenetre);
+  if (outils.has(fenetre.modele)) {
+    badges += '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>';
+  }
+  if (fenetre.vision) {
+    badges += '<span class="badge">vision</span>';
+  }
+  return badges;
+}
+
+/*
+La ligne d'un modèle. Seulement le nom et la fenêtre en tête : les noms
+partagent onze caractères de préfixe et se tronquaient. Les autres noms vont
+sous le pli, où ils restent copiables. Une fenêtre servie plus étroite que
+celle annoncée passe en rouge : elle vient d'un refus, pas d'une déclaration.
+*/
+function ligneFenetre(fenetre, outils) {
+  const ecart = fenetre.declaree !== undefined && fenetre.declaree !== fenetre.fenetre;
+  let valeur = pastillesFenetre(fenetre, outils);
+  if (ecart) {
+    valeur += '<span class="ecart" title="annoncé ' + nombre(fenetre.declaree) + '">'
+      + nombre(fenetre.fenetre) + "</span>";
+  } else {
+    valeur += nombre(fenetre.fenetre);
+  }
+
+  const niveau = fenetre.panne || ecart ? "err" : "ok";
+  const entete = ligne(niveau, "📊", fenetre.modele, valeur,
+                       suffixeFenetre(fenetre, ecart));
+
+  let corps = entete;
+  if (fenetre.autres_noms.length > 0) {
+    corps = '<details class="modele" data-cle="' + texte(fenetre.modele) + '">'
+      + "<summary>" + entete + "</summary>"
+      + fenetre.autres_noms.map(function (nom) {
+          return '<div class="alias">' + texte(nom) + "</div>";
+        }).join("")
+      + "</details>";
+  }
+
+  /* Les modèles qui ne conversent pas restent listés, mais atténués : le
+     proxy les connaît sans les servir. */
+  if (fenetre.conversation === false) {
+    return '<div class="attenue">' + corps + "</div>";
+  }
+  return corps;
+}
+
 function afficherFenetres(fenetres, modeles) {
-  /*
-  Albert n'annonce rien sur les outils : la pastille vient des appels déjà
-  servis. Les deux listes partagent le nom canonique.
-  */
   const outils = new Set((modeles || [])
-    .filter(function (m) { return m.reponses_outils > 0; })
-    .map(function (m) { return m.modele; }));
+    .filter(function (modele) { return modele.reponses_outils > 0; })
+    .map(function (modele) { return modele.modele; }));
 
   const cible = document.getElementById("fenetres");
-  /*
-  Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
-  l'essentiel, et c'est le chiffre qu'on vient y chercher.
-  */
+  /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
+     l'essentiel, et c'est le chiffre qu'on vient y chercher. */
   document.getElementById("entete-fenetres").innerHTML =
     fenetres.length + " <b>models</b>: fenêtres de contexte connues";
   if (fenetres.length === 0) {
@@ -632,51 +668,16 @@ function afficherFenetres(fenetres, modeles) {
     return;
   }
 
-  /*
-  Seulement le nom et la fenêtre en en-tête : les noms partagent onze
-  caractères de préfixe et se tronquaient en "openweight-co...". Les autres
-  noms vont dans le pli, l'infobulle précédente se dérobant au curseur et ne
-  laissant rien copier.
-  Les modèles qui ne conversent pas (embeddings, reclassement, transcription)
-  restent listés mais atténués : le proxy les connaît sans les servir.
-  */
-  /* Une fenêtre servie plus étroite que celle annoncée passe en rouge : elle
-     vient d'un refus d'Albert, pas de sa déclaration, et c'est elle qui borne
-     la conversation. Vaut pour n'importe quel modèle. */
-  function ligneFenetre(f) {
-    const ecart = f.declaree !== undefined && f.declaree !== f.fenetre;
-    const pastilleEtat = pastilleSante(f);
-    const badge = pastilleEtat
-      + (outils.has(f.modele)
-        ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
-        : "")
-      + (f.vision ? '<span class="badge">vision</span>' : "");
-    const valeur = badge + (ecart
-      ? '<span class="ecart" title="annoncé ' + nombre(f.declaree) + '">'
-        + nombre(f.fenetre) + "</span>"
-      : nombre(f.fenetre));
-    const suffixe = suffixeFenetre(f, ecart);
-    const niveau = f.panne || ecart ? "err" : "ok";
-    const entete = ligne(niveau, "📊", f.modele, valeur, suffixe);
-    const corps = f.autres_noms.length === 0
-      ? entete
-      : '<details class="modele" data-cle="' + texte(f.modele) + '">'
-        + "<summary>" + entete + "</summary>"
-        + f.autres_noms.map(function (nom) {
-            return '<div class="alias">' + texte(nom) + "</div>";
-          }).join("")
-        + "</details>";
-    return f.conversation === false
-      ? '<div class="attenue">' + corps + "</div>"
-      : corps;
-  }
+  const rendre = function (fenetre) { return ligneFenetre(fenetre, outils); };
 
   /* La liste arrive déjà triée par fenêtre décroissante. */
   const reste = fenetres.slice(FENETRES_VISIBLES);
+  let pliReste = "";
+  if (reste.length > 0) {
+    pliReste = '<details data-cle="reste"><summary>... ' + reste.length
+      + " modèles plus étroits</summary>" + reste.map(rendre).join("") + "</details>";
+  }
+
   rendreEnGardantLesPlis(cible,
-    fenetres.slice(0, FENETRES_VISIBLES).map(ligneFenetre).join("")
-    + (reste.length === 0
-        ? ""
-        : '<details data-cle="reste"><summary>... ' + reste.length + " modèles plus étroits</summary>"
-          + reste.map(ligneFenetre).join("") + "</details>"));
+    fenetres.slice(0, FENETRES_VISIBLES).map(rendre).join("") + pliReste);
 }

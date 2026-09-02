@@ -20,8 +20,9 @@ Sans objet, `reqwest` lit `HTTPS_PROXY` nativement. Documenté dans
 et proxy qui refuse en 407 : l'appel échoue sans repli en direct et les
 identifiants ne fuient ni dans le journal ni dans la réponse.
 
-- [ ] Prouver qu'un 200 traverse un vrai proxy CONNECT. Les deux cas d'échec
-  sont couverts, le passage ne l'est pas.
+Vérifié le 2026-09-02 : un 200 traverse un vrai proxy CONNECT, en réponse
+directe comme en flux. Le journal du proxy montre un tunnel par client
+`reqwest` et `ss` ne voit aucune connexion directe vers Albert.
 
 ## Quotas d'Albert
 

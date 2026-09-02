@@ -61,8 +61,10 @@ function saitConverser(entree) {
 /* Une entrée de /v1/models vers le couple [alias, modèle OpenCode]. */
 function versModeleOpenCode(entree) {
   const identifiant = entree.id ?? "";
-  // L'id porte le préfixe destiné à Claude Code, les clients OpenAI veulent
-  // l'alias court. C'est celui des aliases qui termine l'id.
+  /*
+  L'id porte le préfixe destiné à Claude Code, les clients OpenAI veulent
+  l'alias court. C'est celui des aliases qui termine l'id.
+  */
   const alias = entree.aliases?.find((a) => identifiant.endsWith(a)) ?? identifiant;
 
   const fenetre = entree.max_context_length ?? FENETRE_PAR_DEFAUT;
@@ -99,14 +101,16 @@ export const AlbertModeles = async () => {
         return;
       }
 
-      // OpenCode a déjà substitué {file:...} ou {env:...} ici.
+      /* OpenCode a déjà substitué {file:...} ou {env:...} ici. */
       const entrees = await lireModelesDuProxy(baseUrl, provider.options?.apiKey);
       if (entrees.length === 0) {
         return;
       }
 
-      // Fusion champ par champ, pas modèle par modèle : une entrée écrite à la
-      // main peut n'ajouter que `reasoning: true` sans perdre le reste.
+      /*
+      Fusion champ par champ, pas modèle par modèle : une entrée écrite à la
+      main peut n'ajouter que `reasoning: true` sans perdre le reste.
+      */
       const decouverts = Object.fromEntries(
         entrees.filter(saitConverser).map(versModeleOpenCode),
       );
@@ -116,7 +120,7 @@ export const AlbertModeles = async () => {
       for (const [alias, decouvert] of Object.entries(decouverts)) {
         fusionnes[alias] = { ...decouvert, ...(declares[alias] ?? {}) };
       }
-      // Un modèle déclaré mais absent de la découverte est gardé tel quel.
+      /* Un modèle déclaré mais absent de la découverte est gardé tel quel. */
       for (const [alias, declare] of Object.entries(declares)) {
         if (!fusionnes[alias]) {
           fusionnes[alias] = declare;

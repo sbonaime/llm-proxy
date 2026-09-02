@@ -1,8 +1,10 @@
-// Mise en forme : nombres, durées, lignes de journal, icônes.
+/* Mise en forme : nombres, durées, lignes de journal, icônes. */
 
-// Plafond de jetons par minute relevé sur le compte, null tant que le proxy
-// n'en connaît aucun. Sans lui, la carte quota montre la consommation sans
-// pourcentage : un dénominateur inventé donnerait une fausse marge.
+/*
+Plafond de jetons par minute relevé sur le compte, null tant que le proxy
+n'en connaît aucun. Sans lui, la carte quota montre la consommation sans
+pourcentage : un dénominateur inventé donnerait une fausse marge.
+*/
 let PLAFOND = null;
 
 /* Icônes reprises du journal du proxy : une ligne de la page se reconnaît à la

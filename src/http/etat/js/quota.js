@@ -124,6 +124,17 @@ function afficherCourbeQuota(plafond) {
     + (plafond ? " (" + partPic + " % du plafond)" : "");
 }
 
+/* Le palier d'alerte d'une part de plafond, et l'étiquette qui l'accompagne. */
+function paliersQuota(part) {
+  if (part >= 85) {
+    return ["err", "ERROR"];
+  }
+  if (part >= 60) {
+    return ["warn", "WARN"];
+  }
+  return ["info", "INFO"];
+}
+
 /* Carte de tête : le modèle le plus sollicité de la dernière minute, celui
    qui décide si la session va au mur. */
 function afficherQuota(modeles) {
@@ -179,8 +190,7 @@ function afficherQuota(modeles) {
     const taille = m.requetes_minute > 0
       ? Math.round(m.jetons_entree_minute / m.requetes_minute)
       : 0;
-    const niveau = part >= 85 ? "err" : part >= 60 ? "warn" : "info";
-    const etiquette = part >= 85 ? "ERROR" : part >= 60 ? "WARN" : "INFO";
+    const [niveau, etiquette] = paliersQuota(part);
 
     /*
     La projection en nombre d'appels restants n'a d'intérêt qu'une fois la
@@ -257,6 +267,17 @@ function irregulier(m) {
     && m.requetes_minute >= 3 && m.debit_creux * 3 <= m.debit_minute;
 }
 
+/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord. */
+function iconeDebit(m) {
+  if (ralenti(m)) {
+    return "🐢";
+  }
+  if (irregulier(m)) {
+    return "〰️";
+  }
+  return "📊";
+}
+
 function afficherModeles(modeles) {
   const cible = document.getElementById("modeles");
   const note = document.getElementById("note-modeles");
@@ -302,7 +323,7 @@ function afficherModeles(modeles) {
     deux mots par ligne se prenaient sur le nom du modèle.
     */
     const alerte = ralenti(m) || irregulier(m);
-    return ligne(alerte ? "warn" : "ok", ralenti(m) ? "🐢" : irregulier(m) ? "〰️" : "📊",
+    return ligne(alerte ? "warn" : "ok", iconeDebit(m),
                  m.modele, nombre(m.requetes),
                  complements.join(" · ") || null);
   }).join("");

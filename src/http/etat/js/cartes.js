@@ -522,11 +522,14 @@ function afficherConfig(config, backend) {
   (backend.retry_actif ? actifs : plus).push(
     ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif),
           backend.retry_actif ? "puis toutes les " + config.reprise_panne_secs + " s sur panne" : null));
+  let detailSpreader = null;
+  if (config.spreader) {
+    detailSpreader = config.lissage
+      ? "lissage à " + config.lissage + " %"
+      : "lissage coupé";
+  }
   (config.spreader ? actifs : plus).push(
-    ligne("info", "🪣", "spreader", oui(config.spreader),
-          config.spreader
-            ? (config.lissage ? "lissage à " + config.lissage + " %" : "lissage coupé")
-            : null));
+    ligne("info", "🪣", "spreader", oui(config.spreader), detailSpreader));
   (config.flux ? actifs : plus).push(ligne("info", "🌊", "relais du flux", oui(config.flux)));
   (config.passthrough ? actifs : plus).push(
     ligne("info", "↪️", "passthrough", oui(config.passthrough)));
@@ -577,6 +580,37 @@ function rendreEnGardantLesPlis(cible, html) {
    quoi `openweight-medium`, le repli par défaut du proxy, passait sous le pli. */
 const FENETRES_VISIBLES = 5;
 
+/*
+Un modèle qu'Albert refuse est signalé avant tout le reste : la fenêtre de
+contexte n'a plus d'intérêt tant qu'il ne répond pas. La panne prime sur le
+vert, et un modèle jamais appelé ne porte aucune des deux : le proxy ne sonde
+pas Albert, "inconnu" n'est pas "sain".
+*/
+function pastilleSante(f) {
+  if (f.panne) {
+    return '<span class="badge down" title="' + texte(f.panne.motif) + '">down</span>';
+  }
+  if (f.online) {
+    return '<span class="badge online" title="a répondu il y a '
+      + duree(f.online.depuis_secs, true) + '">online</span>';
+  }
+  return "";
+}
+
+/* Ce que la ligne dit après la fenêtre : la panne d'abord, l'écart ensuite. */
+function suffixeFenetre(f, ecart) {
+  if (f.panne) {
+    return "indisponible depuis " + duree(f.panne.depuis_secs, true);
+  }
+  if (ecart) {
+    return "annoncé " + nombre(f.declaree);
+  }
+  if (f.conversation === false) {
+    return "hors conversation";
+  }
+  return undefined;
+}
+
 function afficherFenetres(fenetres, modeles) {
   /*
   Albert n'annonce rien sur les outils : la pastille vient des appels déjà
@@ -611,16 +645,7 @@ function afficherFenetres(fenetres, modeles) {
      la conversation. Vaut pour n'importe quel modèle. */
   function ligneFenetre(f) {
     const ecart = f.declaree !== undefined && f.declaree !== f.fenetre;
-    /* Un modèle qu'Albert refuse est signalé avant tout le reste : la fenêtre
-       de contexte n'a plus d'intérêt tant qu'il ne répond pas. La panne prime
-       sur le vert, et un modèle jamais appelé ne porte aucune des deux : le
-       proxy ne sonde pas Albert, "inconnu" n'est pas "sain". */
-    const pastilleEtat = f.panne
-      ? '<span class="badge down" title="' + texte(f.panne.motif) + '">down</span>'
-      : (f.online
-        ? '<span class="badge online" title="a répondu il y a '
-          + duree(f.online.depuis_secs, true) + '">online</span>'
-        : "");
+    const pastilleEtat = pastilleSante(f);
     const badge = pastilleEtat
       + (outils.has(f.modele)
         ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
@@ -630,12 +655,9 @@ function afficherFenetres(fenetres, modeles) {
       ? '<span class="ecart" title="annoncé ' + nombre(f.declaree) + '">'
         + nombre(f.fenetre) + "</span>"
       : nombre(f.fenetre));
-    const suffixe = f.panne
-      ? "indisponible depuis " + duree(f.panne.depuis_secs, true)
-      : (ecart
-        ? "annoncé " + nombre(f.declaree)
-        : (f.conversation === false ? "hors conversation" : undefined));
-    const entete = ligne(f.panne ? "err" : (ecart ? "err" : "ok"), "📊", f.modele, valeur, suffixe);
+    const suffixe = suffixeFenetre(f, ecart);
+    const niveau = f.panne || ecart ? "err" : "ok";
+    const entete = ligne(niveau, "📊", f.modele, valeur, suffixe);
     const corps = f.autres_noms.length === 0
       ? entete
       : '<details class="modele" data-cle="' + texte(f.modele) + '">'

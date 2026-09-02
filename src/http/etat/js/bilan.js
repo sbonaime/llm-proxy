@@ -1,5 +1,28 @@
 /* Carte de bilan : ce qu'un branchement direct aurait coûté. */
 
+/* Ce que la ligne 429 dit du sort des refus essuyés. */
+function detailRefus(refus, rendus) {
+  if (refus === 0) {
+    return "aucun refus essuyé";
+  }
+  if (rendus === 0) {
+    return "tous encaissés";
+  }
+  return "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
+}
+
+/* La phrase du verdict sur la régulation, vide quand rien n'a été retenu. */
+function phraseRegulation(retenues, refus) {
+  if (retenues === 0) {
+    return "";
+  }
+  if (refus === 0) {
+    return " La régulation du débit a retenu " + nombre(retenues) + " fois ; aucun refus essuyé.";
+  }
+  return " La régulation du débit a retenu " + nombre(retenues) + " fois, et "
+    + nombre(refus) + " refus 429 sont tombés quand même.";
+}
+
 /* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
    ce que ce direct aurait coûté sur le trafic écoulé.
 
@@ -60,11 +83,7 @@ function afficherBilan(etat) {
   Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
   en dénominateur ne dirait rien de plus que la valeur déjà affichée.
   */
-  const detail429 = refus === 0
-    ? "aucun refus essuyé"
-    : rendus === 0
-      ? "tous encaissés"
-      : "sur " + nombre(refus) + " essuyé(s), " + nombre(rendus) + " rendu(s) au client";
+  const detail429 = detailRefus(refus, rendus);
 
   /*
   Classées par certitude décroissante de l'échec évité, la même échelle que
@@ -117,12 +136,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   /* La régulation se raconte à part : une retenue est un refus probablement
      évité, pas un refus prouvé évité. La phrase donne les deux chiffres et
      s'arrête là, y compris quand ils la contredisent. */
-  const regulation = retenues === 0
-    ? ""
-    : refus === 0
-      ? " La régulation du débit a retenu " + nombre(retenues) + " fois ; aucun refus essuyé."
-      : " La régulation du débit a retenu " + nombre(retenues) + " fois, et "
-        + nombre(refus) + " refus 429 sont tombés quand même.";
+  const regulation = phraseRegulation(retenues, refus);
 
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
   if (certains.length === 0 && redresses === 0) {

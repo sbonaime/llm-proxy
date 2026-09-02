@@ -87,6 +87,6 @@ directe, pas ce journal.
 
 ## Prochaine publication
 
-- [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
+- [x] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
 - [ ] Dater la section `[Non publié]` du CHANGELOG.

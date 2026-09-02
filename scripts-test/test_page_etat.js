@@ -14,8 +14,9 @@ const fs = require("fs");
 const path = require("path");
 const assert = require("assert");
 
-/* Les cinq fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
-const FICHIERS = ["format.js", "quota.js", "cartes.js", "bilan.js", "page.js"];
+/* Les fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
+const FICHIERS = ["format.js", "courbe.js", "quota.js", "modeles.js",
+                  "cartes.js", "bilan.js", "page.js"];
 function lireScript(fichier) {
   const chemin = path.join(__dirname, "..", "src", "http", "etat", "js", fichier);
   return fs.readFileSync(chemin, "utf8");

@@ -44,13 +44,9 @@ function phraseRegulation(retenues, refus) {
     + nombre(refus) + " refus 429 sont tombés quand même.";
 }
 
-/* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
-   ce que ce direct aurait coûté sur le trafic écoulé.
-
-   Cinq lignes, cinq raisons distinctes, classées par certitude décroissante de
-   l'échec évité. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
-   les cinq sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
-   reste du temps. */
+/* Répond à "je branche mon agent en direct et tout va bien". Cinq raisons
+   distinctes plutôt qu'un chiffre unique, qui dirait "utile" sans dire
+   pourquoi ; et quand les cinq sont à zéro, la carte l'écrit. */
 function afficherBilan(etat) {
   const cible = document.getElementById("bilan");
   const note = document.getElementById("note-bilan");
@@ -85,40 +81,35 @@ function afficherBilan(etat) {
     : { portillon: 0, spreader: 0 };
   const retenues = compteurs.portillon + compteurs.spreader;
 
-  const detail429 = detailRefus(refus, rendus);
+  cible.innerHTML = lignesBilan(etat, {
+    rejets, tokenizer, redresses, encaisses,
+    detail429: detailRefus(refus, rendus),
+  });
 
-  /*
-  Classées par certitude décroissante de l'échec évité, la même échelle que
-  le verdict : d'abord ce qui aurait échoué à coup sûr sans le proxy, puis ce
-  dont l'échec dépend de l'usage, enfin ce qui n'évite qu'un risque.
-  */
-  cible.innerHTML =
-    /* Certain : Albert refuse ces requêtes en 400. */
-    ligne(rejets > 0 ? "ok" : "info", "🩹", "rejets évités", nombre(rejets),
-          "requêtes refusées en 400")
+  note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
+                             requetes, etat.fonctionne_depuis_secs, retenues, refus);
+}
+
+/* Les cinq lignes, classées par certitude décroissante de l'échec évité. La
+   régulation du débit n'en a pas : la carte du régulateur compte déjà ses
+   retenues, et le verdict les met en regard des refus. */
+function lignesBilan(etat, comptes) {
+  /* Certain : Albert refuse ces requêtes en 400. */
+  return ligne(comptes.rejets > 0 ? "ok" : "info", "🩹", "rejets évités",
+               nombre(comptes.rejets), "requêtes refusées en 400")
     /* Certain : un client Anthropic ne trouve aucun endpoint en face. */
     + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
             nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI")
     /* Certain : ces refus ont eu lieu et le client ne les a pas vus. */
-    + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
-            detail429)
-    /*
-    Probable : refusé par le tokenizer Mistral, accepté par les autres. La
-    correction part quand même, le proxy ne sait pas qui la sert.
-    */
-    + ligne(tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer", nombre(tokenizer),
-            "utiles sur openweight-medium et -small seulement")
+    + ligne(comptes.encaisses > 0 ? "ok" : "info", "🛟", "résilience 429",
+            nombre(comptes.encaisses), comptes.detail429)
+    /* Probable : refusé par le tokenizer Mistral, accepté par les autres. */
+    + ligne(comptes.tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer",
+            nombre(comptes.tokenizer), "utiles sur openweight-medium et -small seulement")
     /* Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
-       que le client fait des outils.
-
-       La régulation du débit n'a pas de ligne ici : la carte du régulateur
-       compte déjà ses retenues, et deux fois le même chiffre ne dit rien de
-       plus. Sa mise en regard des refus, elle, tient dans le verdict. */
-    + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
-            "sorties inexploitables");
-
-  note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
-                             requetes, etat.fonctionne_depuis_secs, retenues, refus);
+       que le client fait des outils. */
+    + ligne(comptes.redresses > 0 ? "warn" : "info", "🔧", "redressements",
+            nombre(comptes.redresses), "sorties inexploitables");
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il
@@ -161,15 +152,9 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   return entete + "en direct : " + phrases.join(" ") + regulation;
 }
 
-/* Carte d'empreinte : énergie et carbone du trafic que le proxy a servi.
-
-   Les chiffres viennent d'Albert, qui les joint à chaque réponse. Le proxy les
-   cumule sans les recalculer : leur méthode lui échappe, et deux estimations
-   concurrentes ne s'additionnent pas.
-
-   Le cumul est affiché avec son assiette. Albert ne renseigne pas tous les
-   appels, et un total muet sur ce qu'il couvre laisserait croire à une mesure
-   complète. */
+/* Énergie et carbone du trafic servi. Les chiffres viennent d'Albert et le
+   proxy les cumule sans les recalculer. Le cumul est affiché avec son
+   assiette : Albert ne renseigne pas tous les appels. */
 function afficherEmpreinte(etat) {
   const cible = document.getElementById("empreinte");
   const note = document.getElementById("note-empreinte");

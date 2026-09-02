@@ -9,13 +9,15 @@
 pub(super) const SQUELETTE: &str = include_str!("index.html");
 pub(super) const STYLE: &str = include_str!("index.css");
 
-/// Script de la page d'état, en cinq fichiers réunis dans cet ordre.
+/// Script de la page d'état, un fichier par carte, réunis dans cet ordre.
 ///
 /// L'ordre ne compte que pour la lecture : tout est déclaré avant que le
 /// premier relevé ne parte, à la dernière ligne de `page.js`.
 pub(super) const SCRIPT: &str = concat!(
     include_str!("js/format.js"),
+    include_str!("js/courbe.js"),
     include_str!("js/quota.js"),
+    include_str!("js/modeles.js"),
     include_str!("js/cartes.js"),
     include_str!("js/bilan.js"),
     include_str!("js/page.js"),

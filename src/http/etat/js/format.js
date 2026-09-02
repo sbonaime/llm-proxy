@@ -19,12 +19,8 @@ const ICONE_CORRECTION = {
 };
 
 /* Corrections dont l'absence fait échouer la requête : Albert la refuse en 400.
-   Les autres seraient reparties vers le client sans erreur HTTP, gênantes pour
-   lui seulement s'il appelle des outils. Les confondre créditerait le proxy
-   d'échecs qui n'auraient peut-être pas eu lieu.
-
-   Une étiquette absente de cette liste compte comme simple redressement : une
-   correction ajoutée plus tard revendiquera trop peu plutôt que trop. */
+   Les autres seraient reparties sans erreur HTTP. Une étiquette absente de
+   cette liste compte comme simple redressement, donc revendique trop peu. */
 const REJET_ALBERT = [
   "outils_vides_retires",       // 400 "`tools` must not be an empty array"
   "tool_choice_orphelin_retire", // 400 "When using `tool_choice`, `tools` must be set"
@@ -86,13 +82,10 @@ function secondes(ms) {
 
 function anciennete(s) { return s === null ? "jamais" : "il y a " + duree(s, false); }
 
-/* Une ligne de journal : niveau ou icône, clé, valeur, complément.
-   Un mot de niveau est en capitales latines ; tout le reste est une icône et
-   reçoit la colonne étroite.
-
-   `titre` pose une infobulle sur le libellé, pour ce qui mérite d'être
-   consultable sans encombrer la ligne. Elle est marquée `data-fixe` afin que
-   la pose automatique sur les textes coupés ne vienne pas l'effacer. */
+/* Une ligne de journal : niveau ou icône, clé, valeur, complément. Un mot de
+   niveau est en capitales latines, tout le reste est une icône. `titre` pose
+   une infobulle, marquée `data-fixe` pour que la pose automatique sur les
+   textes coupés ne l'efface pas. */
 function ligne(niveau, marque, cle, valeur, suffixe, titre) {
   const mot = /^[A-Z]+$/.test(marque);
   const classe = mot ? "" : " icone " + (POIDS[marque] || "moyen");
@@ -117,13 +110,10 @@ function jetonsMinute(n) {
     : nombre(n) + " j/min";
 }
 
-/* Grandeur physique dans l'unité qui la rend lisible : une session ordinaire
-   pèse quelques wattheures, et "0,003 kWh" ne se lit pas.
-
-   Un appel de deux jetons pèse quatre dix-millièmes de wattheure : sous le
-   dixième, le seuil est affiché plutôt qu'un "0,0" qui se lirait comme une
-   absence de consommation. Écrit en toutes lettres, `ligne` insérant la valeur
-   sans échappement : un "<" y ouvrirait une balise. */
+/* Grandeur physique dans l'unité qui la rend lisible : "0,003 kWh" ne se lit
+   pas. Sous le dixième, le seuil s'affiche plutôt qu'un "0,0" qui se lirait
+   comme une absence. En toutes lettres : `ligne` n'échappe pas la valeur, un
+   "<" y ouvrirait une balise. */
 function petiteUnite(valeur, grande, petite) {
   const decimale = function (n, chiffres) { return n.toFixed(chiffres).replace(".", ","); };
   if (valeur >= 1) { return decimale(valeur, 2) + " " + grande; }

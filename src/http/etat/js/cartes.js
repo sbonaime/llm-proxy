@@ -4,13 +4,9 @@ endpoints, réglages et fenêtres de contexte.
 */
 
 /* Les mêmes appels rangés par client : deux agents sur un seul modèle sont
-   indiscernables sur la carte du dessus.
-
-   Pas de latences ici, bien qu'elles soient mesurées : ce sont les mêmes appels
-   que la carte des modèles, donc les mêmes chiffres tant qu'un seul modèle
-   tourne. Et la lenteur vient du modèle, pas de l'agent qui l'appelle. Cette
-   carte ne garde que ce qu'elle est seule à savoir, la part du quota et les
-   corrections demandées. */
+   indiscernables sur la carte du dessus. Pas de latences ici, la lenteur vient
+   du modèle : cette carte ne garde que ce qu'elle est seule à savoir, la part
+   du quota et les corrections demandées. */
 function afficherClients(clients) {
   const cible = document.getElementById("clients");
   if (clients.length === 0) {
@@ -18,13 +14,8 @@ function afficherClients(clients) {
     return;
   }
   cible.innerHTML = clients.map(function (c) {
-    /*
-    Toujours affiché, même à zéro : c'est la ligne qui dit à un client ce que
-    le proxy lui apporte, et zéro est une réponse.
-    Le 🔧 tient lieu d'unité : c'est déjà la marque des corrections dans la
-    carte pipeline, et l'en-tête de celle-ci les annonce. Écrit en toutes
-    lettres, le mot prenait le tiers de la ligne.
-    */
+    /* Toujours affiché, même à zéro : zéro est une réponse. Le 🔧 tient lieu
+       d'unité, le mot en toutes lettres prenait le tiers de la ligne. */
     const complements = ["🔧 " + nombre(c.corrections)];
     if (c.jetons_entree_minute > 0) {
       complements.push(jetonsMinute(c.jetons_entree_minute));
@@ -62,12 +53,9 @@ function afficherCorrections(etat) {
                  [taux, anciennete(c.derniere_il_y_a_secs)].filter(Boolean).join(" · "));
   }).join("");
 
-  /*
-  L'échec n'est affirmé que pour les corrections qu'Albert sanctionne d'un
-  400. Pour les autres, la requête serait passée et la réponse repartie vers
-  le client : elle n'aurait échoué que chez un client exploitant les outils,
-  ce que la page ne sait pas.
-  */
+  /* L'échec n'est affirmé que pour les corrections qu'Albert sanctionne d'un
+     400. Pour les autres, la réponse serait repartie vers le client, gênante
+     seulement s'il exploite les outils. */
   const dominante = etat.corrections[0];
   const part = requetes > 0 ? Math.round((dominante.total / requetes) * 100) : 0;
   note.textContent = 'Sans "' + dominante.nom + '", '
@@ -463,12 +451,9 @@ function oui(actif) {
   return actif ? "oui" : "non";
 }
 
-/*
-La ligne d'écoute, absente quand le proxy n'écoute que la boucle locale : la
-barre d'adresse le dit déjà. Ailleurs elle ne le dirait pas, la page restant
-servie en local pendant que le proxy accepte tout le réseau. L'avertissement
-ne vise que l'absence de jeton : c'est alors la clé Albert qui est offerte.
-*/
+/* La ligne d'écoute, absente en boucle locale : la barre d'adresse le dit
+   déjà. L'avertissement ne vise que l'absence de jeton, c'est alors la clé
+   Albert qui est offerte à qui atteint le port. */
 function ligneEcoute(config) {
   const locale = !config.ecoute || /^(127\.|\[?::1|localhost)/.test(config.ecoute);
   if (locale) {
@@ -569,12 +554,9 @@ function rendreEnGardantLesPlis(cible, html) {
    quoi `openweight-medium`, le repli par défaut du proxy, passait sous le pli. */
 const FENETRES_VISIBLES = 5;
 
-/*
-Un modèle qu'Albert refuse est signalé avant tout le reste : la fenêtre de
-contexte n'a plus d'intérêt tant qu'il ne répond pas. La panne prime sur le
-vert, et un modèle jamais appelé ne porte aucune des deux : le proxy ne sonde
-pas Albert, "inconnu" n'est pas "sain".
-*/
+/* La panne prime sur le vert : la fenêtre n'a plus d'intérêt tant qu'Albert ne
+   répond pas. Un modèle jamais appelé ne porte aucune des deux, le proxy ne le
+   sonde pas et "inconnu" n'est pas "sain". */
 function pastilleSante(fenetre) {
   if (fenetre.panne) {
     return '<span class="badge down" title="' + texte(fenetre.panne.motif) + '">down</span>';
@@ -615,12 +597,9 @@ function pastillesFenetre(fenetre, outils) {
   return badges;
 }
 
-/*
-La ligne d'un modèle. Seulement le nom et la fenêtre en tête : les noms
-partagent onze caractères de préfixe et se tronquaient. Les autres noms vont
-sous le pli, où ils restent copiables. Une fenêtre servie plus étroite que
-celle annoncée passe en rouge : elle vient d'un refus, pas d'une déclaration.
-*/
+/* Seulement le nom et la fenêtre en tête : les noms partagent onze caractères
+   de préfixe et se tronquaient. Une fenêtre plus étroite que celle annoncée
+   passe en rouge, elle vient d'un refus et non d'une déclaration. */
 function ligneFenetre(fenetre, outils) {
   const ecart = fenetre.declaree !== undefined && fenetre.declaree !== fenetre.fenetre;
   let valeur = pastillesFenetre(fenetre, outils);

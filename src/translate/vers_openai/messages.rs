@@ -22,49 +22,12 @@ pub(super) fn traduire_message(
             sortie.push(message_texte(&message.role, texte));
         }
         ant::MessageContent::Blocks(blocs) => {
-            let mut morceaux_texte: Vec<String> = Vec::new();
-            let mut images: Vec<oai::ContentPart> = Vec::new();
-            let mut appels_outils: Vec<oai::ToolCall> = Vec::new();
-            let mut resultats_outils: Vec<oai::Message> = Vec::new();
-
-            for bloc in blocs {
-                match bloc {
-                    ant::ContentBlock::Text { text } => morceaux_texte.push(text),
-                    ant::ContentBlock::Image { source } => {
-                        // Une source d'image inexploitable est simplement ignorée.
-                        match image_openai(source) {
-                            Some(partie) => images.push(partie),
-                            None => noter(pertes, "image_inexploitable"),
-                        }
-                    }
-                    ant::ContentBlock::ToolUse { id, name, input } => {
-                        appels_outils.push(appel_outil_openai(id, name, &input));
-                    }
-                    ant::ContentBlock::ToolResult {
-                        tool_use_id,
-                        content,
-                        is_error,
-                    } => {
-                        resultats_outils.push(message_resultat_outil(
-                            tool_use_id,
-                            &content,
-                            is_error,
-                        ));
-                    }
-                    // Le raisonnement des tours précédents n'est pas rejoué
-                    // vers Albert. Ce n'est pas un oubli : l'API ne prévoit
-                    // aucun champ pour le recevoir et le réinjecter dans le
-                    // texte de l'assistant le ferait passer pour une réponse.
-                    // C'est aussi la convention de l'API DeepSeek, qui écarte
-                    // elle-même le raisonnement qu'on lui renvoie. Le bloc
-                    // reste modélisé pour être reconnu plutôt que subi.
-                    ant::ContentBlock::Thinking { .. } => {
-                        noter(pertes, "raisonnement_non_rejoue");
-                    }
-                    // Bloc de type non modélisé : ignoré.
-                    ant::ContentBlock::Unknown => noter(pertes, "bloc_non_modelise"),
-                }
-            }
+            let Trie {
+                morceaux_texte,
+                images,
+                appels_outils,
+                resultats_outils,
+            } = trier_blocs(blocs, pertes);
 
             // 1. Les résultats d'outils répondent à l'appel de l'assistant
             //    précédent : ils doivent précéder tout nouveau texte utilisateur.
@@ -100,6 +63,52 @@ pub(super) fn traduire_message(
             // de plus : ses résultats ont déjà été poussés à l'étape 1.
         }
     }
+}
+
+/// Les blocs d'un message, rangés par nature.
+#[derive(Default)]
+struct Trie {
+    morceaux_texte: Vec<String>,
+    images: Vec<oai::ContentPart>,
+    appels_outils: Vec<oai::ToolCall>,
+    resultats_outils: Vec<oai::Message>,
+}
+
+/// Range les blocs par nature et note au passage ce qui se perd.
+fn trier_blocs(blocs: Vec<ant::ContentBlock>, pertes: &mut Vec<&'static str>) -> Trie {
+    let mut trie = Trie::default();
+    for bloc in blocs {
+        match bloc {
+            ant::ContentBlock::Text { text } => trie.morceaux_texte.push(text),
+            ant::ContentBlock::Image { source } => {
+                // Une source d'image inexploitable est simplement ignorée.
+                match image_openai(source) {
+                    Some(partie) => trie.images.push(partie),
+                    None => noter(pertes, "image_inexploitable"),
+                }
+            }
+            ant::ContentBlock::ToolUse { id, name, input } => {
+                trie.appels_outils
+                    .push(appel_outil_openai(id, name, &input));
+            }
+            ant::ContentBlock::ToolResult {
+                tool_use_id,
+                content,
+                is_error,
+            } => {
+                trie.resultats_outils
+                    .push(message_resultat_outil(tool_use_id, &content, is_error));
+            }
+            // Le raisonnement des tours précédents n'est pas rejoué vers
+            // Albert : l'API ne prévoit aucun champ pour le recevoir et le
+            // remettre dans le texte le ferait passer pour une réponse. Même
+            // convention que l'API DeepSeek.
+            ant::ContentBlock::Thinking { .. } => noter(pertes, "raisonnement_non_rejoue"),
+            // Bloc de type non modélisé : ignoré.
+            ant::ContentBlock::Unknown => noter(pertes, "bloc_non_modelise"),
+        }
+    }
+    trie
 }
 
 /// Assemble le texte et les images d'un message en un contenu OpenAI.

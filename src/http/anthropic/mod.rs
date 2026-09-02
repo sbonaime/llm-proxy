@@ -131,14 +131,7 @@ async fn traiter_messages(
 
     // Coeur commun (identique à l'endpoint OpenAI)
     let corrected_response = run_core(state, traduite.requete, &client).await?;
-
-    // OpenAI -> Anthropic
-    let retraduite = translate::openai_to_anthropic(corrected_response)?;
-    metriques.enregistrer_traduction(&retraduite.pertes);
-    if let Some(motif) = &retraduite.reponse.stop_reason {
-        metriques.enregistrer_stop_reason(motif);
-    }
-    let anthropic_response = retraduite.reponse;
+    let anthropic_response = retraduire(state, corrected_response)?;
 
     if is_streaming {
         info!("🌊 Conversion en format SSE Anthropic");
@@ -149,6 +142,20 @@ async fn traiter_messages(
         info!("✅ Réponse JSON Anthropic envoyée au client");
         Ok(Json(anthropic_response).into_response())
     }
+}
+
+/// Retraduit la réponse d'Albert en Anthropic et note ce que le retour perd.
+fn retraduire(
+    state: &AppState,
+    reponse: crate::models::openai::ChatCompletionResponse,
+) -> Result<crate::models::anthropic::MessagesResponse, AppError> {
+    let retraduite = translate::openai_to_anthropic(reponse)?;
+    let metriques = state.backend.metriques();
+    metriques.enregistrer_traduction(&retraduite.pertes);
+    if let Some(motif) = &retraduite.reponse.stop_reason {
+        metriques.enregistrer_stop_reason(motif);
+    }
+    Ok(retraduite.reponse)
 }
 
 /// Désérialise le corps, ou rend le 400 à renvoyer au client.

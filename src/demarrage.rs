@@ -75,15 +75,9 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     // Sans TPM_LIMITES=auto, ne fait rien.
     backend.surveiller_plafonds();
 
-    // Ordre du pipeline :
-    //   1. ToolCallFixer convertit les tool_calls XML (parser proxy) en JSON.
-    //   2. ToolCallSanitizer filtre les tool_calls natifs Albert dont le name
-    //      est corrompu (parser greedy côté vLLM sur du markdown). Placé après
-    //      le fixer pour aussi sanitiser ce que le fixer a pu générer.
-    //   3. ToolCallArgsRepair rétablit un JSON valide dans les arguments des
-    //      tool_calls natifs (troncature, virgule surnuméraire). En dernier :
-    //      inutile de réparer les arguments d'un tool call que le sanitizer
-    //      va écarter.
+    // L'ordre compte : le fixer convertit les tool_calls XML en JSON, le
+    // sanitizer filtre les noms corrompus, y compris ceux que le fixer vient de
+    // produire, et la réparation d'arguments ne travaille que sur ce qui reste.
     let pipeline = Arc::new(
         InterceptorPipeline::new()
             .add(ToolCallFixerInterceptor::new())
@@ -169,11 +163,9 @@ pub fn annoncer_routes(config: &Config) {
     );
 }
 
-/// Sert jusqu'au signal d'arrêt.
-///
-/// L'extinction propre est indispensable à l'export OTLP : sans elle le tampon
-/// de spans est perdu à chaque `systemctl stop`. `connect_info` transmet
-/// l'adresse du pair, dont les pages locales se servent pour filtrer.
+/// Sert jusqu'au signal d'arrêt. L'extinction propre est indispensable à
+/// l'export OTLP, et `connect_info` transmet l'adresse du pair, dont les pages
+/// locales se servent pour filtrer.
 pub async fn servir(app: Router, listener: tokio::net::TcpListener) -> Result<()> {
     axum::serve(
         listener,
@@ -224,10 +216,9 @@ async fn signal_extinction() {
 
 #[cfg(test)]
 mod tests {
-    /// L'annonce des routes au démarrage est écrite à la main : rien ne la relie
-    /// au routeur et trois routes y ont déjà manqué. Les deux côtés sont donc
-    /// lus à la source, faute de pouvoir énumérer les routes d'un `Router` axum.
-    /// Même procédé que `les_pages_locales_ne_citent_que_des_routes_montees`.
+    /// L'annonce des routes est écrite à la main et trois routes y ont déjà
+    /// manqué. Les deux côtés sont donc lus à la source, faute de pouvoir
+    /// énumérer les routes d'un `Router` axum.
     #[test]
     fn le_demarrage_annonce_toutes_les_routes_de_l_api() {
         const ROUTEUR: &str = include_str!("http/mod.rs");

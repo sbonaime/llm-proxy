@@ -4,6 +4,7 @@
 //! Le portillon, la reprise et la retenue ne laissent aucune autre trace,
 //! n'étant ni des refus ni des erreurs.
 
+use super::plafonds::Pose;
 use super::Sluicer;
 
 /// L'état du sluicer à un instant, sérialisé dans `/status`.
@@ -121,31 +122,8 @@ impl Sluicer {
         let tpd = self.plafonds.tpd_poses();
 
         InstantaneSluicer {
-            plafonds: VuePlafonds {
-                tpm: tpm.map(|pose| VuePlafond {
-                    valeur: pose.valeur,
-                    source: pose.source.to_string(),
-                    depuis_secs: pose.depuis.elapsed().as_secs(),
-                }),
-                tpm_modeles: vues_par_modele(&self.plafonds.tpm_poses()),
-                rpm: vues_par_modele(&self.plafonds.rpm_poses()),
-                compte_aligne: self.plafonds.aligne(),
-                rpd: vues_par_modele(&rpd),
-                tpd: vues_par_modele(&tpd),
-            },
-            fenetres: self
-                .fenetres
-                .instantane()
-                .into_iter()
-                .map(|(modele, jetons_minute, requetes_minute)| VueFenetre {
-                    modele,
-                    jetons_minute,
-                    requetes_minute,
-                    occupation_pct: tpm
-                        .filter(|pose| pose.valeur > 0)
-                        .map(|pose| (jetons_minute * 100 / pose.valeur) as u32),
-                })
-                .collect(),
+            plafonds: self.vue_plafonds(tpm, &rpd, &tpd),
+            fenetres: self.vue_fenetres(tpm),
             en_cours: attentes
                 .into_iter()
                 .map(|a| VueAttente {
@@ -170,28 +148,67 @@ impl Sluicer {
                 derniere_ecart_pct,
                 tours_connus,
             },
-            journee: self
-                .journee
-                .consommations()
-                .into_iter()
-                .map(|(modele, conso)| VueJournee {
-                    requetes: conso.total_requetes(),
-                    jetons: conso.total_jetons(),
-                    rpd: quota(&rpd, &modele),
-                    tpd: quota(&tpd, &modele),
-                    modele,
-                })
-                .collect(),
+            journee: self.vue_journee(&rpd, &tpd),
             journee_relevee_il_y_a_secs: self
                 .journee
                 .releve_il_y_a()
                 .map(|depuis| depuis.as_secs()),
         }
     }
+
+    /// Les plafonds en vigueur, global et par modèle.
+    fn vue_plafonds(&self, tpm: Option<Pose>, rpd: &[VuePose], tpd: &[VuePose]) -> VuePlafonds {
+        VuePlafonds {
+            tpm: tpm.map(|pose| VuePlafond {
+                valeur: pose.valeur,
+                source: pose.source.to_string(),
+                depuis_secs: pose.depuis.elapsed().as_secs(),
+            }),
+            tpm_modeles: vues_par_modele(&self.plafonds.tpm_poses()),
+            rpm: vues_par_modele(&self.plafonds.rpm_poses()),
+            compte_aligne: self.plafonds.aligne(),
+            rpd: vues_par_modele(rpd),
+            tpd: vues_par_modele(tpd),
+        }
+    }
+
+    /// Ce que porte la minute écoulée, modèle par modèle.
+    fn vue_fenetres(&self, tpm: Option<Pose>) -> Vec<VueFenetre> {
+        self.fenetres
+            .instantane()
+            .into_iter()
+            .map(|(modele, jetons_minute, requetes_minute)| VueFenetre {
+                modele,
+                jetons_minute,
+                requetes_minute,
+                occupation_pct: tpm
+                    .filter(|pose| pose.valeur > 0)
+                    .map(|pose| (jetons_minute * 100 / pose.valeur) as u32),
+            })
+            .collect()
+    }
+
+    /// La consommation du jour, avec le quota journalier de chaque modèle.
+    fn vue_journee(&self, rpd: &[VuePose], tpd: &[VuePose]) -> Vec<VueJournee> {
+        self.journee
+            .consommations()
+            .into_iter()
+            .map(|(modele, conso)| VueJournee {
+                requetes: conso.total_requetes(),
+                jetons: conso.total_jetons(),
+                rpd: quota(rpd, &modele),
+                tpd: quota(tpd, &modele),
+                modele,
+            })
+            .collect()
+    }
 }
 
+/// Un plafond posé sur un modèle, tel que `plafonds` les rend.
+type VuePose = (String, super::plafonds::Pose);
+
 /// Le quota d'un modèle dans une table de plafonds, s'il y figure.
-fn quota(poses: &[(String, super::plafonds::Pose)], modele: &str) -> Option<u64> {
+fn quota(poses: &[VuePose], modele: &str) -> Option<u64> {
     poses
         .iter()
         .find(|(nom, _)| nom == modele)

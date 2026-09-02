@@ -3,8 +3,6 @@
 //! Enchaîne les étapes d'amorçage, qui vivent dans [`demarrage`] : subscriber
 //! `tracing` d'abord, pour que les erreurs de configuration soient
 //! journalisées, puis configuration, backends, routeur et service.
-//!
-//! Les endpoints vivent dans `http`.
 
 mod backend;
 mod config;

@@ -51,6 +51,34 @@ fn l_instantane_montre_les_fenetres_et_leur_occupation() {
     assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
 }
 
+/// L'occupation se rapporte au plafond du modèle, pas au global : depuis la
+/// déduction par rang, le repli prudent est plus bas que le vrai plafond et
+/// affichait une fenêtre deux fois plus pleine qu'elle ne l'est.
+#[test]
+fn l_occupation_suit_le_plafond_du_modele() {
+    let sluicer = sluicer_de_test();
+    sluicer
+        .plafonds
+        .retenir_tpm(128_000, "plus bas plafond du compte");
+    sluicer.plafonds.retenir_routeurs(vec![
+        (1, Some(50), Some(246_000)),
+        (2, Some(50), Some(128_000)),
+    ]);
+    sluicer.declarer_modeles(vec![
+        ("deepseek-v4-flash".to_string(), Vec::new()),
+        ("openweight-medium".to_string(), Vec::new()),
+    ]);
+    sluicer.fenetres.compte("deepseek-v4-flash", 62_797);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.fenetres[0].modele, "deepseek-v4-flash");
+    assert_eq!(
+        vue.fenetres[0].occupation_pct,
+        Some(25),
+        "62 797 sur 246 000, et non sur le repli à 128 000"
+    );
+}
+
 /// Pendant qu'une requête attend au portillon, la page doit pouvoir le dire.
 /// C'est le seul endroit où une attente se voit : elle n'est ni un refus ni
 /// une erreur.

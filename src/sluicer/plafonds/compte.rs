@@ -128,21 +128,15 @@ impl Plafonds {
 
         let (retenu, source) = plafond_applicable(&declares);
 
-        if source == SOURCE_PRUDENT && retenu.is_some() {
-            tracing::warn!(
-                "⚠  Le compte déclare plusieurs plafonds TPM {:?} sans nommer les modèles : \
-                 le plus bas est appliqué à tous",
-                declares
-            );
-        }
-
         let Ok(mut courant) = self.tpm.lock() else {
             return;
         };
         if courant.map(|pose| pose.valeur) != retenu {
+            // Rien à dire sur un compte hétérogène : c'est `deduire_plafonds`
+            // qui sait si le rang a rattaché les quotas, et qui parle alors.
             match retenu {
                 Some(valeur) => tracing::info!(
-                    "📉 Plafond TPM relevé sur le compte : {} jetons/min pour tous les modèles",
+                    "📉 Plafond TPM de repli relevé sur le compte : {} jetons/min",
                     valeur
                 ),
                 None => tracing::warn!("⚠  Aucun plafond TPM applicable, contrôle suspendu"),

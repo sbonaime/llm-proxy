@@ -123,7 +123,7 @@ impl Sluicer {
 
         InstantaneSluicer {
             plafonds: self.vue_plafonds(tpm, &rpd, &tpd),
-            fenetres: self.vue_fenetres(tpm),
+            fenetres: self.vue_fenetres(),
             en_cours: attentes
                 .into_iter()
                 .map(|a| VueAttente {
@@ -173,17 +173,21 @@ impl Sluicer {
     }
 
     /// Ce que porte la minute écoulée, modèle par modèle.
-    fn vue_fenetres(&self, tpm: Option<Pose>) -> Vec<VueFenetre> {
+    ///
+    /// L'occupation se calcule sur le plafond du modèle, pas sur le global :
+    /// depuis la déduction par rang, deux modèles n'ont pas le même.
+    fn vue_fenetres(&self) -> Vec<VueFenetre> {
         self.fenetres
             .instantane()
             .into_iter()
-            .map(|(modele, jetons_minute, requetes_minute)| VueFenetre {
-                modele,
-                jetons_minute,
-                requetes_minute,
-                occupation_pct: tpm
-                    .filter(|pose| pose.valeur > 0)
-                    .map(|pose| (jetons_minute * 100 / pose.valeur) as u32),
+            .map(|(modele, jetons_minute, requetes_minute)| {
+                let plafond = self.plafonds.tpm_de(&modele).filter(|valeur| *valeur > 0);
+                VueFenetre {
+                    occupation_pct: plafond.map(|valeur| (jetons_minute * 100 / valeur) as u32),
+                    modele,
+                    jetons_minute,
+                    requetes_minute,
+                }
             })
             .collect()
     }

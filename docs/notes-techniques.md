@@ -342,17 +342,13 @@ valeurs ailleurs.
 
 ### Ce que la régulation donne sous charge, mesuré le 2 septembre 2026
 
-Une session Crush de 39 requêtes, en pointe 16 requêtes et 237 000 jetons dans
-la minute pour un plafond de 246 000. Le spreader a retenu 30 fois, le
-portillon aucune. Aucun 429 n'est tombé. La fenêtre est donc restée sous son
-plafond sans jamais le toucher, ce qui est exactement ce que la retenue de fin
-de réponse doit produire : l'attente a lieu de toute façon, elle est prise sur
-une connexion ouverte plutôt que sur un refus.
+Session Crush du 2 septembre 2026 : 39 requêtes, pointe à 16 requêtes et
+237 000 jetons dans la minute pour un plafond de 246 000. Spreader : 30
+retenues. Portillon : 0. Refus 429 : 0.
 
-Le témoin d'assiette du même jour, à 16 h 30 : 77 %, soit 267 227 jetons vus
-par le proxy contre 348 189 facturés par Albert. C'est le premier point de
-comparaison entre les deux comptages ; il ne dit encore rien de la bascule vers
-les jetons recalculés par vLLM, il donne le point de départ pour la voir venir.
+Témoin d'assiette, même jour, 16 h 30 : 77 %, soit 267 227 jetons vus par le
+proxy contre 348 189 facturés par Albert. Premier point de comparaison, avant
+la bascule vers les jetons recalculés par vLLM.
 
 ## Statuts HTTP et `Retry-After` relayés au client
 

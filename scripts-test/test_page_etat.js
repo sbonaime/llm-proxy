@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
 Vérifie hors navigateur les deux endroits où la page d'état porte un jugement
-plutôt qu'un chiffre : le verdict du bilan, et le signalement d'un modèle
+plutôt qu'un chiffre : le verdict du bilan et le signalement d'un modèle
 ralenti. L'un sert à décider de garder le proxy, l'autre à ne pas lui imputer
 une lenteur d'Albert. Tous deux doivent rester justes, y compris quand la
 réponse honnête est "le direct aurait suffi".

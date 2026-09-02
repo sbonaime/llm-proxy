@@ -1,8 +1,8 @@
-/* Signalement des modèles ralentis, et la carte des clients. */
+/* Signalement des modèles ralentis et carte des clients. */
 
 const { assert, cartes, modele } = require("./commun");
 
-/* 5. Débit effondré face à l'ordinaire du modèle : signalé, et nommé. */
+/* 5. Débit effondré face à l'ordinaire du modèle : signalé et nommé. */
 afficherModeles([modele("openweight-code", 2, 22), modele("openweight-medium", 45, 47)]);
 assert.match(cartes["note-modeles"].textContent, /openweight-code débite 2 jetons\/s contre 22/);
 /* La comparaison reste dans la note, pas sur la ligne, qui n'a pas la place. */
@@ -45,7 +45,7 @@ assert.doesNotMatch(cartes.modeles.innerHTML, /\b0 j\/s/);
 assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d'ordinaire/);
 
 /*
-11. Carte clients : un glyphe par nombre, aucun mot d'unité, et le kilojeton
+11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */
 afficherClients([

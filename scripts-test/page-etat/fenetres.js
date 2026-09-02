@@ -3,7 +3,7 @@
 const { assert, cartes } = require("./commun");
 
 /*
-19. Chaque modèle déplie ses autres noms, et le pli ouvert par l'utilisateur
+19. Chaque modèle déplie ses autres noms et le pli ouvert par l'utilisateur
     survit au relevé suivant, qui réécrit pourtant la carte entière.
 */
 const fenetres = [
@@ -42,7 +42,7 @@ assert.strictEqual(
 
 /*
 L'état d'un modèle est celui que le proxy a constaté en l'appelant : rouge
-s'il refuse, vert s'il a répondu, et rien du tout s'il n'a jamais été
+s'il refuse, vert s'il a répondu, rien du tout s'il n'a jamais été
 appelé. Le troisième cas compte : "inconnu" n'est pas "sain".
 */
 afficherFenetres([

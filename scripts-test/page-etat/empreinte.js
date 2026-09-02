@@ -1,4 +1,4 @@
-/* Empreinte, part du proxy dans le trafic de la clé, et la pastille "outils". */
+/* Empreinte, part du proxy dans le trafic de la clé, pastille "outils". */
 
 const { assert, cartes, base } = require("./commun");
 
@@ -36,7 +36,7 @@ assert.strictEqual(petiteUnite(3.9e-7, "kWh", "Wh"), "sous 0,1 Wh");
     tronquée, aucun pourcentage n'est avancé.
 */
 assert.match(partCompte(20, 100), /non calculable/);
-/* Fenêtre complète : la part se calcule, et le reste du quota est signalé. */
+/* Fenêtre complète : la part se calcule et le reste du quota est signalé. */
 assert.match(partCompte(10, 50), /pèse 20 % des 50 appel\(s\)/);
 assert.match(partCompte(10, 50), /le reste du quota part ailleurs/);
 /* Albert enregistre en retard : le proxy peut compter plus que la clé ne montre. */

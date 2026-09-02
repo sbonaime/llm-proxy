@@ -131,9 +131,9 @@ function afficherCourbeQuota(plafond) {
   const remplies = barresQuota(echelle, plafond);
 
   /*
-  Les emplacements non relevés sont rendus vides plutôt qu'omis, et posés à
+  Les emplacements non relevés sont rendus vides plutôt qu'omis, puis posés à
   gauche : le relevé le plus récent reste ainsi collé au bord droit, toujours
-  au même endroit, et la zone vide se lit comme le temps d'avant la mesure.
+  au même endroit, la zone vide se lisant comme le temps d'avant la mesure.
   */
   const vides = new Array(QUOTA_POINTS - remplies.length)
     .fill('<span class="vide"></span>').join("");

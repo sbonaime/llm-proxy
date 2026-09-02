@@ -199,7 +199,7 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
 
 /// Met les modèles connus en forme pour le JSON.
 ///
-/// Une entrée par modèle, et non par nom : Albert en déclare deux ou trois pour
+/// Une entrée par modèle et non par nom : Albert en déclare deux ou trois pour
 /// le même et la page en montrait autant de lignes.
 fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
     let pannes = state.backend.instantane_sante();

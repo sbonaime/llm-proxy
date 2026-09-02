@@ -32,7 +32,7 @@ pub struct VuePlafonds {
     pub tpm_modeles: Vec<VuePlafondModele>,
     pub rpm: Vec<VuePlafondModele>,
     /// Vrai quand la déduction a réussi : `tpm` ne sert plus alors que de
-    /// repli, et la page n'a pas à l'afficher.
+    /// repli et la page n'a pas à l'afficher.
     pub compte_aligne: bool,
     /// Quotas journaliers, connus seulement des modèles qui en ont déjà refusé
     /// un. Vides tant qu'aucun refus n'en a cité.

@@ -5,7 +5,7 @@
 //! en cooldown après détection d'un quota long-terme ou d'une saturation
 //! persistante.
 //!
-//! L'état est tenu par modèle, et non globalement, parce qu'Albert applique
+//! L'état est tenu par modèle et non globalement, parce qu'Albert applique
 //! ses quotas par routeur : une limite journalière épuisée sur un modèle ne
 //! dit rien de la disponibilité d'un autre. Le cas s'est concrétisé le
 //! 27 juillet 2026, quand Albert a supprimé les limites journalières du seul
@@ -52,7 +52,7 @@ const SECONDS_PER_DAY: u64 = 86_400;
 ///
 /// Minuit UTC est une hypothèse, non documentée par Albert. Plutôt que de la
 /// vérifier, on la laisse se tester : la première requête après l'échéance dit
-/// si elle était bonne, et le journal date le vrai retour.
+/// si elle était bonne ; le journal date le vrai retour.
 const PROLONGATION_JOURNALIERE: Duration = Duration::from_secs(3600);
 
 /// Durée restante jusqu'au prochain minuit UTC.

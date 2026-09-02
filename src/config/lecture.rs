@@ -36,7 +36,7 @@ pub(crate) fn parse_bool_env(name: &str, default: bool) -> bool {
 /// Lit une durée en secondes, `defaut` si absente, illisible ou nulle.
 ///
 /// Zéro est écarté : chez `reqwest` il ne désactive pas le délai, il le rend
-/// immédiat, et une faute de frappe ferait échouer toutes les requêtes.
+/// immédiat et une faute de frappe ferait échouer toutes les requêtes.
 /// Lit un pourcentage entier, de 0 à 100. Hors bornes ou illisible, le défaut
 /// est conservé et la valeur signalée.
 pub(crate) fn parse_pourcentage_env(name: &str, defaut: u8) -> u8 {

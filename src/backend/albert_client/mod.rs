@@ -124,7 +124,7 @@ impl AlbertBackend {
 
     /// Compte les réponses portant des appels d'outils, sous le nom canonique.
     ///
-    /// Appelée après le pipeline de correction, et non depuis
+    /// Appelée après le pipeline de correction et non depuis
     /// [`Self::journaliser`], qui voit la réponse brute d'Albert.
     pub fn compter_outils(&self, modele_demande: &str, reponse: &ChatCompletionResponse) {
         let porte_des_outils = reponse.choices.iter().any(|choix| {

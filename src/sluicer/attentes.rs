@@ -56,7 +56,7 @@ pub(super) struct Attente {
 struct Etat {
     /// Les attentes en cours, par identifiant.
     en_cours: HashMap<u64, Attente>,
-    /// Attentes achevées, par nature, et leur temps cumulé.
+    /// Attentes achevées, par nature, avec leur temps cumulé.
     portillon: u64,
     /// Le détail du portillon, par plafond qui a bloqué.
     portillon_rpm: u64,
@@ -182,7 +182,7 @@ impl Attentes {
         }
     }
 
-    /// Les attentes en cours, la plus ancienne d'abord, et les compteurs.
+    /// Les attentes en cours, la plus ancienne d'abord, avec les compteurs.
     pub(super) fn instantane(&self) -> (Vec<EnCours>, Compteurs) {
         let Ok(etat) = self.etat.lock() else {
             return (Vec::new(), Compteurs::default());

@@ -32,7 +32,7 @@ fn un_corps_illisible_ne_donne_pas_de_plafond() {
 }
 
 /// Le compte n'associe pas ses plafonds aux modèles. Une valeur unique
-/// s'applique donc à tous ; plusieurs, et c'est la plus basse qui sert, faute
+/// s'applique donc à tous ; plusieurs, c'est la plus basse qui sert, faute
 /// de savoir à qui vont les autres.
 #[test]
 fn le_plafond_ne_s_applique_que_s_il_est_unique() {
@@ -69,7 +69,7 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
     // grandeur.
     let tpm = aligner(&routeurs, &modeles, |(_, _, tpm)| *tpm).expect("même longueur");
     assert_eq!(tpm.get("openweight-medium"), Some(&246_000));
-    // Le routeur d'embeddings ne déclare pas de TPM : pas de plafond, et non un
+    // Le routeur d'embeddings ne déclare pas de TPM : pas de plafond, non un
     // plafond inconnu.
     assert_eq!(tpm.get("bge-m3"), None);
 }
@@ -92,7 +92,7 @@ fn chaque_modele_prend_le_plafond_de_jetons_de_son_routeur() {
 
     assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
     assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
-    // Routeur sans plafond de jetons : aucune retenue, et non le plus bas des
+    // Routeur sans plafond de jetons : aucune retenue, non le plus bas des
     // autres, qui aurait bridé les embeddings sans raison.
     assert_eq!(sluicer.plafonds.tpm_de("openweight-embeddings"), None);
 }
@@ -178,7 +178,7 @@ fn un_routeur_sans_plafond_garde_son_rang() {
 }
 
 /// Les deux moitiés du calcul n'arrivent pas ensemble : le compte d'un côté, la
-/// liste des modèles de l'autre. La déduction attend la seconde, et `ALBERT_RPM`
+/// liste des modèles de l'autre. La déduction attend la seconde ; `ALBERT_RPM`
 /// l'emporte sur elle, une valeur écrite à la main étant délibérée.
 #[test]
 fn la_deduction_attend_les_deux_moities_et_cede_a_la_configuration() {
@@ -216,6 +216,6 @@ fn plusieurs_plafonds_donnent_le_plus_bas() {
     );
     // Valeur unique : elle vaut pour tous, sans réserve à afficher.
     assert_eq!(plafond_applicable(&[246000]), (Some(246000), SOURCE_COMPTE));
-    // Compte muet : rien à appliquer, et la page doit le dire.
+    // Compte muet : rien à appliquer et la page doit le dire.
     assert_eq!(plafond_applicable(&[]), (None, SOURCE_PRUDENT));
 }

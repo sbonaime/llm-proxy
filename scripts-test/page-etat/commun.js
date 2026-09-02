@@ -1,6 +1,6 @@
 /*
 Le harnais commun aux vérifications de la page d'état : un DOM réduit à ce que
-la page touche, le script de la page chargé tel quel, et un état de départ sans
+la page touche, le script de la page chargé tel quel et un état de départ sans
 trafic.
 
 Le script est évalué en portée globale, de sorte que les fonctions de la page
@@ -8,7 +8,7 @@ Le script est évalué en portée globale, de sorte que les fonctions de la page
 vérification sans avoir à les exporter une par une.
 
 Les fichiers sont découpés par position dans le script d'origine, pas par carte :
-les cas se passent l'état du faux DOM, et regrouper par carte les réordonnerait.
+les cas se passent l'état du faux DOM, regrouper par carte les réordonnerait.
 */
 
 const fs = require("fs");

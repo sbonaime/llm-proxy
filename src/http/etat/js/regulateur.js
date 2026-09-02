@@ -5,7 +5,7 @@ const ICONE_ATTENTE = { portillon: "⏳", reprise: "🔁", panne: "🔌", spread
 
 /*
 Clés courtes : dans une colonne de trois cartes, un libellé de plus de vingt
-caractères se coupe. Le portillon porte la fenêtre qui l'a bloqué, et "panne"
+caractères se coupe. Le portillon porte la fenêtre qui l'a bloqué ; "panne"
 dit qu'Albert est tombé, pas qu'on attend un quota.
 */
 const LIBELLE_ATTENTE = { portillon: "retenue avant envoi", spreader: "retenue de fin de réponse", reprise: "reprise en cours", panne: "Albert injoignable" };

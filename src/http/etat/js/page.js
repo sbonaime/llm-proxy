@@ -5,7 +5,7 @@ de l'état dans les cartes.
 
 /* Pose une infobulle sur les seuls libellés que le CSS a coupés.
    La troncature dépend de la largeur de la carte : le calcul est donc refait
-   à chaque relevé et à chaque redimensionnement, et l'attribut est retiré dès
+   à chaque relevé et à chaque redimensionnement ; l'attribut est retiré dès
    que le libellé redevient entier, pour ne pas laisser d'infobulle redondante.
    Le texte complet reste dans le DOM en toutes circonstances : les lecteurs
    d'écran l'annoncent déjà, seul l'affichage était amputé. */
@@ -83,5 +83,5 @@ Deux secondes : assez pour suivre une retenue du régulateur, qui dure
 quelques dizaines de secondes. Le relevé coûte 6 ms, tout en mémoire.
 */
 setInterval(rafraichir, 2000);
-/* Une fenêtre rétrécie coupe des libellés jusque-là entiers, et l'inverse. */
+/* Une fenêtre rétrécie coupe des libellés jusque-là entiers, l'inverse aussi. */
 window.addEventListener("resize", marquerTronques);

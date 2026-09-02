@@ -9,7 +9,7 @@ use super::super::*;
 /// sérialisation puis un champ déplacé de `proxy` vers la racine. La
 /// correspondance se vérifie donc ici plutôt qu'à l'oeil sur la page.
 ///
-/// Le chemin entier est suivi, et non son premier segment : c'est le second
+/// Le chemin entier est suivi et non son premier segment : c'est le second
 /// qui manquait la dernière fois.
 #[test]
 fn le_script_ne_lit_que_des_champs_reellement_servis() {

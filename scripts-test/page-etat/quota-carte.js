@@ -1,6 +1,6 @@
 /*
 La carte du quota. Le dénominateur est le plafond du modèle, jamais le repli
-commun : les deux diffèrent d'un facteur deux sur deepseek-v4-flash, et la
+commun : les deux diffèrent d'un facteur deux sur deepseek-v4-flash, où la
 carte annonçait un 429 certain à 44 % du quota réel.
 */
 

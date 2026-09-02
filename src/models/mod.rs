@@ -2,7 +2,7 @@
 //!
 //! Décrit les corps de requête et de réponse que le proxy manipule, sans
 //! aucune logique :
-//! - [`openai`] : le format OpenAI, qui est aussi celui d'Albert, et donc la
+//! - [`openai`] : le format OpenAI, qui est aussi celui d'Albert, donc la
 //!   représentation de travail de tout l'intérieur du proxy ;
 //! - [`anthropic`] : le format que parle Claude Code sur `/v1/messages` ;
 //! - [`responses`] : l'API Responses d'OpenAI, sur `/v1/responses`.

@@ -2,7 +2,7 @@
 
 /*
 Les corrections rangées par niveau de certitude (voir REJET_ALBERT). Des
-interventions, et non des requêtes : une même requête peut en demander
+interventions et non des requêtes : une même requête peut en demander
 plusieurs, à l'aller comme au retour.
 */
 function comptesCorrections(corrections) {
@@ -22,11 +22,11 @@ function comptesCorrections(corrections) {
 }
 
 /*
-Ce que la régulation a retenu. Des retenues, et non des refus évités : rien ne
+Ce que la régulation a retenu. Des retenues, non des refus évités : rien ne
 dit qu'un 429 serait tombé sans elles, surtout pour le spreader, qui garde la
 fin d'une réponse sur un tour suivant qui peut ne jamais venir. Un 429 derrière
 une retenue, lui, est une vraie mesure : il dit que le plafond appliqué est
-faux, et passe la ligne en avertissement.
+faux et passe la ligne en avertissement.
 */
 function ligneRetenues(compteurs) {
   const retenues = compteurs.portillon + compteurs.spreader;
@@ -42,7 +42,7 @@ function ligneRetenues(compteurs) {
 /*
 Ce que la retenue a coûté, en face de ce qu'une reprise après 429 coûte. Les
 deux moyennes ne se comparent que si des reprises ont réellement eu lieu : sans
-elles il n'y a pas de terme de comparaison, et prendre le premier palier du
+elles il n'y a pas de terme de comparaison, prendre le premier palier du
 proxy reviendrait à mesurer un gain contre un nombre inventé.
 */
 function comparaisonRetenue(compteurs) {
@@ -126,7 +126,7 @@ function afficherBilan(etat) {
   const { rejets, tokenizer, redresses } = comptesCorrections(etat.corrections);
 
   /*
-  Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
+  Évènements 429 et non requêtes : une seule peut en essuyer plusieurs avant
   de passer. Ceux que le proxy a fini par rendre au client sont ses échecs,
   ils se retranchent de ce qu'il a encaissé pour de bon.
   */
@@ -159,7 +159,7 @@ function afficherBilan(etat) {
 
 /* Les cinq lignes, classées par certitude décroissante de l'échec évité. La
    régulation du débit n'en a pas : la carte du régulateur compte déjà ses
-   retenues, et le verdict les met en regard des refus. */
+   retenues et le verdict les met en regard des refus. */
 function lignesBilan(etat, comptes) {
   /* Certain : Albert refuse ces requêtes en 400. */
   return ligne(comptes.rejets > 0 ? "ok" : "info", "🩹", "rejets évités",
@@ -188,7 +188,7 @@ function lignesBilan(etat, comptes) {
 function verdict(rejets, redresses, encaisses, passes, requetes, secondes, retenues,
                  refus, compteurs) {
   /*
-  Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
+  Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400 et un
   client Anthropic ne trouve aucun endpoint en face.
   */
   const certains = [];
@@ -197,7 +197,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   /* Des passes, pas des échanges : une requête aboutie en produit deux. */
   if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
 
-  /* La régulation se raconte à part, et se dément elle-même quand un 429 tombe
+  /* La régulation se raconte à part et se dément elle-même quand un 429 tombe
      derrière une retenue. */
   const regulation = phraseRegulation(retenues, compteurs);
 

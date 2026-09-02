@@ -62,7 +62,7 @@ async fn un_503_est_repris_comme_un_502() {
 }
 
 /// Un 504 dit que le backend a reçu la requête : la reprendre la ferait
-/// générer, et facturer, deux fois. Elle remonte donc telle quelle.
+/// générer puis facturer deux fois. Elle remonte donc telle quelle.
 #[tokio::test(start_paused = true)]
 async fn un_504_n_est_pas_repris() {
     let server = MockServer::start().await;

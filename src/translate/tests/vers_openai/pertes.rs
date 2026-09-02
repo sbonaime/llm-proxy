@@ -1,4 +1,4 @@
-//! Ce que le sens aller laisse de côté, et le compte des tours qu'il ajoute.
+//! Ce que le sens aller laisse de côté et le compte des tours qu'il ajoute.
 
 use super::super::super::*;
 use super::super::requete_anthropic;

@@ -1,4 +1,4 @@
-/* La bascule de thème du bandeau, et la carte des réglages. */
+/* La bascule de thème du bandeau et la carte des réglages. */
 
 const fs = require("fs");
 const path = require("path");
@@ -27,7 +27,7 @@ assert.strictEqual(cliquerBascule(), "");
 /* Retour au système : le choix mémorisé disparaît. */
 assert.strictEqual(localStorage.theme, undefined);
 
-/* 22. Carte config : l'écoute passe en tête, et ce qui est coupé se replie. */
+/* 22. Carte config : l'écoute passe en tête et ce qui est coupé se replie. */
 afficherConfig(
   {
     ecoute: "127.0.0.1:8080", flux: true, prefixe_modeles: true, passthrough: false,

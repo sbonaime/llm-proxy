@@ -89,7 +89,7 @@ function afficherFenetres(fenetres, modeles) {
 
   const cible = document.getElementById("fenetres");
   /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
-     l'essentiel, et c'est le chiffre qu'on vient y chercher. */
+     l'essentiel et c'est le chiffre qu'on vient y chercher. */
   document.getElementById("entete-fenetres").innerHTML =
     fenetres.length + " <b>models</b>: fenêtres de contexte connues";
   if (fenetres.length === 0) {

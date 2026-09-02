@@ -2,12 +2,12 @@
 
 const { assert, cartes, base } = require("./commun");
 
-/* 1. Aucun trafic : rien à comparer, et la carte ne fabrique pas de verdict. */
+/* 1. Aucun trafic : rien à comparer et la carte ne fabrique pas de verdict. */
 afficherBilan(base);
 assert.match(cartes.bilan.innerHTML, /rien à comparer/);
 assert.strictEqual(cartes["note-bilan"].textContent, "");
 
-/* 2. Trafic propre : le direct aurait fait aussi bien, et la carte le dit. */
+/* 2. Trafic propre : le direct aurait fait aussi bien et la carte le dit. */
 afficherBilan({ ...base, requetes_traitees: 500 });
 assert.match(cartes["note-bilan"].textContent, /aurait fait aussi bien/);
 

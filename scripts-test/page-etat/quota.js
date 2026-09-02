@@ -1,7 +1,7 @@
 /*
 Courbe du quota. Elle est le seul endroit de la page qui garde un état d'un
 relevé à l'autre. Trois choses doivent tenir : la cadence d'un point toutes les
-30 s, l'échelle rapportée au plafond, et le plafonnement du tampon.
+30 s, l'échelle rapportée au plafond et le plafonnement du tampon.
 */
 
 const { assert, cartes } = require("./commun");

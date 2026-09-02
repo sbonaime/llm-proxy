@@ -1,4 +1,4 @@
-//! Ce que le compte Albert déclare, et comment le rattacher aux modèles.
+//! Ce que le compte Albert déclare et comment le rattacher aux modèles.
 //!
 //! `/v1/me/info` donne les quotas par `router_id` sans nommer le modèle. Chez
 //! Albert un modèle est un routeur et les identifiants suivent l'ordre de
@@ -133,7 +133,7 @@ impl Plafonds {
         };
         if courant.map(|pose| pose.valeur) != retenu {
             // Rien à dire sur un compte hétérogène : c'est `deduire_plafonds`
-            // qui sait si le rang a rattaché les quotas, et qui parle alors.
+            // qui sait si le rang a rattaché les quotas et qui parle alors.
             match retenu {
                 Some(valeur) => tracing::info!(
                     "📉 Plafond TPM de repli relevé sur le compte : {} jetons/min",
@@ -168,7 +168,7 @@ impl Plafonds {
             .await
             .context("Lecture de /me/info")?;
 
-        // Un seul appel pour les deux lectures : les plafonds TPM, et les
+        // Un seul appel pour les deux lectures : les plafonds TPM et les
         // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
         match quotas_par_routeur(&corps) {
             Ok(routeurs) => self.retenir_routeurs(routeurs),

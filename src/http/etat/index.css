@@ -29,7 +29,7 @@
 html { scrollbar-gutter: stable; }
 
 /* Les liens ont le même aspect sur les trois pages : la règle vit ici, dans la
-   feuille commune, et non dans le style propre au bac à sable. */
+   feuille commune et non dans le style propre au bac à sable. */
 a { color: var(--info); }
 .bandeau a { font-size: 0.85em; }
 body {

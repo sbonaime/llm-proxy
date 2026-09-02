@@ -4,9 +4,9 @@
 //! valeur et une seule suffit tant qu'elle vaut pour tous les modèles.
 //!
 //! Les requêtes par minute, non : le compte les déclare par `router_id` sans
-//! dire quel routeur sert quel modèle, et leurs valeurs diffèrent d'un facteur
+//! dire quel routeur sert quel modèle, leurs valeurs diffèrent d'un facteur
 //! cinquante. Le rang comble ce trou, voir [`aligner`] : chez Albert un modèle
-//! est un routeur, et les identifiants suivent l'ordre de création. La
+//! est un routeur et les identifiants suivent l'ordre de création. La
 //! déduction ne vaut que si les deux listes ont la même longueur.
 //!
 //! Le refus reste au-dessus de tout : il répond à un modèle précis et cite son
@@ -124,7 +124,7 @@ pub(super) struct Plafonds {
     routeurs: Arc<Mutex<QuotasRouteurs>>,
     modeles: Arc<Mutex<Vec<String>>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
-    /// bougent qu'avec le compte, et un refus journalier est rare.
+    /// bougent qu'avec le compte et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
     tpd: Arc<Mutex<HashMap<String, Pose>>>,
     compte: Arc<Compte>,

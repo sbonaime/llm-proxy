@@ -1,4 +1,4 @@
-//! Appels d'outils du sens retour, et les cas limites de l'aller qu'ils
+//! Appels d'outils du sens retour, avec les cas limites de l'aller qu'ils
 //! éclairent : résultat vide, bloc de type inconnu.
 
 use super::super::super::*;
@@ -122,7 +122,7 @@ fn tool_result_sans_contenu_donne_texte_vide() {
 
     assert_eq!(openai.messages.len(), 1);
     assert_eq!(openai.messages[0].role, "tool");
-    // Contenu absent (null) -> chaîne vide, et non la chaîne "null".
+    // Contenu absent (null) -> chaîne vide et non la chaîne "null".
     match &openai.messages[0].content {
         Some(oai::MessageContent::Text(texte)) => assert_eq!(texte, ""),
         _ => panic!("Contenu texte vide attendu"),

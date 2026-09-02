@@ -111,7 +111,7 @@ fn le_taux_de_correction_ne_depasse_pas_cent_pour_cent() {
     let vue = metriques.instantane();
     assert_eq!(vue.requetes_traitees, 2);
     assert_eq!(vue.corrections[0].total, 2);
-    // 2 / 2 = 100 %, et non 2 / 1 = 200 %.
+    // 2 / 2 = 100 % et non 2 / 1 = 200 %.
     assert!(vue.corrections[0].total <= vue.requetes_traitees);
 }
 

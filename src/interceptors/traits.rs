@@ -15,7 +15,7 @@ use anyhow::Result;
 /// Ce qu'un intercepteur rend : la réponse et ce qu'il y a corrigé.
 ///
 /// Les étiquettes sont des chaînes statiques nommant le type de correction
-/// (`tool_calls_xml`, `arguments_json_repares`...), et non le nombre d'éléments
+/// (`tool_calls_xml`, `arguments_json_repares`...) et non le nombre d'éléments
 /// touchés : ce qui se suit dans le temps est la proportion de réponses ayant
 /// demandé une réparation, pas le volume réparé. Une liste vide signifie que
 /// l'intercepteur a laissé la réponse intacte, ce qui est le cas courant.

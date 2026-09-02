@@ -24,7 +24,7 @@ function afficherClients(clients) {
   }).join("");
 }
 
-/* La phrase sous la carte : ce que le correcteur dominant évite, et sous
+/* La phrase sous la carte : ce que le correcteur dominant évite et sous
    quelle forme. L'échec n'est affirmé que pour les corrections qu'Albert
    sanctionne d'un 400 ; pour les autres, la réponse serait repartie vers le
    client, gênante seulement s'il exploite les outils. */

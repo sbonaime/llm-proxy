@@ -10,7 +10,7 @@
 /* La fenêtre défile elle-même : l'en-tête et le pied restent en vue. */
 #lignes { max-height: 72vh; overflow: auto; }
 /* Plus petit que le corps de la page : une ligne porte horodatage, niveau,
-   préfixe de span et message, et doit tenir sur une ligne d'écran. */
+   préfixe de span et message, il doit tenir sur une ligne d'écran. */
 .log {
   padding: 0.05rem 0;
   font-size: 0.8em;
@@ -81,7 +81,7 @@ function estSluicer(texte) {
 
 function classe(texte) {
   // Avant les niveaux : un plafond appris part en WARN, une prédiction en
-  // DEBUG, et ces lignes-là disent le travail du proxy, pas un incident.
+  // DEBUG : ces lignes-là disent le travail du proxy, pas un incident.
   if (estSluicer(texte)) return "log attente";
   if (/\bERROR\b/.test(texte)) return "log err";
   if (/\bWARN\b/.test(texte)) return "log warn";

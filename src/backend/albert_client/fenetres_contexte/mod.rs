@@ -167,7 +167,7 @@ impl Etat {
 /// Table partagée entre les clones du backend.
 ///
 /// Le verrou n'est jamais tenu à travers un `await` : un `Mutex` standard
-/// suffit, et un verrou empoisonné vaut absence d'information.
+/// suffit et un verrou empoisonné vaut absence d'information.
 #[derive(Clone, Default)]
 pub(super) struct TableFenetres {
     etat: Arc<Mutex<Etat>>,

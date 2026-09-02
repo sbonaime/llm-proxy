@@ -1,4 +1,4 @@
-//! Ce que le proxy demande à Albert en fait de raisonnement, et ce qu'il
+//! Ce que le proxy demande à Albert en fait de raisonnement et ce qu'il
 //! écarte de l'historique.
 
 use super::super::super::*;

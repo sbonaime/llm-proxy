@@ -1,4 +1,4 @@
-//! Ce que le portillon retient avant l'envoi, et ce que la reprise attend.
+//! Ce que le portillon retient avant l'envoi et ce que la reprise attend.
 
 use super::{sluicer_de_test, CLE};
 use std::time::{Duration, Instant};

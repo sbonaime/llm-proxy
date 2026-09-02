@@ -9,7 +9,7 @@
 //! formes de réponse.
 //!
 //! Deux conséquences à connaître, acceptées en connaissance de cause :
-//! - l'appel part avec `ALBERT_API_KEY`, celle du proxy, et non celle que le
+//! - l'appel part avec `ALBERT_API_KEY`, celle du proxy, non celle que le
 //!   client présente. Un `Authorization` entrant sert au contrôle d'accès du
 //!   proxy s'il y en a un, il n'est jamais relayé ;
 //! - ces routes portent le CORS permissif de `routes_api`, donc toute page web

@@ -6,7 +6,7 @@ use super::super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
 use super::super::*;
 use super::{sluicer_avec_rpm, sluicer_de_test};
 
-/// Le plafond posé par `TPM_LIMITES=<nombre>` s'affiche avec sa source, et un
+/// Le plafond posé par `TPM_LIMITES=<nombre>` s'affiche avec sa source ; un
 /// refus d'Albert l'écrase : lui seul mesure la vérité.
 #[test]
 fn un_plafond_configure_cede_devant_un_refus() {
@@ -62,7 +62,7 @@ fn un_refus_de_jetons_ne_bride_que_son_modele() {
 }
 
 /// Le plafond de `ALBERT_RPM` sert de repli : un refus l'emporte tant qu'il est
-/// frais, et à sa péremption on y retombe au lieu de repartir en rafale de 429.
+/// frais ; à sa péremption on y retombe au lieu de repartir en rafale de 429.
 #[test]
 fn un_rpm_configure_reprend_la_main_a_la_peremption() {
     let sluicer = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 20)]));
@@ -144,7 +144,7 @@ fn les_deux_libelles_de_tpd_sont_acceptes() {
 }
 
 /// Le quota du jour ne périme pas au bout d'une heure, contrairement au RPM :
-/// il ne bouge qu'avec le compte, et un refus journalier est rare.
+/// il ne bouge qu'avec le compte et un refus journalier est rare.
 #[test]
 fn le_quota_du_jour_remonte_dans_l_instantane() {
     let sluicer = sluicer_de_test();

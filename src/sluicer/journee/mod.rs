@@ -131,7 +131,7 @@ impl Journee {
             return Vec::new();
         };
         // Résolution ici et non à l'écriture : les lignes entrent par le
-        // compteur local, sous le nom court, et par le relevé, sous
+        // compteur local, sous le nom court, puis par le relevé, sous
         // l'identifiant complet d'Albert. Un seul endroit à couvrir.
         let alias = self.alias.lock().ok();
         let mut par_modele: HashMap<String, Consommation> = HashMap::new();

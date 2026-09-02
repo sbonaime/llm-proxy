@@ -1,9 +1,9 @@
-/* Carte des appels aboutis par modèle, et part du proxy dans la clé. */
+/* Carte des appels aboutis par modèle et part du proxy dans la clé. */
 
 /* Deux façons d'être pénible, deux signes. Ralenti (🐢) : le débit passe sous
    la moitié de l'ordinaire du modèle, un seuil relatif et jamais absolu.
    Irrégulier (〰️) : la moyenne tient, mais l'appel le plus lent débite trois
-   fois moins, et une session agentique attend chaque réponse. */
+   fois moins et une session agentique attend chaque réponse. */
 function ralenti(modele) {
   return modele.debit_minute !== null && modele.debit_habituel !== null
     && modele.debit_minute * 2 < modele.debit_habituel;
@@ -127,8 +127,8 @@ function partCompte(appelsProxy, total) {
     + (part < 50 ? " : le reste du quota part ailleurs." : ".");
 }
 
-/* Un appel réseau par minute, et non à chaque relevé de cinq secondes : ce
-   chiffre bouge à l'échelle de la session, et il traverse Albert. */
+/* Un appel réseau par minute et non à chaque relevé de cinq secondes : ce
+   chiffre bouge à l'échelle de la session et il traverse Albert. */
 function afficherPartCompte(etat) {
   const cible = document.getElementById("part-compte");
   const maintenant = Date.now();

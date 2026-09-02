@@ -1,4 +1,4 @@
-//! Les 429 que la reprise absorbe, et celui qui l'épuise.
+//! Les 429 que la reprise absorbe et celui qui l'épuise.
 
 use super::super::*;
 use super::*;

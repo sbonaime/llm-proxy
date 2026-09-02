@@ -20,7 +20,7 @@ fn journee_de_test() -> Journee {
 }
 
 /// Vieillit la dernière requête notée au-delà d'une période de relevé : le
-/// témoin ne compare qu'au repos, et l'horloge ne se remonte pas.
+/// témoin ne compare qu'au repos et l'horloge ne se remonte pas.
 fn reposer(journee: &Journee) {
     if let Ok(mut etat) = journee.etat.lock() {
         etat.dernier_noter = etat
@@ -119,7 +119,7 @@ fn le_meme_enregistrement_n_est_compte_qu_une_fois() {
 }
 
 /// Deux appels dans la même seconde ne se confondent pas : leurs empreintes
-/// diffèrent par les jetons, et le second doit bien être compté.
+/// diffèrent par les jetons et le second doit bien être compté.
 #[test]
 fn deux_appels_de_la_meme_seconde_comptent_tous_les_deux() {
     let journee = journee_de_test();

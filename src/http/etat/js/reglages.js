@@ -86,9 +86,9 @@ function lignesTraduction(etat) {
   }).join("");
 }
 
-/* Ce que la traduction renonce à transmettre, et sous quelle forme les
+/* Ce que la traduction renonce à transmettre et sous quelle forme les
    réponses s'arrêtent. Ne concerne que /v1/messages : sur l'endpoint OpenAI
-   natif il n'y a aucune traduction, et la carte le dit plutôt que d'afficher
+   natif il n'y a aucune traduction et la carte le dit plutôt que d'afficher
    des zéros trompeurs. */
 function afficherTraduction(etat) {
   const cible = document.getElementById("traduction");

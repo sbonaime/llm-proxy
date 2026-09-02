@@ -1,4 +1,4 @@
-//! Le coût prédit d'un tour, et l'empreinte qui rattache les tours entre eux.
+//! Le coût prédit d'un tour et l'empreinte qui rattache les tours entre eux.
 
 use super::super::prediction::Prediction;
 use super::super::*;

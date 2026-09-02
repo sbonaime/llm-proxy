@@ -31,7 +31,7 @@ assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s00
 
 /*
 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
-de requêtes, et le plafond commun n'a plus lieu d'être affiché.
+de requêtes et le plafond commun n'a plus lieu d'être affiché.
 */
 afficherCompte({
   ...base,

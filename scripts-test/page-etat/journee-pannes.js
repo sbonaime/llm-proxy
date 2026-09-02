@@ -41,7 +41,7 @@ assert.ok(!cartes.sluicer.innerHTML.includes("Depuis le reset UTC"));
 
 /*
 13 octies bis. Les lignes du jour restent dépliées, quel qu'en soit le
-nombre : c'est ce qui bouge, et un modèle près de son quota doit se voir.
+nombre : c'est ce qui bouge et un modèle près de son quota doit se voir.
 */
 afficherCompte({
   ...base,

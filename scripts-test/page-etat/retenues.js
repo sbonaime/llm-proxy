@@ -1,10 +1,10 @@
-/* La carte du régulateur : ce qui est retenu à l'instant, et les cumuls. */
+/* La carte du régulateur : ce qui est retenu à l'instant et les cumuls. */
 
 const { assert, cartes, base } = require("./commun");
 
 /*
 13 ter. La carte du régulateur : le décompte occupe la colonne des valeurs,
-    qui ne rétrécit pas, la clé tient sans troncature, et le modèle va au
+    qui ne rétrécit pas, la clé tient sans troncature, le modèle va au
     complément, qui se coupe proprement.
 */
 afficherSluicer({
@@ -59,7 +59,7 @@ assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
 
 /*
-13 sexies. Bornes confondues : une seule valeur, et c'est le diagnostic. Des
+13 sexies. Bornes confondues : une seule valeur, c'est le diagnostic. Des
     attentes qui affichent toutes le même décompte repartiront ensemble.
 */
 afficherSluicer({
@@ -70,7 +70,7 @@ assert.match(cartes.sluicer.innerHTML, /7 retenues avant envoi<\/span><span clas
 assert.ok(!cartes.sluicer.innerHTML.includes("21 s - "));
 
 /*
-13 sexies bis. Le portillon dit quel plafond freine, et deux causes ne se
+13 sexies bis. Le portillon dit quel plafond freine et deux causes ne se
 confondent pas : le même modèle peut attendre l'une le RPM, l'autre le TPM.
 */
 afficherSluicer({
@@ -131,7 +131,7 @@ assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
 /*
 13 decies. La part de temps à retenir se calcule sur le temps réel, pas sur
     le cumul : vingt requêtes retenues une minute ensemble font vingt minutes
-    cumulées pour une minute d'horloge, et la part dépasserait 100 %.
+    cumulées pour une minute d'horloge, la part dépassant alors 100 %.
 */
 afficherSluicer({
   ...base,

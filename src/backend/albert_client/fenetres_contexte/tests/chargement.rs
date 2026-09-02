@@ -1,4 +1,4 @@
-//! Quand une tentative de chargement est permise, et ce que le remplissage
+//! Quand une tentative de chargement est permise et ce que le remplissage
 //! laisse dans la table.
 
 use super::super::*;

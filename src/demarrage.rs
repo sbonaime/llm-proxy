@@ -62,7 +62,7 @@ pub fn poursuivre_apres_arguments() -> bool {
     }
 }
 
-/// Monte les backends et le pipeline de correction, et rend l'état partagé par
+/// Monte les backends et le pipeline de correction, puis rend l'état partagé par
 /// tous les handlers.
 pub async fn construire_etat(config: &Config) -> Result<AppState> {
     let backend = AlbertBackend::new(config.clone())?;
@@ -77,7 +77,7 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
 
     // L'ordre compte : le fixer convertit les tool_calls XML en JSON, le
     // sanitizer filtre les noms corrompus, y compris ceux que le fixer vient de
-    // produire, et la réparation d'arguments ne travaille que sur ce qui reste.
+    // produire ; la réparation d'arguments ne travaille que sur ce qui reste.
     let pipeline = Arc::new(
         InterceptorPipeline::new()
             .add(ToolCallFixerInterceptor::new())
@@ -147,7 +147,7 @@ pub fn annoncer_routes(config: &Config) {
     if !config.status_enabled {
         return;
     }
-    // Adresse en dur sur le bouclage, et non celle d'écoute : ces pages refusent
+    // Adresse en dur sur le bouclage et non celle d'écoute : ces pages refusent
     // tout pair non local, même quand PROXY_HOST ouvre l'écoute sur le réseau.
     info!(
         "     GET  http://127.0.0.1:{}/       (page d'état, interface locale)",
@@ -164,7 +164,7 @@ pub fn annoncer_routes(config: &Config) {
 }
 
 /// Sert jusqu'au signal d'arrêt. L'extinction propre est indispensable à
-/// l'export OTLP, et `connect_info` transmet l'adresse du pair, dont les pages
+/// l'export OTLP ; `connect_info` transmet l'adresse du pair, dont les pages
 /// locales se servent pour filtrer.
 pub async fn servir(app: Router, listener: tokio::net::TcpListener) -> Result<()> {
     axum::serve(

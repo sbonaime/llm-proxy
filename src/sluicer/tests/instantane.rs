@@ -1,4 +1,4 @@
-//! Ce que le portillon donne à voir à la page d'état, et ses compteurs.
+//! Ce que le portillon donne à voir à la page d'état, avec ses compteurs.
 
 use super::super::*;
 use super::{sluicer_de_test, CLE};
@@ -75,7 +75,7 @@ fn l_occupation_suit_le_plafond_du_modele() {
     assert_eq!(
         vue.fenetres[0].occupation_pct,
         Some(25),
-        "62 797 sur 246 000, et non sur le repli à 128 000"
+        "62 797 sur 246 000 et non sur le repli à 128 000"
     );
 }
 
@@ -252,7 +252,7 @@ async fn un_refus_ne_compte_qu_apres_une_retenue() {
     sluicer.noter_refus(&passee);
     assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 0);
 
-    // Fenêtre pleine : celle-ci attend, et son refus compte.
+    // Fenêtre pleine : celle-ci attend et son refus compte.
     sluicer.fenetres.compte("m", 1);
     let retenue = sluicer.attendre_sa_place("m", 0, CLE).await;
     sluicer.noter_refus(&retenue);

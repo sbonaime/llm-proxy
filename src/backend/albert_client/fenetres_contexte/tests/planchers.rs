@@ -1,4 +1,4 @@
-//! Le plancher observé, et l'arbitrage entre lui et la valeur qu'un refus cite.
+//! Le plancher observé et l'arbitrage entre lui et la valeur qu'un refus cite.
 
 use super::super::*;
 use super::refus_minime;

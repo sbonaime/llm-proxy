@@ -86,7 +86,7 @@ function lignesPlafonds(plafonds) {
     + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
 }
 
-/* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, et "du
+/* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
    jour" se répétait autant de fois qu'il y a de modèles. */
 function ligneJournee(conso, releve) {
   const part = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : null;

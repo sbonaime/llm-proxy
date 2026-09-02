@@ -1,6 +1,6 @@
 /* Carte du quota par minute : ce qui reste avant le prochain 429. */
 
-/* Le palier d'alerte d'une part de plafond, et l'étiquette qui l'accompagne. */
+/* Le palier d'alerte d'une part de plafond et l'étiquette qui l'accompagne. */
 function paliersQuota(part) {
   if (part >= 85) {
     return ["err", "ERROR"];
@@ -36,7 +36,7 @@ function partQuota(modele) {
   return Math.round((modele.jetons_entree_minute / plafond) * 100);
 }
 
-/* La ligne d'un modèle actif, et sa barre de saturation. */
+/* La ligne d'un modèle actif et sa barre de saturation. */
 function ligneQuota(modele) {
   /* Son plafond, pas le repli commun : les deux diffèrent d'un facteur deux
      sur deepseek-v4-flash. */

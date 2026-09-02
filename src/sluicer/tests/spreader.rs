@@ -1,4 +1,4 @@
-//! Ce que la retenue après réponse étale, et sur quel budget elle le calcule.
+//! Ce que la retenue après réponse étale et sur quel budget elle le calcule.
 
 use super::super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
 use super::super::*;
@@ -6,7 +6,7 @@ use super::{sluicer_avec_lissage, sluicer_avec_spreader, sluicer_de_test, CLE};
 use std::time::{Duration, Instant};
 
 /// Conversation de `tours` tours confirmés, dont le dernier a coûté ce qui est
-/// donné, et la place de ce dernier tour.
+/// donné et la place de ce dernier tour.
 pub(super) fn conversation(
     sluicer: &Sluicer,
     tours: u32,

@@ -11,6 +11,13 @@
 //! réseau : il décide seulement quand une tentative est permise et recueille
 //! le résultat de celles que le backend mène.
 
+mod journal;
+mod refus;
+#[cfg(test)]
+use journal::ecarts;
+use journal::journaliser_rechargement;
+pub(super) use refus::{entree_citee, fenetre_citee, max_tokens_cite};
+
 use crate::models::openai::ModelEntry;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -373,148 +380,6 @@ impl TableFenetres {
             Err(_) => Vec::new(),
         }
     }
-}
-
-/// Dit dans le journal ce qu'un chargement change par rapport au précédent.
-///
-/// Un rechargement qui ne dit rien laisserait une fenêtre bouger en silence,
-/// alors que c'est justement ce que la péremption sert à rattraper.
-fn journaliser_rechargement(
-    avant: &[ModeleDeclare],
-    corriges: &HashSet<String>,
-    apres: &[ModeleDeclare],
-) {
-    if avant.is_empty() {
-        tracing::info!(
-            "📊 Fenêtres de contexte chargées ({} modèle(s))",
-            apres.len()
-        );
-        return;
-    }
-
-    for (alerte, ligne) in ecarts(avant, corriges, apres) {
-        if alerte {
-            tracing::warn!("{}", ligne);
-        } else {
-            tracing::info!("{}", ligne);
-        }
-    }
-
-    tracing::info!(
-        "📊 Fenêtres de contexte revalidées ({} modèle(s))",
-        apres.len()
-    );
-}
-
-/// Les changements entre deux chargements, un par ligne, `true` en tête pour
-/// ceux qui méritent une alerte.
-fn ecarts(
-    avant: &[ModeleDeclare],
-    corriges: &HashSet<String>,
-    apres: &[ModeleDeclare],
-) -> Vec<(bool, String)> {
-    let mut lignes = Vec::new();
-
-    for modele in apres {
-        match avant.iter().find(|ancien| ancien.nom == modele.nom) {
-            None => lignes.push((
-                false,
-                format!(
-                    "📊 Modèle apparu : {} ({} tokens)",
-                    modele.nom, modele.fenetre
-                ),
-            )),
-            Some(ancien) if ancien.fenetre == modele.fenetre => {}
-            // Une correction perdue fait remonter la fenêtre à une valeur
-            // qu'Albert a déjà refusée : c'est le seul écart qui alerte.
-            Some(ancien) if corriges.contains(&modele.nom) => lignes.push((
-                true,
-                format!(
-                    "📊 Correction de {} oubliée au rechargement : {} -> {} tokens, \
-                     réapprise au prochain refus d'Albert.",
-                    modele.nom, ancien.fenetre, modele.fenetre
-                ),
-            )),
-            Some(ancien) => lignes.push((
-                false,
-                format!(
-                    "📊 Fenêtre de {} : {} -> {} tokens",
-                    modele.nom, ancien.fenetre, modele.fenetre
-                ),
-            )),
-        }
-    }
-
-    for ancien in avant {
-        if !apres.iter().any(|modele| modele.nom == ancien.nom) {
-            lignes.push((false, format!("📊 Modèle disparu : {}", ancien.nom)));
-        }
-    }
-
-    lignes
-}
-
-/// Amorce du refus d'Albert qui précède la vraie fenêtre du modèle.
-///
-/// Le libellé varie d'un modèle à l'autre, relevé le 2026-08-22 en sondant les
-/// cinq modèles de conversation : "maximum context length is 16384 tokens" et
-/// "context length is only 128000 tokens". Un troisième existe, sur
-/// `openweight-large`, qui ne cite aucune fenêtre : "max_tokens must be at
-/// least 1, got -3830". Il n'est pas rattrapable ici, la valeur ne s'y
-/// déduirait que par soustraction.
-const AMORCE_FENETRE_REFUSEE: &str = "context length is ";
-
-/// Extrait la fenêtre réellement servie, citée par Albert dans un refus.
-///
-/// Albert peut déclarer dans `/v1/models` une fenêtre plus large que celle que
-/// le modèle sert : constaté le 2026-08-22 sur `deepseek-v4-flash`, déclaré à
-/// 524288 et refusant au-delà de 131072. Le refus est alors la seule source
-/// exacte. Sans cette lecture, le pourcentage de contexte reste calculé sur la
-/// valeur déclarée, l'alerte à 85 % ne part jamais et le client bute sur le
-/// refus sans avertissement.
-///
-/// Ne sert plus qu'à reconnaître un refus de contexte. Sans lui, un 429 ou un
-/// 500 rabattrait la fenêtre.
-/// Amorce et suite qui encadrent le `max_tokens` de la requête refusée.
-///
-/// Présentes dans les deux libellés qui citent une fenêtre.
-const AMORCE_SORTIE_DEMANDEE: &str = "requested ";
-const SUITE_SORTIE_DEMANDEE: &str = " output tokens";
-
-/// Amorce et suite qui encadrent la taille d'entrée réellement envoyée.
-const AMORCE_ENTREE_ENVOYEE: &str = "You passed ";
-const SUITE_ENTREE_ENVOYEE: &str = " input tokens";
-
-/// Extrait la taille d'entrée que la requête refusée portait.
-///
-/// Ne lit que le libellé Mistral, "You passed 139117 input tokens". Ne jamais y
-/// ajouter le libellé vLLM, "at least N input tokens" : ce N est une borne
-/// calculée, pas une mesure et tout refus paraîtrait alors explicable.
-pub(super) fn entree_citee(erreur: &str) -> Option<u32> {
-    let reste = erreur.split_once(AMORCE_ENTREE_ENVOYEE)?.1;
-    let nombre = reste.split_once(SUITE_ENTREE_ENVOYEE)?.0;
-    nombre.trim().parse().ok()
-}
-
-/// Extrait le `max_tokens` que la requête refusée demandait.
-///
-/// Sert à reconnaître un refus qu'un modèle honnête aurait opposé aussi.
-pub(super) fn max_tokens_cite(erreur: &str) -> Option<u32> {
-    let reste = erreur.split_once(AMORCE_SORTIE_DEMANDEE)?.1;
-    let nombre = reste.split_once(SUITE_SORTIE_DEMANDEE)?.0;
-    nombre.trim().parse().ok()
-}
-
-pub(super) fn fenetre_citee(erreur: &str) -> Option<u32> {
-    let reste = erreur.split_once(AMORCE_FENETRE_REFUSEE)?.1;
-    // "is 16384" ou "is only 128000" : un qualificatif peut s'intercaler. La
-    // ponctuation arrête le saut, donc un libellé sans nombre ne rend rien.
-    let chiffres: String = reste
-        .trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == ' ')
-        .chars()
-        .take_while(|c| c.is_ascii_digit())
-        .collect();
-    chiffres.parse().ok().filter(|&fenetre| fenetre > 0)
 }
 
 /// Choisit, parmi les noms d'un modèle, celui sous lequel le nommer.

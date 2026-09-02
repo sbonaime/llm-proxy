@@ -8,17 +8,10 @@ use super::fenetres_contexte;
 use super::AlbertBackend;
 
 impl AlbertBackend {
-    /// Précharge la table des fenêtres de contexte depuis `/v1/models` d'Albert.
+    /// Précharge la table des fenêtres depuis `/v1/models`, au démarrage.
     ///
-    /// Appelé une fois au démarrage. En cas d'échec (Albert injoignable), la
-    /// table reste vide et les logs d'usage omettent simplement le pourcentage :
-    /// la fonction ne fait jamais échouer le démarrage.
-    ///
-    /// L'échec arme une reprise périodique en tâche de fond, qui s'arrête au
-    /// premier succès. Sans elle, un Albert indisponible au démarrage laissait
-    /// la table vide indéfiniment : la seule autre reprise part du chemin d'une
-    /// requête de conversation *aboutie*, or tant qu'Albert est down aucune
-    /// requête n'aboutit et le proxy devait être relancé à la main.
+    /// N'échoue jamais : l'échec arme une reprise, sans quoi un Albert
+    /// injoignable au démarrage laissait la table vide jusqu'au redémarrage.
     pub async fn warm_context_lengths(&self) {
         if self.fenetres.reclamer_chargement() {
             self.charger_fenetres().await;

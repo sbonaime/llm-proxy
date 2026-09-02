@@ -218,6 +218,7 @@ fn alias_prefere_retient_l_alias_court() {
             "openweight-code".to_string(),
         ],
         max_context_length: Some(393_216),
+        created: 0,
     };
     assert_eq!(alias_prefere(&modele), "openweight-code");
 }
@@ -229,6 +230,7 @@ fn alias_prefere_retombe_sur_l_id() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: None,
+        created: 0,
     };
     assert_eq!(alias_prefere(&modele), "albert-large");
 }

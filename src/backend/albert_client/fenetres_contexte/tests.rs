@@ -50,6 +50,7 @@ fn tous_les_noms_d_un_modele_ramenent_a_son_alias() {
             "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
         ],
         max_context_length: Some(393216),
+        created: 0,
     }]);
 
     for demande in [
@@ -127,6 +128,7 @@ fn chargee_ne_devient_vraie_qu_apres_un_remplissage() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(1024),
+        created: 0,
     }]);
     assert!(table.chargee());
 }
@@ -141,6 +143,7 @@ fn une_liste_vide_ne_vide_pas_la_table() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(1024),
+        created: 0,
     }]);
 
     table.remplir(Vec::new());
@@ -155,6 +158,7 @@ fn les_alias_et_l_identifiant_donnent_la_meme_fenetre() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(393_216),
+        created: 0,
     }]);
 
     assert_eq!(
@@ -215,6 +219,7 @@ fn le_refus_corrige_la_fenetre_sous_tous_les_noms() {
         model_type: "text-generation".to_string(),
         aliases: vec!["deepseek-ai/DeepSeek-V4-Flash-0731".to_string()],
         max_context_length: Some(524_288),
+        created: 0,
     }]);
 
     let citee = fenetre_citee(REFUS_ALBERT).expect("fenêtre citée");
@@ -306,12 +311,14 @@ fn n_importe_quel_modele_est_corrige_par_son_refus() {
             model_type: "image-text-to-text".to_string(),
             aliases: vec!["openweight-medium".to_string()],
             max_context_length: Some(128_000),
+            created: 1,
         },
         ModelEntry {
             id: "openai/gpt-oss-120b".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec!["openweight-large".to_string()],
             max_context_length: Some(131_072),
+            created: 2,
         },
     ]);
 
@@ -365,12 +372,14 @@ fn un_modele_sans_fenetre_est_ignore() {
             model_type: "automatic-speech-recognition".to_string(),
             aliases: vec![],
             max_context_length: None,
+            created: 1,
         },
         ModelEntry {
             id: "texte".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec![],
             max_context_length: Some(1024),
+            created: 2,
         },
     ]);
 
@@ -389,6 +398,7 @@ fn la_table_est_partagee_entre_les_clones() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(42),
+        created: 0,
     }]);
 
     assert_eq!(table.fenetre_de("m"), Some(42));
@@ -405,18 +415,21 @@ fn seuls_les_modeles_de_conversation_sont_marques_comme_tels() {
             model_type: "text-generation".to_string(),
             aliases: vec![],
             max_context_length: Some(131072),
+            created: 1,
         },
         ModelEntry {
             id: "openweight-ocr".to_string(),
             model_type: "image-text-to-text".to_string(),
             aliases: vec![],
             max_context_length: Some(16384),
+            created: 2,
         },
         ModelEntry {
             id: "openweight-embeddings".to_string(),
             model_type: "text-embeddings-inference".to_string(),
             aliases: vec![],
             max_context_length: Some(8192),
+            created: 3,
         },
     ]);
 
@@ -438,6 +451,7 @@ fn entree_qwen() -> ModelEntry {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(262_144),
+        created: 0,
     }
 }
 
@@ -550,6 +564,7 @@ fn un_refus_explicable_par_la_sortie_demandee_ne_rabat_rien() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-medium".to_string()],
         max_context_length: Some(128_000),
+        created: 0,
     }]);
     table.observer("openweight-medium", 90_000);
 
@@ -576,6 +591,7 @@ fn une_entree_petite_prouve_que_la_fenetre_citee_est_fausse() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-medium".to_string()],
         max_context_length: Some(128_000),
+        created: 0,
     }]);
     table.observer("openweight-medium", 90_000);
 
@@ -633,6 +649,44 @@ fn un_plancher_appris_table_vide_est_recale_au_chargement() {
     assert_eq!(
         table.corriger("openweight-code", refus_minime(262_144)),
         Some(126_098)
+    );
+}
+
+/// L'ordre de création porte le rattachement des quotas du compte. La liste
+/// garde les modèles sans fenêtre, qui occupent leur rang sans être servis.
+#[test]
+fn les_noms_suivent_l_ordre_de_creation() {
+    let modeles = vec![
+        ModelEntry {
+            id: "openai/gpt-oss-120b".to_string(),
+            model_type: "text-generation".to_string(),
+            aliases: vec!["openweight-large".to_string()],
+            max_context_length: Some(128_000),
+            created: 300,
+        },
+        ModelEntry {
+            id: "whisper-large-v3".to_string(),
+            model_type: "automatic-speech-recognition".to_string(),
+            aliases: vec![],
+            max_context_length: None,
+            created: 100,
+        },
+        ModelEntry {
+            id: "bge-m3".to_string(),
+            model_type: "text-embeddings-inference".to_string(),
+            aliases: vec![],
+            max_context_length: None,
+            created: 200,
+        },
+    ];
+
+    assert_eq!(
+        noms_par_creation(&modeles),
+        vec![
+            "whisper-large-v3".to_string(),
+            "bge-m3".to_string(),
+            "openweight-large".to_string(),
+        ]
     );
 }
 

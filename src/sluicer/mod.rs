@@ -193,6 +193,14 @@ impl Sluicer {
         self.plafonds.tpm()
     }
 
+    /// Les modèles déclarés par Albert, dans l'ordre de leur création.
+    ///
+    /// C'est ce rang qui rattache les plafonds RPM du compte à leur modèle :
+    /// voir `plafonds::aligner`. À rappeler à chaque rechargement de la liste.
+    pub fn declarer_modeles(&self, modeles: Vec<String>) {
+        self.plafonds.retenir_modeles(modeles);
+    }
+
     /// Retient les plafonds cités par un refus, pour ne pas y revenir.
     ///
     /// `nom` est le nom canonique du modèle, résolu par l'appelant : le refus

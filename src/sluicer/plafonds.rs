@@ -3,17 +3,16 @@
 //! Les jetons par minute se relèvent sur le compte : `/v1/me/info` en donne la
 //! valeur et une seule suffit tant qu'elle vaut pour tous les modèles.
 //!
-//! Les requêtes par minute, non. Le compte les déclare par `router_id`, sans
-//! dire quel routeur sert quel modèle et leurs valeurs diffèrent (50, 100,
-//! 2000 sur le compte observé le 2026-08-25). Impossible d'en attribuer une
-//! sans risquer de brimer un modèle d'un facteur quarante. Le refus, lui, est
-//! sans ambiguïté : il répond à un modèle précis et cite son plafond. Même
-//! raisonnement que la fenêtre de contexte apprise dans
+//! Les requêtes par minute, non : le compte les déclare par `router_id` sans
+//! dire quel routeur sert quel modèle, et leurs valeurs diffèrent d'un facteur
+//! cinquante. Le rang comble ce trou, voir [`aligner`] : chez Albert un modèle
+//! est un routeur, et les identifiants suivent l'ordre de création. La
+//! déduction ne vaut que si les deux listes ont la même longueur.
+//!
+//! Le refus reste au-dessus de tout : il répond à un modèle précis et cite son
+//! plafond. Même raisonnement que la fenêtre de contexte apprise dans
 //! [`crate::backend::albert_client`] : la déclaration ne suffit pas,
 //! l'observation tranche.
-//!
-//! Conséquence assumée côté requêtes : il faut un premier 429 pour apprendre.
-//! Ce contrôle évite les refus suivants, pas le premier.
 
 use anyhow::{Context, Result};
 use reqwest::Client;
@@ -84,6 +83,10 @@ pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
 /// Posé à la main par `TPM_LIMITES`.
 pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 
+/// Les plafonds RPM du compte, un par routeur, dans l'ordre des `router_id`.
+/// `None` quand le routeur n'en déclare pas : sa place compte quand même.
+pub(super) type QuotasRouteurs = Vec<(u64, Option<u32>)>;
+
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
     client: Client,
@@ -122,6 +125,12 @@ pub(super) struct Plafonds {
     /// Poses figées au démarrage, pour que la page d'état les date de là et non
     /// de l'instant où elle les lit.
     rpm_config: Arc<HashMap<String, Pose>>,
+    /// Plafonds RPM déduits du compte (voir [`aligner`]), recalculés à chaque
+    /// relevé. Même rôle de repli qu'`ALBERT_RPM`, qui l'emporte sur eux.
+    rpm_compte: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
+    routeurs: Arc<Mutex<QuotasRouteurs>>,
+    modeles: Arc<Mutex<Vec<String>>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
     /// bougent qu'avec le compte, et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
@@ -151,6 +160,9 @@ impl Plafonds {
                     .map(|(modele, plafond)| (modele, pose_config(plafond)))
                     .collect(),
             ),
+            rpm_compte: Arc::new(Mutex::new(HashMap::new())),
+            routeurs: Arc::new(Mutex::new(Vec::new())),
+            modeles: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
             tpd: Arc::new(Mutex::new(HashMap::new())),
             compte: Arc::new(Compte {
@@ -189,7 +201,12 @@ impl Plafonds {
         let Ok(table) = self.rpm.lock() else {
             return Vec::new();
         };
-        let mut poses: HashMap<String, Pose> = (*self.rpm_config).clone();
+        let mut poses: HashMap<String, Pose> = self
+            .rpm_compte
+            .lock()
+            .map(|deduits| deduits.clone())
+            .unwrap_or_default();
+        poses.extend(self.rpm_config.iter().map(|(m, p)| (m.clone(), *p)));
         for (modele, pose) in table
             .iter()
             .filter(|(_, pose)| pose.depuis.elapsed() < PEREMPTION)
@@ -306,6 +323,13 @@ impl Plafonds {
             .await
             .context("Lecture de /me/info")?;
 
+        // Un seul appel pour les deux lectures : les plafonds TPM, et les
+        // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
+        match rpm_par_routeur(&corps) {
+            Ok(routeurs) => self.retenir_routeurs(routeurs),
+            Err(e) => tracing::warn!("⚠  Plafonds RPM du compte illisibles : {:#}", e),
+        }
+
         tpm_declares(&corps)
     }
 
@@ -315,14 +339,29 @@ impl Plafonds {
         let Ok(mut table) = self.rpm.lock() else {
             return false;
         };
-        // Le repli de configuration compte comme connu : sans lui, un premier
-        // refus citant la valeur configurée s'annoncerait comme un nouveau
-        // plafond.
+        // Le repli compte comme connu : sans lui, un premier refus citant la
+        // valeur du repli s'annoncerait comme un nouveau plafond.
+        let repli = self.repli_rpm(modele);
         let connu = table
             .get(modele)
             .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
-            .or_else(|| self.rpm_config.get(modele))
+            .copied()
+            .or(repli)
             .map(|pose| pose.valeur);
+
+        // Un refus qui contredit la déduction prouve qu'au moins un rang est
+        // faux. Le refus l'emporte pour ce modèle ; le reste de la table est
+        // probablement bon, on ne la jette pas.
+        if let Some(pose) = repli {
+            if pose.source == SOURCE_COMPTE && pose.valeur != plafond as u64 {
+                tracing::warn!(
+                    "⚠  Plafond RPM déduit du compte contredit par un refus sur {} : {} contre {}",
+                    modele,
+                    pose.valeur,
+                    plafond
+                );
+            }
+        }
         table.insert(
             modele.to_string(),
             Pose {
@@ -343,7 +382,87 @@ impl Plafonds {
                 .filter(|pose| pose.depuis.elapsed() < PEREMPTION)
                 .map(|pose| pose.valeur as u32)
         });
-        appris.or_else(|| self.rpm_config.get(modele).map(|pose| pose.valeur as u32))
+        appris.or_else(|| self.repli_rpm(modele).map(|pose| pose.valeur as u32))
+    }
+
+    /// Le repli d'un modèle : `ALBERT_RPM` s'il le nomme, sinon la déduction du
+    /// compte. Aucun des deux ne périme.
+    fn repli_rpm(&self, modele: &str) -> Option<Pose> {
+        if let Some(pose) = self.rpm_config.get(modele) {
+            return Some(*pose);
+        }
+        self.rpm_compte.lock().ok()?.get(modele).copied()
+    }
+
+    /// Retient les routeurs du compte, puis recalcule les plafonds déduits.
+    pub(super) fn retenir_routeurs(&self, routeurs: QuotasRouteurs) {
+        if let Ok(mut cache) = self.routeurs.lock() {
+            *cache = routeurs;
+        }
+        self.deduire_rpm();
+    }
+
+    /// Retient les modèles dans l'ordre de leur création, puis recalcule.
+    pub(super) fn retenir_modeles(&self, modeles: Vec<String>) {
+        if let Ok(mut cache) = self.modeles.lock() {
+            *cache = modeles;
+        }
+        self.deduire_rpm();
+    }
+
+    /// Rattache les plafonds aux modèles dès que les deux moitiés sont là. Un
+    /// désaccord de longueur vide la table : on retombe alors sur les refus.
+    fn deduire_rpm(&self) {
+        let (Ok(routeurs), Ok(modeles)) = (self.routeurs.lock(), self.modeles.lock()) else {
+            return;
+        };
+        if routeurs.is_empty() || modeles.is_empty() {
+            return;
+        }
+
+        let deduits = aligner(&routeurs, &modeles);
+        if deduits.is_none() {
+            tracing::warn!(
+                "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s), plafonds RPM non déduits",
+                routeurs.len(),
+                modeles.len()
+            );
+        }
+
+        let Ok(mut table) = self.rpm_compte.lock() else {
+            return;
+        };
+        let ancien: HashMap<String, u64> = table
+            .iter()
+            .map(|(modele, pose)| (modele.clone(), pose.valeur))
+            .collect();
+        *table = deduits
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(modele, plafond)| {
+                (
+                    modele,
+                    Pose {
+                        valeur: plafond as u64,
+                        source: SOURCE_COMPTE,
+                        depuis: Instant::now(),
+                    },
+                )
+            })
+            .collect();
+
+        let nouveau: HashMap<String, u64> = table
+            .iter()
+            .map(|(modele, pose)| (modele.clone(), pose.valeur))
+            .collect();
+        if !table.is_empty() && nouveau != ancien {
+            let mut lignes: Vec<String> = nouveau
+                .iter()
+                .map(|(modele, valeur)| format!("{}={}", modele, valeur))
+                .collect();
+            lignes.sort();
+            tracing::info!("🚦 Plafonds RPM déduits du compte : {}", lignes.join(", "));
+        }
     }
 
     /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,
@@ -422,6 +541,10 @@ struct LimiteCompte {
     #[serde(rename = "type")]
     genre: String,
     value: Option<u64>,
+    /// Le routeur auquel la limite s'applique. Le compte ne dit pas quel
+    /// modèle c'est ; voir [`aligner`].
+    #[serde(default)]
+    router_id: u64,
 }
 
 /// Le plafond applicable à tous les modèles, s'il n'y en a qu'un.
@@ -446,6 +569,46 @@ pub(super) fn plafond_applicable(declares: &[u64]) -> (Option<u64>, &'static str
         Some(valeur) => (Some(valeur), SOURCE_COMPTE),
         None => (declares.iter().copied().min(), SOURCE_PRUDENT),
     }
+}
+
+/// Lit les plafonds RPM du corps de `/me/info`, un par routeur, triés par id.
+pub(super) fn rpm_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
+    let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
+
+    let mut par_routeur: HashMap<u64, Option<u32>> = HashMap::new();
+    for limite in info.limits {
+        let entree = par_routeur.entry(limite.router_id).or_insert(None);
+        if limite.genre == "rpm" {
+            *entree = limite.value.map(|valeur| valeur as u32);
+        }
+    }
+
+    let mut routeurs: Vec<(u64, Option<u32>)> = par_routeur.into_iter().collect();
+    routeurs.sort_by_key(|(id, _)| *id);
+    Ok(routeurs)
+}
+
+/// Rattache chaque plafond du compte à son modèle, par le rang : chez Albert un
+/// modèle est un routeur et les `router_id` suivent l'ordre de création.
+///
+/// `None` si les longueurs diffèrent. Un routeur sans backend garde son quota
+/// mais sort de `/v1/models` : un seul décalage donnerait à chaque modèle le
+/// plafond du voisin.
+pub(super) fn aligner(
+    routeurs: &[(u64, Option<u32>)],
+    modeles: &[String],
+) -> Option<HashMap<String, u32>> {
+    if routeurs.is_empty() || routeurs.len() != modeles.len() {
+        return None;
+    }
+
+    Some(
+        routeurs
+            .iter()
+            .zip(modeles)
+            .filter_map(|((_, plafond), modele)| plafond.map(|valeur| (modele.clone(), valeur)))
+            .collect(),
+    )
 }
 
 /// Les plafonds TPM distincts déclarés par le compte, triés.

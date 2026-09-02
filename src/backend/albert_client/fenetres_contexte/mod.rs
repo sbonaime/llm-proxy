@@ -542,5 +542,25 @@ fn choisir_nom(noms: &[String]) -> usize {
         .unwrap_or(0)
 }
 
+/// Les noms canoniques de tous les modèles, dans l'ordre de leur création.
+///
+/// Ce rang rattache les quotas du compte à leur modèle, voir
+/// `sluicer::plafonds::aligner`. Garde les modèles sans fenêtre, whisper ou les
+/// embeddings : ils occupent leur rang sans être servis. Tri stable, pour deux
+/// modèles créés dans la même seconde.
+pub(super) fn noms_par_creation(modeles: &[ModelEntry]) -> Vec<String> {
+    let mut ordonnes: Vec<&ModelEntry> = modeles.iter().collect();
+    ordonnes.sort_by_key(|modele| modele.created);
+    ordonnes
+        .into_iter()
+        .map(|modele| {
+            let mut noms: Vec<String> = modele.aliases.clone();
+            noms.push(modele.id.clone());
+            let rang = choisir_nom(&noms);
+            noms.remove(rang)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;

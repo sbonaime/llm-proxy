@@ -29,13 +29,14 @@ directe comme en flux. Le journal du proxy montre un tunnel par client
 Livré le 2026-09-01 : prise de place sous verrou unique, quotas journaliers
 appris des refus, relevé de la consommation du jour, plafond TPM en dur.
 
-Le plafond RPM au démarrage est livré : `ALBERT_RPM="modele:valeur,..."` sert
-de repli, un refus frais l'emporte. Le relevé du compte ne pouvait pas combler,
-`/v1/me/info` ne donne les quotas que par `router_id` sans dire quel routeur
-est quel modèle.
+Le plafond RPM au démarrage est livré : le proxy le déduit du compte en
+alignant les routeurs sur les modèles par rang de création. `ALBERT_RPM` ne
+sert plus qu'à corriger une déduction fausse.
 
-- [ ] Observer que les valeurs posées tiennent : un plafond recopié trop haut
-  ne se verra qu'au premier 429, trop bas il bride sans le dire.
+- [ ] Le même alignement donnerait le TPM par modèle, 128k contre 246k, et
+  retirerait l'avertissement sur les plafonds TPM sans nom de modèle.
+- [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
+  par des capacités et touche au concept de routeur dont dépend l'alignement.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.

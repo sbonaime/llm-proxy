@@ -242,7 +242,14 @@ impl AlbertBackend {
     /// l'affichage.
     async fn charger_fenetres(&self) {
         match self.list_models().await {
-            Ok(modeles) => self.fenetres.remplir(modeles),
+            Ok(modeles) => {
+                // Avant `remplir`, qui consomme la liste : le portillon a
+                // besoin de tous les modèles, y compris ceux sans fenêtre, qui
+                // occupent leur rang dans les quotas du compte.
+                self.sluicer
+                    .declarer_modeles(fenetres_contexte::noms_par_creation(&modeles));
+                self.fenetres.remplir(modeles);
+            }
             Err(e) => tracing::warn!("Impossible de charger les fenêtres de contexte : {:#}", e),
         }
     }

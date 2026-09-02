@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Plafonds RPM déduits du compte, sans rien écrire à la main. `/v1/me/info` les donne par `router_id` sans nommer le modèle, mais chez Albert un modèle est un routeur et les identifiants suivent l'ordre de création : le proxy aligne les deux listes à chaque relevé. Un routeur sans backend sort de `/v1/models` et fausserait l'alignement ; les longueurs diffèrent alors, le proxy ne déduit rien et le dit. Un refus qui contredit une valeur déduite est signalé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
+
 ## [0.15.0] - 2026-09-02
 
 ### Ajouté

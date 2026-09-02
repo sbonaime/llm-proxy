@@ -2,8 +2,8 @@
 
 use super::fenetre::FenetreModele;
 use super::plafonds::{
-    plafond_applicable, plafond_unique, rpd_cite, rpm_cite, tpd_cite, tpm_declares, SOURCE_COMPTE,
-    SOURCE_PRUDENT,
+    aligner, plafond_applicable, plafond_unique, rpd_cite, rpm_cite, rpm_par_routeur, tpd_cite,
+    tpm_declares, SOURCE_COMPTE, SOURCE_PRUDENT,
 };
 use super::prediction::Prediction;
 use super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
@@ -94,6 +94,91 @@ fn un_plafond_configure_cede_devant_un_refus() {
     let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
     assert_eq!(pose.valeur, 128_000);
     assert_eq!(pose.source, plafonds::SOURCE_REFUS);
+}
+
+/// Le compte donne ses quotas par routeur sans nommer le modèle. Chez Albert un
+/// modèle est un routeur et les identifiants suivent l'ordre de création : le
+/// rang suffit à les rattacher. Valeurs mesurées sur le compte le 2026-09-02.
+#[test]
+fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
+    let routeurs = vec![
+        (337, Some(10)),
+        (338, Some(50)),
+        (342, Some(500)),
+        (420, Some(50)),
+    ];
+    let modeles = vec![
+        "openweight-large".to_string(),
+        "openweight-code".to_string(),
+        "bge-m3".to_string(),
+        "openweight-medium".to_string(),
+    ];
+
+    let deduits = aligner(&routeurs, &modeles).expect("les deux listes ont la même longueur");
+    assert_eq!(deduits.get("openweight-large"), Some(&10));
+    assert_eq!(deduits.get("bge-m3"), Some(&500));
+    assert_eq!(deduits.get("openweight-medium"), Some(&50));
+}
+
+/// Un routeur sans backend garde son quota mais disparaît de `/v1/models` :
+/// aligner sur des listes inégales attribuerait tous les plafonds au mauvais
+/// modèle. Mieux vaut ne rien déduire.
+#[test]
+fn un_ecart_de_longueur_annule_la_deduction() {
+    let routeurs = vec![(337, Some(10)), (338, Some(50))];
+    assert_eq!(aligner(&routeurs, &["seul".to_string()]), None);
+    assert_eq!(aligner(&routeurs, &[]), None);
+    assert_eq!(aligner(&[], &["seul".to_string()]), None);
+}
+
+/// Un routeur sans plafond RPM garde sa place : c'est le rang qui porte le
+/// rattachement, un trou décalerait tout le reste.
+#[test]
+fn un_routeur_sans_plafond_garde_son_rang() {
+    let corps = r#"{"limits":[
+        {"router_id":1085,"type":"rpm","value":null},
+        {"router_id":337,"type":"rpm","value":10},
+        {"router_id":337,"type":"tpm","value":128000},
+        {"router_id":420,"type":"rpm","value":50}
+    ]}"#;
+
+    let routeurs = rpm_par_routeur(corps).expect("corps lisible");
+    assert_eq!(
+        routeurs,
+        vec![(337, Some(10)), (420, Some(50)), (1085, None)]
+    );
+
+    let modeles = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let deduits = aligner(&routeurs, &modeles).expect("trois pour trois");
+    assert_eq!(deduits.get("a"), Some(&10));
+    assert_eq!(deduits.get("b"), Some(&50));
+    // Le troisième n'a pas de plafond, mais il a occupé son rang.
+    assert_eq!(deduits.get("c"), None);
+}
+
+/// Les deux moitiés du calcul n'arrivent pas ensemble : le compte d'un côté, la
+/// liste des modèles de l'autre. La déduction attend la seconde, et `ALBERT_RPM`
+/// l'emporte sur elle, une valeur écrite à la main étant délibérée.
+#[test]
+fn la_deduction_attend_les_deux_moities_et_cede_a_la_configuration() {
+    let sluicer = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 7)]));
+
+    sluicer
+        .plafonds
+        .retenir_routeurs(vec![(1, Some(10)), (2, Some(50))]);
+    // Sans les modèles, rien à rattacher.
+    assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
+
+    sluicer.declarer_modeles(vec!["m".to_string(), "autre".to_string()]);
+    assert_eq!(sluicer.plafonds.rpm_connu("autre"), Some(50));
+    // "m" est nommé par ALBERT_RPM : la configuration prime sur la déduction.
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(7));
+
+    let poses = sluicer.plafonds.rpm_poses();
+    assert_eq!(poses.len(), 2);
+    let sources: Vec<&str> = poses.iter().map(|(_, pose)| pose.source).collect();
+    assert!(sources.contains(&plafonds::SOURCE_COMPTE));
+    assert!(sources.contains(&plafonds::SOURCE_CONFIG));
 }
 
 /// Le plafond de `ALBERT_RPM` sert de repli : un refus l'emporte tant qu'il est

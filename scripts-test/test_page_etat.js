@@ -12,7 +12,22 @@ page est chargé tel quel, avec un DOM réduit à ce qu'il touche.
 
 const fs = require("fs");
 const path = require("path");
-const assert = require("assert");
+/* Le compte des vérifications réellement passées. Le script annonçait un
+   nombre en dur, qui ne bougeait pas quand on ajoutait des cas : on le lisait
+   comme une mesure alors que c'était une constante. */
+let verifications = 0;
+const assert = new Proxy(require("assert"), {
+  get(module, nom) {
+    const membre = module[nom];
+    if (typeof membre !== "function") {
+      return membre;
+    }
+    return function (...arguments_) {
+      verifications += 1;
+      return membre.apply(module, arguments_);
+    };
+  },
+});
 
 /* Les fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
 const FICHIERS = ["format.js", "courbe.js", "quota.js", "modeles.js",
@@ -1078,4 +1093,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 75 états vérifiés");
+console.log("page d'état : " + verifications + " vérifications passées");

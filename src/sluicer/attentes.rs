@@ -65,10 +65,9 @@ struct Etat {
     panne: u64,
     spreader: u64,
     total_ms: u64,
-    /// Le même cumul, séparé : ce que le portillon et le spreader font
-    /// attendre avant l'envoi, et ce que la reprise fait attendre après un
-    /// 429. Comparer les deux dit ce que la régulation coûte et ce qu'elle
-    /// remplace.
+    /// Le même cumul, séparé : l'attente avant l'envoi d'un côté, celle de la
+    /// reprise après un 429 de l'autre. Les comparer dit ce que la régulation
+    /// coûte et ce qu'elle remplace.
     ms_retenue: u64,
     ms_reprise: u64,
     /// Requêtes qui ont attendu au portillon et ont pris un 429 quand même :

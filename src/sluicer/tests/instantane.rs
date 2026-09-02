@@ -259,9 +259,8 @@ async fn un_refus_ne_compte_qu_apres_une_retenue() {
     assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 1);
 }
 
-/// Les deux cumuls sont séparés : ce qui attend avant l'envoi et ce qui attend
-/// après un 429. La carte gain compare les deux moyennes, elle a besoin des
-/// deux dénominateurs.
+/// Les deux cumuls sont séparés, l'attente avant l'envoi et celle d'après un
+/// 429 : la carte gain compare les moyennes, il lui faut deux dénominateurs.
 #[test]
 fn les_durees_se_rangent_par_nature() {
     let sluicer = sluicer_de_test();

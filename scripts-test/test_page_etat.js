@@ -106,6 +106,26 @@ assert.match(note, /9 réponses à redresser/);
 assert.doesNotMatch(note, /\b13 réponses|\b19 requêtes/);
 assert.match(cartes.bilan.innerHTML, /sur 30 essuyé\(s\), 2 rendu\(s\) au client/);
 
+// 3 bis. Le portillon se raconte à part : une retenue est un refus probable
+// évité, pas un refus prouvé évité. Sans refus essuyé, la phrase le dit.
+afficherBilan({
+  ...base,
+  requetes_traitees: 100,
+  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
+});
+assert.match(cartes.bilan.innerHTML, /portillon<\/span><span class="val">47<\/span>/);
+assert.match(cartes["note-bilan"].textContent, /47 requêtes avant envoi ; aucune n'a essuyé de refus/);
+
+// 3 ter. Des 429 malgré les retenues : la phrase l'avoue, c'est ce qui la rend
+// utile. Plafond faux, ou trafic venu d'ailleurs sur la même clé.
+afficherBilan({
+  ...base,
+  requetes_traitees: 100,
+  refus_429: [{ nom: "RPM", total: 3, derniere_il_y_a_secs: 5 }],
+  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
+});
+assert.match(cartes["note-bilan"].textContent, /3 refus 429 sont tombés quand même/);
+
 // 4. Albert devenu conforme : les corrections s'éteignent, les raisons
 //    structurelles subsistent. C'est l'état que le harnais d'Albert vise.
 afficherBilan({ ...base, requetes_traitees: 200, passes_traduction: 400 });
@@ -205,7 +225,7 @@ afficherSluicer({
   },
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="val">9 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /retenue en cours/);
+assert.match(cartes.sluicer.innerHTML, /retenue de fin de réponse/);
 assert.match(cartes.sluicer.innerHTML, /réponse, deepseek-v4-flash/);
 // La ligne d'attente ne porte pas les mots du compteur cumulé.
 assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
@@ -241,8 +261,47 @@ afficherSluicer({
   ...base,
   sluicer: { ...base.sluicer, en_cours: rafale(7, 21) },
 });
-assert.match(cartes.sluicer.innerHTML, /7 retenues<\/span><span class="val">21 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /7 retenues avant envoi<\/span><span class="val">21 s<\/span>/);
 assert.ok(!cartes.sluicer.innerHTML.includes("21 s - "));
+
+// 13 sexies bis. Le portillon dit quel plafond freine, et deux causes ne se
+// confondent pas : le même modèle peut attendre l'une le RPM, l'autre le TPM.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [
+      { modele: "openweight-large", nature: "portillon", cause: "RPM", depuis_secs: 1, reste_secs: 6 },
+      { modele: "openweight-large", nature: "portillon", cause: "TPM", depuis_secs: 1, reste_secs: 30 },
+    ],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond RPM/);
+assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond TPM/);
+// Deux lignes, pas une : les deux plafonds ne se rejoignent pas.
+assert.strictEqual((cartes.sluicer.innerHTML.match(/retenue avant envoi/g) || []).length, 2);
+// La retenue de fin de réponse n'a pas de cause à afficher.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "spreader", cause: "", depuis_secs: 1, reste_secs: 3 }],
+  },
+});
+assert.ok(!cartes.sluicer.innerHTML.includes("plafond"));
+
+// 13 sexies ter. Le cumul dit lequel des deux plafonds freine, en complément
+// de la ligne existante. À zéro retenue, pas de détail : que des zéros.
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    compteurs: { ...base.sluicer.compteurs, portillon: 30, portillon_rpm: 28, portillon_tpm: 2 },
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /dont 28 RPM et 2 TPM/);
+afficherSluicer(base);
+assert.ok(!cartes.sluicer.innerHTML.includes("RPM et"));
 
 // 13 septies. Deux modèles ne se mélangent pas : un groupe chacun.
 afficherSluicer({
@@ -257,7 +316,7 @@ afficherSluicer({
 });
 assert.match(cartes.sluicer.innerHTML, /3 retenues/);
 // Le groupe d'une seule attente garde le libellé au singulier.
-assert.match(cartes.sluicer.innerHTML, /retenue en cours<\/span><span class="val">12 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /retenue avant envoi<\/span><span class="val">12 s<\/span>/);
 assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
 
 // 13 decies. La part de temps à retenir se calcule sur le temps réel, pas sur
@@ -776,4 +835,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 55 états vérifiés");
+console.log("page d'état : 63 états vérifiés");

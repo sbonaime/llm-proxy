@@ -44,6 +44,10 @@ impl Nature {
 pub(super) struct Attente {
     pub(super) modele: String,
     pub(super) nature: Nature,
+    /// Ce qui retient, quand la nature ne suffit pas : la fenêtre qui commande
+    /// pour le portillon, le lissage ou la fenêtre pour le spreader. Vide
+    /// ailleurs, une reprise et une panne se lisant à leur seul nom.
+    pub(super) cause: &'static str,
     pub(super) debut: Instant,
     pub(super) fin_prevue: Instant,
 }
@@ -54,6 +58,9 @@ struct Etat {
     en_cours: HashMap<u64, Attente>,
     /// Attentes achevées, par nature, et leur temps cumulé.
     portillon: u64,
+    /// Le détail du portillon, par plafond qui a bloqué.
+    portillon_rpm: u64,
+    portillon_tpm: u64,
     reprise: u64,
     panne: u64,
     spreader: u64,
@@ -77,7 +84,13 @@ pub(super) struct Attentes {
 
 impl Attentes {
     /// Inscrit une attente et rend le garde qui la retirera.
-    pub(super) fn ouvrir(&self, modele: &str, nature: Nature, prevue: Duration) -> GardeAttente {
+    pub(super) fn ouvrir(
+        &self,
+        modele: &str,
+        nature: Nature,
+        cause: &'static str,
+        prevue: Duration,
+    ) -> GardeAttente {
         let id = PROCHAINE_ATTENTE.fetch_add(1, Ordering::Relaxed);
         let maintenant = Instant::now();
         if let Ok(mut etat) = self.etat.lock() {
@@ -90,6 +103,7 @@ impl Attentes {
                 Attente {
                     modele: modele.to_string(),
                     nature,
+                    cause,
                     debut: maintenant,
                     fin_prevue: maintenant + prevue,
                 },
@@ -131,7 +145,16 @@ impl Attentes {
         }
 
         match attente.nature {
-            Nature::Portillon => etat.portillon += 1,
+            Nature::Portillon => {
+                etat.portillon += 1;
+                // Par plafond aussi : savoir lequel des deux freine vaut mieux
+                // qu'un total, les remèdes n'étant pas les mêmes.
+                if attente.cause == "RPM" {
+                    etat.portillon_rpm += 1;
+                } else if attente.cause == "TPM" {
+                    etat.portillon_tpm += 1;
+                }
+            }
             Nature::Reprise => etat.reprise += 1,
             Nature::Panne => etat.panne += 1,
             Nature::Spreader => etat.spreader += 1,
@@ -150,6 +173,7 @@ impl Attentes {
             .map(|a| EnCours {
                 modele: a.modele.clone(),
                 nature: a.nature,
+                cause: a.cause,
                 depuis: maintenant.saturating_duration_since(a.debut),
                 reste: a.fin_prevue.saturating_duration_since(maintenant),
             })
@@ -159,6 +183,8 @@ impl Attentes {
             en_cours,
             Compteurs {
                 portillon: etat.portillon,
+                portillon_rpm: etat.portillon_rpm,
+                portillon_tpm: etat.portillon_tpm,
                 reprise: etat.reprise,
                 panne: etat.panne,
                 spreader: etat.spreader,
@@ -179,6 +205,7 @@ impl Attentes {
 pub(super) struct EnCours {
     pub(super) modele: String,
     pub(super) nature: Nature,
+    pub(super) cause: &'static str,
     pub(super) depuis: Duration,
     pub(super) reste: Duration,
 }
@@ -187,6 +214,8 @@ pub(super) struct EnCours {
 #[derive(Default)]
 pub(super) struct Compteurs {
     pub(super) portillon: u64,
+    pub(super) portillon_rpm: u64,
+    pub(super) portillon_tpm: u64,
     pub(super) reprise: u64,
     pub(super) panne: u64,
     pub(super) spreader: u64,

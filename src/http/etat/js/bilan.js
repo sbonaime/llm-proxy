@@ -37,6 +37,11 @@ function afficherBilan(etat) {
   }, 0);
   const encaisses = Math.max(0, refus - rendus);
 
+  // Le versant amont du régulateur : ce qu'il a fait attendre plutôt que de
+  // l'envoyer se faire refuser. La carte ne compte que les retenues du
+  // portillon ; celles du spreader lissent la cadence sans rien éviter.
+  const retenues = etat.sluicer ? etat.sluicer.compteurs.portillon : 0;
+
   // Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
   // en dénominateur ne dirait rien de plus que la valeur déjà affichée.
   const detail429 = refus === 0
@@ -52,17 +57,23 @@ function afficherBilan(etat) {
             "sorties inexploitables")
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
+    // Les deux chiffres côte à côte, sans conclure : une requête retenue est
+    // un refus probablement évité, pas un refus prouvé évité.
+    + ligne(retenues > 0 ? "ok" : "info", "⏳", "portillon", nombre(retenues),
+            refus === 0
+              ? "requêtes retenues avant envoi, aucun refus essuyé"
+              : "requêtes retenues avant envoi, " + nombre(refus) + " refus essuyé(s)")
     + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
             nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI");
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
-                             requetes, etat.fonctionne_depuis_secs);
+                             requetes, etat.fonctionne_depuis_secs, retenues, refus);
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il
    encore ce proxy". Au conditionnel passé, seule forme qui réponde à quelqu'un
    pour qui tout marche déjà. */
-function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
+function verdict(rejets, redresses, encaisses, passes, requetes, secondes, retenues, refus) {
   // Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
   // client Anthropic ne trouve aucun endpoint en face.
   const certains = [];
@@ -71,9 +82,20 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
   // Des passes, pas des échanges : une requête aboutie en produit deux.
   if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
 
+  // Le portillon se raconte à part : une retenue est un refus probable évité,
+  // pas un refus prouvé évité. La phrase donne les deux chiffres et s'arrête
+  // là, y compris quand elle contredit le portillon.
+  const portillon = retenues === 0
+    ? ""
+    : refus === 0
+      ? " Le portillon a retenu " + nombre(retenues)
+        + " requêtes avant envoi ; aucune n'a essuyé de refus."
+      : " Le portillon a retenu " + nombre(retenues) + " requêtes avant envoi, et "
+        + nombre(refus) + " refus 429 sont tombés quand même.";
+
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
   if (certains.length === 0 && redresses === 0) {
-    return entete + "un branchement direct aurait fait aussi bien.";
+    return entete + "un branchement direct aurait fait aussi bien." + portillon;
   }
 
   const phrases = [];
@@ -87,7 +109,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes) {
     ? "Seules les corrections dépendent du modèle servi ; les quotas et la traduction restent."
     : "Rien à corriger : tout tient aux quotas et aux formats.");
 
-  return entete + "en direct : " + phrases.join(" ");
+  return entete + "en direct : " + phrases.join(" ") + portillon;
 }
 
 /* Carte d'empreinte : énergie et carbone du trafic que le proxy a servi.

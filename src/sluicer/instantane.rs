@@ -76,6 +76,9 @@ pub struct VueAttente {
     pub modele: String,
     /// `portillon`, `reprise`, `panne` ou `spreader`.
     pub nature: String,
+    /// Ce qui retient quand la nature ne suffit pas : `RPM` ou `TPM` pour le
+    /// portillon, vide ailleurs.
+    pub cause: String,
     pub depuis_secs: u64,
     pub reste_secs: u64,
 }
@@ -83,6 +86,9 @@ pub struct VueAttente {
 #[derive(serde::Serialize)]
 pub struct VueCompteurs {
     pub portillon: u64,
+    /// Le détail du portillon : lequel des deux plafonds a fait attendre.
+    pub portillon_rpm: u64,
+    pub portillon_tpm: u64,
     pub reprise: u64,
     pub panne: u64,
     pub spreader: u64,
@@ -138,12 +144,15 @@ impl Sluicer {
                 .map(|a| VueAttente {
                     modele: a.modele,
                     nature: a.nature.nom().to_string(),
+                    cause: a.cause.to_string(),
                     depuis_secs: a.depuis.as_secs(),
                     reste_secs: a.reste.as_secs(),
                 })
                 .collect(),
             compteurs: VueCompteurs {
                 portillon: compteurs.portillon,
+                portillon_rpm: compteurs.portillon_rpm,
+                portillon_tpm: compteurs.portillon_tpm,
                 reprise: compteurs.reprise,
                 panne: compteurs.panne,
                 spreader: compteurs.spreader,

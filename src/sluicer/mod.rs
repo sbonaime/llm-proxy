@@ -301,7 +301,7 @@ impl Sluicer {
     /// La couche de reprise dort elle-même, dans son propre module : elle
     /// prend ce garde et le lâche au réveil, sans rien savoir de plus.
     pub fn retenir_reprise(&self, nom: &str, prevue: Duration) -> GardeAttente {
-        self.registre.ouvrir(nom, Nature::Reprise, prevue)
+        self.registre.ouvrir(nom, Nature::Reprise, "", prevue)
     }
 
     /// Inscrit au registre l'attente d'une reprise sur panne.
@@ -309,12 +309,14 @@ impl Sluicer {
     /// Séparée de [`Sluicer::retenir_reprise`] : celle-là attend un quota et
     /// finit toujours, celle-ci attend le retour d'Albert et peut durer.
     pub fn retenir_panne(&self, nom: &str, prevue: Duration) -> GardeAttente {
-        self.registre.ouvrir(nom, Nature::Panne, prevue)
+        self.registre.ouvrir(nom, Nature::Panne, "", prevue)
     }
 
     /// Inscrit au registre la retenue d'une fin de réponse.
     pub fn retenir_spreader(&self, nom: &str, prevue: Duration) -> GardeAttente {
-        self.registre.ouvrir(nom, Nature::Spreader, prevue)
+        // Sans cause : "fin de réponse retenue" se suffit, et la distinguer du
+        // lissage demanderait de la faire remonter des trois appelants.
+        self.registre.ouvrir(nom, Nature::Spreader, "", prevue)
     }
 
     /// Temps à attendre avant de renvoyer une requête déjà partie, la plus
@@ -460,7 +462,12 @@ impl Sluicer {
 
             match &garde {
                 Some(ouverte) => ouverte.ajuster(attente),
-                None => garde = Some(self.registre.ouvrir(nom, Nature::Portillon, attente)),
+                None => {
+                    garde = Some(
+                        self.registre
+                            .ouvrir(nom, Nature::Portillon, fenetre, attente),
+                    )
+                }
             }
             tokio::time::sleep(attente).await;
             tour += 1;

@@ -117,11 +117,13 @@ function afficherSluicer(etat) {
   // les mêmes mots au pluriel.
   // "panne" dit qu'Albert est tombé, pas qu'on attend un quota : la reprise
   // continue tant qu'il ne répond pas.
-  const LIBELLE = { portillon: "retenue en cours", spreader: "retenue en cours", reprise: "reprise en cours", panne: "Albert injoignable" };
+  // Le portillon porte la fenêtre qui l'a bloqué : "retenue en cours" tout
+  // seul ne disait ni de quel mécanisme il s'agissait, ni quel plafond freine.
+  const LIBELLE = { portillon: "retenue avant envoi", spreader: "retenue de fin de réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
   const OBJET = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
   // Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas : son
   // compte part au complément.
-  const LIBELLE_N = { portillon: "retenues", spreader: "retenues", reprise: "reprises" };
+  const LIBELLE_N = { portillon: "retenues avant envoi", spreader: "fins de réponse retenues", reprise: "reprises" };
   const OBJET_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
 
   /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
@@ -146,9 +148,13 @@ function afficherSluicer(etat) {
     // reste en tête.
     const groupes = new Map();
     s.en_cours.forEach(function (a) {
-      const cle = a.nature + " " + a.modele;
+      // La cause entre dans la clé : deux requêtes du même modèle peuvent
+      // attendre l'une le RPM, l'autre le TPM, et les confondre effacerait ce
+      // qu'on cherche justement à savoir.
+      const cle = a.nature + " " + a.modele + " " + (a.cause || "");
       const g = groupes.get(cle)
-        || { nature: a.nature, modele: a.modele, n: 0, min: a.reste_secs, max: a.reste_secs };
+        || { nature: a.nature, modele: a.modele, cause: a.cause || "",
+             n: 0, min: a.reste_secs, max: a.reste_secs };
       g.n += 1;
       g.min = Math.min(g.min, a.reste_secs);
       g.max = Math.max(g.max, a.reste_secs);
@@ -172,8 +178,11 @@ function afficherSluicer(etat) {
         : (LIBELLE[g.nature] || LIBELLE.portillon);
       const compte = !seul && !pluriel ? g.n + " reprises, " : "";
 
+      // "plafond RPM" et non "RPM" seul : le mot dit ce qui freine, pas
+      // seulement lequel des deux compteurs a débordé.
+      const cause = g.cause ? ", plafond " + texte(g.cause) : "";
       return ligne("warn", ICONE[g.nature] || "⏳", cle, fourchette(g.min, g.max),
-                   compte + objet + texte(g.modele), g.nature);
+                   compte + objet + texte(g.modele) + cause, g.nature);
     }).join("");
   }
 
@@ -181,8 +190,14 @@ function afficherSluicer(etat) {
   const cumul = duree(Math.round(c.total_ms / 1000), true);
   // "depuis le démarrage" marque le cumul, que les lignes d'attente ci-dessus
   // ne portent pas.
+  // Le détail par plafond en complément, pas sur une ligne à part : savoir
+  // lequel des deux freine change le remède, mais ne vaut pas une ligne de
+  // plus. Omis quand rien n'a été retenu, il n'y aurait que des zéros.
+  const parPlafond = c.portillon > 0
+    ? ", dont " + nombre(c.portillon_rpm) + " RPM et " + nombre(c.portillon_tpm) + " TPM"
+    : "";
   html += ligne("ok", "⏳", "requêtes retenues", nombre(c.portillon),
-                "depuis le démarrage, " + cumul + " au total", "portillon");
+                "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon");
   html += ligne("ok", "🔁", "reprises retardées", nombre(c.reprise), "depuis le démarrage", "reprise");
   html += ligne("ok", "🪣", "réponses retenues", nombre(c.spreader), "depuis le démarrage", "spreader");
   // En dernier : c'est le compteur qui reste à zéro le plus souvent, Albert

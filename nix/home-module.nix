@@ -177,6 +177,10 @@
               message = "services.llm-proxy.enable requires programs.llm-proxy.enable = true";
             }
             {
+              assertion = pkgs.stdenv.hostPlatform.isLinux;
+              message = "services.llm-proxy.enable requires a Linux system (it declares a systemd user service)";
+            }
+            {
               assertion = cfg.albertApiKeyFile != null;
               message = "services.llm-proxy.enable requires programs.llm-proxy.albertApiKeyFile to be set";
             }

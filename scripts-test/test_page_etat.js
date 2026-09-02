@@ -113,7 +113,8 @@ afficherBilan({
   requetes_traitees: 100,
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
 });
-assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">47<\/span>/);
+// Pas de ligne : la carte du régulateur compte déjà ces retenues.
+assert.ok(!cartes.bilan.innerHTML.includes("régulation débit"));
 assert.match(cartes["note-bilan"].textContent, /a retenu 47 fois ; aucun refus essuyé/);
 
 // 3 ter. Des 429 malgré les retenues : la phrase l'avoue, c'est ce qui la rend
@@ -126,23 +127,14 @@ afficherBilan({
 });
 assert.match(cartes["note-bilan"].textContent, /3 refus 429 sont tombés quand même/);
 
-// 3 quater. Le spreader compte aussi : la carte disait "portillon 0" pendant
-// qu'il lissait, donc "rien fait" là où le lissage évitait la fenêtre pleine.
+// 3 quater. Le lissage compte comme une retenue : la phrase disait "rien fait"
+// quand le spreader travaillait seul, alors qu'il évitait la fenêtre pleine.
 afficherBilan({
   ...base,
   requetes_traitees: 100,
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 0, spreader: 12 } },
 });
-assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">12<\/span>/);
-// Un seul versant : pas de détail, il répéterait la valeur déjà affichée.
-assert.match(cartes.bilan.innerHTML, /<span class="val">12<\/span><span class="suffixe">lissages de fin de réponse/);
-// Les deux versants : le détail apparaît.
-afficherBilan({
-  ...base,
-  requetes_traitees: 100,
-  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 3, spreader: 12 } },
-});
-assert.match(cartes.bilan.innerHTML, /<span class="val">15<\/span><span class="suffixe">12 en lissage, 3 avant envoi/);
+assert.match(cartes["note-bilan"].textContent, /a retenu 12 fois/);
 
 // 3 sexies. Les adaptations au tokenizer Mistral ne sont pas des rejets
 // certains : mesuré le 2026-09-02, openweight-large et -code les acceptent.
@@ -169,9 +161,9 @@ afficherBilan({
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, spreader: 5 } },
 });
 const rangs = ["rejets évités", "traduction", "résilience 429", "adaptations tokenizer",
-  "redressements", "régulation débit"]
+  "redressements"]
   .map(function (mot) { return cartes.bilan.innerHTML.indexOf(mot); });
-assert.ok(rangs.every(function (r) { return r >= 0; }), "les six lignes sont présentes");
+assert.ok(rangs.every(function (r) { return r >= 0; }), "les cinq lignes sont présentes");
 assert.deepStrictEqual(rangs.slice().sort(function (a, b) { return a - b; }), rangs);
 
 // 4. Albert devenu conforme : les corrections s'éteignent, les raisons

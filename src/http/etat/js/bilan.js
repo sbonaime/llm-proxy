@@ -3,9 +3,9 @@
 /* Répond à "je branche mon agent en direct et tout va bien" : la carte mesure
    ce que ce direct aurait coûté sur le trafic écoulé.
 
-   Quatre lignes, quatre raisons distinctes, dont une seule dépend du modèle
-   servi. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
-   les quatre sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
+   Cinq lignes, cinq raisons distinctes, classées par certitude décroissante de
+   l'échec évité. Un chiffre unique dirait "utile" sans dire pourquoi. Et quand
+   les cinq sont à zéro, la carte l'écrit : c'est ce qui la rend crédible le
    reste du temps. */
 function afficherBilan(etat) {
   const cible = document.getElementById("bilan");
@@ -21,15 +21,16 @@ function afficherBilan(etat) {
   // Deux comptes, deux niveaux de certitude (voir REJET_ALBERT). Des
   // interventions, et non des requêtes : une même requête peut en demander
   // plusieurs, à l'aller comme au retour.
-  const rejets = somme(etat.corrections.filter(function (c) {
-    return REJET_ALBERT.indexOf(c.nom) >= 0;
+  const rejets = somme(etat.corrections.filter(function (correction) {
+    return REJET_ALBERT.indexOf(correction.nom) >= 0;
   }));
-  const tokenizer = somme(etat.corrections.filter(function (c) {
-    return REJET_TOKENIZER.indexOf(c.nom) >= 0;
+  const tokenizer = somme(etat.corrections.filter(function (correction) {
+    return REJET_TOKENIZER.indexOf(correction.nom) >= 0;
   }));
-  const redresses = somme(etat.corrections.filter(function (c) {
-    return REJET_ALBERT.indexOf(c.nom) < 0 && REJET_TOKENIZER.indexOf(c.nom) < 0
-      && ECHEC_PROXY.indexOf(c.nom) < 0;
+  const redresses = somme(etat.corrections.filter(function (correction) {
+    return REJET_ALBERT.indexOf(correction.nom) < 0
+      && REJET_TOKENIZER.indexOf(correction.nom) < 0
+      && ECHEC_PROXY.indexOf(correction.nom) < 0;
   }));
 
   // Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
@@ -44,8 +45,10 @@ function afficherBilan(etat) {
   // Le régulateur compte ses deux versants. Le portillon seul affichait zéro
   // pendant que le spreader travaillait : la carte disait "rien fait" là où le
   // lissage venait justement d'éviter que la fenêtre se remplisse.
-  const c = etat.sluicer ? etat.sluicer.compteurs : { portillon: 0, spreader: 0 };
-  const retenues = c.portillon + c.spreader;
+  const compteurs = etat.sluicer
+    ? etat.sluicer.compteurs
+    : { portillon: 0, spreader: 0 };
+  const retenues = compteurs.portillon + compteurs.spreader;
 
   // Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
   // en dénominateur ne dirait rien de plus que la valeur déjà affichée.
@@ -72,34 +75,17 @@ function afficherBilan(etat) {
     // correction part quand même, le proxy ne sait pas qui la sert.
     + ligne(tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer", nombre(tokenizer),
             "utiles sur openweight-medium et -small seulement")
-    // Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
-    // que le client fait des outils.
+    /* Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
+       que le client fait des outils.
+
+       La régulation du débit n'a pas de ligne ici : la carte du régulateur
+       compte déjà ses retenues, et deux fois le même chiffre ne dit rien de
+       plus. Sa mise en regard des refus, elle, tient dans le verdict. */
     + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
-            "sorties inexploitables")
-    // Possible : une retenue est un refus probablement évité, pas un refus
-    // prouvé évité. Les chiffres côte à côte, sans conclure.
-    + ligne(retenues > 0 ? "ok" : "info", "⏳", "régulation débit", nombre(retenues),
-            detailRegulation(c) + (refus === 0
-              ? ", aucun refus essuyé"
-              : ", " + nombre(refus) + " refus essuyé(s)"));
+            "sorties inexploitables");
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
                              requetes, etat.fonctionne_depuis_secs, retenues, refus);
-}
-
-/* Le détail des deux versants, seulement quand ils ont tous deux travaillé :
-   avec un seul, "1 lissages, 0 avant envoi" répétait la valeur déjà affichée. */
-function detailRegulation(c) {
-  if (c.portillon + c.spreader === 0) {
-    return "aucune retenue";
-  }
-  if (c.portillon === 0) {
-    return c.spreader > 1 ? "lissages de fin de réponse" : "lissage de fin de réponse";
-  }
-  if (c.spreader === 0) {
-    return c.portillon > 1 ? "retenues avant envoi" : "retenue avant envoi";
-  }
-  return nombre(c.spreader) + " en lissage, " + nombre(c.portillon) + " avant envoi";
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il
@@ -114,10 +100,10 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   // Des passes, pas des échanges : une requête aboutie en produit deux.
   if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
 
-  // Le portillon se raconte à part : une retenue est un refus probable évité,
-  // pas un refus prouvé évité. La phrase donne les deux chiffres et s'arrête
-  // là, y compris quand elle contredit le portillon.
-  const portillon = retenues === 0
+  /* La régulation se raconte à part : une retenue est un refus probablement
+     évité, pas un refus prouvé évité. La phrase donne les deux chiffres et
+     s'arrête là, y compris quand ils la contredisent. */
+  const regulation = retenues === 0
     ? ""
     : refus === 0
       ? " La régulation du débit a retenu " + nombre(retenues) + " fois ; aucun refus essuyé."
@@ -126,7 +112,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
 
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
   if (certains.length === 0 && redresses === 0) {
-    return entete + "un branchement direct aurait fait aussi bien." + portillon;
+    return entete + "un branchement direct aurait fait aussi bien." + regulation;
   }
 
   const phrases = [];
@@ -140,7 +126,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
     ? "Seules les corrections dépendent du modèle servi ; les quotas et la traduction restent."
     : "Rien à corriger : tout tient aux quotas et aux formats.");
 
-  return entete + "en direct : " + phrases.join(" ") + portillon;
+  return entete + "en direct : " + phrases.join(" ") + regulation;
 }
 
 /* Carte d'empreinte : énergie et carbone du trafic que le proxy a servi.

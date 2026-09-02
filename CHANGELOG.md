@@ -7,6 +7,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.15.0] - 2026-09-02
+
 ### Ajouté
 - `ALBERT_RPM="modele:valeur,..."` : plafonds de requêtes par minute posés à la main. Ils ne s'apprenaient que d'un refus, donc chaque redémarrage coûtait une rafale de 429 (20 mesurés le 2026-09-01) et un modèle resté silencieux une heure y retombait par péremption. La valeur configurée sert de repli : un refus l'emporte tant qu'il est frais, puis on revient à elle. La page d'état montre celle qui décide, avec sa provenance.
 

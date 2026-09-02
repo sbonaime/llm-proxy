@@ -2,7 +2,10 @@
 
 _Adapter les harnais agentiques du marché aux modèles de l'API Albert_
 
-llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert utilisables par les clients agentiques du marché, qu'ils parlent le protocole OpenAI ou le protocole Anthropic.
+llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client
+en ligne de commande et l'API Albert (Etalab) pour rendre les modèles Albert
+utilisables par les clients agentiques du marché, qu'ils parlent le protocole
+OpenAI ou le protocole Anthropic.
 
 > [!NOTE]
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>
@@ -12,9 +15,12 @@ llm-proxy est un proxy HTTP local écrit en Rust. Il s'interpose entre un client
 
 ## Objectifs
 
-- rester sous le quota d'Albert sans refus : le régulateur de débit (sluicer + spreader) retient une requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre,
+- rester sous le quota d'Albert sans refus : le régulateur de débit (sluicer +
+  spreader) retient une requête ou la fin d'une réponse le temps que la fenêtre
+  d'une minute rouvre,
   et prédit le coût du tour suivant ;
-- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle les a écrits en XML ou dans le fil du texte ;
+- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
+  les a écrits en XML ou dans le fil du texte ;
 - mettre les requêtes en conformité avec ce qu'attend l'API Albert ;
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
@@ -60,16 +66,19 @@ style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 
 Un serveur voit des requêtes, le proxy voit une conversation.
 
-- Il adapte la cadence du débit : le sluicer retient la requête tant que la fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse pour que le tour suivant trouve la place. Il
-  lisse les demandes d'un agent qui "tir en rafale".
+- Il adapte la cadence du débit : le sluicer retient la requête tant que la
+  fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse
+  pour que le tour suivant trouve la place. Il lisse les demandes d'un agent
+  qui "tire en rafale".
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
   de contexte réellement servies, consommation par client.
 - Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille
   reconfigurer le client, en apprenant ces valeurs des réponses reçues.
-- Les pannes 502/503 d'Albert sont prises en charge avec tentatives, jusqu'à ce
-  qu'il réponde ou que le client raccroche. Une maintenance du service ne coupe pas la session en cours.
+- Sur une panne 502 ou 503 d'Albert, le proxy réessaie jusqu'à ce qu'il réponde
+  ou que le client raccroche. Une maintenance du service ne coupe pas la
+  session en cours.
 
 ## Endpoints
 

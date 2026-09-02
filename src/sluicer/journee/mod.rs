@@ -157,7 +157,7 @@ impl Journee {
         etat.releve.map(|instant| instant.elapsed())
     }
 
-    /// Relève la consommation depuis le dernier enregistrement vu, ou depuis
+    /// Relève la consommation depuis le dernier enregistrement vu ou depuis
     /// minuit UTC au premier passage et au changement de jour.
     pub(super) async fn relever(&self) {
         let jour = jour_utc();

@@ -184,7 +184,7 @@ puisse pas lire l'état du proxy.
   seul : la question annonce ce qui sera visible et n'est jamais mémorisée, une
   installation qui n'accepte jamais ne contacte jamais la forge, et
   `STATUS_ENABLED=false` retire la route entièrement
-- Aucune conservation des échanges, ni en mémoire au-delà de la requête ni sur
+- Aucune conservation des échanges : ni en mémoire au-delà de la requête ni sur
   disque. Le tampon de journal en mémoire ne porte pas de contenu de message :
   il est figé au niveau `info`, où le proxy ne journalise que des compteurs, des
   noms de modèles et des tailles

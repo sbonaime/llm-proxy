@@ -92,7 +92,7 @@ Claude Code transmet la définition de tous ses outils à chaque tour. Sur une s
 Le proxy journalise le coût d'entrée réel de chaque requête, ce qui permet de mesurer plutôt que de supposer :
 
 ```
-📊 Contexte openweight-large : 25260 / 131072 tokens (19%) -- réponse en 3.1 s pour 210 jeton(s), 68 jeton(s)/s
+📊 Contexte openweight-large : 25260 / 131072 tokens (19%) · réponse en 3.1 s pour 210 jeton(s), 68 jeton(s)/s
 ```
 
 ## Passthrough Anthropic (routeur par modèle)

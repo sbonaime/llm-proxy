@@ -112,7 +112,7 @@ pub(super) struct Pose {
 #[derive(Clone)]
 pub(super) struct Plafonds {
     /// Plafond de jetons commun, quand la déduction par rang n'a pas pu se
-    /// faire : relevé du compte, plus bas plafond prudent, ou `TPM_LIMITES`.
+    /// faire : relevé du compte, plus bas plafond prudent ou `TPM_LIMITES`.
     tpm: Arc<Mutex<Option<Pose>>>,
     /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,

@@ -1,5 +1,5 @@
 /* Reprises 429, traduction et réglages du proxy : trois cartes qui parlent de
-   ce que le proxy fait subir aux requêtes, ou de ce qu'on lui a demandé. */
+   ce que le proxy fait subir aux requêtes ou de ce qu'on lui a demandé. */
 
 /*
 La ligne d'un modèle bridé. Une seule information : quand un cooldown est armé

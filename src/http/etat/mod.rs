@@ -82,7 +82,7 @@ pub(super) async fn status_handler(
                 .map(panne_en_json),
         }),
         // Réglages en vigueur, tels que la configuration les a fixés au
-        // démarrage. Aucune clé ici, ni entière ni tronquée : la route est
+        // démarrage. Aucune clé ici ni entière ni tronquée : la route est
         // locale, mais une capture d'écran voyage.
         config: json!({
             "flux": state.stream_enabled,

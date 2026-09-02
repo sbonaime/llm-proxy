@@ -166,7 +166,7 @@ fn retraduire(
     Ok(retraduite.reponse)
 }
 
-/// Désérialise le corps, ou rend le 400 à renvoyer au client.
+/// Désérialise le corps ou rend le 400 à renvoyer au client.
 ///
 /// Terminal et non le 502 générique, que Claude Code retenterait en boucle. Le
 /// refus est journalisé : sans ça il n'est visible que du client.

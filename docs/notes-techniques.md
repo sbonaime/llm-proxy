@@ -240,8 +240,8 @@ La mesure, faite contre un endpoint qui accepte la requête et ne répond jamais
 donne pour Claude Code une coupure de chaque tentative aux alentours de **300
 secondes**, suivie d'une réémission de la requête, observée deux fois à
 intervalle régulier. Ce seuil ne correspond à aucune des deux constantes
-lisibles dans le client, ni le chien de garde d'inactivité de flux ni le
-timeout global de requête et il reste inexpliqué. La marge n'en demeure pas
+lisibles dans le client : ni le chien de garde d'inactivité de flux ni le
+timeout global de requête. Il reste inexpliqué. La marge n'en demeure pas
 moins confortable face aux 132 secondes que peut cumuler le backoff dans le
 pire cas.
 

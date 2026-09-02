@@ -1,7 +1,7 @@
 //! Ce que le portillon et la page d'état lisent des plafonds.
 //!
 //! Les décisions sont ailleurs : ce fichier ne fait que choisir la valeur qui
-//! parle pour un modèle, ou rendre la liste pour l'affichage.
+//! parle pour un modèle ou rendre la liste pour l'affichage.
 
 use super::{
     Plafonds, Pose, SIGNALER_INVRAISEMBLABLE, SOURCE_CONFIG, SOURCE_TRAFIC, TPM_VRAISEMBLABLE,

@@ -39,7 +39,7 @@ assert.match(ligneDeepseek, /reste 137\s200 jetons/);
 
 /*
 52. Sans aucun plafond connu, la ligne se limite à ce qui est mesuré : ni
-part, ni marge.
+part ni marge.
 */
 poserPlafonds(null, []);
 const ligneNue = ligneQuota(actif("modele-neuf", 64000));

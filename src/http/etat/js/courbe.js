@@ -58,7 +58,7 @@ function quotaSauver() {
   } catch (e) { /* stockage indisponible */ }
 }
 
-/* Ce que le stockage rend pour cette session, ou null. Séparé de la
+/* Ce que le stockage rend pour cette session, sinon null. Séparé de la
    restauration elle-même : la décision se vérifie, la mutation non. */
 function quotaRelevesStockes(maintenant) {
   try {
@@ -105,7 +105,7 @@ function barresQuota(echelle, plafond) {
     const part = connue
       ? Math.min(100, quotaParts[rang])
       : Math.min(100, Math.round((jetons / echelle) * 100));
-    /* La couleur demande un dénominateur réel : celui du point, ou à défaut
+    /* La couleur demande un dénominateur réel : celui du point ou, à défaut,
        le plafond commun passé à la courbe. */
     const tranche = connue || plafond ? quotaTranche(part) : "";
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part) + '%"></span>';

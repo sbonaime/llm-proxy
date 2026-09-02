@@ -36,7 +36,7 @@ présente.
 
 `crush.json` fonctionne aussi mais Crush le déprécie au profit de `crushrc`.
 
-## Ou déclarer les modèles à la main
+## Où déclarer les modèles à la main
 
 ```bash
 provider add albert --name "Albert (llm-proxy)" --type openai-compat \

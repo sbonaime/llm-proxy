@@ -106,7 +106,7 @@ assert.match(cartes.sluicer.innerHTML, /Albert injoignable/);
 assert.match(cartes.sluicer.innerHTML, /title="panne"/);
 assert.doesNotMatch(cartes.sluicer.innerHTML, /reprise en cours/);
 /*
-Le modèle va seul au complément : ni "requête," du portillon, ni "réponse,"
+Le modèle va seul au complément : ni "requête," du portillon ni "réponse,"
 du spreader. Un `||` sur un complément vide y remettait "requête,".
 */
 assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large</);

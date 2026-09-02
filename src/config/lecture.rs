@@ -73,7 +73,7 @@ pub(crate) fn parse_rpm_env(name: &str) -> HashMap<String, u32> {
         .collect()
 }
 
-/// Lit une entrée `modele:valeur`, ou la signale et rend `None`.
+/// Lit une entrée `modele:valeur` ou la signale et rend `None`.
 fn lire_plafond(name: &str, entree: &str) -> Option<(String, u32)> {
     let Some((modele, valeur)) = entree.rsplit_once(':') else {
         tracing::warn!(

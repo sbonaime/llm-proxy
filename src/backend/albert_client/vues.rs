@@ -1,0 +1,106 @@
+//! Ce que la page d'état et le régulateur lisent du backend.
+//!
+//! Des accesseurs, rien de plus : la logique vit dans les autres modules.
+
+use super::fenetres_contexte::ModeleDeclare;
+use super::AlbertBackend;
+use crate::metriques::Metriques;
+use crate::sluicer::{GardeAttente, Reservation};
+use std::time::Duration;
+
+impl AlbertBackend {
+    /// Relève les plafonds du compte en tâche de fond. Sans `TPM_LIMITES=auto`,
+    /// ne fait rien.
+    pub fn surveiller_plafonds(&self) {
+        self.sluicer.surveiller_plafonds();
+        self.sluicer.surveiller_journee();
+    }
+
+    /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
+    pub fn tpm_plafond(&self) -> Option<u64> {
+        self.sluicer.tpm_plafond()
+    }
+
+    /// Temps pendant lequel retenir la fin d'une réponse, pour que la requête
+    /// suivante trouve la place libre. Voir `crate::sluicer::spreader`.
+    pub fn retenue(&self, place: &Reservation) -> Option<(Duration, &'static str)> {
+        self.sluicer.retenue(place)
+    }
+
+    /// Vrai si `SPREADER_MESSAGE` demande d'annoncer la retenue au client.
+    /// Seuil d'occupation du lissage, en pourcentage. Zéro, il est coupé.
+    pub fn spreader_lissage(&self) -> u8 {
+        self.config.spreader_lissage
+    }
+
+    pub fn spreader_message(&self) -> bool {
+        self.config.spreader_message
+    }
+
+    /// Inscrit une retenue au registre du sluicer, pour la page d'état.
+    pub fn retenir_spreader(&self, modele: &str, prevue: Duration) -> GardeAttente {
+        self.sluicer.retenir_spreader(modele, prevue)
+    }
+
+    /// L'état du portillon, pour la page d'état.
+    pub fn instantane_sluicer(&self) -> crate::sluicer::InstantaneSluicer {
+        self.sluicer.instantane()
+    }
+
+    /// Compteurs d'activité, pour la page d'état.
+    pub fn metriques(&self) -> &Metriques {
+        &self.metriques
+    }
+
+    /// État de résilience 429, modèle par modèle, pour la page d'état.
+    pub fn instantane_throttle(&self) -> Vec<crate::backend::retry::InstantaneThrottle> {
+        self.throttle.instantane()
+    }
+
+    /// Modèles connus et leur fenêtre de contexte, pour la page d'état.
+    pub fn instantane_fenetres(&self) -> Vec<ModeleDeclare> {
+        self.fenetres.instantane()
+    }
+
+    /// Modèles d'Albert actuellement en panne, pour la page d'état.
+    pub fn instantane_sante(&self) -> Vec<crate::backend::sante::VueSante> {
+        self.sante.instantane()
+    }
+
+    /// Modèles qui ont déjà répondu et depuis quand, pour la page d'état.
+    pub fn instantane_reponses(&self) -> Vec<crate::backend::sante::VueReponse> {
+        self.sante.reponses()
+    }
+
+    /// Racine de l'API Albert visée, pour la page d'état.
+    pub fn url_backend(&self) -> &str {
+        &self.config.albert_api_url
+    }
+
+    /// Vrai si la résilience 429 est active.
+    pub fn retry_actif(&self) -> bool {
+        self.config.retry_enabled
+    }
+
+    /// Délai maximal d'un appel à Albert, en secondes.
+    pub fn timeout_secs(&self) -> u64 {
+        self.config.albert_timeout_secs
+    }
+
+    /// Adresse d'écoute, pour la page d'état : `0.0.0.0` sert la clé Albert à
+    /// qui atteint le port, la loopback non.
+    pub fn ecoute(&self) -> String {
+        format!("{}:{}", self.config.proxy_host, self.config.proxy_port)
+    }
+
+    /// Vrai si le spreader retient la fin des réponses. Faux, le seuil de
+    /// lissage ne s'applique pas.
+    pub fn spreader_actif(&self) -> bool {
+        self.config.spreader_enabled
+    }
+
+    /// Intervalle des tentatives sur panne d'Albert, en secondes.
+    pub fn retry_panne_intervalle_secs(&self) -> u64 {
+        self.config.retry_panne_intervalle_secs
+    }
+}

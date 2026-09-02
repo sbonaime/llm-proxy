@@ -16,9 +16,12 @@ const assert = require("assert");
 
 /* Les cinq fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
 const FICHIERS = ["format.js", "quota.js", "cartes.js", "bilan.js", "page.js"];
-const source = FICHIERS
-  .map((f) => fs.readFileSync(path.join(__dirname, "..", "src", "http", "etat", "js", f), "utf8"))
-  .join("");
+function lireScript(fichier) {
+  const chemin = path.join(__dirname, "..", "src", "http", "etat", "js", fichier);
+  return fs.readFileSync(chemin, "utf8");
+}
+
+const source = FICHIERS.map(lireScript).join("");
 
 /*
 Une carte factice. `innerHTML` relit les plis à chaque écriture, comme le
@@ -32,11 +35,17 @@ function carteFactice() {
     set(html) {
       el._html = html;
       el._plis = [...html.matchAll(/<details[^>]*data-cle="([^"]+)"/g)]
-        .map((m) => ({ open: false, dataset: { cle: m[1] } }));
+        .map(function (trouve) {
+          return { open: false, dataset: { cle: trouve[1] } };
+        });
     },
   });
-  el.querySelectorAll = (selecteur) =>
-    selecteur === "details[open]" ? el._plis.filter((p) => p.open) : el._plis;
+  el.querySelectorAll = function (selecteur) {
+    if (selecteur !== "details[open]") {
+      return el._plis;
+    }
+    return el._plis.filter(function (pli) { return pli.open; });
+  };
   /* La courbe du quota écrit ses points par attribut, pas par innerHTML. */
   el._attrs = {};
   el.setAttribute = (nom, valeur) => { el._attrs[nom] = valeur; };
@@ -45,8 +54,17 @@ function carteFactice() {
 }
 
 const cartes = {};
+
+/* La carte d'un identifiant, créée au premier accès comme le ferait le DOM. */
+function carte(id) {
+  if (!cartes[id]) {
+    cartes[id] = carteFactice();
+  }
+  return cartes[id];
+}
+
 globalThis.document = {
-  getElementById: (id) => (cartes[id] = cartes[id] || carteFactice()),
+  getElementById: carte,
   querySelector: () => ({ textContent: "" }),
   querySelectorAll: () => [],
 };
@@ -58,7 +76,13 @@ globalThis.setInterval = () => 0;
 Le premier relevé part au chargement du script : il est neutralisé ici, la
 vérification appelant elle-même la fonction d'affichage.
 */
-globalThis.fetch = () => ({ then: () => ({ then: () => ({ catch() {} }) }) });
+function promesseMuette() {
+  return {
+    then: promesseMuette,
+    catch() {},
+  };
+}
+globalThis.fetch = promesseMuette;
 
 eval(source);
 
@@ -194,12 +218,14 @@ assert.doesNotMatch(cartes["note-bilan"].textContent, /refusées en 400/);
 
 /* --- Signalement des modèles ralentis ------------------------------------ */
 
-const modele = (nom, minute, habituel, creux) => ({
-  modele: nom, requetes: 12, requetes_minute: 6,
-  latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
-  debit_minute: minute, debit_habituel: habituel,
-  debit_creux: creux === undefined ? minute : creux,
-});
+function modele(nom, minute, habituel, creux) {
+  return {
+    modele: nom, requetes: 12, requetes_minute: 6,
+    latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
+    debit_minute: minute, debit_habituel: habituel,
+    debit_creux: creux === undefined ? minute : creux,
+  };
+}
 
 /* 5. Débit effondré face à l'ordinaire du modèle : signalé, et nommé. */
 afficherModeles([modele("openweight-code", 2, 22), modele("openweight-medium", 45, 47)]);
@@ -311,9 +337,15 @@ assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
     Sans ça, soixante-dix requêtes lancées ensemble donnaient vingt-quatre
     lignes identiques qui chassaient les compteurs hors de l'écran.
 */
-const rafale = (n, reste) => Array.from({ length: n }, () => ({
-  modele: "deepseek-v4-flash", nature: "portillon", depuis_secs: 1, reste_secs: reste,
-}));
+function rafale(combien, reste) {
+  const attentes = [];
+  for (let i = 0; i < combien; i += 1) {
+    attentes.push({
+      modele: "deepseek-v4-flash", nature: "portillon", depuis_secs: 1, reste_secs: reste,
+    });
+  }
+  return attentes;
+}
 afficherSluicer({
   ...base,
   sluicer: {
@@ -756,8 +788,10 @@ assert.strictEqual(
 );
 afficherFenetres(fenetres);
 
-const pli = (cle) => cartes.fenetres.querySelectorAll("details")
-  .find((p) => p.dataset.cle === cle);
+function pli(cle) {
+  return cartes.fenetres.querySelectorAll("details")
+    .find(function (candidat) { return candidat.dataset.cle === cle; });
+}
 pli("openweight-code").open = true;
 pli("reste").open = true;
 
@@ -780,8 +814,13 @@ const releve = (jetons) => {
   afficherCourbeQuota(PLAFOND_TEST);
 };
 /* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche. */
-const barres = () => [...cartes["trace-quota"].innerHTML.matchAll(
-  /<span class="([a-e]?)" style="height:(\d+)%">/g)].map((m) => ({ tranche: m[1], hauteur: +m[2] }));
+const BARRE = /<span class="([a-e]?)" style="height:(\d+)%">/g;
+function barres() {
+  const trouvees = [...cartes["trace-quota"].innerHTML.matchAll(BARRE)];
+  return trouvees.map(function (barre) {
+    return { tranche: barre[1], hauteur: +barre[2] };
+  });
+}
 
 releve(0);
 assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé seul ne fait pas un histogramme");

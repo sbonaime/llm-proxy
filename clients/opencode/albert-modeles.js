@@ -65,7 +65,10 @@ function versModeleOpenCode(entree) {
   L'id porte le préfixe destiné à Claude Code, les clients OpenAI veulent
   l'alias court. C'est celui des aliases qui termine l'id.
   */
-  const alias = entree.aliases?.find((a) => identifiant.endsWith(a)) ?? identifiant;
+  const court = entree.aliases?.find(function (candidat) {
+    return identifiant.endsWith(candidat);
+  });
+  const alias = court ?? identifiant;
 
   const fenetre = entree.max_context_length ?? FENETRE_PAR_DEFAUT;
 

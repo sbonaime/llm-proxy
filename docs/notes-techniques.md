@@ -307,7 +307,7 @@ plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee.rs` le dit
 explicitement, en comparant ce qu'Albert facture à ce que le proxy a vu.
 
 Correction : retrancher les jetons servis par le cache. Albert ne les expose
-pas encore — mesuré le 1er septembre 2026, `usage` n'a pas de
+pas encore, mesuré le 1er septembre 2026, `usage` n'a pas de
 `prompt_tokens_details`. C'est ce champ à guetter.
 
 ### Plafonds RPM du compte, mesurés le 2 septembre 2026

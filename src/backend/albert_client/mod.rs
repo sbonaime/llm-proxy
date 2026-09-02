@@ -539,7 +539,7 @@ fn occupation_contexte(jetons_entree: u32, fenetre: Option<u32>) -> Option<u32> 
 
 /// Lit une grandeur de `usage.carbon`, en kWh ou en kgCO2eq.
 ///
-/// Albert la rend en fourchette (`{"min":…,"max":…}`) sur `/v1/chat/completions`
+/// Albert la rend en fourchette (`{"min":...,"max":...}`) sur `/v1/chat/completions`
 /// et en nombre simple sur `/v1/me/usage`. Les deux formes sont acceptées, et
 /// le majorant retenu : annoncer moins que le pire cas rendrait mal service.
 fn valeur_carbone(carbon: &serde_json::Value, cle: &str) -> Option<f64> {

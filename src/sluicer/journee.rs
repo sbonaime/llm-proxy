@@ -1,6 +1,6 @@
 //! # Ce que la journée a consommé, modèle par modèle
 //!
-//! Les quotas journaliers d'Albert ne préviennent pas : un refus « per day »
+//! Les quotas journaliers d'Albert ne préviennent pas : un refus "per day"
 //! part en abandon, sans reprise. Ce relevé dit où en est la journée avant d'y
 //! arriver. Il ne retient rien : attendre minuit n'aiderait personne.
 //!

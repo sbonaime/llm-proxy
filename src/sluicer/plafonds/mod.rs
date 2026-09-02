@@ -116,10 +116,8 @@ pub(super) struct Plafonds {
     /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,
     tpm_par_modele: PlafondParModele,
-    /// Vrai quand le dernier relevé a pu rattacher les quotas aux modèles. Il
-    /// distingue "ce modèle n'a pas de plafond" de "on ne sait pas encore" :
-    /// sans lui, les embeddings prendraient le plus bas plafond des modèles de
-    /// conversation.
+    /// Distingue "ce modèle n'a pas de plafond" de "on ne sait pas encore" :
+    /// sans lui, les embeddings prendraient le plus bas plafond des autres.
     compte_aligne: Arc<Mutex<bool>>,
     /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
@@ -183,11 +181,9 @@ impl Plafonds {
         *self.tpm.lock().ok()?
     }
 
-    /// Le plafond de jetons qui décide pour ce modèle : le refus, puis
-    /// `TPM_LIMITES`, puis la déduction du compte.
-    ///
-    /// Déduction réussie mais muette sur ce modèle : son routeur ne déclare pas
-    /// de plafond de jetons, donc aucune retenue.
+    /// Le plafond de jetons du modèle : le refus, puis `TPM_LIMITES`, puis la
+    /// déduction. Déduction muette sur ce modèle, son routeur n'en déclare
+    /// pas : aucune retenue.
     pub(super) fn tpm_de(&self, modele: &str) -> Option<u64> {
         if let Some(valeur) = self.tpm_par_modele.appris(modele) {
             return Some(valeur);

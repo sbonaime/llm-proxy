@@ -10,6 +10,10 @@
 # Usage : ./service_linux.sh [chemin du binaire]
 #         défaut : le llm-proxy posé à côté du script
 #
+# Auteur : O. Booklage
+# Date : Septembre 2026
+# Licence : MIT
+#
 set -euo pipefail
 
 ICI="$(cd "$(dirname "$0")" && pwd)"

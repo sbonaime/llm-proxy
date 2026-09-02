@@ -115,12 +115,8 @@ pub fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
 }
 
 impl Plafonds {
-    /// Un relevé : lit `/v1/me/info` et retient le plafond s'il est unique.
-    ///
-    /// Limite connue : le compte rend ses limites par `router_id`, sans nom de
-    /// modèle. Tant qu'il n'en déclare qu'une, la correspondance est inutile.
-    /// Plusieurs valeurs, le proxy s'abstient plutôt que d'en attribuer une au
-    /// hasard.
+    /// Lit `/v1/me/info` et retient le plafond commun, celui qui sert quand le
+    /// rang n'a pas pu rattacher les quotas à leurs modèles.
     pub async fn resoudre_tpm(&self) {
         let declares = match self.lire_limites_compte().await {
             Ok(valeurs) => valeurs,

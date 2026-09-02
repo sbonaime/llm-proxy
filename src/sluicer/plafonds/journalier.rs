@@ -1,9 +1,6 @@
 //! Les quotas journaliers : requêtes et jetons par jour.
 //!
-//! Appris des refus, comme les plafonds par minute, mais sans péremption : ils
-//! ne bougent qu'avec le compte et un refus journalier est rare. Le rang du
-//! compte ne les déduit pas non plus, `/v1/me/info` les donnant par routeur
-//! comme le reste mais sans qu'on ait eu de refus pour les vérifier.
+//! Appris des refus, sans péremption : ils ne bougent qu'avec le compte.
 
 use super::{Plafonds, Pose, SOURCE_REFUS};
 use std::collections::HashMap;

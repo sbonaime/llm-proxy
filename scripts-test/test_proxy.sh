@@ -1,9 +1,13 @@
-#!/bin/bash
-
-# Script de test du proxy LLM
-# Ce script envoie une requête au proxy local qui doit corriger la réponse malformée d'Albert
-
-set -e
+#!/usr/bin/env bash
+#
+# test_proxy.sh -- vérifie que le proxy redresse une réponse malformée d'Albert.
+# Envoie une requête au proxy local et contrôle la sortie.
+#
+# Auteur : O. Booklage
+# Date : Septembre 2026
+# Licence : MIT
+#
+set -euo pipefail
 
 # Couleurs pour l'output
 GREEN='\033[0;32m'

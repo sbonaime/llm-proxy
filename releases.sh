@@ -10,6 +10,10 @@
 # Prérequis (une seule fois) :
 #   rustup target add x86_64-pc-windows-gnu
 #   sudo apt install -y gcc-mingw-w64-x86-64
+#
+# Auteur : O. Booklage
+# Date : Septembre 2026
+# Licence : MIT
 #   tea connecté à Codeberg  (tea login list -> login "codeberg")
 #
 # Binaire Linux ARM64 : le cross-compilé via `cross`/Docker est lié à une glibc
@@ -310,7 +314,7 @@ fi
 
 # --- Création de la release puis envoi des assets, via tea ---
 # En deux temps et un fichier à la fois : `tea releases create` échoue par
-# intermittence sur un « Error: » vide, sans rien créer (0.4.0, 0.5.0, 0.6.1).
+# intermittence sur un "Error:" vide, sans rien créer (0.4.0, 0.5.0, 0.6.1).
 # Le nombre d'assets passés n'y change rien, la 0.6.1 ayant échoué sur une
 # création note seule ; c'est bien la commande qui rate et la relancer passe.
 # D'où le second essai ci-dessous et l'envoi des fichiers un par un ensuite.

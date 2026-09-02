@@ -1,8 +1,13 @@
-#!/bin/bash
-
-# Test du proxy avec une réponse déjà bien formée
-# Le modèle openweight-large renvoie des tool_calls au format JSON correct
-# Ce test vérifie que le proxy ne modifie PAS les réponses déjà correctes
+#!/usr/bin/env bash
+#
+# test_proxy_wellformed.sh -- vérifie que le proxy ne touche pas une réponse
+# déjà correcte. openweight-large rend ses tool_calls en JSON valide.
+#
+# Auteur : O. Booklage
+# Date : Septembre 2026
+# Licence : MIT
+#
+set -euo pipefail
 
 PROXY_URL="http://localhost:8080/v1/chat/completions"
 

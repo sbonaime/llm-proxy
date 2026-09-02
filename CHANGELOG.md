@@ -134,7 +134,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `docs/configuration.md`. Son tableau des variables était recopié mot pour mot dans la documentation PDF et ses sections thématiques disaient ce que `.env.example` et `docs/securite.md` disent déjà. Trois copies à tenir à jour, plus qu'une.
 
 ### Corrigé
-- Trois redondances d'affichage sur la page d'état. « messages transmis pour 100 reçus » suivi de « 100 % » écrivait « pour cent » deux fois. « résilience 429 » affichait « 36 sur 36 essuyé(s) » quand aucun refus n'était rendu au client, le dénominateur ne pouvant alors qu'égaler la valeur. Et les anciennetés donnaient leurs secondes au-delà de la minute, où elles ne changent aucune lecture et font clignoter la ligne à chaque relevé ; les décomptes de cooldown les gardent.
+- Trois redondances d'affichage sur la page d'état. "messages transmis pour 100 reçus" suivi de "100 %" écrivait "pour cent" deux fois. "résilience 429" affichait "36 sur 36 essuyé(s)" quand aucun refus n'était rendu au client, le dénominateur ne pouvant alors qu'égaler la valeur. Et les anciennetés donnaient leurs secondes au-delà de la minute, où elles ne changent aucune lecture et font clignoter la ligne à chaque relevé ; les décomptes de cooldown les gardent.
 
 - Champ `model` retiré du corps de `/v1/messages/count_tokens`, désérialisé puis jamais lu. La route accepte désormais une requête sans lui, l'estimation comptant des caractères sans regarder le modèle.
 
@@ -203,7 +203,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 - Un modèle sous un jeton par seconde affichait "0 j/s", la division étant entière, comme s'il ne répondait plus. Il affiche "moins de 1 j/s".
-- Les noms de modèles tombaient à "openweight-co…", où plus rien ne les distingue. Le plancher du libellé passe à 11 em, les lignes rendent la place que prenaient l'unité "appels", déjà dans le titre de la carte et un pic de contexte à 0 %.
+- Les noms de modèles tombaient à "openweight-co...", où plus rien ne les distingue. Le plancher du libellé passe à 11 em, les lignes rendent la place que prenaient l'unité "appels", déjà dans le titre de la carte et un pic de contexte à 0 %.
 - Le commentaire de `corrections_total` annonçait un nombre de réponses corrigées, là où le compteur additionne les interventions, plusieurs par requête le cas échéant.
 
 ## [0.7.0] - 2026-08-06

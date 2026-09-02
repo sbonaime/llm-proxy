@@ -44,6 +44,38 @@ sert plus qu'à corriger une déduction fausse.
   recalculés par vLLM, sans date. Le témoin de `src/sluicer/journee.rs` le
   signalera ; voir `docs/notes-techniques.md`.
 
+## Contournements d'Albert : lesquels servent encore
+
+Albert change ses modèles, le proxy garde des corrections écrites pour des
+refus d'hier. Mesuré le 2026-09-02, une requête par cas en direct sur Albert,
+sur openweight-large, -medium et -small.
+
+Toujours nécessaire, ne pas toucher :
+
+- Appels d'outils en texte : openweight-code répond en `<tool_call>`,
+  openweight-medium en `[TOOL_CALLS]`. Seul openweight-large rend du JSON.
+- Identifiants d'outil à 9 caractères : openweight-small refuse `c1`.
+- Pont entre `tool` et `user`, repli des `system` en cours de conversation,
+  pas de `chat_template_kwargs` : 400 sur medium et small (tokenizer Mistral).
+- Traduction `/v1/messages` et `/v1/responses` : Albert répond 404.
+
+Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
+variable à `false` par défaut casserait medium, small et code au premier
+appel d'outil : pas d'interrupteur, on supprime quand la mesure dit obsolète.
+
+- [ ] Supprimer la suppression de `tool_calls: []` : accepté aujourd'hui par
+  les trois modèles.
+- [ ] Réparation du JSON des arguments : sur le pi4, 9 déclenchements en un
+  mois, tous irréparables, jamais une réussite. Garder l'avertissement,
+  retirer la réparation ?
+- [ ] Poser le script de mesure dans `scripts-test/` et le rejouer à chaque
+  changement de modèles sur Albert.
+
+Usage du pi4 depuis le 22 août : 199 appels, 195 sur openweight-large, aucune
+correction déclenchée. Le proxy y sert de portillon de quota et de relais
+audio. Un seul client (hermes-agent), un seul modèle : la preuve est la mesure
+directe, pas ce journal.
+
 ## Prochaine publication
 
 - [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la

@@ -506,7 +506,7 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 Le plafond de requêtes par minute, lui, ne s'apprend que du refus. Le compte reste muet là où le refus nomme le modèle et cite le chiffre. Il est retenu à la première réponse 429 qui le mentionne et vaut une heure. Il fait attendre les envois suivants.
 
-\verb|ALBERT_RPM| évite ce premier refus : \verb|modele:valeur,...| pose les plafonds au démarrage, sous le nom qu'Albert cite dans ses refus et non l'alias du client. La valeur configurée est un repli et non une pose : un refus l'emporte tant qu'il est frais, puis on y revient au lieu de repartir en rafale de 429. La page d'état montre celle qui décide, avec sa provenance. Une entrée mal formée est signalée dans le journal et sautée.
+\verb|ALBERT_RPM| évite ce premier refus : \verb|modele:valeur,...| pose les plafonds au démarrage, sous le nom court du modèle, celui de la page d'état. Le refus ne nomme pas le modèle : le proxy range le plafond sous le nom qu'il a résolu pour la requête refusée. La valeur configurée est un repli et non une pose : un refus l'emporte tant qu'il est frais, puis on y revient au lieu de repartir en rafale de 429. La page d'état montre celle qui décide, avec sa provenance. Une entrée mal formée est signalée dans le journal et sautée.
 
 \subsubsection{Durée de validité}
 
@@ -866,7 +866,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 
 \begin{itemize}
 \item L'équipe du Socle interministériel d'intelligence artificielle générative (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino).
-\item Pierre Gambarotto (CNRS) pour sa participation au développement.
+\item Pierre Gambarotto (CNRS) pour sa participation au développement et l'empaquetage Nix.
 \item La communauté Rust pour ses bibliothèques (Axum, Tokio, Reqwest).
 \end{itemize}
 

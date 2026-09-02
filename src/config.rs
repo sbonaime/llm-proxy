@@ -154,7 +154,9 @@ pub struct Config {
     /// à la main, par modèle. Ils ne s'apprennent sinon que d'un refus, donc
     /// chaque redémarrage coûtait une rafale de 429.
     ///
-    /// Le nom est celui qu'Albert cite dans ses refus, pas l'alias du client.
+    /// Le nom est le nom court du modèle, celui de la page d'état : le refus
+    /// ne nomme pas le modèle, le proxy range le plafond sous le nom qu'il a
+    /// résolu pour la requête.
     /// Un refus l'emporte tant qu'il est frais ; à sa péremption on retombe
     /// ici plutôt que dans le vide.
     pub albert_rpm: HashMap<String, u32>,

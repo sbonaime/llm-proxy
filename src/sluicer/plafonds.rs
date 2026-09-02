@@ -112,8 +112,8 @@ pub(super) struct Plafonds {
     /// `None` tant qu'il n'a pas été relevé ou quand le compte en déclare
     /// plusieurs.
     tpm: Arc<Mutex<Option<Pose>>>,
-    /// Par nom canonique de modèle. La source est toujours le refus, seul à
-    /// nommer le modèle.
+    /// Par nom canonique de modèle. La source est toujours le refus, qui ne
+    /// nomme pas le modèle : c'est celui de la requête refusée qui sert de clé.
     rpm: Arc<Mutex<HashMap<String, Pose>>>,
     /// Plafonds RPM posés par `ALBERT_RPM`, jamais périmés. Ils servent de
     /// repli : un refus frais l'emporte ; à sa péremption on retombe ici

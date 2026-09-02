@@ -310,6 +310,30 @@ Correction : retrancher les jetons servis par le cache. Albert ne les expose
 pas encore — mesuré le 1er septembre 2026, `usage` n'a pas de
 `prompt_tokens_details`. C'est ce champ à guetter.
 
+### Plafonds RPM du compte, mesurés le 2 septembre 2026
+
+`GET /v1/me/info` donne les quotas par `router_id`, sans dire quel routeur sert
+quel modèle : 10 requêtes par minute pour un routeur, 50 pour huit, 500 pour
+les deux d'embeddings et de rerank. L'appariement s'est fait par sondage, onze
+requêtes de deux jetons par modèle, arrêt au premier refus.
+
+| Modèle | RPM |
+|---|---|
+| `openweight-large` | 10 |
+| `openweight-medium`, `openweight-small`, `openweight-code` | 50 |
+| `deepseek-v4-flash`, `gemma-4-31b-it` | 50 |
+
+`openweight-large` à 10 explique à lui seul les rafales de 429 au démarrage :
+c'est le modèle par défaut, donc le plus sollicité.
+
+Le corps du refus est `{"detail":"10 requests per minute exceeded (remaining:
+0)."}` : il ne nomme pas le modèle. Le proxy range donc le plafond sous le nom
+qu'il a résolu pour la requête refusée, le nom court de la page d'état, et
+c'est ce nom que `ALBERT_RPM` attend.
+
+Le compte peut changer sans prévenir : redater la mesure avant de recopier ces
+valeurs ailleurs.
+
 ## Statuts HTTP et `Retry-After` relayés au client
 
 Quand Albert (ou le passthrough Anthropic) renvoie une erreur, le proxy relaie

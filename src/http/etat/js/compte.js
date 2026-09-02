@@ -1,0 +1,121 @@
+/* Ce que le compte Albert autorise et ce qu'on en a consommé aujourd'hui.
+   Séparée du régulateur : ces lignes grandissent avec le nombre de modèles, là
+   où les siennes sont fixes. */
+
+/* D'où vient un plafond et depuis quand, en abrégé : le libellé complet ne
+   tenait pas dans une colonne de trois cartes et se coupait sur l'ancienneté,
+   qui dit pourtant si le chiffre est frais. Il reste au survol. */
+const SOURCE_COURTE = {
+  "relevé sur le compte": "compte",
+  "cité par un refus": "refus",
+  "accepté par Albert": "accepté",
+  "plus bas plafond du compte": "le plus bas",
+  "posé en configuration": "configuré",
+};
+
+function provenance(plafond) {
+  const courte = SOURCE_COURTE[plafond.source] || plafond.source;
+  return '<span title="' + texte(plafond.source) + '">'
+    + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
+}
+
+/* Part du quota journalier au-delà de laquelle la ligne passe en avertissement.
+   Le quota épuisé ne se rattrape pas, il faut le voir venir de loin. */
+const SEUIL_QUOTA_JOUR = 80;
+
+/* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
+   réécrit la carte entière toutes les cinq secondes. Les plis sont repérés par
+   `data-cle` et non par leur position, qui suit le tri des fenêtres. */
+function rendreEnGardantLesPlis(cible, html) {
+  const ouverts = new Set();
+  cible.querySelectorAll("details[open]").forEach(function (pli) {
+    ouverts.add(pli.dataset.cle);
+  });
+  cible.innerHTML = html;
+  cible.querySelectorAll("details").forEach(function (pli) {
+    pli.open = ouverts.has(pli.dataset.cle);
+  });
+}
+
+/* Le résumé du pli des plafonds : ce qu'on vient y chercher sans l'ouvrir. */
+function resumePlafonds(plafonds) {
+  const parties = [];
+  if (plafonds.compte_aligne) {
+    parties.push(plafonds.tpm_modeles.length + " TPM");
+  } else if (plafonds.tpm !== null) {
+    parties.push("TPM " + nombre(plafonds.tpm.valeur) + " pour tous");
+  }
+  if (plafonds.rpm.length > 0) {
+    parties.push(plafonds.rpm.length + " RPM");
+  }
+  return "plafonds du compte : " + parties.join(", ");
+}
+
+/* Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
+   où la consommation change à chaque appel. Un plafond TPM inconnu est un
+   avertissement, lui reste dehors. */
+function lignesPlafonds(plafonds) {
+  /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
+  const lignesRpm = plafonds.rpm.map(function (plafond) {
+    return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),
+                 "req/min, " + provenance(plafond), "Plafond de requêtes par minute");
+  }).join("");
+
+  if (plafonds.tpm === null && !plafonds.compte_aligne) {
+    return ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué")
+      + lignesRpm;
+  }
+
+  /* Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux de
+     requêtes. Le plafond commun ne paraît que si le rattachement a échoué. */
+  let lignesTpm = "";
+  if (plafonds.compte_aligne) {
+    lignesTpm = plafonds.tpm_modeles.map(function (plafond) {
+      return ligne("ok", "📉", plafond.modele, nombre(plafond.valeur),
+                   "jetons/min, " + provenance(plafond), "Plafond de jetons par minute");
+    }).join("");
+  }
+
+  let commun = "";
+  if (!plafonds.compte_aligne && plafonds.tpm !== null) {
+    commun = ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
+                   "jetons/min, " + provenance(plafonds.tpm));
+  }
+
+  return '<details data-cle="plafonds"><summary>' + resumePlafonds(plafonds)
+    + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
+}
+
+/* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, et "du
+   jour" se répétait autant de fois qu'il y a de modèles. */
+function ligneJournee(conso, releve) {
+  const part = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : null;
+  const jetons = nombre(conso.jetons)
+    + (conso.tpd ? " / " + nombre(conso.tpd) : "") + " jetons";
+  /* Sans relevé, le compte ne porte que ce qui est passé par ce proxy. */
+  const source = releve === null ? ", compté ici seulement" : "";
+
+  return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", conso.modele,
+               nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
+               "requêtes, " + jetons + source,
+               "Depuis le reset UTC de minuit");
+}
+
+function afficherCompte(etat) {
+  const sluicer = etat.sluicer;
+  let html = lignesPlafonds(sluicer.plafonds);
+
+  /* Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
+     ouvre une entrée dès le premier appel, que le relevé ramène à zéro. */
+  const consommes = sluicer.journee.filter(function (conso) {
+    return conso.requetes > 0 || conso.jetons > 0;
+  });
+
+  /* Dépliées : c'est ce qui change d'un appel à l'autre. */
+  html += consommes.map(function (conso) {
+    return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs);
+  }).join("");
+
+  /* Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre. */
+  rendreEnGardantLesPlis(document.getElementById("compte"), html);
+}

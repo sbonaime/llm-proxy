@@ -19,6 +19,10 @@ pub(super) const SCRIPT: &str = concat!(
     include_str!("js/quota.js"),
     include_str!("js/modeles.js"),
     include_str!("js/cartes.js"),
+    include_str!("js/regulateur.js"),
+    include_str!("js/compte.js"),
+    include_str!("js/reglages.js"),
+    include_str!("js/fenetres.js"),
     include_str!("js/bilan.js"),
     include_str!("js/page.js"),
 );

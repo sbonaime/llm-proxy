@@ -31,10 +31,8 @@ pub(super) struct Fenetres {
 
 impl Fenetres {
     /// Temps à attendre avant d'appeler `modele` pour rester sous `limite`
-    /// jetons d'entrée par minute. `None` s'il reste de la place.
-    ///
-    /// `exclure` écarte une réservation du calcul : celle de la requête pour
-    /// qui on calcule, quand elle est déjà posée.
+    /// jetons d'entrée par minute, `None` s'il reste de la place. `exclure`
+    /// écarte la réservation de la requête pour qui on calcule.
     pub(super) fn attente_jetons(
         &self,
         modele: &str,
@@ -62,9 +60,7 @@ impl Fenetres {
     }
 
     /// Prend la place d'une requête qui part, sur une estimation en jetons.
-    ///
-    /// La place n'est jamais rendue : elle sort de la fenêtre par la purge, une
-    /// minute plus tard. Le jeton rendu ne sert qu'à la confirmer.
+    /// Elle n'est jamais rendue, la purge l'évacue une minute plus tard.
     pub(super) fn reserver(
         &self,
         modele: &str,
@@ -89,16 +85,11 @@ impl Fenetres {
         }
     }
 
-    /// Prend la place sous le même verrou que le calcul d'attente.
-    ///
-    /// Calculer puis réserver en deux prises de verrou laisse tous les
-    /// attendants d'une fenêtre pleine viser le même instant de libération :
-    /// ils se réveillent ensemble, prennent la même place et Albert refuse le
-    /// surnombre. En cas d'échec, les deux attentes sont rendues séparément
-    /// pour que le journal nomme celle qui commande.
-    ///
-    /// Un plafond à `None` ne contraint pas : plafond inconnu pour les
-    /// requêtes, requête plus grosse que le plafond pour les jetons.
+    /// Prend la place sous le même verrou que le calcul d'attente : en deux
+    /// prises, tous les attendants visent le même instant de libération, se
+    /// réveillent ensemble et Albert refuse le surnombre. En cas d'échec les
+    /// deux attentes sont rendues séparément. Un plafond à `None` ne contraint
+    /// pas.
     pub(super) fn tenter(
         &self,
         modele: &str,
@@ -215,10 +206,9 @@ impl Fenetres {
 
 /// Place prise dans la fenêtre d'un modèle, à confirmer quand Albert a répondu.
 ///
-/// Simple jeton : la lâcher ne rend rien. La place sort de la fenêtre une
-/// minute après le départ de la requête, qu'elle ait abouti, échoué ou été
-/// refusée. Elle voyage jusqu'à la lecture de `usage.prompt_tokens`, seul
-/// endroit où l'estimation peut être remplacée par le compte réel.
+/// Simple jeton : la lâcher ne rend rien, la place sort d'elle-même au bout
+/// d'une minute. Elle voyage jusqu'à `usage.prompt_tokens`, seul endroit où
+/// l'estimation devient un compte réel.
 pub struct Reservation {
     modele: String,
     id: u64,

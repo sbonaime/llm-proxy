@@ -4,10 +4,8 @@
 use super::{Etat, Refus, TableFenetres};
 
 impl Etat {
-    /// Ramène les planchers sous le nom canonique du modèle.
-    ///
-    /// Un plancher appris table vide porte le nom que le client avait écrit :
-    /// sans ce recalage, `corriger` ne le retrouve pas.
+    /// Ramène les planchers sous le nom canonique : un plancher appris table
+    /// vide porte le nom que le client avait écrit, que `corriger` ignore.
     pub fn recaler_planchers(&mut self) {
         let orphelins = std::mem::take(&mut self.planchers);
         for (nom, plancher) in orphelins {
@@ -23,9 +21,7 @@ impl Etat {
     }
 
     /// Écrit une fenêtre sous tous les noms du modèle et rend son nom canonique.
-    ///
-    /// L'écrire sous le seul nom demandé laisserait le pourcentage dépendre de
-    /// l'alias que le client a écrit.
+    /// Sous le seul nom demandé, le pourcentage dépendrait de l'alias écrit.
     pub fn ecrire_fenetre(&mut self, modele: &str, fenetre: u32) -> String {
         let (canonique, noms) = match self.rang(modele).map(|rang| &mut self.modeles[rang]) {
             Some(declare) => {

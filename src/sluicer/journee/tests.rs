@@ -1,5 +1,6 @@
 //! Tests de [`super`] : le comptage, le dédoublonnage et la remise à zéro.
 
+use super::releve::{Enregistrement, UsageJetons};
 use super::*;
 
 const MODELE: &str = "deepseek-v4-flash";

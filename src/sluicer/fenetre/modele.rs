@@ -9,10 +9,8 @@ use std::time::{Duration, Instant};
 #[derive(Default)]
 pub struct FenetreModele {
     /// Requêtes parties mais pas encore comptées : instant, jetons estimés,
-    /// identifiant de réservation.
-    ///
-    /// Sans elles, deux requêtes concurrentes voient la même place libre et
-    /// partent ensemble. La place est donc prise à l'envoi sur une estimation.
+    /// identifiant. Sans elles, deux requêtes concurrentes voient la même place
+    /// libre et partent ensemble.
     reserves: VecDeque<(Instant, u32, u64)>,
     /// Ce qu'Albert a compté dans la minute : instant, jetons d'entrée. Les
     /// requêtes refusées y figurent aussi, un 429 coûtant son volume.
@@ -20,11 +18,8 @@ pub struct FenetreModele {
 }
 
 impl FenetreModele {
-    /// Retire les entrées sorties de la fenêtre d'une minute.
-    ///
-    /// Balayage complet plutôt que retrait en tête : `confirmer` réinsère une
-    /// entrée à son instant de départ, l'ordre d'arrivée n'est donc pas
-    /// forcément chronologique.
+    /// Retire les entrées sorties de la minute. Balayage complet et non retrait
+    /// en tête : `confirmer` réinsère une entrée à son instant de départ.
     pub fn purger(&mut self, maintenant: Instant) {
         self.reserves
             .retain(|(instant, _, _)| maintenant.duration_since(*instant) < FENETRE_QUOTA);
@@ -46,10 +41,7 @@ impl FenetreModele {
 
     /// Remplace l'estimation d'une réservation par le compte réel, en gardant
     /// son instant de départ : c'est lui qui date la place dans la fenêtre.
-    ///
-    /// Sans réservation correspondante, il n'y a rien à corriger : la place est
-    /// sortie par la purge, donc la requête a plus d'une minute et Albert ne la
-    /// compte plus non plus.
+    /// Sans réservation, la purge est passée et Albert ne compte plus non plus.
     pub fn confirmer(&mut self, id: u64, jetons_reels: u32) {
         let maintenant = Instant::now();
         self.purger(maintenant);
@@ -88,13 +80,9 @@ impl FenetreModele {
             .min()
     }
 
-    /// Temps à attendre pour que la fenêtre repasse sous `limite` jetons
-    /// d'entrée. `None` s'il reste de la place.
-    ///
-    /// Les entrées sont triées par ancienneté : les retirer par la tête simule
-    /// l'écoulement de la fenêtre. Les requêtes en vol comptent au même titre
-    /// que les appels aboutis, sur une estimation que le retour d'Albert
-    /// corrige.
+    /// Temps à attendre pour repasser sous `limite` jetons d'entrée, `None`
+    /// s'il reste de la place. Retirer les entrées par la tête simule
+    /// l'écoulement ; les requêtes en vol comptent comme les appels aboutis.
     pub fn attente_jetons(
         &mut self,
         limite: u64,

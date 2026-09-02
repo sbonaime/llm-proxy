@@ -38,10 +38,8 @@ pub(super) struct EtatFlux<E> {
 
 /// Temps restant à retenir la fin de réponse, `None` pour la relâcher.
 ///
-/// La fenêtre se recalcule à chaque tick : elle évite un refus, sa valeur du
-/// moment fait foi. Le lissage, lui, est une échéance posée une fois. Le
-/// recalculer rendrait une part neuve à chaque tour et la retenue ne finirait
-/// qu'avec la fenêtre, ce qui est justement la pause qu'il doit éviter.
+/// La fenêtre se recalcule à chaque tick, le lissage est une échéance posée une
+/// fois : le recalculer rendrait une part neuve à chaque tour.
 pub(super) fn reste_retenue(
     echeance: &mut Option<tokio::time::Instant>,
     demande: Option<(std::time::Duration, &'static str)>,
@@ -152,13 +150,9 @@ impl<E: Emetteur> EtatFlux<E> {
         }));
     }
 
-    /// Clôt le flux : correction des appels d'outils, journalisation, dernier
-    /// événement. C'est ici que le chemin streamé rejoint le chemin complet.
-    ///
-    /// Rend ce qui part tout de suite ; l'événement terminal est mis de côté
-    /// dans `fin_retenue`, le spreader pouvant vouloir le retenir. Le retenir
-    /// d'un bloc, texte restant et appels d'outils compris, ne prive le client
-    /// de rien : il ne peut rien en faire avant d'avoir la fin.
+    /// Clôt le flux : correction, journalisation, dernier événement. C'est ici
+    /// que le chemin streamé rejoint le chemin complet. L'événement terminal
+    /// part dans `fin_retenue`, le spreader pouvant vouloir le retenir.
     pub fn clore(&mut self) -> Vec<u8> {
         let duree = self.contexte.debut.elapsed();
 
@@ -211,11 +205,8 @@ impl<E: Emetteur> EtatFlux<E> {
     }
 
     /// Ouvre la retenue au premier tour où elle s'impose et rend la ligne à
-    /// envoyer au client, vide dans le cas ordinaire.
-    ///
-    /// La ligne part au début et non à la fin : sans elle, le journal en direct
-    /// ne montre rien pendant toute la retenue, qui est justement le moment où
-    /// le lecteur se demande ce que le proxy fabrique.
+    /// envoyer au client, vide dans le cas ordinaire. Elle part au début : sans
+    /// elle le journal ne montre rien pendant toute la retenue.
     pub fn ouvrir_retenue(&mut self, reste: std::time::Duration, cause: &str) -> Vec<u8> {
         if let Some(garde) = &self.garde_retenue {
             // Le décompte de la page d'état suit la valeur du moment : la
@@ -268,10 +259,8 @@ impl<E: Emetteur> EtatFlux<E> {
         self.fin_retenue.take().unwrap_or_default()
     }
 
-    /// Interrompt le flux après une erreur de transport.
-    ///
-    /// Rien n'est rattrapable à ce stade : les octets déjà envoyés sont partis
-    /// et la couche de reprise ne joue qu'avant le premier d'entre eux.
+    /// Interrompt le flux après une erreur de transport. Rien n'est rattrapable
+    /// à ce stade : la reprise ne joue qu'avant le premier octet envoyé.
     pub fn interrompre(&mut self, message: &str) -> Vec<u8> {
         self.fini = true;
         tracing::error!("Flux Albert interrompu : {}", message);

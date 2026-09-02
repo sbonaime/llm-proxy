@@ -113,8 +113,8 @@ afficherBilan({
   requetes_traitees: 100,
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
 });
-assert.match(cartes.bilan.innerHTML, /portillon<\/span><span class="val">47<\/span>/);
-assert.match(cartes["note-bilan"].textContent, /47 requêtes avant envoi ; aucune n'a essuyé de refus/);
+assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">47<\/span>/);
+assert.match(cartes["note-bilan"].textContent, /a retenu 47 fois ; aucun refus essuyé/);
 
 // 3 ter. Des 429 malgré les retenues : la phrase l'avoue, c'est ce qui la rend
 // utile. Plafond faux, ou trafic venu d'ailleurs sur la même clé.
@@ -125,6 +125,16 @@ afficherBilan({
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
 });
 assert.match(cartes["note-bilan"].textContent, /3 refus 429 sont tombés quand même/);
+
+// 3 quater. Le spreader compte aussi : la carte disait "portillon 0" pendant
+// qu'il lissait, donc "rien fait" là où le lissage évitait la fenêtre pleine.
+afficherBilan({
+  ...base,
+  requetes_traitees: 100,
+  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 0, spreader: 12 } },
+});
+assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">12<\/span>/);
+assert.match(cartes.bilan.innerHTML, /12 lissages, 0 avant envoi/);
 
 // 4. Albert devenu conforme : les corrections s'éteignent, les raisons
 //    structurelles subsistent. C'est l'état que le harnais d'Albert vise.
@@ -835,4 +845,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 63 états vérifiés");
+console.log("page d'état : 65 états vérifiés");

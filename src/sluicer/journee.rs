@@ -86,6 +86,10 @@ struct Etat {
     /// peuvent qu'ajouter au compte d'Albert : s'il compte moins que nous,
     /// c'est qu'il ne compte plus la même chose.
     jetons_proxy: u64,
+    /// Dernière requête comptée localement. Le témoin ne compare qu'au repos :
+    /// en pleine rafale, le relevé a du retard sur le proxy et l'écart n'est
+    /// qu'une avance, pas un changement d'assiette.
+    dernier_noter: Option<Instant>,
     temoin_signale: bool,
 }
 
@@ -139,6 +143,7 @@ impl Journee {
             entree.requetes_depuis += 1;
             entree.jetons_depuis += jetons;
             etat.jetons_proxy += jetons;
+            etat.dernier_noter = Some(Instant::now());
         }
     }
 
@@ -331,6 +336,17 @@ fn comparer(etat: &mut Etat) {
 
     let vus_albert = albert.saturating_sub(reference);
     if etat.temoin_signale || etat.jetons_proxy < SEUIL_TEMOIN {
+        return;
+    }
+
+    // Au repos seulement : passé une période de relevé sans requête, `/me/usage`
+    // a rattrapé tout ce que le proxy a compté. Sans cette garde le témoin
+    // criait à chaque grosse session, ce qui est le meilleur moyen de le faire
+    // ignorer le jour où il a raison.
+    let au_repos = etat
+        .dernier_noter
+        .is_none_or(|vu| vu.elapsed() >= RELEVE_JOURNEE);
+    if !au_repos {
         return;
     }
 

@@ -37,10 +37,11 @@ function afficherBilan(etat) {
   }, 0);
   const encaisses = Math.max(0, refus - rendus);
 
-  // Le versant amont du régulateur : ce qu'il a fait attendre plutôt que de
-  // l'envoyer se faire refuser. La carte ne compte que les retenues du
-  // portillon ; celles du spreader lissent la cadence sans rien éviter.
-  const retenues = etat.sluicer ? etat.sluicer.compteurs.portillon : 0;
+  // Le régulateur compte ses deux versants. Le portillon seul affichait zéro
+  // pendant que le spreader travaillait : la carte disait "rien fait" là où le
+  // lissage venait justement d'éviter que la fenêtre se remplisse.
+  const c = etat.sluicer ? etat.sluicer.compteurs : { portillon: 0, spreader: 0 };
+  const retenues = c.portillon + c.spreader;
 
   // Sans refus rendu au client, `encaisses` égale `refus` : répéter le nombre
   // en dénominateur ne dirait rien de plus que la valeur déjà affichée.
@@ -57,12 +58,13 @@ function afficherBilan(etat) {
             "sorties inexploitables")
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
-    // Les deux chiffres côte à côte, sans conclure : une requête retenue est
-    // un refus probablement évité, pas un refus prouvé évité.
-    + ligne(retenues > 0 ? "ok" : "info", "⏳", "portillon", nombre(retenues),
-            refus === 0
-              ? "requêtes retenues avant envoi, aucun refus essuyé"
-              : "requêtes retenues avant envoi, " + nombre(refus) + " refus essuyé(s)")
+    // Les chiffres côte à côte, sans conclure : une retenue est un refus
+    // probablement évité, pas un refus prouvé évité.
+    + ligne(retenues > 0 ? "ok" : "info", "⏳", "régulation débit", nombre(retenues),
+            (retenues === 0
+              ? "aucune retenue"
+              : nombre(c.spreader) + " lissages, " + nombre(c.portillon) + " avant envoi")
+            + (refus === 0 ? ", aucun refus essuyé" : ", " + nombre(refus) + " refus essuyé(s)"))
     + ligne(etat.passes_traduction > 0 ? "ok" : "info", "🔀", "traduction",
             nombre(etat.passes_traduction), "passes Anthropic ↔ OpenAI");
 
@@ -88,9 +90,8 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   const portillon = retenues === 0
     ? ""
     : refus === 0
-      ? " Le portillon a retenu " + nombre(retenues)
-        + " requêtes avant envoi ; aucune n'a essuyé de refus."
-      : " Le portillon a retenu " + nombre(retenues) + " requêtes avant envoi, et "
+      ? " La régulation du débit a retenu " + nombre(retenues) + " fois ; aucun refus essuyé."
+      : " La régulation du débit a retenu " + nombre(retenues) + " fois, et "
         + nombre(refus) + " refus 429 sont tombés quand même.";
 
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";

@@ -18,6 +18,16 @@ fn journee_de_test() -> Journee {
     journee
 }
 
+/// Vieillit la dernière requête notée au-delà d'une période de relevé : le
+/// témoin ne compare qu'au repos, et l'horloge ne se remonte pas.
+fn reposer(journee: &Journee) {
+    if let Ok(mut etat) = journee.etat.lock() {
+        etat.dernier_noter = etat
+            .dernier_noter
+            .and_then(|vu| vu.checked_sub(RELEVE_JOURNEE + Duration::from_secs(1)));
+    }
+}
+
 fn enregistrement(created: i64, jetons: u64) -> Enregistrement {
     Enregistrement {
         model: Some(MODELE.to_string()),
@@ -166,10 +176,34 @@ fn le_temoin_signale_quand_albert_compte_moins() {
 
     // Le proxy voit 400 000 jetons, Albert n'en facture que 200 000.
     journee.noter(MODELE, 400_000);
+    reposer(&journee);
     journee.ranger(jour, vec![enregistrement(200, 200_000)]);
 
     let etat = journee.etat.lock().expect("verrou");
     assert!(etat.temoin_signale, "50 % d'écart doit alerter");
+}
+
+/// En pleine rafale, le relevé a du retard sur le proxy : l'écart n'est qu'une
+/// avance, pas un changement d'assiette. Le témoin attend le repos.
+#[test]
+fn le_temoin_se_tait_tant_que_le_trafic_dure() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.noter(MODELE, 400_000);
+    // Pas de `reposer` : la requête vient d'être comptée.
+    journee.ranger(jour, vec![enregistrement(200, 200_000)]);
+
+    assert!(
+        !journee.etat.lock().expect("verrou").temoin_signale,
+        "le même écart ne doit rien dire tant que le trafic continue"
+    );
+
+    // Le trafic retombe : le relevé suivant a rattrapé, l'écart devient un fait.
+    reposer(&journee);
+    journee.ranger(jour, vec![enregistrement(300, 0)]);
+    assert!(journee.etat.lock().expect("verrou").temoin_signale);
 }
 
 /// Un écart normal ne dit rien : Albert compte au moins autant que nous.

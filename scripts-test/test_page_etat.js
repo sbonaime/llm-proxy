@@ -731,23 +731,49 @@ afficherConfig(
   },
   { retry_actif: true },
 );
-assert.match(cartes.config.innerHTML, /écoute<\/span><span class="val">127\.0\.0\.1:8080/);
-assert.match(cartes.config.innerHTML, /niv info[^>]*>🌐/);
+// Écoute locale : pas de ligne, la barre d'adresse le dit déjà.
+assert.ok(!cartes.config.innerHTML.includes("écoute"));
 // Un seul réglage coupé, le passthrough : il passe sous le pli.
 assert.match(cartes.config.innerHTML, /<summary>1 réglage coupé<\/summary>/);
 assert.match(cartes.config.innerHTML, /puis toutes les 60 s sur panne/);
 
-// 22 bis. Hors de la boucle locale, l'écoute est un avertissement.
+// 22 bis. Hors de la boucle locale et sans jeton, l'écoute est un
+// avertissement : c'est la clé Albert qui est servie à qui atteint le port.
 afficherConfig(
   {
     ecoute: "0.0.0.0:8080", flux: false, prefixe_modeles: false, passthrough: false,
-    jeton_api: true, repli_defaut: "openweight-medium", raisonnement: "defaut",
+    jeton_api: false, repli_defaut: "openweight-medium", raisonnement: "defaut",
     timeout_secs: 300, lissage: 0, spreader: false, reprise_panne_secs: 60,
   },
   { retry_actif: false },
 );
-assert.match(cartes.config.innerHTML, /niv warn[^>]*>🌐/);
-assert.match(cartes.config.innerHTML, /ouvert sur le réseau/);
+// Hors boucle locale et sans jeton, la ligne passe en tête, en avertissement :
+// la page est servie sur la boucle locale, elle seule peut le signaler.
+assert.match(cartes.config.innerHTML, /^<div class="ligne"><span class="niv warn[^>]*>🌐/);
+assert.match(cartes.config.innerHTML, /ouvert sur le réseau, la clé Albert avec/);
 assert.match(cartes.config.innerHTML, /<summary>5 réglages coupés<\/summary>/);
 
-console.log("page d'état : 53 états vérifiés");
+// 22 ter. Même adresse, jeton exigé : une installation correcte, pas une
+// alerte. Ce qui déclenche l'avertissement, c'est la clé Albert sans garde.
+afficherConfig(
+  {
+    ecoute: "0.0.0.0:8080", flux: true, prefixe_modeles: true, passthrough: false,
+    jeton_api: true, repli_defaut: "openweight-medium", raisonnement: "defaut",
+    timeout_secs: 300, lissage: 25, spreader: true, reprise_panne_secs: 60,
+  },
+  { retry_actif: true },
+);
+assert.match(cartes.config.innerHTML, /niv info[^>]*>🌐/);
+assert.match(cartes.config.innerHTML, /réseau, jeton exigé/);
+// PROXY_HOST=localhost vaut la boucle locale : pas de ligne du tout.
+afficherConfig(
+  {
+    ecoute: "localhost:8080", jeton_api: false, repli_defaut: "m", raisonnement: "defaut",
+    timeout_secs: 300, lissage: 0, spreader: false, flux: true, prefixe_modeles: true,
+    passthrough: false, reprise_panne_secs: 60,
+  },
+  { retry_actif: true },
+);
+assert.ok(!cartes.config.innerHTML.includes("écoute"));
+
+console.log("page d'état : 55 états vérifiés");

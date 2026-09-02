@@ -409,16 +409,27 @@ function afficherConfig(config, backend) {
   // qui atteint le port. Puis ce qui change le comportement, du plus lourd au
   // plus discret. Ce qui est coupé finit sous un pli : c'est le réglage par
   // défaut, il n'apprend rien tant qu'on ne le cherche pas.
-  const locale = config.ecoute && /^(127\.|\[?::1)/.test(config.ecoute);
+  // Rien sur l'écoute quand elle est locale : la barre d'adresse le dit déjà.
+  // Ailleurs, elle ne le dirait pas : la page reste servie sur la boucle locale
+  // pendant que le proxy accepte tout le réseau, clé Albert comprise.
+  const locale = !config.ecoute || /^(127\.|\[?::1|localhost)/.test(config.ecoute);
   const actifs = [
-    ligne(locale ? "info" : "warn", "🌐", "écoute", texte(config.ecoute || "?"),
-          locale ? "boucle locale" : "ouvert sur le réseau"),
     ligne("info", "🔐", "accès par jeton", config.jeton_api ? "exigé" : "aucun"),
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
           "raisonnement " + texte(config.raisonnement)),
     ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
   ];
   const plus = [];
+
+  // Avertissement seulement sans jeton : c'est alors la clé Albert qui est
+  // servie à qui atteint le port. Avec un jeton, écouter le réseau est un
+  // choix d'installation, pas une faute.
+  if (!locale) {
+    actifs.unshift(config.jeton_api
+      ? ligne("info", "🌐", "écoute", texte(config.ecoute), "réseau, jeton exigé")
+      : ligne("warn", "🌐", "écoute", texte(config.ecoute),
+              "ouvert sur le réseau, la clé Albert avec"));
+  }
 
   (backend.retry_actif ? actifs : plus).push(
     ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif),

@@ -66,6 +66,8 @@ impl Consommation {
 /// donne pas.
 type Empreinte = (i64, String, u64);
 
+/// Tout ce qui est ici disparaît au changement de jour, donc aussi au premier
+/// relevé, le jour partant de zéro. Ce qui ne dépend pas du jour vit ailleurs.
 #[derive(Default)]
 struct Etat {
     /// Jour UTC du relevé courant. Au changement, tout repart de zéro.

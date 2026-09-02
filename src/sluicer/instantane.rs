@@ -99,6 +99,17 @@ pub struct VueCompteurs {
     pub panne: u64,
     pub spreader: u64,
     pub total_ms: u64,
+    /// Le cumul séparé : ce que la régulation fait attendre avant l'envoi, ce
+    /// que la reprise fait attendre après un 429. La carte gain compare les
+    /// deux moyennes.
+    pub ms_retenue: u64,
+    pub ms_reprise: u64,
+    /// Requêtes retenues qui ont pris un 429 malgré tout : la seule mesure qui
+    /// puisse démentir la régulation.
+    pub refus_apres_retenue: u64,
+    /// Le premier palier de reprise, quand aucune n'a encore eu lieu et qu'il
+    /// faut bien une référence pour comparer.
+    pub reprise_palier_secs: u64,
     /// Temps réel où au moins une requête attendait. À comparer à la durée de
     /// vie du proxy ; `total_ms`, qui additionne les attentes simultanées, ne
     /// s'y compare pas.
@@ -142,6 +153,10 @@ impl Sluicer {
                 panne: compteurs.panne,
                 spreader: compteurs.spreader,
                 total_ms: compteurs.total_ms,
+                ms_retenue: compteurs.ms_retenue,
+                ms_reprise: compteurs.ms_reprise,
+                refus_apres_retenue: compteurs.refus_apres_retenue,
+                reprise_palier_secs: crate::backend::retry::BACKOFF_SECONDS[0],
                 occupe_ms: compteurs.occupe_ms,
             },
             prediction: VuePrediction {

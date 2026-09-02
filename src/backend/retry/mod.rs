@@ -15,5 +15,8 @@ mod classify;
 mod execute;
 mod throttle;
 
+/// La page d'état s'en sert comme référence quand aucune reprise n'a encore eu
+/// lieu : une valeur de configuration, pas une estimation inventée.
+pub use classify::BACKOFF_SECONDS;
 pub use execute::{execute_simple, execute_with_retry, EnTetes, SuiviModele};
 pub use throttle::{InstantaneThrottle, ThrottleState};

@@ -239,3 +239,48 @@ fn les_attentes_de_panne_ont_leur_compteur() {
     assert_eq!(vue.compteurs.panne, 1);
     assert_eq!(vue.compteurs.reprise, 0);
 }
+
+/// Un 429 derrière une retenue est la seule mesure qui puisse démentir la
+/// régulation : il ne se compte que si le portillon a réellement fait attendre.
+#[tokio::test(start_paused = true)]
+async fn un_refus_ne_compte_qu_apres_une_retenue() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+
+    // Fenêtre libre : la requête part sans attendre, son refus ne dément rien.
+    let passee = sluicer.attendre_sa_place("m", 0, CLE).await;
+    sluicer.noter_refus(&passee);
+    assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 0);
+
+    // Fenêtre pleine : celle-ci attend, et son refus compte.
+    sluicer.fenetres.compte("m", 1);
+    let retenue = sluicer.attendre_sa_place("m", 0, CLE).await;
+    sluicer.noter_refus(&retenue);
+    assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 1);
+}
+
+/// Les deux cumuls sont séparés : ce qui attend avant l'envoi et ce qui attend
+/// après un 429. La carte gain compare les deux moyennes, elle a besoin des
+/// deux dénominateurs.
+#[test]
+fn les_durees_se_rangent_par_nature() {
+    let sluicer = sluicer_de_test();
+
+    drop(sluicer.retenir_spreader("m", Duration::from_secs(1)));
+    drop(sluicer.retenir_reprise("m", Duration::from_secs(1)));
+    drop(sluicer.retenir_panne("m", Duration::from_secs(1)));
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.compteurs.spreader, 1);
+    assert_eq!(vue.compteurs.reprise, 1);
+    // La panne n'entre dans aucun des deux : elle ne régule rien et ne se
+    // compare à rien. Les deux cumuls ne couvrent donc pas tout `total_ms`.
+    assert_eq!(
+        vue.compteurs.total_ms,
+        vue.compteurs.ms_retenue + vue.compteurs.ms_reprise
+    );
+    assert!(
+        vue.compteurs.reprise_palier_secs > 0,
+        "une référence est servie"
+    );
+}

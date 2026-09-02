@@ -65,6 +65,15 @@ struct Etat {
     panne: u64,
     spreader: u64,
     total_ms: u64,
+    /// Le même cumul, séparé : ce que le portillon et le spreader font
+    /// attendre avant l'envoi, et ce que la reprise fait attendre après un
+    /// 429. Comparer les deux dit ce que la régulation coûte et ce qu'elle
+    /// remplace.
+    ms_retenue: u64,
+    ms_reprise: u64,
+    /// Requêtes qui ont attendu au portillon et ont pris un 429 quand même :
+    /// la preuve qu'un plafond appliqué est faux.
+    refus_apres_retenue: u64,
     /// Temps réel pendant lequel au moins une requête attendait.
     ///
     /// Différent de `total_ms`, qui additionne les attentes simultanées : vingt
@@ -115,6 +124,13 @@ impl Attentes {
         }
     }
 
+    /// Note qu'un 429 est tombé sur une requête que le portillon avait retenue.
+    pub(super) fn noter_refus_apres_retenue(&self) {
+        if let Ok(mut etat) = self.etat.lock() {
+            etat.refus_apres_retenue += 1;
+        }
+    }
+
     /// Repousse ou avance la fin prévue d'une attente en cours.
     ///
     /// Le spreader recalcule sa retenue à chaque tick : sans cette mise à
@@ -135,7 +151,13 @@ impl Attentes {
         let Some(attente) = etat.en_cours.remove(&id) else {
             return;
         };
-        etat.total_ms += attente.debut.elapsed().as_millis() as u64;
+        let duree = attente.debut.elapsed().as_millis() as u64;
+        etat.total_ms += duree;
+        match attente.nature {
+            Nature::Portillon | Nature::Spreader => etat.ms_retenue += duree,
+            Nature::Reprise => etat.ms_reprise += duree,
+            Nature::Panne => {}
+        }
 
         // Dernière attente du lot : la période d'occupation se referme.
         if etat.en_cours.is_empty() {
@@ -182,6 +204,9 @@ impl Attentes {
         (
             en_cours,
             Compteurs {
+                ms_retenue: etat.ms_retenue,
+                ms_reprise: etat.ms_reprise,
+                refus_apres_retenue: etat.refus_apres_retenue,
                 portillon: etat.portillon,
                 portillon_rpm: etat.portillon_rpm,
                 portillon_tpm: etat.portillon_tpm,
@@ -220,6 +245,12 @@ pub(super) struct Compteurs {
     pub(super) panne: u64,
     pub(super) spreader: u64,
     pub(super) total_ms: u64,
+    /// Le cumul séparé : attente avant l'envoi d'un côté, attente de reprise
+    /// après un 429 de l'autre.
+    pub(super) ms_retenue: u64,
+    pub(super) ms_reprise: u64,
+    /// Requêtes retenues qui ont pris un 429 malgré tout.
+    pub(super) refus_apres_retenue: u64,
     /// Temps réel où au moins une requête attendait, périodes simultanées
     /// comptées une seule fois.
     pub(super) occupe_ms: u64,

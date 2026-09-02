@@ -82,7 +82,12 @@ impl Sluicer {
 
         while tour < TOURS_PLACE_MAX {
             let (requetes, jetons) = match self.tenter_place(nom, predits, octets, cle) {
-                Ok(place) => return place,
+                Ok(mut place) => {
+                    if tour > 0 {
+                        place.marquer_retenue();
+                    }
+                    return place;
+                }
                 Err(attentes) => attentes,
             };
 
@@ -123,7 +128,11 @@ impl Sluicer {
             );
         }
 
-        self.fenetres.reserver(nom, predits, octets, cle)
+        let mut place = self.fenetres.reserver(nom, predits, octets, cle);
+        if tour > 0 {
+            place.marquer_retenue();
+        }
+        place
     }
 }
 

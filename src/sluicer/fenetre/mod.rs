@@ -82,6 +82,7 @@ impl Fenetres {
             jetons: jetons_predits,
             octets,
             cle,
+            retenue: false,
         }
     }
 
@@ -104,6 +105,7 @@ impl Fenetres {
             jetons: jetons_predits,
             octets,
             cle,
+            retenue: false,
         };
 
         // Verrou empoisonné : la place part sans être enregistrée, comme dans
@@ -216,11 +218,22 @@ pub struct Reservation {
     /// apprendre la prédiction quand Albert aura rendu son compte.
     octets: usize,
     cle: u64,
+    /// Vrai si le portillon a fait attendre cette requête avant de l'envoyer.
+    /// Un 429 derrière une retenue dit que le plafond appliqué est faux.
+    retenue: bool,
 }
 
 impl Reservation {
     pub(super) fn modele(&self) -> &str {
         &self.modele
+    }
+
+    pub(super) fn marquer_retenue(&mut self) {
+        self.retenue = true;
+    }
+
+    pub(super) fn retenue(&self) -> bool {
+        self.retenue
     }
 
     pub(super) fn id(&self) -> u64 {

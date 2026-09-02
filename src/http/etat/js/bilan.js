@@ -21,6 +21,56 @@ function comptesCorrections(corrections) {
   };
 }
 
+/*
+Ce que la régulation a retenu, et ce qu'un 429 derrière une retenue dirait :
+que le plafond appliqué est faux. C'est la seule mesure qui puisse la démentir,
+et elle passe la ligne en avertissement.
+*/
+function ligneRefusEvites(compteurs) {
+  const retenues = compteurs.portillon + compteurs.spreader;
+  const essuyes = compteurs.refus_apres_retenue;
+  if (retenues === 0) {
+    return ligne("info", "🛟", "refus évités", "0", "aucune requête retenue");
+  }
+  return ligne(essuyes > 0 ? "warn" : "ok", "🛟", "refus évités", nombre(retenues),
+               nombre(essuyes) + " essuyé(s) malgré la régulation");
+}
+
+/*
+Le temps que la régulation fait gagner : chaque retenue attend moins qu'une
+reprise après 429. Tant qu'aucune reprise n'a eu lieu, la comparaison se fait
+sur le premier palier du proxy, et la ligne le dit.
+*/
+function gainRegulation(compteurs) {
+  const retenues = compteurs.portillon + compteurs.spreader;
+  if (retenues === 0) {
+    return null;
+  }
+  const parRetenue = compteurs.ms_retenue / retenues / 1000;
+  const mesuree = compteurs.reprise > 0;
+  const parReprise = mesuree
+    ? compteurs.ms_reprise / compteurs.reprise / 1000
+    : compteurs.reprise_palier_secs;
+  const gagne = Math.max(0, Math.round(retenues * (parReprise - parRetenue)));
+  return { gagne, parRetenue, parReprise, mesuree };
+}
+
+function ligneTempsGagne(compteurs) {
+  const gain = gainRegulation(compteurs);
+  if (!gain) {
+    return "";
+  }
+  const detail = secondesTexte(gain.parRetenue) + " d'attente au lieu de "
+    + secondesTexte(gain.parReprise) + (gain.mesuree ? "" : " (reprise estimée)");
+  return ligne(gain.gagne > 0 ? "ok" : "info", "⏱", "temps gagné",
+               duree(gain.gagne), detail);
+}
+
+/* Une durée courte à la décimale : "0,8 s" plutôt que "1 s". */
+function secondesTexte(valeur) {
+  return valeur.toFixed(1).replace(".", ",") + " s";
+}
+
 /* Ce que la ligne 429 dit du sort des refus essuyés. */
 function detailRefus(refus, rendus) {
   if (refus === 0) {
@@ -33,15 +83,21 @@ function detailRefus(refus, rendus) {
 }
 
 /* La phrase du verdict sur la régulation, vide quand rien n'a été retenu. */
-function phraseRegulation(retenues, refus) {
+function phraseRegulation(retenues, compteurs) {
   if (retenues === 0) {
     return "";
   }
-  if (refus === 0) {
-    return " La régulation du débit a retenu " + nombre(retenues) + " fois ; aucun refus essuyé.";
+  const gain = gainRegulation(compteurs);
+  const essuyes = compteurs.refus_apres_retenue;
+  if (essuyes > 0) {
+    return " Le régulateur a retenu " + nombre(retenues) + " requêtes, et "
+      + nombre(essuyes) + " ont pris un 429 malgré tout : un plafond est faux.";
   }
-  return " La régulation du débit a retenu " + nombre(retenues) + " fois, et "
-    + nombre(refus) + " refus 429 sont tombés quand même.";
+  if (!gain || gain.gagne === 0) {
+    return " Le régulateur a évité " + nombre(retenues) + " refus.";
+  }
+  return " Le régulateur a évité " + nombre(retenues) + " refus et fait gagner "
+    + duree(gain.gagne) + " à vos clients.";
 }
 
 /* Répond à "je branche mon agent en direct et tout va bien". Cinq raisons
@@ -78,16 +134,18 @@ function afficherBilan(etat) {
   */
   const compteurs = etat.sluicer
     ? etat.sluicer.compteurs
-    : { portillon: 0, spreader: 0 };
+    : { portillon: 0, spreader: 0, reprise: 0, ms_retenue: 0, ms_reprise: 0,
+        refus_apres_retenue: 0, reprise_palier_secs: 0 };
   const retenues = compteurs.portillon + compteurs.spreader;
 
   cible.innerHTML = lignesBilan(etat, {
-    rejets, tokenizer, redresses, encaisses,
+    rejets, tokenizer, redresses, encaisses, compteurs,
     detail429: detailRefus(refus, rendus),
   });
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
-                             requetes, etat.fonctionne_depuis_secs, retenues, refus);
+                             requetes, etat.fonctionne_depuis_secs, retenues, refus,
+                             compteurs);
 }
 
 /* Les cinq lignes, classées par certitude décroissante de l'échec évité. La
@@ -109,13 +167,17 @@ function lignesBilan(etat, comptes) {
     /* Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
        que le client fait des outils. */
     + ligne(comptes.redresses > 0 ? "warn" : "info", "🔧", "redressements",
-            nombre(comptes.redresses), "sorties inexploitables");
+            nombre(comptes.redresses), "sorties inexploitables")
+    /* Ce que la régulation du débit apporte, sur ses propres compteurs. */
+    + ligneRefusEvites(comptes.compteurs)
+    + ligneTempsGagne(comptes.compteurs);
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il
    encore ce proxy". Au conditionnel passé, seule forme qui réponde à quelqu'un
    pour qui tout marche déjà. */
-function verdict(rejets, redresses, encaisses, passes, requetes, secondes, retenues, refus) {
+function verdict(rejets, redresses, encaisses, passes, requetes, secondes, retenues,
+                 refus, compteurs) {
   /*
   Ce qui aurait échoué à coup sûr : Albert refuse ces requêtes en 400, et un
   client Anthropic ne trouve aucun endpoint en face.
@@ -126,10 +188,9 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   /* Des passes, pas des échanges : une requête aboutie en produit deux. */
   if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
 
-  /* La régulation se raconte à part : une retenue est un refus probablement
-     évité, pas un refus prouvé évité. La phrase donne les deux chiffres et
-     s'arrête là, y compris quand ils la contredisent. */
-  const regulation = phraseRegulation(retenues, refus);
+  /* La régulation se raconte à part, et se dément elle-même quand un 429 tombe
+     derrière une retenue. */
+  const regulation = phraseRegulation(retenues, compteurs);
 
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
   if (certains.length === 0 && redresses === 0) {

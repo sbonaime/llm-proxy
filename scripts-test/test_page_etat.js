@@ -99,7 +99,8 @@ const base = {
     plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [] },
     fenetres: [],
     en_cours: [],
-    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0 },
+    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0,
+                 ms_retenue: 0, ms_reprise: 0, refus_apres_retenue: 0, reprise_palier_secs: 6 },
     prediction: { derniere_ecart_pct: null, tours_connus: 0 },
     journee: [],
     journee_relevee_il_y_a_secs: null,
@@ -141,40 +142,56 @@ assert.doesNotMatch(note, /\b13 réponses|\b19 requêtes/);
 assert.match(cartes.bilan.innerHTML, /sur 30 essuyé\(s\), 2 rendu\(s\) au client/);
 
 /*
-3 bis. Le portillon se raconte à part : une retenue est un refus probable
-évité, pas un refus prouvé évité. Sans refus essuyé, la phrase le dit.
+3 bis. Le jeu de données du stress du 2026-09-02 : 30 retenues du spreader,
+aucun 429 derrière, 3 s d'attente par retenue contre le premier palier de
+reprise à 6 s. La ligne annonce le gain, la carte du régulateur permet de le
+recouper.
 */
 afficherBilan({
   ...base,
-  requetes_traitees: 100,
-  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
+  requetes_traitees: 39,
+  sluicer: {
+    ...base.sluicer,
+    compteurs: { ...base.sluicer.compteurs, spreader: 30, ms_retenue: 89000 },
+  },
 });
-/* Pas de ligne : la carte du régulateur compte déjà ces retenues. */
-assert.ok(!cartes.bilan.innerHTML.includes("régulation débit"));
-assert.match(cartes["note-bilan"].textContent, /a retenu 47 fois ; aucun refus essuyé/);
+assert.match(cartes.bilan.innerHTML, /refus évités<\/span><span class="val">30<\/span>/);
+assert.match(cartes.bilan.innerHTML, /0 essuyé\(s\) malgré la régulation/);
+/* 30 x (6 - 2,97) vaut 91 s, et la reprise n'ayant pas été observée on le dit. */
+assert.match(cartes.bilan.innerHTML, /temps gagné<\/span><span class="val">1 min 31 s<\/span>/);
+assert.match(cartes.bilan.innerHTML, /3,0 s d'attente au lieu de 6,0 s \(reprise estimée\)/);
+assert.match(cartes["note-bilan"].textContent, /a évité 30 refus et fait gagner 1 min 31 s/);
 
 /*
-3 ter. Des 429 malgré les retenues : la phrase l'avoue, c'est ce qui la rend
-utile. Plafond faux, ou trafic venu d'ailleurs sur la même clé.
+3 ter. Un 429 derrière une retenue dément la régulation : la ligne passe en
+avertissement et le verdict nomme la cause, un plafond faux.
 */
 afficherBilan({
   ...base,
   requetes_traitees: 100,
   refus_429: [{ nom: "RPM", total: 3, derniere_il_y_a_secs: 5 }],
-  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 47 } },
+  sluicer: {
+    ...base.sluicer,
+    compteurs: { ...base.sluicer.compteurs, portillon: 47, ms_retenue: 47000,
+                 reprise: 3, ms_reprise: 19200, refus_apres_retenue: 2 },
+  },
 });
-assert.match(cartes["note-bilan"].textContent, /3 refus 429 sont tombés quand même/);
+assert.match(cartes.bilan.innerHTML, /niv warn[^>]*>🛟/);
+assert.match(cartes.bilan.innerHTML, /2 essuyé\(s\) malgré la régulation/);
+assert.match(cartes["note-bilan"].textContent, /2 ont pris un 429 malgré tout : un plafond est faux/);
+/* La reprise mesurée sert alors de référence : 6,4 s contre 1,0 s. */
+assert.match(cartes.bilan.innerHTML, /1,0 s d'attente au lieu de 6,4 s/);
+assert.doesNotMatch(cartes.bilan.innerHTML, /reprise estimée/);
 
 /*
-3 quater. Le lissage compte comme une retenue : la phrase disait "rien fait"
-quand le spreader travaillait seul, alors qu'il évitait la fenêtre pleine.
+3 quater. Sans aucune retenue, la ligne reste à zéro et ne prétend rien : le
+temps gagné disparaît faute de dénominateur.
 */
-afficherBilan({
-  ...base,
-  requetes_traitees: 100,
-  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 0, spreader: 12 } },
-});
-assert.match(cartes["note-bilan"].textContent, /a retenu 12 fois/);
+afficherBilan({ ...base, requetes_traitees: 100 });
+assert.match(cartes.bilan.innerHTML, /refus évités<\/span><span class="val">0<\/span>/);
+assert.match(cartes.bilan.innerHTML, /aucune requête retenue/);
+assert.ok(!cartes.bilan.innerHTML.includes("temps gagné"));
+assert.doesNotMatch(cartes["note-bilan"].textContent, /Le régulateur/);
 
 /*
 3 sexies. Les adaptations au tokenizer Mistral ne sont pas des rejets
@@ -445,7 +462,7 @@ afficherSluicer({
   fonctionne_depuis_secs: 600,
   sluicer: {
     ...base.sluicer,
-    compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 20,
+    compteurs: { ...base.sluicer.compteurs, spreader: 20,
                  total_ms: 1200000, occupe_ms: 60000 },
   },
 });

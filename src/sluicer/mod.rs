@@ -258,6 +258,10 @@ impl Sluicer {
     /// en croyant la fenêtre plus libre qu'elle ne l'est.
     pub fn noter_refus(&self, place: &Reservation) {
         self.fenetres.compte(place.modele(), place.jetons());
+        // Un 429 derrière une retenue dit que le plafond appliqué est faux.
+        if place.retenue() {
+            self.registre.noter_refus_apres_retenue();
+        }
     }
 
     /// Remplace la prédiction d'une requête par le compte réel d'Albert.

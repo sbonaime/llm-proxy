@@ -35,31 +35,17 @@ pub fn anthropic_to_openai(
     req: ant::MessagesRequest,
     raisonnement: Raisonnement,
 ) -> Result<RequeteTraduite> {
-    let mut messages: Vec<oai::Message> = Vec::new();
     let mut pertes: Vec<&'static str> = Vec::new();
     let messages_entrants = req.messages.len() as u64;
 
+    // Les stop_sequences ne sont pas transmises : la requête OpenAI du proxy ne
+    // porte pas de champ `stop` et Claude Code n'en dépend pas.
     if req.stop_sequences.is_some() {
         noter(&mut pertes, "stop_sequences_ignorees");
     }
 
-    // Le prompt système Anthropic devient le premier message OpenAI (rôle system).
-    if let Some(system) = req.system {
-        let texte_systeme = extraire_texte_systeme(&system);
-        if !texte_systeme.is_empty() {
-            messages.push(message_texte("system", texte_systeme));
-        }
-    }
+    let messages = traduire_conversation(req.system, req.messages, &mut pertes);
 
-    // Chaque message Anthropic est traduit et ajouté à la suite.
-    for message in req.messages {
-        traduire_message(message, &mut messages, &mut pertes);
-    }
-
-    // Les stop_sequences Anthropic ne sont pas transmises : la requête OpenAI
-    // du proxy ne porte pas de champ `stop`. Claude Code n'en dépend pas pour
-    // fonctionner ; on les ignore volontairement plutôt que d'élargir le type
-    // partagé ChatCompletionRequest.
     let mut extra = Map::new();
     if let Some(actif) = encoder_raisonnement(raisonnement, req.thinking.as_ref()) {
         extra.insert(
@@ -100,6 +86,28 @@ pub fn anthropic_to_openai(
         requete,
         pertes,
     })
+}
+
+/// Traduit le prompt système puis la suite des messages. Le système Anthropic
+/// devient le premier message OpenAI, de rôle `system`.
+fn traduire_conversation(
+    system: Option<ant::System>,
+    messages: Vec<ant::Message>,
+    pertes: &mut Vec<&'static str>,
+) -> Vec<oai::Message> {
+    let mut traduits: Vec<oai::Message> = Vec::new();
+
+    if let Some(system) = system {
+        let texte_systeme = extraire_texte_systeme(&system);
+        if !texte_systeme.is_empty() {
+            traduits.push(message_texte("system", texte_systeme));
+        }
+    }
+
+    for message in messages {
+        traduire_message(message, &mut traduits, pertes);
+    }
+    traduits
 }
 
 /// Décide s'il faut demander le raisonnement à Albert et sous quelle forme.

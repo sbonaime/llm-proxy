@@ -42,15 +42,28 @@ pub(super) fn preparer_corps(
     url: &str,
     mode: Mode,
 ) -> Result<CorpsPrepare> {
-    let mut corrections: Vec<&'static str> = Vec::new();
     request.stream = Some(mode == Mode::Flux);
+    regler_stream_options(request, mode);
 
-    // `stream_options` n'a de sens qu'avec `stream: true` et la spécification
-    // OpenAI la refuse dans le cas contraire. Le champ traverse le proxy par le
-    // fourre-tout des champs inconnus : en mode complet on l'écarte (un client
-    // qui demande `include_usage` n'a de toute façon aucun flux à recevoir de ce
-    // côté), en mode flux on impose le nôtre, l'usage étant ce qui alimente les
-    // métriques et le log de contexte.
+    let mut corrections = adapter_messages(request);
+    corrections.extend(ajuster_outils(request));
+
+    tracing::debug!("Envoi requête vers Albert: {}", url);
+    tracing::trace!("Requête: {:?}", request);
+
+    Ok(CorpsPrepare {
+        corps: bytes::Bytes::from(
+            serde_json::to_vec(request).context("Impossible de sérialiser la requête")?,
+        ),
+        corrections,
+    })
+}
+
+/// Impose `stream_options` en mode flux, l'écarte en mode complet.
+///
+/// La spécification OpenAI la refuse sans `stream: true`. En flux le proxy pose
+/// la sienne : l'usage alimente les métriques et le log de contexte.
+fn regler_stream_options(request: &mut ChatCompletionRequest, mode: Mode) {
     match mode {
         Mode::Complet => {
             if request.extra.remove("stream_options").is_some() {
@@ -72,14 +85,13 @@ pub(super) fn preparer_corps(
             noms.join(", ")
         );
     }
+}
 
-    // Nettoyer les champs incompatibles avec l'API Albert, replier les messages
-    // `system` insérés en cours de conversation, puis insérer un tour assistant
-    // entre un message `tool` et un message qui n'est ni `tool` ni `assistant`.
-    //
-    // Les corrections sont observées avant ou après chaque étape, sans que les
-    // transformations aient à en rendre compte : elles restent ainsi de simples
-    // fonctions de messages vers messages, testables telles quelles.
+/// Nettoie les champs qu'Albert refuse, replie les `system` en cours de
+/// conversation et pontifie les enchaînements `tool` interdits. Rend les
+/// étiquettes de correction, observées autour de chaque étape.
+fn adapter_messages(request: &mut ChatCompletionRequest) -> Vec<&'static str> {
+    let mut corrections: Vec<&'static str> = Vec::new();
     let messages = std::mem::take(&mut request.messages);
 
     if messages.iter().any(a_des_tool_calls_vides) {
@@ -103,17 +115,7 @@ pub(super) fn preparer_corps(
         corrections.push("tour_assistant_insere");
     }
 
-    corrections.extend(ajuster_outils(request));
-
-    tracing::debug!("Envoi requête vers Albert: {}", url);
-    tracing::trace!("Requête: {:?}", request);
-
-    Ok(CorpsPrepare {
-        corps: bytes::Bytes::from(
-            serde_json::to_vec(request).context("Impossible de sérialiser la requête")?,
-        ),
-        corrections,
-    })
+    corrections
 }
 
 /// Met le couple `tools` / `tool_choice` en conformité avec ce qu'attend Albert.

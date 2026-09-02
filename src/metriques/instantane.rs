@@ -11,7 +11,7 @@ use super::Metriques;
 use std::time::Instant;
 
 /// Vue complète de l'activité, telle que la page d'état la sérialise.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct Instantane {
     pub fonctionne_depuis_secs: u64,
     pub modeles: Vec<InstantaneModele>,
@@ -54,26 +54,11 @@ pub struct Instantane {
 impl Metriques {
     /// Vue complète de l'activité.
     pub fn instantane(&self) -> Instantane {
+        // Verrou empoisonné : une page vide vaut mieux qu'une panique.
         let Ok(mut etat) = self.etat.lock() else {
             return Instantane {
                 fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
-                modeles: Vec::new(),
-                clients: Vec::new(),
-                corrections: Vec::new(),
-                corrections_total: 0,
-                requetes_traitees: 0,
-                refus_429: Vec::new(),
-                erreurs_client: Vec::new(),
-                reprises_coupees: 0,
-                endpoints: Vec::new(),
-                pertes_traduction: Vec::new(),
-                fidelite_pct: None,
-                passes_traduction: 0,
-                stop_reasons: Vec::new(),
-                expansion_messages_pct: None,
-                empreinte_kwh: 0.0,
-                empreinte_kgco2: 0.0,
-                appels_avec_empreinte: 0,
+                ..Default::default()
             };
         };
 

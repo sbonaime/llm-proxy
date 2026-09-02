@@ -93,34 +93,13 @@ async fn traiter_messages(
     }
 
     // Chemin par défaut : traduction vers Albert.
-    let mut anthropic_request: MessagesRequest = match lire_json(&body, "corps") {
+    let anthropic_request: MessagesRequest = match lire_json(&body, "corps") {
         Ok(requete) => requete,
         Err(refus) => return Ok(*refus),
     };
 
-    // Si le modèle vient du sélecteur /model (alias de découverte), retirer le
-    // préfixe pour retrouver le vrai nom attendu par Albert.
-    if let Some(reel) = anthropic_request.model.strip_prefix(ALIAS_MODELE_ALBERT) {
-        anthropic_request.model = reel.to_string();
-    }
-
-    let raisonnement = appliquer_repli(state, &mut anthropic_request.model);
-
     let is_streaming = anthropic_request.stream.unwrap_or(false);
-
-    info!(
-        "📥 Requête Anthropic reçue: model={}, messages={}, stream={}",
-        anthropic_request.model,
-        anthropic_request.messages.len(),
-        is_streaming
-    );
-
-    // Anthropic -> OpenAI. Les pertes du sens aller sont enregistrées avant
-    // l'appel : elles ont eu lieu, qu'Albert réponde ou non.
-    let traduite = translate::anthropic_to_openai(anthropic_request, raisonnement)?;
-    let metriques = state.backend.metriques();
-    metriques.enregistrer_traduction(&traduite.pertes);
-    metriques.enregistrer_expansion(traduite.messages_entrants, traduite.messages_sortants);
+    let traduite = traduire(state, anthropic_request, is_streaming)?;
 
     // Chemin streamé : Albert est interrogé en flux et sa réponse relayée au
     // fil de l'eau. Les erreurs d'avant le premier octet (429, cooldown, 5xx
@@ -142,6 +121,36 @@ async fn traiter_messages(
         info!("✅ Réponse JSON Anthropic envoyée au client");
         Ok(Json(anthropic_response).into_response())
     }
+}
+
+/// Résout le modèle visé puis traduit la requête vers OpenAI.
+///
+/// Les pertes du sens aller sont notées ici, avant l'appel : elles ont eu lieu,
+/// qu'Albert réponde ou non.
+fn traduire(
+    state: &AppState,
+    mut requete: MessagesRequest,
+    is_streaming: bool,
+) -> Result<translate::RequeteTraduite, AppError> {
+    // Un modèle venu du sélecteur /model porte l'alias de découverte : le
+    // retirer redonne le nom qu'Albert attend.
+    if let Some(reel) = requete.model.strip_prefix(ALIAS_MODELE_ALBERT) {
+        requete.model = reel.to_string();
+    }
+    let raisonnement = appliquer_repli(state, &mut requete.model);
+
+    info!(
+        "📥 Requête Anthropic reçue: model={}, messages={}, stream={}",
+        requete.model,
+        requete.messages.len(),
+        is_streaming
+    );
+
+    let traduite = translate::anthropic_to_openai(requete, raisonnement)?;
+    let metriques = state.backend.metriques();
+    metriques.enregistrer_traduction(&traduite.pertes);
+    metriques.enregistrer_expansion(traduite.messages_entrants, traduite.messages_sortants);
+    Ok(traduite)
 }
 
 /// Retraduit la réponse d'Albert en Anthropic et note ce que le retour perd.

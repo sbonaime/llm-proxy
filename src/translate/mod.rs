@@ -34,7 +34,7 @@ mod vers_anthropic;
 mod vers_openai;
 
 pub use vers_anthropic::openai_to_anthropic;
-pub use vers_openai::anthropic_to_openai;
+pub use vers_openai::{anthropic_to_openai, RequeteTraduite};
 
 /// Ajoute une étiquette de perte si elle n'y figure pas déjà.
 ///

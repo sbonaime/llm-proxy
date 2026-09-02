@@ -28,53 +28,11 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<Repon
     // On ne considère que le premier choix : Claude Code n'en attend qu'un.
     if let Some(choix) = reponse.choices.into_iter().next() {
         finish_reason = choix.finish_reason.clone();
-
-        // Le raisonnement précède la réponse, comme chez Anthropic.
-        if let Some(raisonnement) = choix.message.raisonnement() {
-            blocs.push(ant::ContentBlock::Thinking {
-                thinking: raisonnement.to_string(),
-                // Anthropic signe ses blocs de raisonnement pour les
-                // authentifier ; le proxy n'a rien à signer et laisse le champ
-                // absent. Claude Code affiche le bloc sans lui, puis le renvoie
-                // dans l'historique, où la traduction l'écarte.
-                signature: None,
-            });
-        }
-
-        if let Some(texte) = texte_du_message(&choix.message.content) {
-            if !texte.is_empty() {
-                blocs.push(ant::ContentBlock::Text { text: texte });
-            }
-        }
-
-        if let Some(appels) = choix.message.tool_calls {
-            for appel in appels {
-                appel_outil_present = true;
-                blocs.push(bloc_tool_use(appel, &mut pertes));
-            }
-        }
+        appel_outil_present = blocs_du_choix(choix, &mut blocs, &mut pertes);
     }
 
     let stop_reason = raison_arret(appel_outil_present, finish_reason.as_deref());
-
-    let usage = match reponse.usage {
-        Some(u) => ant::Usage {
-            input_tokens: u.prompt_tokens,
-            output_tokens: u.completion_tokens,
-        },
-        None => {
-            // Sans bloc `usage`, la consommation réelle est inconnue. On renvoie
-            // 0 par défaut, mais on trace un avertissement : sinon le client
-            // croirait la requête gratuite et le suivi du contexte serait faussé
-            // silencieusement.
-            warn!("Réponse OpenAI sans bloc `usage` : tokens comptabilisés à 0.");
-            noter(&mut pertes, "usage_absent");
-            ant::Usage {
-                input_tokens: 0,
-                output_tokens: 0,
-            }
-        }
-    };
+    let usage = usage_traduit(reponse.usage, &mut pertes);
 
     Ok(ReponseTraduite {
         reponse: ant::MessagesResponse {
@@ -89,6 +47,58 @@ pub fn openai_to_anthropic(reponse: oai::ChatCompletionResponse) -> Result<Repon
         },
         pertes,
     })
+}
+
+/// Empile les blocs Anthropic d'un choix OpenAI et dit s'il portait un appel
+/// d'outil. Le raisonnement précède la réponse, comme chez Anthropic.
+fn blocs_du_choix(
+    choix: oai::Choice,
+    blocs: &mut Vec<ant::ContentBlock>,
+    pertes: &mut Vec<&'static str>,
+) -> bool {
+    if let Some(raisonnement) = choix.message.raisonnement() {
+        blocs.push(ant::ContentBlock::Thinking {
+            thinking: raisonnement.to_string(),
+            // Anthropic signe ses blocs de raisonnement pour les authentifier ;
+            // le proxy n'a rien à signer. Claude Code affiche le bloc sans, puis
+            // le renvoie dans l'historique, où la traduction l'écarte.
+            signature: None,
+        });
+    }
+
+    if let Some(texte) = texte_du_message(&choix.message.content) {
+        if !texte.is_empty() {
+            blocs.push(ant::ContentBlock::Text { text: texte });
+        }
+    }
+
+    let Some(appels) = choix.message.tool_calls else {
+        return false;
+    };
+    let present = !appels.is_empty();
+    for appel in appels {
+        blocs.push(bloc_tool_use(appel, pertes));
+    }
+    present
+}
+
+/// Traduit le bloc `usage`. Sans lui la consommation est inconnue : on rend
+/// zéro, mais on le signale, sinon le client croirait la requête gratuite.
+fn usage_traduit(usage: Option<oai::Usage>, pertes: &mut Vec<&'static str>) -> ant::Usage {
+    match usage {
+        Some(u) => ant::Usage {
+            input_tokens: u.prompt_tokens,
+            output_tokens: u.completion_tokens,
+        },
+        None => {
+            warn!("Réponse OpenAI sans bloc `usage` : tokens comptabilisés à 0.");
+            noter(pertes, "usage_absent");
+            ant::Usage {
+                input_tokens: 0,
+                output_tokens: 0,
+            }
+        }
+    }
 }
 
 /// Convertit un tool call OpenAI (arguments chaîne) en bloc `tool_use`

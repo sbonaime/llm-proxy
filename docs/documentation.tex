@@ -593,9 +593,10 @@ Les cartes présentes dans la page d'état:
 Les cartes vont du direct au constant : ce qui se passe à la seconde vient en premier, les réglages fixes en dernier.
 
 \begin{itemize}
-\item régulateur de débit : ce qui est retenu à l'instant, avec le temps qu'il reste à attendre, puis les requêtes et les réponses retenues depuis le démarrage, les reprises retardées, les reprises sur panne, les plafonds avec leur origine datée et l'écart de la dernière prédiction. Une panne du frontal l'ouvre par une ligne à part. Cette carte reste visible même au repos ;
+\item régulateur de débit : ce qui est retenu à l'instant, avec le temps qu'il reste à attendre et la cause de la retenue, le plafond RPM ou TPM avant l'envoi, le lissage ou la fenêtre pleine après la réponse. Puis les requêtes et les réponses retenues depuis le démarrage, le cumul des retenues détaillé par plafond, les reprises retardées, les reprises sur panne et l'écart de la dernière prédiction. Une panne du frontal l'ouvre par une ligne à part. Cette carte reste visible même au repos ;
 \item part du quota par minute consommée, une ligne par modèle actif et sous elles un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche. Il est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé. L'historique relève de l'export OTLP dès qu'on veut plus que cela ;
-\item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé ;
+\item compte : la consommation du jour par modèle, en face du quota journalier quand un refus l'a cité. Sous un pli, les plafonds du compte avec leur origine datée, un TPM par modèle quand le rang les a rattachés ;
+\item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Deux de ses lignes viennent du régulateur : les refus évités et le temps gagné, l'attente moyenne d'une retenue comparée à celle d'une reprise après 429. Sans reprise observée, la comparaison se fait sur le premier palier du proxy et la ligne écrit \emph{reprise estimée}. Une requête retenue qui prend un 429 quand même fait passer la ligne en avertissement : c'est la seule mesure de la page qui puisse démentir le régulateur ;
 \item agents : les appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
 \item modèles : fenêtres de contexte réellement servies, carte repliée par défaut. Chaque modèle porte l'état constaté au dernier appel, \verb|down| ou \verb|online| ;
 \item corrections appliquées, par type ;
@@ -603,7 +604,7 @@ Les cartes vont du direct au constant : ce qui se passe à la seconde vient en p
 \item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte ;
 \item traduction : pertes et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
 \item routes : requêtes par endpoint ;
-\item réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune ;
+\item réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune. L'adresse d'écoute ouvre la carte si elle sort de la boucle locale sans qu'un jeton soit posé : c'est alors la clé Albert qui est servie à qui atteint le port. Avec \verb|PROXY_API_KEY|, la ligne reste informative ; sur la boucle locale, elle ne paraît pas, la barre d'adresse le disant déjà ;
 \item empreinte : énergie et gaz à effet de serre du trafic servi.
 \end{itemize}
 
@@ -615,7 +616,7 @@ La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à 
 
 Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Elle demande \verb|GET /v1/me/usage| une fois par minute, cent enregistrements au plus ; au-delà, elle dit que la part n'est pas calculable plutôt que d'avancer un chiffre faux.
 
-La carte \emph{bilan} sépare deux niveaux de certitude. Les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long, portent sur des requêtes qui auraient échoué. Les autres seraient passées sans erreur HTTP, gênantes pour un agent à outils, sans effet pour les autres. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
+La carte \emph{bilan} classe ses lignes par certitude de l'échec évité. Certain : les corrections qu'Albert sanctionne d'un 400, liste d'outils vide, rôles hors séquence, identifiant trop long. Certaines aussi, les passes de traduction, sans lesquelles un client Anthropic ne trouve aucun endpoint en face. Probable : les adaptations au tokenizer Mistral, refusées par \verb|openweight-medium| et \verb|-small| mais acceptées par \verb|openweight-large| et \verb|-code|. Probables encore, les redressements de sortie, qui repartent sans erreur HTTP et ne gênent qu'un client à outils. Possible : ce que la régulation du débit a retenu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 
 Les compteurs repartent de zéro à chaque démarrage. Pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}).
 
@@ -665,15 +666,17 @@ Le proxy s'organise en trois couches :
 \subsection{Carte des modules}
 
 \begin{itemize}
-\item \code{src/main.rs} : amorçage seulement, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
+\item \code{src/main.rs} : l'enchaînement seulement ; \code{src/demarrage.rs} : l'amorçage, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
 \item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{audio.rs}, \code{models/}, \code{me.rs}).
-\item \code{src/config.rs} : lecture de la configuration depuis les variables d'environnement.
+\item \code{src/http/etat/} : la page d'état ; \code{js/} porte un fichier par carte (\code{bilan.js}, \code{regulateur.js}, \code{compte.js}, \code{modeles.js}, \code{fenetres.js}, \code{quota.js}, \code{courbe.js}, \code{cartes.js}, \code{reglages.js}, \code{format.js}, \code{page.js}), que \code{assemblage.rs} réunit en un seul script.
+\item \code{src/config/} : \code{lecture.rs} lit les variables d'environnement, \code{mod.rs} porte la configuration assemblée.
+\item \code{src/sluicer/} : le régulateur de débit. \code{portillon.rs} retient avant l'envoi, \code{spreader.rs} après la réponse, \code{fenetre/} tient la minute glissante par modèle, \code{attentes.rs} le registre de ce qui attend, \code{prediction.rs} l'estimation des jetons, \code{instantane.rs} ce que la page lit. \code{plafonds/} range les plafonds par origine (\code{compte.rs}, \code{par_modele.rs}, \code{journalier.rs}, \code{refus.rs}, \code{vues.rs}) et \code{journee/} la consommation du jour, \code{releve.rs} interrogeant \code{/v1/me/usage}.
 \item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens et \code{responses.rs} pour l'API Responses.
-\item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole).
+\item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole) ; \code{etat.rs} tient la retenue de fin de réponse.
 \item \code{src/streaming/openai/} et \code{src/streaming/anthropic/} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.
-\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), la table des fenêtres de contexte (\code{fenetres_contexte/}) et la journalisation du coût (\code{context_log.rs}) ; \code{src/backend/anthropic_client.rs} : le passthrough.
+\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), l'envoi (\code{envoi.rs}), le catalogue des modèles (\code{chargement.rs}, \code{routes.rs}, \code{vues.rs}) et la journalisation du coût (\code{context_log.rs}). \code{fenetres_contexte/} tient la table des fenêtres, apprise des refus (\code{refus.rs}), bornée par \code{planchers.rs} et tracée par \code{journal.rs} ; \code{src/backend/anthropic_client.rs} : le passthrough.
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify/}, \code{throttle/}, \code{execute/}).
 \item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline et les trois intercepteurs.
 \item \code{src/telemetry/} : les journaux console et l'export OpenTelemetry.
@@ -701,7 +704,7 @@ cargo build --release   # compilation optimisée
 cargo test              # tests unitaires et d'intégration
 \end{bash_code}
 
-Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite en compte plus de trois cents. Elle couvre :
+Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite en compte 531. Elle couvre :
 
 \begin{itemize}
 \item la sérialisation des structures des deux protocoles, écarts d'Albert compris ;
@@ -711,7 +714,7 @@ Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| 
 \item la classification des 429, le backoff et les cooldowns ;
 \item les adaptations de requête exigées par Albert ;
 \item la conversion SSE des deux protocoles.
-\end{itemize} Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Deux scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML et \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte.
+\end{itemize} Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Des scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML, \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte. \verb|test_page_etat.js| vérifie les jugements de la page d'état : il tourne sous \verb|node| sans dépendance et imprime le nombre de vérifications passées. Les scripts bash portent \verb|set -euo pipefail| : ils s'arrêtent à la première commande en échec au lieu de poursuivre sur un état faux.
 
 Deux règles de forme, vérifiées à la relecture : 200 lignes de code par fichier au plus et un en-tête de module en tête de chaque fichier. Un fichier trop long est découpé par responsabilité, au besoin dans un sous-répertoire.
 
@@ -748,6 +751,8 @@ Une seule chose survit à la requête, en mémoire : les 300 dernières lignes d
 C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête qui atteint le port est servie avec la clé Albert de l'exploitant. L'écoute par défaut sur la boucle locale réserve l'usage aux processus de la machine. \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau joignable.
 
 \verb|PROXY_API_KEY| pose un jeton partagé sur les routes de l'API. Le client le présente en \code{Authorization: Bearer} ou en \verb|x-api-key| et tout le reste reçoit un 401. Les pairs de la boucle locale passent sans, les pages locales appelant ces routes depuis le navigateur. C'est un secret unique, sans identité par poste : distinguer les appelants demande toujours un reverse proxy authentifiant.
+
+La page d'état signale le cas dangereux : une écoute hors de la boucle locale sans jeton posé passe en avertissement, en tête de la carte des réglages. Avec un jeton, la ligne reste informative ; sur la boucle locale, elle ne paraît pas. Elle est servie sur l'interface locale, elle seule peut donc le dire.
 
 Le proxy sert deux familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont les seules qu'un client branche : toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}) et le CORS permissif ne les couvre pas.
 

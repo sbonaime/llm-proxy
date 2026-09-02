@@ -8,11 +8,11 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Plafonds TPM déduits par modèle, du même rang que les RPM. Le plus bas du compte s'appliquait à tous, et `deepseek-v4-flash` tournait à la moitié de son budget : 128 000 au lieu de 246 000. Un refus de jetons se range aussi sous son modèle, au lieu de brider tout le compte. Le plus bas prudent ne sert plus que si le rattachement échoue.
+- Plafonds TPM déduits par modèle, du même rang que les RPM. Le plus bas du compte s'appliquait à tous et `deepseek-v4-flash` tournait à 128 000 au lieu de 246 000. Il ne sert plus que si le rattachement échoue.
 
-- Plafonds RPM déduits du compte, sans rien écrire à la main. `/v1/me/info` les donne par `router_id` sans nommer le modèle, mais chez Albert un modèle est un routeur et les identifiants suivent l'ordre de création : le proxy aligne les deux listes à chaque relevé. Un routeur sans backend sort de `/v1/models` et fausserait l'alignement ; les longueurs diffèrent alors, le proxy ne déduit rien et le dit. Un refus qui contredit une valeur déduite est signalé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
+- Plafonds RPM déduits du compte, sans rien écrire à la main : chez Albert un modèle est un routeur, et le proxy aligne les deux listes à chaque relevé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
 
-- Deux lignes de gain sur le bilan : les refus évités et le temps que la régulation fait gagner. La comparaison se fait entre l'attente moyenne d'une retenue et celle d'une reprise après 429 ; tant qu'aucune reprise n'a eu lieu, c'est le premier palier du proxy qui sert de référence et la ligne écrit "reprise estimée". Une requête retenue qui prend un 429 quand même passe la ligne en avertissement et le dit dans le verdict : c'est la seule mesure de la page qui puisse démentir le régulateur.
+- Deux lignes de gain sur le bilan : les refus évités et le temps que la régulation fait gagner. Une requête retenue qui prend un 429 quand même passe la ligne en avertissement, seule mesure de la page qui puisse démentir le régulateur.
 
 - La carte du régulateur nomme la cause de chaque retenue : plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Le cumul se détaille lui aussi par plafond. Un total seul ne disait pas lequel des deux freine, alors que les remèdes diffèrent.
 
@@ -29,7 +29,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 - Plus d'avertissement "plus bas plafond du compte" quand la déduction par rang a rattaché les quotas à leurs modèles : il contredisait la ligne juste au-dessus.
 
-- Module Nix home-manager : chemins de secrets passés en chaîne, sinon le littéral partait dans le store ; fenêtre de `StartLimit` plus large que `RestartSec`, sinon le service redémarrait toutes les 5 s sans fin ; OpenCode refusé avec `apiKeyFile`, qui lui valait un 401 ; `programs.opencode` défini seulement si l'option existe, une option inconnue étant refusée même sous `mkIf`.
+- Module Nix home-manager : quatre pièges corrigés, le secret qui partait en clair dans le store, le service qui redémarrait sans fin, OpenCode qui prenait un 401 avec `apiKeyFile` et le module qui cassait à l'import sur un home-manager sans OpenCode. Issues #43 et #44.
 
 ### Modifié
 - 48 commits de qualité, sans changement de comportement : fichiers de production et de tests découpés sous 200 lignes, fonctions longues coupées, commentaires JS en blocs, ponctuation ASCII, scripts dotés d'un en-tête et de `set -euo pipefail`.

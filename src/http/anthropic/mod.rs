@@ -123,10 +123,9 @@ async fn traiter_messages(
     }
 }
 
-/// Résout le modèle visé puis traduit la requête vers OpenAI.
-///
-/// Les pertes du sens aller sont notées ici, avant l'appel : elles ont eu lieu,
-/// qu'Albert réponde ou non.
+/// Résout le modèle visé puis traduit la requête vers OpenAI. Les pertes du
+/// sens aller sont notées ici, avant l'appel : elles ont eu lieu, qu'Albert
+/// réponde ou non.
 fn traduire(
     state: &AppState,
     mut requete: MessagesRequest,

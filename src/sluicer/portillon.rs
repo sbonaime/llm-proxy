@@ -110,16 +110,7 @@ impl Sluicer {
                 break;
             }
             journaliser_attente(fenetre, nom, attente, tour);
-
-            match &garde {
-                Some(ouverte) => ouverte.ajuster(attente),
-                None => {
-                    garde = Some(
-                        self.registre
-                            .ouvrir(nom, Nature::Portillon, fenetre, attente),
-                    )
-                }
-            }
+            ajuster_garde(&mut garde, &self.registre, nom, fenetre, attente);
             tokio::time::sleep(attente).await;
             tour += 1;
         }
@@ -133,6 +124,21 @@ impl Sluicer {
         }
 
         self.fenetres.reserver(nom, predits, octets, cle)
+    }
+}
+
+/// Ouvre la garde d'attente au premier tour, la réajuste aux suivants : la page
+/// d'état compte une requête retenue, pas une par tentative.
+fn ajuster_garde(
+    garde: &mut Option<GardeAttente>,
+    registre: &super::Attentes,
+    nom: &str,
+    fenetre: &'static str,
+    attente: Duration,
+) {
+    match garde {
+        Some(ouverte) => ouverte.ajuster(attente),
+        None => *garde = Some(registre.ouvrir(nom, Nature::Portillon, fenetre, attente)),
     }
 }
 

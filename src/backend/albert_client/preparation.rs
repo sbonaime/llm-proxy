@@ -59,10 +59,9 @@ pub(super) fn preparer_corps(
     })
 }
 
-/// Impose `stream_options` en mode flux, l'écarte en mode complet.
-///
-/// La spécification OpenAI la refuse sans `stream: true`. En flux le proxy pose
-/// la sienne : l'usage alimente les métriques et le log de contexte.
+/// Impose `stream_options` en mode flux, l'écarte en mode complet : la
+/// spécification OpenAI la refuse sans `stream: true`, et l'usage qu'elle
+/// rapporte alimente les métriques et le log de contexte.
 fn regler_stream_options(request: &mut ChatCompletionRequest, mode: Mode) {
     match mode {
         Mode::Complet => {

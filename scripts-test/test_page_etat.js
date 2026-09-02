@@ -294,9 +294,11 @@ afficherCompte({
 });
 // `\s` et non l'espace : toLocaleString sépare les milliers par une espace
 // insécable étroite.
-// La clé nomme la grandeur : 850 tout seul ne dit pas ce qu'on compte.
-assert.match(cartes.compte.innerHTML, /requêtes du jour<\/span><span class="val">850\s\/\s1\s000<\/span>/);
-assert.match(cartes.compte.innerHTML, /900\s000\s\/\s1\s280\s000 jetons/);
+// La clé nomme le modèle, le suffixe la grandeur : 850 tout seul ne dit rien.
+assert.match(cartes.compte.innerHTML, /openweight-large<\/span><span class="val">850\s\/\s1\s000<\/span>/);
+assert.match(cartes.compte.innerHTML, /requêtes, 900\s000\s\/\s1\s280\s000 jetons/);
+// "du jour" ne se répète plus par modèle : il est dans la bulle de la clé.
+assert.match(cartes.compte.innerHTML, /title="Depuis le reset UTC de minuit"/);
 // 85 % du quota : la ligne alerte.
 assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓/);
 // Sans quota connu, le compte s'affiche seul, sans barre de fraction.
@@ -306,7 +308,7 @@ assert.ok(!cartes.compte.innerHTML.includes("compté ici seulement"));
 // Un modèle qui n'a rien consommé n'occupe pas de ligne.
 assert.ok(!cartes.compte.innerHTML.includes("openweight-small"));
 // Ces lignes ont quitté le régulateur, qui ne dit plus que ce qu'il retient.
-assert.ok(!cartes.sluicer.innerHTML.includes("requêtes du jour"));
+assert.ok(!cartes.sluicer.innerHTML.includes("Depuis le reset UTC"));
 
 // 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit.
 afficherCompte({

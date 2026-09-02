@@ -246,9 +246,12 @@ function afficherCompte(etat) {
       const source = s.journee_relevee_il_y_a_secs === null
         ? ", compté ici seulement"
         : "";
-      return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", "requêtes du jour",
+      // Le modèle en clé : c'est lui le sujet de la ligne, et "du jour" se
+      // répétait autant de fois qu'il y a de modèles. La bulle le rappelle.
+      return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", j.modele,
                    nombre(j.requetes) + (j.rpd ? " / " + nombre(j.rpd) : ""),
-                   texte(j.modele) + ", " + jetons + source);
+                   "requêtes, " + jetons + source,
+                   "Depuis le reset UTC de minuit");
     }).join("");
 
   document.getElementById("compte").innerHTML = html;

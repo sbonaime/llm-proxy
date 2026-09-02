@@ -1,0 +1,123 @@
+//! Ce que le portillon retient avant l'envoi, et ce que la reprise attend.
+
+use super::{sluicer_de_test, CLE};
+use std::time::{Duration, Instant};
+
+/// Le cas relevé en charge : la fenêtre est sous le plafond, mais la requête
+/// qui part le dépasserait. Sans déduire sa propre place, elle partait vers un
+/// 429 qui arrivait en 100 ms.
+#[tokio::test(start_paused = true)]
+async fn la_requete_deduit_sa_propre_place_du_plafond() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer.fenetres.compte("m", 191_000);
+
+    // 220 000 octets, soit 55 000 jetons estimés : 191 000 + 55 000 passe le
+    // plafond, la requête doit attendre.
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 220_000, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// Une requête pèse exactement 1 : contrairement aux jetons, sa place est
+/// couverte par le `total < limite` du calcul d'attente, rien à déduire.
+#[tokio::test(start_paused = true)]
+async fn la_fenetre_rpm_pleine_retient_la_requete() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    for _ in 0..2 {
+        sluicer.fenetres.compte("m", 1);
+    }
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// Une place libre ne retient rien : sans ça le portillon ajouterait une
+/// attente à chaque requête.
+#[tokio::test(start_paused = true)]
+async fn une_fenetre_rpm_libre_laisse_passer() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    sluicer.fenetres.compte("m", 1);
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert_eq!(depart.elapsed(), Duration::ZERO);
+}
+
+/// Un 429 a coûté son volume à Albert, qui compte à l'admission. Sans cette
+/// entrée, la requête suivante repartait en croyant la fenêtre libre.
+#[tokio::test(start_paused = true)]
+async fn un_refus_remplit_la_fenetre_et_retient_la_suite() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(300_000);
+
+    // 800 000 octets refusés, soit 200 000 jetons prédits au ratio par défaut.
+    // Sa place seule laisse de la marge sous 300 000 ; le refus la comble.
+    let refusee = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
+    sluicer.noter_refus(&refusee);
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// La reprise interroge les deux fenêtres et doit obtenir la plus longue :
+/// repartir sur la plus courte ramène l'autre refus.
+#[test]
+fn l_attente_retient_la_plus_longue_des_deux_fenetres() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(1_000);
+    sluicer.plafonds.retenir_rpm("m", 2);
+
+    // La fenêtre des requêtes rouvre dans 20 s, celle des jetons dans 55 s.
+    sluicer
+        .fenetres
+        .compte_a("m", 10, Instant::now() - Duration::from_secs(40));
+    sluicer
+        .fenetres
+        .compte_a("m", 2_000, Instant::now() - Duration::from_secs(5));
+
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    let attente = sluicer
+        .attente_reprise(&place)
+        .expect("les deux fenêtres sont pleines");
+    assert!(
+        attente.as_secs() >= 54,
+        "la fenêtre des jetons commande, reçu {} s",
+        attente.as_secs()
+    );
+}
+
+/// La requête que la reprise s'apprête à renvoyer est déjà dans la fenêtre.
+/// Compter son volume et le retirer du plafond le comptait deux fois : la
+/// reprise attendait le drainage d'un bloc entier de trop.
+#[test]
+fn l_attente_de_reprise_exclut_la_place_de_la_requete() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    // 160 000 jetons vieux de 30 s, puis le refus de la requête elle-même.
+    sluicer
+        .fenetres
+        .compte_a("m", 160_000, Instant::now() - Duration::from_secs(30));
+    sluicer
+        .fenetres
+        .compte_a("m", 80_000, Instant::now() - Duration::from_secs(10));
+    let place = sluicer.fenetres.reserver("m", 80_000, 320_000, CLE);
+
+    // Plafond utile 166 000. Hors sa propre place, la fenêtre pèse 240 000 :
+    // la sortie des 160 000 suffit, soit 30 s, plus la marge. En comptant sa
+    // place, elle pèserait 320 000 et il faudrait attendre les 80 000 suivants,
+    // soit 50 s.
+    let attente = sluicer
+        .attente_reprise(&place)
+        .expect("la fenêtre est encore pleine");
+    assert!(
+        (32..=33).contains(&attente.as_secs()),
+        "attendu 30 s plus la marge, 50 en comptant deux fois sa place ; reçu {} s",
+        attente.as_secs()
+    );
+}

@@ -1,0 +1,213 @@
+//! Ce que le portillon donne à voir à la page d'état, et ses compteurs.
+
+use super::super::*;
+use super::{sluicer_de_test, CLE};
+use std::time::Duration;
+
+/// La page d'état ne calcule rien : tout ce qu'elle montre du portillon vient
+/// de cet instantané, plafonds datés compris.
+#[test]
+fn l_instantane_porte_les_plafonds_avec_leur_source() {
+    let sluicer = sluicer_de_test();
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"50 requests per minute exceeded (remaining: 0)."}"#,
+    );
+
+    let vue = sluicer.instantane();
+    // Le plafond de jetons est maintenant rangé sous son modèle, comme le RPM.
+    let tpm = vue
+        .plafonds
+        .tpm_modeles
+        .first()
+        .expect("plafond appris du refus");
+    assert_eq!(tpm.valeur, 246_000);
+    assert_eq!(tpm.source, "cité par un refus");
+    assert_eq!(vue.plafonds.rpm.len(), 1);
+    assert_eq!(vue.plafonds.rpm[0].modele, "m");
+    assert_eq!(vue.plafonds.rpm[0].valeur, 50);
+    assert!(vue.en_cours.is_empty(), "rien ne devrait attendre");
+}
+
+/// Une fenêtre vivante paraît avec sa part du plafond ; sans plafond connu, la
+/// part reste nulle plutôt que fausse.
+#[test]
+fn l_instantane_montre_les_fenetres_et_leur_occupation() {
+    let sluicer = sluicer_de_test();
+    sluicer.fenetres.compte("m", 60_000);
+
+    assert_eq!(sluicer.instantane().fenetres[0].occupation_pct, None);
+
+    sluicer.plafonds.poser_tpm(240_000);
+    let vue = sluicer.instantane();
+    assert_eq!(vue.fenetres.len(), 1);
+    assert_eq!(vue.fenetres[0].modele, "m");
+    assert_eq!(vue.fenetres[0].jetons_minute, 60_000);
+    assert_eq!(vue.fenetres[0].requetes_minute, 1);
+    assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
+}
+
+/// Pendant qu'une requête attend au portillon, la page doit pouvoir le dire.
+/// C'est le seul endroit où une attente se voit : elle n'est ni un refus ni
+/// une erreur.
+#[tokio::test(start_paused = true)]
+async fn une_attente_en_cours_paraît_dans_l_instantane() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+    sluicer.fenetres.compte("m", 191_000);
+
+    let observateur = sluicer.clone();
+    let guet = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        observateur.instantane()
+    });
+
+    let _place = sluicer.attendre_sa_place("m", 220_000, CLE).await;
+    let vue = guet.await.expect("le guet a fini");
+
+    assert_eq!(vue.en_cours.len(), 1);
+    assert_eq!(vue.en_cours[0].nature, "portillon");
+    assert_eq!(vue.en_cours[0].modele, "m");
+    assert!(vue.en_cours[0].reste_secs > 0);
+
+    // L'attente achevée quitte le registre et rejoint les compteurs. Le temps
+    // cumulé, lui, se mesure sur l'horloge réelle, que `start_paused` ne
+    // déplace pas : il reste nul ici.
+    let apres = sluicer.instantane();
+    assert!(apres.en_cours.is_empty());
+    assert_eq!(apres.compteurs.portillon, 1);
+}
+
+/// Le décompte affiché est la seule valeur visible d'une attente : il doit
+/// suivre la retenue, que le spreader recalcule à chaque tick.
+#[test]
+fn le_decompte_d_une_attente_suit_les_reevaluations() {
+    let sluicer = sluicer_de_test();
+    let garde = sluicer.retenir_spreader("m", Duration::from_secs(40));
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 39);
+
+    // La fenêtre s'est vidée plus vite que prévu.
+    garde.ajuster(Duration::from_secs(5));
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 4);
+
+    // Passée l'échéance, le décompte tombe à zéro sans repartir en arrière.
+    garde.ajuster(Duration::ZERO);
+    assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 0);
+}
+
+/// Le compteur des retenues du spreader tourne aussi et l'écart de prédiction
+/// se lit après la première confirmation.
+#[test]
+fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
+    let sluicer = sluicer_de_test();
+    drop(sluicer.retenir_spreader("m", Duration::from_secs(10)));
+
+    let place = sluicer.fenetres.reserver("m", 105, 400, CLE);
+    sluicer.confirmer(&place, 100, 5);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.compteurs.spreader, 1);
+    assert_eq!(vue.prediction.tours_connus, 1);
+    // 105 prédits pour 100 comptés, soit 5 % de trop.
+    let ecart = vue.prediction.derniere_ecart_pct.expect("écart connu");
+    assert!((ecart - 5.0).abs() < 0.01, "reçu {}", ecart);
+}
+
+/// Deux retenues simultanées comptent deux fois dans `total_ms` et une seule
+/// dans `occupe_ms` : c'est ce dernier qui se compare à la durée de vie du
+/// proxy, l'autre dépasserait 100 %.
+#[test]
+fn les_attentes_simultanees_ne_comptent_qu_une_fois_dans_le_temps_occupe() {
+    let sluicer = sluicer_de_test();
+
+    let a = sluicer.retenir_spreader("m", Duration::from_secs(1));
+    let b = sluicer.retenir_spreader("m", Duration::from_secs(1));
+    std::thread::sleep(Duration::from_millis(30));
+    drop(a);
+    drop(b);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.compteurs.spreader, 2);
+    // Chaque garde a duré ~30 ms, cumulées à ~60 ms, mais elles se recouvrent.
+    assert!(
+        vue.compteurs.occupe_ms < vue.compteurs.total_ms,
+        "occupé {} ms, cumul {} ms",
+        vue.compteurs.occupe_ms,
+        vue.compteurs.total_ms
+    );
+    assert!(vue.compteurs.occupe_ms >= 25);
+}
+
+/// L'annonce au client est une option d'essai : coupée par défaut et muette
+/// sur les retenues courtes, qui passent inaperçues.
+#[test]
+fn l_annonce_ne_part_qu_active_et_sur_une_retenue_longue() {
+    assert_eq!(annonce_visible(false, Duration::from_secs(40)), None);
+    assert_eq!(annonce_visible(true, Duration::from_secs(5)), None);
+    assert_eq!(annonce_visible(true, Duration::from_secs(15)), None);
+
+    let ligne = annonce_visible(true, Duration::from_secs(20)).expect("annonce attendue");
+    assert!(
+        ligne.starts_with('\n'),
+        "la ligne s'isole du texte précédent"
+    );
+    assert!(ligne.contains("quota Albert atteint"));
+    // Sans chiffre : le décompte bouge, le texte déjà émis ne se corrige pas.
+    assert!(!ligne.contains("20"));
+}
+
+/// Hors flux, la connexion reste muette : la retenue est bornée par ce qui
+/// reste du budget de silence, que l'appel a déjà entamé.
+#[test]
+fn la_retenue_hors_flux_tient_dans_le_budget_de_silence() {
+    let minute = Duration::from_secs(60);
+
+    // Appel court : la retenue passe entière.
+    assert_eq!(
+        retenue_bornee(minute, Duration::from_secs(10)),
+        Some(minute)
+    );
+
+    // Appel long : il ne reste que 20 s des 280.
+    assert_eq!(
+        retenue_bornee(minute, Duration::from_secs(260)),
+        Some(Duration::from_secs(20))
+    );
+
+    // Budget déjà consommé : on ne retient plus rien.
+    assert_eq!(retenue_bornee(minute, Duration::from_secs(300)), None);
+}
+
+/// La page doit séparer panne et quota : "reprise" laisserait croire à une
+/// saturation passagère alors qu'Albert est tombé.
+#[test]
+fn une_attente_de_panne_se_distingue_d_une_reprise() {
+    let sluicer = sluicer_de_test();
+
+    let _garde = sluicer.retenir_panne("m", Duration::from_secs(60));
+    let vue = sluicer.instantane();
+
+    assert_eq!(vue.en_cours.len(), 1);
+    assert_eq!(vue.en_cours[0].nature, "panne");
+    assert_eq!(vue.en_cours[0].modele, "m");
+}
+
+/// Les pannes se comptent à part, pour dire combien de fois le proxy a repiqué.
+#[test]
+fn les_attentes_de_panne_ont_leur_compteur() {
+    let sluicer = sluicer_de_test();
+
+    // Le garde tombe à la fin du bloc : l'attente rejoint les compteurs.
+    {
+        let _garde = sluicer.retenir_panne("m", Duration::from_secs(60));
+    }
+
+    let vue = sluicer.instantane();
+    assert!(vue.en_cours.is_empty());
+    assert_eq!(vue.compteurs.panne, 1);
+    assert_eq!(vue.compteurs.reprise, 0);
+}

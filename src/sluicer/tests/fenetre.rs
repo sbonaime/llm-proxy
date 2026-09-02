@@ -1,0 +1,171 @@
+//! La minute glissante : ce qu'elle porte, ce qu'elle fait attendre.
+
+use super::super::fenetre::FenetreModele;
+use super::super::*;
+use super::{sluicer_de_test, CLE};
+use std::time::{Duration, Instant};
+
+/// Un plafond cité par un refus s'applique, à la baisse comme à la hausse : le
+/// compte peut changer de quota sans préavis.
+#[test]
+fn un_tpm_cite_remplace_le_plafond_dans_les_deux_sens() {
+    let sluicer = sluicer_de_test();
+    assert_eq!(sluicer.plafonds.tpm_de("m"), None);
+
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
+
+    sluicer.apprendre_du_refus(
+        "m",
+        r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
+    );
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(128_000));
+}
+
+/// Un chiffre hors de toute vraisemblance vient d'une phrase mal découpée :
+/// le retenir bloquerait le modèle ou désarmerait le contrôle.
+#[test]
+fn un_plafond_cite_invraisemblable_est_ignore() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    sluicer.apprendre_du_refus("m", r#"{"detail":"12 input tokens per minute exceeded."}"#);
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
+}
+
+/// Albert a accepté plus que le plafond connu : c'est le plafond qui est faux.
+/// Le garder retiendrait les requêtes suivantes pour rien.
+#[test]
+fn un_total_accepte_au_dessus_du_plafond_le_releve() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    sluicer.confirmer(&place, 150_000, 0);
+
+    // Relevé sous le modèle servi : un autre modèle n'a rien à voir avec ce
+    // qu'Albert vient d'accepter ici.
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(150_000));
+    assert_eq!(sluicer.tpm_plafond(), Some(100_000));
+}
+
+#[test]
+fn la_fenetre_pleine_donne_le_temps_a_attendre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    // Deux appels de 600 jetons, le premier vieux de 50 s, le second de 10 s.
+    fenetre.compte(600, maintenant - Duration::from_secs(50));
+    fenetre.compte(600, maintenant - Duration::from_secs(10));
+
+    // Sous la limite : rien à attendre.
+    assert_eq!(fenetre.attente_jetons(2000, maintenant, None), None);
+
+    // Au-dessus : la sortie du premier appel de la fenêtre suffit à repasser
+    // sous la limite, soit 10 s d'attente.
+    let attente = fenetre.attente_jetons(1000, maintenant, None).unwrap();
+    assert_eq!(attente.as_secs(), 10);
+
+    // Limite plus basse que le seul appel restant : il faut attendre la sortie
+    // des deux, soit 50 s.
+    let attente = fenetre.attente_jetons(500, maintenant, None).unwrap();
+    assert_eq!(attente.as_secs(), 50);
+
+    // La fenêtre est sous le plafond de 2000, mais une requête de 900 jetons le
+    // dépasserait. L'appelant retire sa place du plafond : 2000 - 900. Sans ça,
+    // la requête partait vers un 429 certain.
+    assert!(fenetre.attente_jetons(1100, maintenant, None).is_some());
+}
+
+/// La course que la réservation existe pour fermer : sans elle, deux requêtes
+/// concurrentes voient la même place libre et partent ensemble.
+#[test]
+fn une_requete_en_vol_occupe_la_fenetre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.compte(600, maintenant);
+
+    // Sous une limite de 1000, il reste de la place pour une requête.
+    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
+
+    // La première part et prend sa place. La seconde ne doit plus la voir.
+    fenetre.reserver(600, 1, maintenant);
+    assert!(
+        fenetre.attente_jetons(1000, maintenant, None).is_some(),
+        "la requête en vol doit occuper la fenêtre"
+    );
+}
+
+/// L'autre moitié de la même course : occuper la fenêtre ne suffit pas si le
+/// calcul et la réservation se font en deux prises de verrou. Les attendants
+/// d'une fenêtre pleine visent tous le même instant de libération, se
+/// réveillent ensemble et prennent la même place ; Albert refuse le surnombre.
+/// `tenter` les enchaîne sous un seul verrou, la seconde repart donc en attente.
+#[test]
+fn deux_tentatives_ne_prennent_pas_la_meme_place() {
+    let fenetres = Fenetres::default();
+    fenetres.compte("m", 1);
+
+    // Plafond de 2 requêtes et une entrée : il reste une place, la première la
+    // prend.
+    assert!(fenetres.tenter("m", Some(2), None, 0, 0, CLE).is_ok());
+
+    // La fenêtre est pleine depuis la ligne précédente : la seconde attend la
+    // sortie de la plus ancienne des deux entrées, arrivée à l'instant.
+    let Err((requetes, jetons)) = fenetres.tenter("m", Some(2), None, 0, 0, CLE) else {
+        panic!("la seconde tentative devait rendre une attente");
+    };
+    assert!(jetons.is_none(), "aucun plafond de jetons n'a été posé");
+    let attente = requetes.expect("l'attente des requêtes");
+    assert!(attente <= FENETRE_QUOTA);
+    assert!(attente > FENETRE_QUOTA - Duration::from_secs(1));
+}
+
+/// La place ne se rend pas : une requête perdue en route a pu arriver chez
+/// Albert, qui compte à l'admission. Elle sort par la purge, pas avant.
+#[test]
+fn une_reservation_lachee_reste_comptee() {
+    let fenetres = Fenetres::default();
+
+    drop(fenetres.reserver("m", 600, 2_400, CLE));
+
+    assert!(
+        fenetres.attente_jetons("m", 500, None).is_some(),
+        "la place doit tenir la minute même sans confirmation"
+    );
+}
+
+/// Une réservation jamais confirmée ne bloque pas le modèle plus longtemps que
+/// la fenêtre.
+#[test]
+fn une_reservation_oubliee_s_ecoule_avec_la_fenetre() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.reserver(5000, 1, maintenant - Duration::from_secs(61));
+
+    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
+}
+
+/// La confirmation corrige l'estimation sans rendre la place : l'estimation
+/// vaut la taille du corps divisée par quatre, Albert compte autrement.
+#[test]
+fn confirmer_remplace_l_estimation_par_le_compte_reel() {
+    let mut fenetre = FenetreModele::default();
+    let maintenant = Instant::now();
+
+    fenetre.reserver(600, 1, maintenant);
+    assert!(fenetre.attente_jetons(500, maintenant, None).is_some());
+
+    // Albert n'a compté que 100 jetons : la place se rétrécit d'autant.
+    fenetre.confirmer(1, 100);
+    assert_eq!(fenetre.attente_jetons(500, maintenant, None), None);
+    assert!(
+        fenetre.attente_jetons(100, maintenant, None).is_some(),
+        "l'appel compté pèse toujours sur la fenêtre"
+    );
+}

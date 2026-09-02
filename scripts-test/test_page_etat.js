@@ -134,7 +134,30 @@ afficherBilan({
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 0, spreader: 12 } },
 });
 assert.match(cartes.bilan.innerHTML, /régulation débit<\/span><span class="val">12<\/span>/);
-assert.match(cartes.bilan.innerHTML, /12 lissages, 0 avant envoi/);
+// Un seul versant : pas de détail, il répéterait la valeur déjà affichée.
+assert.match(cartes.bilan.innerHTML, /<span class="val">12<\/span><span class="suffixe">lissages de fin de réponse/);
+// Les deux versants : le détail apparaît.
+afficherBilan({
+  ...base,
+  requetes_traitees: 100,
+  sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, portillon: 3, spreader: 12 } },
+});
+assert.match(cartes.bilan.innerHTML, /<span class="val">15<\/span><span class="suffixe">12 en lissage, 3 avant envoi/);
+
+// 3 sexies. Les adaptations au tokenizer Mistral ne sont pas des rejets
+// certains : mesuré le 2026-09-02, openweight-large et -code les acceptent.
+afficherBilan({
+  ...base,
+  requetes_traitees: 7,
+  corrections: [
+    { nom: "tour_assistant_insere", total: 7 },
+    { nom: "identifiants_raccourcis", total: 7 },
+  ],
+});
+assert.match(cartes.bilan.innerHTML, /adaptations tokenizer<\/span><span class="val">14<\/span>/);
+// Elles ne gonflent plus les rejets certains, qui restent à zéro.
+assert.match(cartes.bilan.innerHTML, /rejets évités<\/span><span class="val">0<\/span>/);
+assert.doesNotMatch(cartes["note-bilan"].textContent, /14 requêtes refusées en 400/);
 
 // 3 quinquies. L'ordre des lignes suit la certitude de l'échec évité : le
 // certain d'abord, le probable ensuite, le possible en dernier.
@@ -145,9 +168,10 @@ afficherBilan({
   corrections: [{ nom: "system_replie", total: 1 }, { nom: "tool_calls_xml", total: 1 }],
   sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, spreader: 5 } },
 });
-const rangs = ["rejets évités", "traduction", "résilience 429", "redressements", "régulation débit"]
+const rangs = ["rejets évités", "traduction", "résilience 429", "adaptations tokenizer",
+  "redressements", "régulation débit"]
   .map(function (mot) { return cartes.bilan.innerHTML.indexOf(mot); });
-assert.ok(rangs.every(function (r) { return r >= 0; }), "les cinq lignes sont présentes");
+assert.ok(rangs.every(function (r) { return r >= 0; }), "les six lignes sont présentes");
 assert.deepStrictEqual(rangs.slice().sort(function (a, b) { return a - b; }), rangs);
 
 // 4. Albert devenu conforme : les corrections s'éteignent, les raisons
@@ -859,4 +883,4 @@ afficherConfig(
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
 
-console.log("page d'état : 67 états vérifiés");
+console.log("page d'état : 70 états vérifiés");

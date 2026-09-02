@@ -24,8 +24,12 @@ function afficherBilan(etat) {
   const rejets = somme(etat.corrections.filter(function (c) {
     return REJET_ALBERT.indexOf(c.nom) >= 0;
   }));
+  const tokenizer = somme(etat.corrections.filter(function (c) {
+    return REJET_TOKENIZER.indexOf(c.nom) >= 0;
+  }));
   const redresses = somme(etat.corrections.filter(function (c) {
-    return REJET_ALBERT.indexOf(c.nom) < 0 && ECHEC_PROXY.indexOf(c.nom) < 0;
+    return REJET_ALBERT.indexOf(c.nom) < 0 && REJET_TOKENIZER.indexOf(c.nom) < 0
+      && ECHEC_PROXY.indexOf(c.nom) < 0;
   }));
 
   // Évènements 429, et non requêtes : une seule peut en essuyer plusieurs avant
@@ -64,6 +68,10 @@ function afficherBilan(etat) {
     // Certain : ces refus ont eu lieu et le client ne les a pas vus.
     + ligne(encaisses > 0 ? "ok" : "info", "🛟", "résilience 429", nombre(encaisses),
             detail429)
+    // Probable : refusé par le tokenizer Mistral, accepté par les autres. La
+    // correction part quand même, le proxy ne sait pas qui la sert.
+    + ligne(tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer", nombre(tokenizer),
+            "utiles sur openweight-medium et -small seulement")
     // Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
     // que le client fait des outils.
     + ligne(redresses > 0 ? "warn" : "info", "🔧", "redressements", nombre(redresses),
@@ -71,13 +79,27 @@ function afficherBilan(etat) {
     // Possible : une retenue est un refus probablement évité, pas un refus
     // prouvé évité. Les chiffres côte à côte, sans conclure.
     + ligne(retenues > 0 ? "ok" : "info", "⏳", "régulation débit", nombre(retenues),
-            (retenues === 0
-              ? "aucune retenue"
-              : nombre(c.spreader) + " lissages, " + nombre(c.portillon) + " avant envoi")
-            + (refus === 0 ? ", aucun refus essuyé" : ", " + nombre(refus) + " refus essuyé(s)"));
+            detailRegulation(c) + (refus === 0
+              ? ", aucun refus essuyé"
+              : ", " + nombre(refus) + " refus essuyé(s)"));
 
   note.textContent = verdict(rejets, redresses, encaisses, etat.passes_traduction,
                              requetes, etat.fonctionne_depuis_secs, retenues, refus);
+}
+
+/* Le détail des deux versants, seulement quand ils ont tous deux travaillé :
+   avec un seul, "1 lissages, 0 avant envoi" répétait la valeur déjà affichée. */
+function detailRegulation(c) {
+  if (c.portillon + c.spreader === 0) {
+    return "aucune retenue";
+  }
+  if (c.portillon === 0) {
+    return c.spreader > 1 ? "lissages de fin de réponse" : "lissage de fin de réponse";
+  }
+  if (c.spreader === 0) {
+    return c.portillon > 1 ? "retenues avant envoi" : "retenue avant envoi";
+  }
+  return nombre(c.spreader) + " en lissage, " + nombre(c.portillon) + " avant envoi";
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il

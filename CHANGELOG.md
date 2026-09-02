@@ -10,7 +10,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Plafonds TPM déduits par modèle, du même rang que les RPM. Le plus bas du compte s'appliquait à tous et `deepseek-v4-flash` tournait à 128 000 au lieu de 246 000. Il ne sert plus que si le rattachement échoue.
 
-- Plafonds RPM déduits du compte, sans rien écrire à la main : chez Albert un modèle est un routeur, et le proxy aligne les deux listes à chaque relevé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
+- Plafonds RPM déduits du compte, sans rien écrire à la main : chez Albert un modèle est un routeur et le proxy aligne les deux listes à chaque relevé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
 
 - Deux lignes de gain sur le bilan : les refus évités et le temps que la régulation fait gagner. Une requête retenue qui prend un 429 quand même passe la ligne en avertissement, seule mesure de la page qui puisse démentir le régulateur.
 

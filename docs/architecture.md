@@ -43,19 +43,23 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 
 ## Composants clés
 
-- **`src/main.rs`** : Amorçage du serveur uniquement (chargement de la configuration, du backend et du pipeline, puis `axum::serve` avec arrêt gracieux). Toute la logique HTTP vit dans `src/http/`.
+- **`src/main.rs`** : L'enchaînement seulement : arguments, puis appel à `demarrage`.
+- **`src/demarrage.rs`** : Amorçage du serveur (chargement de la configuration, du backend et du pipeline, annonce des routes, puis `axum::serve` avec arrêt gracieux). Toute la logique HTTP vit dans `src/http/`.
 - **`src/http/`** : Couche HTTP
   - `mod.rs` : état partagé `AppState`, assemblage du routeur (`build_router`), cœur commun `run_core()`, type d'erreur `AppError` (propagation du statut amont au client via `StatusHint`), construction des réponses SSE, timeout de lecture du corps des requêtes
   - `openai.rs` : endpoint `/v1/chat/completions`
   - `responses.rs` : endpoint `/v1/responses` (API Responses d'OpenAI, ajouté pour DBeaver)
-  - `anthropic.rs` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
+  - `anthropic/` : endpoint `/v1/messages` (dont le passthrough Anthropic, le repli par palier et le relais des en-têtes `Retry-After` / `anthropic-ratelimit-*` / `x-request-id`)
   - `count_tokens.rs` : endpoint `/v1/messages/count_tokens`
   - `audio.rs` : endpoint `/v1/audio/transcriptions`, relais du multipart vers Albert, hors sluicer et hors reprise
-  - `models.rs` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
+  - `models/` : endpoints `/v1/models` et `/api/v1/models` (même liste, forme native de LM Studio, pour les clients qui n'y lisent pas la fenêtre de contexte)
   - `me.rs` : endpoints `/v1/me/info` et `/v1/me/usage`, relais des routes de compte d'Albert
   - `erreurs.rs` : verdict commun à tous les endpoints (statut à renvoyer, `Retry-After`, en-tête `x-should-retry`)
-  - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale
-- **`src/config.rs`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
+  - `etat/` : page d'état optionnelle sur `/` et `/status`, montée hors du `CorsLayer` et réservée à l'interface locale ; `js/` porte un fichier par carte, que `assemblage.rs` réunit en un seul script
+- **`src/config/`** : Configuration via variables d'environnement (dont `RETRY_ENABLED`)
+  - `lecture.rs` : lecture et conversion des variables
+  - `mod.rs` : la configuration assemblée
+- **`src/flux/`** : Relais du flux d'Albert au fil de l'eau : décodage SSE amont (`amont.rs`), accumulation, portillon, un émetteur par protocole et la retenue de fin de réponse (`etat.rs`)
 - **`src/paliers/`** : Repli des modèles Claude par palier (Fable, Opus, Sonnet, Haiku) et politique de raisonnement associée à chacun
 - **`src/metriques/`** : Compteurs d'activité lus par la page d'état
   - `modeles/` : appels aboutis par modèle et par client (reconnu à son `User-Agent`), fenêtre glissante d'une minute sur les jetons d'entrée, latences p50/p95, pic d'occupation du contexte
@@ -73,19 +77,25 @@ style backend fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
   - `mod.rs` : helpers `joindre_url` (normalisation des slashs pour les URL Albert) et `format_body_preview` (troncature d'un corps dans les logs)
 - **`src/backend/mod.rs`** : type `StatusHint` (statut HTTP et `Retry-After` à propager au client, attaché aux erreurs du backend)
 - **`src/backend/albert_client/`** : Client HTTP vers l'API Albert (Bearer, timeout réglable `ALBERT_TIMEOUT_SECS`, 300 s par défaut)
-  - `mod.rs` : construction du client, préchargement des fenêtres, liste des modèles
+  - `mod.rs` : construction du client, seul point d'entrée
+  - `chargement.rs` : préchargement des fenêtres et de la liste des modèles
+  - `routes.rs` : les routes du compte Albert (`/v1/me/info`, `/v1/me/usage`)
+  - `vues.rs` : ce que le client donne à lire au reste du proxy
   - `envoi.rs` : les deux chemins d'appel, complet et streamé
   - `preparation.rs` : mise en forme du corps et normalisation du couple `tools` / `tool_choice`
   - `message_sanitize.rs` : adaptations de messages exigées par Albert (identifiants raccourcis, repli des `system`, pontage des tours d'outil)
   - `context_log.rs` : log d'usage du contexte et du coût de la génération
-  - `fenetres_contexte/` : table des fenêtres de contexte des modèles
+  - `fenetres_contexte/` : table des fenêtres de contexte, apprise des refus (`refus.rs`), bornée par `planchers.rs`, tracée par `journal.rs`
 - **`src/sluicer/`** : Portillon du débit vers Albert : plafonds, fenêtre glissante d'une minute, attente avant envoi
   - `mod.rs` : `Sluicer`, seul point d'entrée pour le reste du proxy
-  - `fenetre.rs` : fenêtre glissante par modèle, jetons et requêtes
-  - `plafonds.rs` : relevé sur le compte (`GET /v1/me/info`) et plafonds appris des refus
+  - `portillon.rs` : l'attente avant l'envoi et la place réservée dans la fenêtre
+  - `fenetre/` : fenêtre glissante par modèle, jetons et requêtes
+  - `plafonds/` : les plafonds rangés par origine, relevé du compte (`compte.rs`), rattachement par rang (`par_modele.rs`), quotas du jour (`journalier.rs`), apprentissage des refus (`refus.rs`), lectures (`vues.rs`)
+  - `journee/` : consommation depuis minuit UTC, `releve.rs` interrogeant `GET /v1/me/usage`
   - `prediction.rs` : coût prédit d'une requête, appris du tour précédent de la même conversation
   - `spreader.rs` : retenue de la fin d'une réponse le temps que la fenêtre rouvre (`SPREADER_ENABLED`) et lissage de la cadence au-dessus d'un seuil d'occupation (`SPREADER_LISSAGE`, défaut 25 %)
   - `attentes.rs` : registre des attentes en cours, par nature (`portillon`, `reprise`, `panne`, `spreader`)
+  - `instantane.rs` : ce que la page d'état lit, sans rien recalculer
 - **`src/backend/anthropic_client.rs`** : Backend de passthrough vers l'API Anthropic réelle (relais du corps en streaming)
 - **`src/backend/retry/`** : Résilience face aux 429 et aux pannes d'Albert (active par défaut, `RETRY_ENABLED`)
   - `mod.rs` : façade exposée à `albert_client`

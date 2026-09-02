@@ -1,0 +1,156 @@
+//! Un flux d'Albert joué de bout en bout, dans les deux protocoles de sortie.
+
+use super::{cloture, evenement, relayer_flux};
+
+#[tokio::test]
+async fn un_flux_de_texte_arrive_en_evenements_anthropic_ordonnes() {
+    let flux = format!(
+        "{}{}{}{}",
+        evenement(serde_json::json!({"role": "assistant", "content": ""})),
+        evenement(serde_json::json!({"content": "Bonjour"})),
+        evenement(serde_json::json!({"content": " les amis"})),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    for attendu in [
+        "event: message_start",
+        "event: content_block_start",
+        "event: content_block_delta",
+        "event: content_block_stop",
+        "event: message_delta",
+        "event: message_stop",
+    ] {
+        assert!(sortie.contains(attendu), "événement absent : {attendu}");
+    }
+    assert!(sortie.contains("Bonjour"));
+    assert!(sortie.contains(" les amis"));
+    assert!(sortie.contains("\"stop_reason\":\"end_turn\""));
+    // L'usage n'est connu qu'à la fin : il part dans le message_delta.
+    assert!(sortie.contains("\"input_tokens\":7"));
+
+    let debut = sortie.find("message_start").expect("ouverture");
+    let fin = sortie.find("message_stop").expect("clôture");
+    assert!(debut < fin, "le message doit s'ouvrir avant de se fermer");
+}
+
+/// Le texte doit partir avant la fin du flux, sinon tout ce travail n'aurait
+/// servi à rien : on le vérifie en constatant qu'il précède la clôture.
+#[tokio::test]
+async fn le_texte_precede_la_cloture_dans_le_flux() {
+    let flux = format!(
+        "{}{}",
+        evenement(serde_json::json!({"content": "Bonjour"})),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    let position_texte = sortie.find("Bonjour").expect("texte présent");
+    let position_fin = sortie.find("message_delta").expect("clôture présente");
+    assert!(position_texte < position_fin);
+}
+
+/// Le cas qui justifie le portillon : Albert écrit son appel d'outil dans le
+/// texte. Rien de ce XML ne doit atteindre le client et l'appel doit ressortir
+/// en bloc `tool_use` après passage de l'intercepteur.
+#[tokio::test]
+async fn un_appel_d_outil_xml_ne_fuit_pas_et_ressort_en_tool_use() {
+    let flux = format!(
+        "{}{}{}{}{}{}",
+        evenement(serde_json::json!({"role": "assistant", "content": ""})),
+        evenement(serde_json::json!({"content": "Je lis le fichier.\n"})),
+        evenement(serde_json::json!({"content": "<tool_call>\n<function=lire_fichier>\n"})),
+        evenement(serde_json::json!({"content": "<parameter=chemin>/etc/hostname</parameter>\n"})),
+        evenement(serde_json::json!({"content": "</function>\n</tool_call>"})),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    assert!(
+        !sortie.contains("<function="),
+        "le XML a fuité chez le client : {sortie}"
+    );
+    assert!(!sortie.contains("<tool_call>"));
+    assert!(sortie.contains("\"type\":\"tool_use\""));
+    assert!(sortie.contains("lire_fichier"));
+    assert!(sortie.contains("/etc/hostname"));
+    assert!(sortie.contains("\"stop_reason\":\"tool_use\""));
+    // Le texte qui précédait l'appel est parti avant que le doute ne se lève.
+    assert!(sortie.contains("Je lis le fichier."));
+}
+
+/// Un appel d'outil natif est retenu jusqu'à la fin, puis émis d'un bloc : ses
+/// arguments arrivent en fragments qu'il faut avoir recollés.
+///
+/// Cette réponse ne porte aucun texte : rien n'ouvre donc le message avant la
+/// clôture et l'identité doit tout de même y figurer. Sans quoi Claude Code
+/// reçoit un `message_start` sans identifiant ni modèle.
+#[tokio::test]
+async fn un_appel_d_outil_natif_est_recolle_puis_emis() {
+    let flux = format!(
+        "{}{}{}{}",
+        evenement(serde_json::json!({
+            "tool_calls": [{"id": "call_1", "type": "function", "index": 0,
+                            "function": {"name": "lire_fichier", "arguments": ""}}]
+        })),
+        evenement(serde_json::json!({
+            "tool_calls": [{"index": 0, "function": {"arguments": "{\"chemin\":"}}]
+        })),
+        evenement(serde_json::json!({
+            "tool_calls": [{"index": 0, "function": {"arguments": " \"/etc/hostname\"}"}}]
+        })),
+        cloture("tool_calls")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    assert!(sortie.contains("\"type\":\"tool_use\""));
+    assert!(sortie.contains("\"name\":\"lire_fichier\""));
+    assert!(sortie.contains("/etc/hostname"));
+    assert!(sortie.contains("\"stop_reason\":\"tool_use\""));
+    assert!(
+        sortie.contains("\"id\":\"chatcmpl-1\""),
+        "le message_start doit porter l'identité : {sortie}"
+    );
+    assert!(sortie.contains("\"model\":\"Qwen/Qwen3-Coder-30B\""));
+}
+
+#[tokio::test]
+async fn le_meme_flux_rend_des_chunks_openai() {
+    let flux = format!(
+        "{}{}",
+        evenement(serde_json::json!({"content": "Bonjour"})),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, false).await;
+
+    assert!(sortie.contains("\"object\":\"chat.completion.chunk\""));
+    assert!(sortie.contains("\"role\":\"assistant\""));
+    assert!(sortie.contains("\"content\":\"Bonjour\""));
+    assert!(sortie.contains("\"finish_reason\":\"stop\""));
+    assert!(sortie.contains("\"prompt_tokens\":7"));
+    assert!(sortie.ends_with("data: [DONE]\n\n"));
+}
+
+/// Le raisonnement arrive avant le texte et doit occuper son propre bloc, sans
+/// quoi Claude Code l'afficherait mêlé à la réponse.
+#[tokio::test]
+async fn le_raisonnement_ouvre_son_bloc_avant_le_texte() {
+    let flux = format!(
+        "{}{}{}",
+        evenement(serde_json::json!({"reasoning": "Deux plus deux."})),
+        evenement(serde_json::json!({"content": "4"})),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    assert!(sortie.contains("\"thinking_delta\""));
+    let position_raisonnement = sortie.find("thinking_delta").expect("raisonnement");
+    let position_texte = sortie.find("text_delta").expect("texte");
+    assert!(position_raisonnement < position_texte);
+}

@@ -25,6 +25,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Le plugin OpenCode porte le jeton du proxy jusqu'à la découverte des modèles, qui échouait sur un proxy protégé.
 
 ### Corrigé
+- Le témoin d'assiette TPM ne compare qu'au repos, après une période de relevé sans requête. Il criait à chaque grosse session, `/v1/me/usage` ayant du retard sur le trafic en cours.
+
 - La carte du compte nomme les modèles par leur nom court. Le relevé d'Albert rendait l'identifiant complet, qui doublait chaque ligne.
 
 - Plus d'avertissement "plus bas plafond du compte" quand la déduction par rang a rattaché les quotas à leurs modèles : il contredisait la ligne juste au-dessus.

@@ -741,7 +741,7 @@ Vers l'extérieur, quatre destinations.
 
 Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique : le proxy signale qu'une version existe, l'installer reste manuel.
 
-Le proxy n'écrit aucun fichier : ni historique, ni cache, ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
+Le proxy n'écrit aucun fichier : ni historique ni cache ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 

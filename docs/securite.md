@@ -127,7 +127,7 @@ puisse pas lire l'état du proxy.
 
 - **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service
-- **Le proxy n'écrit aucun fichier** : ni historique, ni cache, ni journal sur
+- **Le proxy n'écrit aucun fichier** : ni historique ni cache ni journal sur
   disque. Les traces partent sur la sortie standard, que systemd ou le terminal
   recueille
 - **Aucune conversation n'est conservée** : les messages transitent en mémoire
@@ -164,7 +164,7 @@ puisse pas lire l'état du proxy.
   `textContent` et jamais interprétées comme du balisage
 - **Déploiement :** un exécutable unique, sans répertoire de ressources à
   installer ni à protéger
-- **Secrets :** la clé n'apparaît ni dans les journaux, ni dans les URL, ni
+- **Secrets :** la clé n'apparaît ni dans les journaux ni dans les URL ni
   dans la page d'état
 
 ## Conformité RGPD
@@ -184,7 +184,7 @@ puisse pas lire l'état du proxy.
   seul : la question annonce ce qui sera visible et n'est jamais mémorisée, une
   installation qui n'accepte jamais ne contacte jamais la forge, et
   `STATUS_ENABLED=false` retire la route entièrement
-- Aucune conservation des échanges, ni en mémoire au-delà de la requête, ni sur
+- Aucune conservation des échanges, ni en mémoire au-delà de la requête ni sur
   disque. Le tampon de journal en mémoire ne porte pas de contenu de message :
   il est figé au niveau `info`, où le proxy ne journalise que des compteurs, des
   noms de modèles et des tailles
@@ -202,7 +202,7 @@ vers quelqu'un d'autre.
 |------|--------|-----------------|
 | R3 Confiance dans les bibliothèques externes | Partielle | Dix-neuf dépendances directes, toutes courantes, versions figées par `Cargo.lock` versionné. Aucun audit automatisé de vulnérabilités, faute d'intégration continue. |
 | R5 Principes DevSecOps | Partielle | Suite de tests exécutée à chaque étape, revue par paires sur un dépôt partagé. Pas de chaîne d'intégration continue, donc pas de contrôle automatique avant fusion. |
-| R7 Confidentialité des données dès la conception | Couverte | Rien n'est conservé : ni fichier, ni cache, ni journal sur disque. Les échanges vivent en mémoire le temps de la requête. |
+| R7 Confidentialité des données dès la conception | Couverte | Rien n'est conservé : ni fichier ni cache ni journal sur disque. Les échanges vivent en mémoire le temps de la requête. |
 | R8 Besoin d'en connaître | Couverte | Le proxy ne lit pas le contenu des échanges, il adapte des enveloppes. La clé reste chez lui et n'est jamais renvoyée au client. |
 | R9 Pas d'usage automatisé pour des actions critiques | Côté client | Le proxy sert des agents qui exécutent des commandes. La décision d'exécuter appartient au client et à son mode d'approbation, pas au proxy. |
 | R10 Accès à privilèges maîtrisés | Partielle | Clé unique dans un `.env` ou dans les variables du service. Aucun rôle, aucune distinction d'appelant : le proxy n'authentifie pas ses clients. |
@@ -211,7 +211,7 @@ vers quelqu'un d'autre.
 | R22 Chaîne de déploiement sécurisée | Partielle | Publication scriptée depuis une version taguée, empreintes publiées. Compilation sur poste de développement, non reproductible. |
 | R23 Audit de sécurité avant production | Non couverte | Aucune revue externe. Ce document en tient lieu, à ses limites près. |
 | R24 Tests fonctionnels avant production | Couverte | 358 tests, plus des tests de bout en bout par client documentés dans `docs/tests.md`. |
-| R25 Filtrage des entrées et des sorties | Non couverte | Le proxy borne la taille (2 Mo) et valide la structure JSON, mais ne filtre aucun contenu : ni les requêtes, ni les réponses du modèle. Ce n'est pas son rôle. |
+| R25 Filtrage des entrées et des sorties | Non couverte | Le proxy borne la taille (2 Mo) et valide la structure JSON, mais ne filtre aucun contenu : ni les requêtes ni les réponses du modèle. Ce n'est pas son rôle. |
 | R26 Interactions maîtrisées avec les applications métier | Partielle | Deux backends seulement, Albert et le passthrough Anthropic, tous deux déclarés en configuration, plus la forge sur demande explicite pour la vérification de version. Aucune destination découverte à l'exécution. |
 | R27 Limiter les actions automatiques sur entrées non maîtrisées | Côté client, à connaître | Le proxy répare les appels d'outils malformés du modèle, donc il rend exécutable ce qui ne l'était pas. Le garde-fou reste entièrement chez le client. |
 | R29 Journalisation des traitements | Partielle | Chaque requête est tracée, avec compteurs et corrections appliquées et exportable en OTLP. Rien n'est écrit sur disque par le proxy lui-même : la conservation revient à systemd ou au collecteur. Les 300 dernières lignes restent en mémoire pour la page `/log`, au niveau `info` et sans contenu de message. |

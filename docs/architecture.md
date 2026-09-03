@@ -39,7 +39,7 @@ style dbeaver fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style claude fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style cli fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style audio fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
-style backend fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+style albert fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```
 
 ## Le retour
@@ -105,4 +105,6 @@ style json_anth fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style flux_anth fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style json_resp fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style flux_resp fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style flux_src fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+style entiere_src fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```

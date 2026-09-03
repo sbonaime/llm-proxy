@@ -32,6 +32,7 @@ use uuid::Uuid;
 /// 2. Parse les tool calls XML pour extraire fonction et paramètres
 /// 3. Convertit en format JSON OpenAI standard avec génération d'ID unique
 /// 4. Nettoie le message (supprime le contenu, ajoute les tool_calls, change finish_reason)
+#[derive(Default)]
 pub struct ToolCallFixerInterceptor;
 
 impl ToolCallFixerInterceptor {
@@ -46,12 +47,6 @@ impl ToolCallFixerInterceptor {
     fn generate_tool_call_id() -> String {
         let uuid_str = Uuid::new_v4().simple().to_string();
         uuid_str[..9].to_string()
-    }
-}
-
-impl Default for ToolCallFixerInterceptor {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

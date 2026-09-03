@@ -22,17 +22,12 @@ use anyhow::Result;
 /// Longueur maximale (en caractères) des arguments repris dans les logs.
 const APERCU_ARGUMENTS_MAX_CHARS: usize = 160;
 
+#[derive(Default)]
 pub struct ToolCallArgsRepairInterceptor;
 
 impl ToolCallArgsRepairInterceptor {
     pub fn new() -> Self {
         Self
-    }
-}
-
-impl Default for ToolCallArgsRepairInterceptor {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

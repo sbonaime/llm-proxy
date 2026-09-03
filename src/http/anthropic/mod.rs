@@ -196,14 +196,7 @@ async fn relayer_flux(
     Ok(flux::relayer(
         reponse_amont,
         flux::anthropic::EmetteurAnthropic::nouveau(state.backend.metriques().clone()),
-        flux::Contexte {
-            backend: state.backend.clone(),
-            pipeline: state.pipeline.clone(),
-            modele_demande,
-            client,
-            debut,
-            place,
-        },
+        super::contexte_flux(state, modele_demande, client, place, debut),
     ))
 }
 

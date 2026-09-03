@@ -70,14 +70,7 @@ async fn traiter_completions(
         return Ok(flux::relayer(
             reponse_amont,
             flux::openai::EmetteurOpenAi::default(),
-            flux::Contexte {
-                backend: state.backend.clone(),
-                pipeline: state.pipeline.clone(),
-                modele_demande,
-                client: client.to_string(),
-                debut,
-                place,
-            },
+            super::contexte_flux(state, modele_demande, client.to_string(), place, debut),
         ));
     }
 

@@ -66,14 +66,7 @@ async fn traiter_responses(
         return Ok(flux::relayer(
             reponse_amont,
             EmetteurResponses::default(),
-            flux::Contexte {
-                backend: state.backend.clone(),
-                pipeline: state.pipeline.clone(),
-                modele_demande,
-                client: client.to_string(),
-                debut,
-                place,
-            },
+            super::contexte_flux(state, modele_demande, client.to_string(), place, debut),
         ));
     }
 

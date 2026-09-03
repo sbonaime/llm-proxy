@@ -25,6 +25,7 @@ pub mod responses;
 
 use crate::backend::albert_client::AlbertBackend;
 use crate::backend::anthropic_client::AnthropicBackend;
+use crate::flux;
 use crate::interceptors::traits::InterceptorPipeline;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
 use crate::paliers::PaliersRepli;
@@ -260,6 +261,27 @@ pub(super) fn compter_erreur(state: &AppState, erreur: &anyhow::Error) {
         .backend
         .metriques()
         .enregistrer_erreur_client(verdict.statut.as_u16(), !verdict.client_peut_reessayer);
+}
+
+/// Ce dont la clôture d'un flux a besoin, identique sur les trois endpoints.
+///
+/// Seul l'émetteur les distingue : un quatrième protocole n'a que sa ligne
+/// d'appel à écrire.
+fn contexte_flux(
+    state: &AppState,
+    modele_demande: String,
+    client: String,
+    place: crate::sluicer::Reservation,
+    debut: std::time::Instant,
+) -> flux::Contexte {
+    flux::Contexte {
+        backend: state.backend.clone(),
+        pipeline: state.pipeline.clone(),
+        modele_demande,
+        client,
+        debut,
+        place,
+    }
 }
 
 /// Construit une réponse HTTP SSE à partir d'un flux déjà sérialisé.

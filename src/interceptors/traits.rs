@@ -38,6 +38,7 @@ pub trait ResponseInterceptor: Send + Sync {
 }
 
 /// Pipeline d'intercepteurs qui applique les transformations séquentiellement
+#[derive(Default)]
 pub struct InterceptorPipeline {
     interceptors: Vec<Box<dyn ResponseInterceptor>>,
 }
@@ -77,12 +78,6 @@ impl InterceptorPipeline {
             reponse: response,
             corrections,
         })
-    }
-}
-
-impl Default for InterceptorPipeline {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

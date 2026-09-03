@@ -12,9 +12,8 @@
 //! Requête GET anonyme, sans jeton, `User-Agent` réduit au nom du projet : la
 //! forge n'apprend pas la version installée, la comparaison se faisant ici.
 
-use super::AppState;
 use axum::{
-    extract::{ConnectInfo, State},
+    extract::ConnectInfo,
     http::StatusCode,
     response::{IntoResponse, Response},
     Json,
@@ -31,10 +30,7 @@ const URL_DERNIERE_VERSION: &str =
 const DELAI_SECS: u64 = 8;
 
 /// Handler de `GET /maj`.
-pub(super) async fn maj_handler(
-    State(_state): State<AppState>,
-    ConnectInfo(pair): ConnectInfo<SocketAddr>,
-) -> Response {
+pub(super) async fn maj_handler(ConnectInfo(pair): ConnectInfo<SocketAddr>) -> Response {
     if let Some(refus) = super::etat::refus_hors_bouclage(pair) {
         return refus;
     }

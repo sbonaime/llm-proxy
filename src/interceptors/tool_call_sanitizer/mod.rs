@@ -19,6 +19,7 @@ use anyhow::Result;
 /// Longueur maximale d'un nom de fonction selon la spec OpenAI.
 const MAX_FUNCTION_NAME_LEN: usize = 64;
 
+#[derive(Default)]
 pub struct ToolCallSanitizerInterceptor;
 
 impl ToolCallSanitizerInterceptor {
@@ -41,12 +42,6 @@ impl ToolCallSanitizerInterceptor {
     /// frontière UTF-8 et limite à 40 caractères Unicode).
     fn truncate_for_log(name: &str) -> String {
         name.chars().take(40).collect()
-    }
-}
-
-impl Default for ToolCallSanitizerInterceptor {
-    fn default() -> Self {
-        Self::new()
     }
 }
 

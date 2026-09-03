@@ -1,10 +1,10 @@
 # Architecture
 
 Le trajet d'une requête, de son entrée dans le proxy à sa sortie, en deux
-schémas : l'aller puis le retour. La carte des modules et le pipeline
+schémas : envoyer puis recevoir. La carte des modules et le pipeline
 d'intercepteurs sont dans `documentation.pdf`, section "Architecture".
 
-## L'aller
+## Envoyer
 
 Chaque protocole est traduit vers OpenAI à l'entrée. Le portillon du sluicer est
 le dernier arrêt avant Albert : la requête y attend que la fenêtre d'une minute
@@ -42,7 +42,7 @@ style audio fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style albert fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```
 
-## Le retour
+## Recevoir
 
 Deux trajets, selon qu'Albert répond en flux ou d'un bloc. Le pipeline est le
 même des deux côtés : il lit le texte de la réponse, y reconnaît un appel

@@ -269,7 +269,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 % une coupure de page pouvait les séparer.
 \begin{minipage}{\textwidth}
 \captionsetup{type=table}
-\caption{Les huit endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
+\caption{Les neuf endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -658,7 +658,7 @@ Deux bornes. Le tampon garde les 300 dernières lignes, coupées à 1000 caract�
 Le proxy s'organise en trois couches :
 
 \begin{itemize}
-\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les huit endpoints vers un cœur commun ;
+\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les neuf endpoints vers un cœur commun ;
 \item un pipeline d'\textbf{intercepteurs} qui transforme les réponses, selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec Albert et, en passthrough, avec l'API Anthropic.
 \end{itemize}
@@ -667,9 +667,11 @@ Le proxy s'organise en trois couches :
 
 \begin{itemize}
 \item \code{src/main.rs} : l'enchaînement seulement ; \code{src/demarrage.rs} : l'amorçage, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
-\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{audio.rs}, \code{models/}, \code{me.rs}).
+\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{audio.rs}, \code{models/}, \code{me.rs}). \code{jeton.rs} pose le contrôle de \verb|PROXY_API_KEY| sur les routes de l'API et \code{maj.rs} sert la route \verb|/maj|.
 \item \code{src/http/etat/} : la page d'état ; \code{js/} porte un fichier par carte (\code{bilan.js}, \code{regulateur.js}, \code{compte.js}, \code{modeles.js}, \code{fenetres.js}, \code{quota.js}, \code{courbe.js}, \code{cartes.js}, \code{reglages.js}, \code{format.js}, \code{page.js}), que \code{assemblage.rs} réunit en un seul script.
 \item \code{src/config/} : \code{lecture.rs} lit les variables d'environnement, \code{mod.rs} porte la configuration assemblée.
+\item \code{src/paliers/} : le modèle Albert et la politique de raisonnement associés à chaque modèle Claude demandé (\autoref{sec:config:paliers}).
+\item \code{src/metriques/} : ce que la page d'état lit. \code{modeles/} tient les appels par modèle et par client, les latences et l'occupation du contexte, \code{compteurs.rs} les tables bornées (corrections, refus, erreurs, endpoints) et \code{instantane.rs} la vue rendue à la page.
 \item \code{src/sluicer/} : le régulateur de débit. \code{portillon.rs} retient avant l'envoi, \code{spreader.rs} après la réponse, \code{fenetre/} tient la minute glissante par modèle, \code{attentes.rs} le registre de ce qui attend, \code{prediction.rs} l'estimation des jetons, \code{instantane.rs} ce que la page lit. \code{plafonds/} range les plafonds par origine (\code{compte.rs}, \code{par_modele.rs}, \code{journalier.rs}, \code{refus.rs}, \code{vues.rs}) et \code{journee/} la consommation du jour, \code{releve.rs} interrogeant \code{/v1/me/usage}.
 \item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens et \code{responses.rs} pour l'API Responses.

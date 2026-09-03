@@ -36,6 +36,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - 48 commits de qualité, sans changement de comportement : fichiers de production et de tests découpés sous 200 lignes, fonctions longues coupées, commentaires JS en blocs, ponctuation ASCII, scripts dotés d'un en-tête et de `set -euo pipefail`.
 
+- `docs/architecture.md` réduit au schéma du trajet d'une requête, seule chose qu'il ait en propre. La carte des modules et le pipeline d'intercepteurs doublonnaient la documentation LaTeX, qui les tient à jour. Le schéma gagne le chemin de retour de l'API Responses, absent jusqu'ici.
+
 ## [0.15.0] - 2026-09-02
 
 ### Ajouté

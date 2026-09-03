@@ -49,8 +49,9 @@ aussi fournis : `./scripts-test/test_proxy.sh` et
 - Écrivez un code simple et lisible, commenté en français : un commentaire
   au-dessus de chaque fonction explique son rôle.
 - Ne codez pas de valeur en dur : passez par la configuration.
-- Pour l'architecture et les choix techniques, voir
-  [docs/architecture.md](docs/architecture.md) et `docs/PLAN.md`.
+- Pour le trajet d'une requête, voir
+  [docs/architecture.md](docs/architecture.md) ; pour la carte des modules et
+  les choix techniques, `docs/documentation.pdf` et `docs/PLAN.md`.
 
 ## Langue et typographie
 

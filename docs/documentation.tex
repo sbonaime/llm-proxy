@@ -19,7 +19,7 @@
 \newcommand{\sousTitre}{Adapter les harnais agentiques du marché aux modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Adapter les harnais agentiques aux modèles Albert}
-\newcommand{\version}{v0.15.0}
+\newcommand{\version}{v0.15.1}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -626,17 +626,6 @@ Ces routes sont réservées à l'interface locale et en lecture seule (\autoref{
 \label{sec:journal:chat}
 
 Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installation sans passer par un client : elle liste les modèles de \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie.
-
-\begin{center}
-% Réduite pour que la sous-section tienne sur une page : à pleine largeur,
-% l'image passait seule sur la suivante.
-\begin{minipage}{\textwidth}
-\centering
-\includegraphics[width=0.72\linewidth]{images/page-chat.png}
-\captionsetup{type=figure}
-\caption{Bac à sable, par défaut sur \url{http://localhost:8080/chat}.}
-\end{minipage}
-\end{center}
 
 La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine et n'envoie aucune authentification et hérite des protections de la page d'état. La conversation vit dans l'onglet, sans trace côté serveur ; la corbeille, sous le bouton d'envoi, la vide. Elle repart entière à chaque tour, l'endpoint étant sans état.
 

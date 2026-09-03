@@ -163,7 +163,7 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 
 - L'équipe du Socle interministériel d'intelligence artificielle générative
   (SIIAG) pour l'accès aux modèles open-weight et les échanges ayant permis de
-  créer le programme (Rami El-Mnebhi, Tibo Pendino)
+  créer le programme (Rami El-Mnebhi, Tibo Pendino, Léo Guillaume)
 - Pierre Gambarotto (CNRS) pour sa participation au développement et
   l'empaquetage Nix
 - La communauté Rust pour ses librairies (Axum, Tokio, Reqwest)

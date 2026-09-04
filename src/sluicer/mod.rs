@@ -106,6 +106,14 @@ impl Sluicer {
                 .retenir_tpm(valeur, plafonds::SOURCE_CONFIG);
         }
 
+        // Le mode se lisait seulement dans les plafonds qui arrivaient ensuite,
+        // et rien du tout quand il n'y en avait aucun.
+        if config.tpm_auto {
+            tracing::info!("📉 Plafonds relevés sur le compte Albert (TPM_LIMITES=auto)");
+        } else if config.tpm_fixe.is_none() {
+            tracing::warn!("⚠  Aucun plafond de jetons : contrôle suspendu (TPM_LIMITES vide)");
+        }
+
         // Les plafonds RPM entrent en silence dans leur table : sans cette
         // ligne, rien ne dirait qu'ALBERT_RPM a été lu.
         if !config.albert_rpm.is_empty() {

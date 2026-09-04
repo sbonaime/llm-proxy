@@ -30,26 +30,18 @@ assert.strictEqual(partQuota(actif("modele-neuf", 64000)), 50);
 modèle à moins de la moitié de son quota, ce que faisait le repli commun.
 */
 assert.doesNotMatch(verdictQuota(actif("deepseek-v4-flash", 108800)), /Albert répondra 429/);
-assert.match(verdictQuota(actif("deepseek-v4-flash", 108800)), /246\s000 jetons par minute/);
 assert.match(verdictQuota(actif("openweight-medium", 108800)), /Albert répondra 429/);
 
-/* 51. La ligne porte la part et la marge du modèle, pas celles du repli. */
-const ligneDeepseek = ligneQuota(actif("deepseek-v4-flash", 108800));
-assert.match(ligneDeepseek, />44 %</);
-assert.match(ligneDeepseek, /reste 137\s200 jetons/);
-/* La rangée de segments dit la même part que le chiffre : 44 % en allume 9. */
-assert.strictEqual((ligneDeepseek.match(/allume/g) || []).length, 9);
-
 /*
-52. Sans aucun plafond connu, la ligne se limite à ce qui est mesuré : ni
-part ni marge.
+51. Le verdict porte tout ce que la carte a en propre : la part du modèle, son
+plafond et la projection en appels de la taille de ceux qui viennent de passer.
 */
+const verdictDeepseek = verdictQuota(actif("deepseek-v4-flash", 108800));
+assert.match(verdictDeepseek, /deepseek-v4-flash à 44 % du plafond de 246\s000 jetons\/min/);
+assert.match(verdictDeepseek, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
+
+/* 52. Sans aucun plafond connu, il n'y a rien à situer et le verdict le dit. */
 poserPlafonds(null, []);
-const ligneNue = ligneQuota(actif("modele-neuf", 64000));
-assert.doesNotMatch(ligneNue, /%/);
-assert.doesNotMatch(ligneNue, /reste/);
-/* Rien à situer sans plafond : pas de rangée non plus. */
-assert.ok(!ligneNue.includes('class="segments"'));
 assert.match(verdictQuota(actif("modele-neuf", 64000)), /Aucun plafond connu/);
 
 /*
@@ -76,30 +68,22 @@ poserPlafonds(128000, PAR_MODELE);
 const fenetre = { modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 };
 const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requetes_minute: 1 };
 afficherQuota([fenetre], [metrique]);
-assert.match(cartes.quota.innerHTML, /108\s800 jetons/);
-assert.match(cartes.quota.innerHTML, />44 %</);
+/* Plus aucune ligne : le pli "minute" de la carte compte les porte toutes. */
+assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 0);
+/* Le modèle le plus chargé nomme l'en-tête et porte le verdict. */
+assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{deepseek-v4-flash\}/);
+assert.match(cartes.verdict.innerHTML, /deepseek-v4-flash à 44 % du plafond/);
+assert.match(cartes.verdict.innerHTML, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
 
-/*
-Une seule ligne, celle du modèle le plus chargé : les autres se lisent dans le
-pli "minute" de la carte compte, la carte quota ne les répète plus.
-*/
+/* Le plus chargé, pas le plus bavard : openweight-medium consomme moins mais
+   occupe plus de son plafond. */
 afficherQuota(
-  [fenetre, { modele: "openweight-medium", jetons_minute: 1000, requetes_minute: 1 }],
+  [fenetre, { modele: "openweight-medium", jetons_minute: 120000, requetes_minute: 1 }],
   [metrique, { modele: "openweight-medium" }]
 );
-assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 1);
-assert.match(cartes.quota.innerHTML, /deepseek-v4-flash/);
-assert.ok(!cartes.quota.innerHTML.includes("openweight-medium"));
-/* La projection en appels restants est ce que la carte a en propre. */
-assert.match(cartes.quota.innerHTML, /reste 137\s200 jetons ≈ 5 appel\(s\)/);
+assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{openweight-medium\}/);
 
-/*
-Au repos, la ligne reste, à zéro : le verdict dit le silence, la carte ne se
-vide pas.
-*/
+/* Au repos, le verdict dit le silence et la carte garde sa courbe. */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
-assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 1);
-assert.match(cartes.quota.innerHTML, />0 %</);
-/* Un segment allumé, la rangée doit se voir même à zéro. */
-assert.strictEqual((cartes.quota.innerHTML.match(/allume/g) || []).length, 1);
+assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 0);
 assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);

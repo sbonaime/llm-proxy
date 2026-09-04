@@ -37,18 +37,24 @@ function rendreEnGardantLesPlis(cible, html) {
   });
 }
 
+/* Combien de plafonds d'une grandeur, au singulier ou au pluriel. */
+function comptePlafonds(combien, grandeur) {
+  const pluriel = combien > 1 ? "plafonds" : "plafond";
+  return combien + " " + pluriel + " " + grandeur;
+}
+
 /* Le résumé du pli des plafonds : ce qu'on vient y chercher sans l'ouvrir. */
 function resumePlafonds(plafonds) {
   const parties = [];
   if (plafonds.compte_aligne) {
-    parties.push(plafonds.tpm_modeles.length + " pour TPM");
+    parties.push(comptePlafonds(plafonds.tpm_modeles.length, "TPM"));
   } else if (plafonds.tpm !== null) {
     parties.push("TPM " + nombre(plafonds.tpm.valeur) + " pour tous");
   }
   if (plafonds.rpm.length > 0) {
-    parties.push(plafonds.rpm.length + " pour RPM");
+    parties.push(comptePlafonds(plafonds.rpm.length, "RPM"));
   }
-  return "plafonds du compte : " + parties.join(", ");
+  return parties.join(" - ");
 }
 
 /* Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là

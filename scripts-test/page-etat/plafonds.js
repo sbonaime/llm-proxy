@@ -27,7 +27,7 @@ assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
 Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
 l'autre, là où la consommation change à chaque appel.
 */
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000 pour tous, 1 pour RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>TPM 246\s000 pour tous - 1 plafond RPM<\/summary>/);
 
 /*
 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
@@ -49,7 +49,7 @@ afficherCompte({
     },
   },
 });
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 pour TPM, 1 pour RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>2 plafonds TPM - 1 plafond RPM<\/summary>/);
 assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">TPM/);
 /* Le commun ne paraît plus : chaque modèle a le sien. */
 assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
@@ -66,7 +66,7 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">128\s000<\/span>/);
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 128\s000 pour tous<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>TPM 128\s000 pour tous<\/summary>/);
 
 /*
 14 quinquies. Clé refusée : la carte le dit et ne montre plus rien d'autre.
@@ -86,7 +86,7 @@ afficherCompte({
 assert.match(cartes.compte.innerHTML, /clé Albert refusée<\/span><span class="val">HTTP 403<\/span>/);
 assert.match(cartes.compte.innerHTML, /aucun modèle ni plafond ne sera relevé/);
 /* Le pli des plafonds n'a plus lieu d'être : il n'y a rien dedans. */
-assert.ok(!cartes.compte.innerHTML.includes("plafonds du compte :"));
+assert.ok(!cartes.compte.innerHTML.includes("plafonds TPM"));
 
 /*
 14 bis. Les attentes du portillon ont quitté cette carte pour celle du

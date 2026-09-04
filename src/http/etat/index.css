@@ -225,10 +225,6 @@ body {
 /* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
 .ligne .cle[title], .ligne .suffixe[title] { cursor: help; }
 
-.barre { display: block; height: 3px; background: var(--trait); margin: 0.15rem 0 0.5rem; }
-.barre span { display: block; height: 100%; background: var(--info); transition: width 0.4s ease; }
-.barre span.tiede { background: var(--warn); }
-.barre span.chaud { background: var(--erreur); }
 
 /* Rangée de vingt segments sous un plafond, 5 % chacun. La couleur vient de la
    position, pas de la consommation : vert à gauche, rouge à droite. Le premier
@@ -289,7 +285,3 @@ body {
   white-space: normal; margin: 0;
 }
 .rien { color: var(--attenue); font-style: italic; }
-
-@media (prefers-reduced-motion: reduce) {
-  .barre span { transition: none; }
-}

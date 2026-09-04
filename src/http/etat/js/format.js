@@ -161,3 +161,26 @@ function chaleur(part) {
   if (part >= 60) { return "tiede"; }
   return "";
 }
+
+/* Vingt segments de 5 %, quatre par tranche de couleur. La teinte vient du rang
+   du segment, pas de la consommation. */
+const TRANCHES = ["a", "a", "a", "a", "b", "b", "b", "b", "c", "c",
+                  "c", "c", "d", "d", "d", "d", "e", "e", "e", "e"];
+
+/* Rangée de segments sous une ligne de plafond, pour la carte quota comme pour
+   la carte compte. Rien à rendre sans plafond connu. Le premier segment reste
+   allumé, même à zéro : une rangée éteinte se confondrait avec un filet de
+   séparation. */
+function segments(consomme, plafond) {
+  if (!plafond) {
+    return "";
+  }
+  const part = (consomme / plafond) * 100;
+  const allumes = Math.max(1, Math.min(20, Math.ceil(part / 5)));
+
+  const rangee = TRANCHES.map(function (tranche, rang) {
+    const etat = rang < allumes ? " allume" : "";
+    return '<span class="' + tranche + etat + '"></span>';
+  }).join("");
+  return '<span class="segments">' + rangee + "</span>";
+}

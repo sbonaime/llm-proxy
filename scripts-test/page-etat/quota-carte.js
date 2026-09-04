@@ -36,6 +36,8 @@ assert.match(verdictQuota(actif("openweight-medium", 108800)), /Albert répondra
 const ligneDeepseek = ligneQuota(actif("deepseek-v4-flash", 108800));
 assert.match(ligneDeepseek, />44 %</);
 assert.match(ligneDeepseek, /reste 137\s200 jetons/);
+/* La rangée de segments dit la même part que le chiffre : 44 % en allume 9. */
+assert.strictEqual((ligneDeepseek.match(/allume/g) || []).length, 9);
 
 /*
 52. Sans aucun plafond connu, la ligne se limite à ce qui est mesuré : ni
@@ -45,6 +47,8 @@ poserPlafonds(null, []);
 const ligneNue = ligneQuota(actif("modele-neuf", 64000));
 assert.doesNotMatch(ligneNue, /%/);
 assert.doesNotMatch(ligneNue, /reste/);
+/* Rien à situer sans plafond : pas de rangée non plus. */
+assert.ok(!ligneNue.includes('class="segments"'));
 assert.match(verdictQuota(actif("modele-neuf", 64000)), /Aucun plafond connu/);
 
 /*

@@ -70,8 +70,7 @@ function ligneQuota(modele) {
   return ligne(niveau, etiquette, modele.modele,
                '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
                details.join(" · "), modele.modele)
-    + '<span class="barre"><span class="' + chaleur(part)
-      + '" style="width:' + Math.min(100, part) + '%"></span></span>';
+    + segments(modele.jetons_entree_minute, plafond);
 }
 
 /* Verdict porté par le modèle le plus chargé, celui qui touchera le quota en

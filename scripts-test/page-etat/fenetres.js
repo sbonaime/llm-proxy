@@ -106,3 +106,13 @@ afficherFenetres(fenetres);
 assert.strictEqual(pli("openweight-code").open, true, "le pli du modèle s'est refermé");
 assert.strictEqual(pli("reste").open, true, "le pli de fin de liste s'est refermé");
 assert.strictEqual(pli("openweight-large").open, false, "un pli fermé s'est ouvert seul");
+
+/*
+Table vide : la clé refusée et un Albert injoignable ne se disent pas de la
+même façon, la première se corrige dans le .env.
+*/
+afficherFenetres([], [], null);
+assert.match(cartes.fenetres.innerHTML, /Albert était injoignable au démarrage/);
+
+afficherFenetres([], [], { code: 401, depuis_secs: 30 });
+assert.match(cartes.fenetres.innerHTML, /clé Albert refusée, HTTP 401/);

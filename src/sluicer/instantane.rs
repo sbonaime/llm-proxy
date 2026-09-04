@@ -38,6 +38,16 @@ pub struct VuePlafonds {
     /// un. Vides tant qu'aucun refus n'en a cité.
     pub rpd: Vec<VuePlafondModele>,
     pub tpd: Vec<VuePlafondModele>,
+    /// Le refus d'authentification en cours, quand la clé est périmée ou
+    /// invalide. Sans lui, la page montre un compte vide sans dire pourquoi.
+    pub cle_refusee: Option<VueRefusCle>,
+}
+
+/// Une clé refusée par Albert, avec le code et l'ancienneté du refus.
+#[derive(serde::Serialize)]
+pub struct VueRefusCle {
+    pub code: u16,
+    pub depuis_secs: u64,
 }
 
 /// Ce qu'un modèle a consommé depuis minuit UTC, en face de son quota du jour
@@ -184,6 +194,10 @@ impl Sluicer {
             compte_aligne: self.plafonds.aligne(),
             rpd: vues_par_modele(rpd),
             tpd: vues_par_modele(tpd),
+            cle_refusee: self.plafonds.refus_cle().map(|refus| VueRefusCle {
+                code: refus.code,
+                depuis_secs: refus.depuis.elapsed().as_secs(),
+            }),
         }
     }
 

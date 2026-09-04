@@ -2,11 +2,11 @@
 //! repli prudent quand la déduction est impossible.
 
 use super::super::plafonds::{
-    aligner, plafond_applicable, plafond_unique, quotas_par_routeur, tpm_declares, SOURCE_COMPTE,
-    SOURCE_PRUDENT,
+    aligner, plafond_applicable, plafond_unique, quotas_par_routeur, tpm_declares, QuotaRouteur,
+    SOURCE_COMPTE, SOURCE_PRUDENT,
 };
 use super::super::*;
-use super::{sluicer_avec_rpm, sluicer_de_test};
+use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 
 /// Le compte rend une limite par routeur et par type, `value` nul quand la
 /// limite ne s'applique pas. Seuls les plafonds TPM réels nous intéressent.
@@ -47,10 +47,10 @@ fn le_plafond_ne_s_applique_que_s_il_est_unique() {
 #[test]
 fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
     let routeurs = vec![
-        (337, Some(10), Some(128_000)),
-        (338, Some(50), Some(128_000)),
-        (342, Some(500), None),
-        (420, Some(50), Some(246_000)),
+        routeur(337, Some(10), Some(128_000)),
+        routeur(338, Some(50), Some(128_000)),
+        routeur(342, Some(500), None),
+        routeur(420, Some(50), Some(246_000)),
     ];
     let modeles = vec![
         "openweight-large".to_string(),
@@ -59,7 +59,7 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
         "openweight-medium".to_string(),
     ];
 
-    let rpm = aligner(&routeurs, &modeles, |(_, rpm, _)| *rpm)
+    let rpm = aligner(&routeurs, &modeles, |r| r.rpm)
         .expect("les deux listes ont la même longueur");
     assert_eq!(rpm.get("openweight-large"), Some(&10));
     assert_eq!(rpm.get("bge-m3"), Some(&500));
@@ -67,7 +67,7 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
 
     // La même mécanique sert les jetons : c'est le rang qui rattache, pas la
     // grandeur.
-    let tpm = aligner(&routeurs, &modeles, |(_, _, tpm)| *tpm).expect("même longueur");
+    let tpm = aligner(&routeurs, &modeles, |r| r.tpm).expect("même longueur");
     assert_eq!(tpm.get("openweight-medium"), Some(&246_000));
     // Le routeur d'embeddings ne déclare pas de TPM : pas de plafond, non un
     // plafond inconnu.
@@ -80,9 +80,9 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
 fn chaque_modele_prend_le_plafond_de_jetons_de_son_routeur() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.retenir_routeurs(vec![
-        (1, Some(50), Some(128_000)),
-        (2, Some(50), Some(246_000)),
-        (3, Some(500), None),
+        routeur(1, Some(50), Some(128_000)),
+        routeur(2, Some(50), Some(246_000)),
+        routeur(3, Some(500), None),
     ]);
     sluicer.declarer_modeles(vec![
         ("openweight-medium".to_string(), Vec::new()),
@@ -105,7 +105,10 @@ fn un_routeur_sans_jetons_ne_retombe_pas_sur_le_plafond_commun() {
     sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
     sluicer
         .plafonds
-        .retenir_routeurs(vec![(1, Some(50), Some(128_000)), (2, Some(500), None)]);
+        .retenir_routeurs(vec![
+            routeur(1, Some(50), Some(128_000)),
+            routeur(2, Some(500), None),
+        ]);
     sluicer.declarer_modeles(vec![
         ("openweight-medium".to_string(), Vec::new()),
         ("openweight-embeddings".to_string(), Vec::new()),
@@ -125,7 +128,7 @@ fn sans_alignement_le_plus_bas_plafond_sert_a_tous() {
     // Douze routeurs pour deux modèles servis : le garde-fou refuse.
     sluicer
         .plafonds
-        .retenir_routeurs(vec![(1, Some(50), Some(128_000)); 12]);
+        .retenir_routeurs(vec![routeur(1, Some(50), Some(128_000)); 12]);
     sluicer.declarer_modeles(vec![
         ("openweight-medium".to_string(), Vec::new()),
         ("deepseek-v4-flash".to_string(), Vec::new()),
@@ -141,8 +144,8 @@ fn sans_alignement_le_plus_bas_plafond_sert_a_tous() {
 /// modèle. Mieux vaut ne rien déduire.
 #[test]
 fn un_ecart_de_longueur_annule_la_deduction() {
-    let routeurs = vec![(337, Some(10), None), (338, Some(50), None)];
-    let rpm = |r: &(u64, Option<u32>, Option<u64>)| r.1;
+    let routeurs = vec![routeur(337, Some(10), None), routeur(338, Some(50), None)];
+    let rpm = |r: &QuotaRouteur| r.rpm;
     assert_eq!(aligner(&routeurs, &["seul".to_string()], rpm), None);
     assert_eq!(aligner(&routeurs, &[], rpm), None);
     assert_eq!(aligner(&Vec::new(), &["seul".to_string()], rpm), None);
@@ -163,14 +166,14 @@ fn un_routeur_sans_plafond_garde_son_rang() {
     assert_eq!(
         routeurs,
         vec![
-            (337, Some(10), Some(128_000)),
-            (420, Some(50), None),
-            (1085, None, None)
+            routeur(337, Some(10), Some(128_000)),
+            routeur(420, Some(50), None),
+            routeur(1085, None, None)
         ]
     );
 
     let modeles = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-    let deduits = aligner(&routeurs, &modeles, |(_, rpm, _)| *rpm).expect("trois pour trois");
+    let deduits = aligner(&routeurs, &modeles, |r| r.rpm).expect("trois pour trois");
     assert_eq!(deduits.get("a"), Some(&10));
     assert_eq!(deduits.get("b"), Some(&50));
     // Le troisième n'a pas de plafond, mais il a occupé son rang.
@@ -186,7 +189,7 @@ fn la_deduction_attend_les_deux_moities_et_cede_a_la_configuration() {
 
     sluicer
         .plafonds
-        .retenir_routeurs(vec![(1, Some(10), None), (2, Some(50), None)]);
+        .retenir_routeurs(vec![routeur(1, Some(10), None), routeur(2, Some(50), None)]);
     // Sans les modèles, rien à rattacher.
     assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
 

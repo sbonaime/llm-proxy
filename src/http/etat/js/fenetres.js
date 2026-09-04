@@ -82,7 +82,7 @@ function ligneFenetre(fenetre, outils) {
   return corps;
 }
 
-function afficherFenetres(fenetres, modeles) {
+function afficherFenetres(fenetres, modeles, cleRefusee) {
   const outils = new Set((modeles || [])
     .filter(function (modele) { return modele.reponses_outils > 0; })
     .map(function (modele) { return modele.modele; }));
@@ -93,7 +93,11 @@ function afficherFenetres(fenetres, modeles) {
   document.getElementById("entete-fenetres").innerHTML =
     fenetres.length + " <b>models</b>: fenêtres de contexte connues";
   if (fenetres.length === 0) {
-    cible.innerHTML = vide("Table non chargée : Albert était injoignable au démarrage.");
+    /* Une table vide a deux causes très différentes : Albert muet, ou la clé
+       refusée. La seconde se corrige, encore faut-il la nommer. */
+    cible.innerHTML = cleRefusee
+      ? vide("Table non chargée : clé Albert refusée, HTTP " + cleRefusee.code + ".")
+      : vide("Table non chargée : Albert était injoignable au démarrage.");
     return;
   }
 

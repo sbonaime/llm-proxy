@@ -81,6 +81,10 @@ impl AlbertBackend {
             .context("Erreur lors de la récupération des modèles Albert")?;
 
         let statut = response.status();
+        // C'est le premier appel du démarrage : une clé refusée se voit ici
+        // avant que le relevé du compte n'ait eu lieu.
+        self.sluicer.noter_refus_cle(statut.as_u16());
+
         let corps = response
             .text()
             .await

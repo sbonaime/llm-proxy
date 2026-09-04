@@ -4,7 +4,7 @@
 use super::super::plafonds::{rpd_cite, rpm_cite, tpd_cite};
 use super::super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
 use super::super::*;
-use super::{sluicer_avec_rpm, sluicer_de_test};
+use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 
 /// Le plafond posé par `TPM_LIMITES=<nombre>` s'affiche avec sa source ; un
 /// refus d'Albert l'écrase : lui seul mesure la vérité.
@@ -39,8 +39,8 @@ fn un_plafond_configure_cede_devant_un_refus() {
 fn un_refus_de_jetons_ne_bride_que_son_modele() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.retenir_routeurs(vec![
-        (1, Some(50), Some(128_000)),
-        (2, Some(50), Some(246_000)),
+        routeur(1, Some(50), Some(128_000)),
+        routeur(2, Some(50), Some(246_000)),
     ]);
     sluicer.declarer_modeles(vec![
         ("openweight-medium".to_string(), Vec::new()),
@@ -160,6 +160,11 @@ fn le_quota_du_jour_remonte_dans_l_instantane() {
     assert!(vue.plafonds.tpd.is_empty());
     // Le refus journalier n'a pas touché au plafond à la minute.
     assert!(vue.plafonds.rpm.is_empty());
+
+    // Un refus qui cite la valeur déjà connue n'a rien appris : pas de ligne
+    // de journal pour le répéter.
+    assert!(!sluicer.plafonds.retenir_rpd("m", 1000));
+    assert!(sluicer.plafonds.retenir_rpd("m", 800));
 }
 
 /// Libellé sans chiffre : rien à retenir plutôt qu'un zéro qui bloquerait le

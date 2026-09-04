@@ -2,7 +2,8 @@
 //!
 //! Appris des refus, sans péremption : ils ne bougent qu'avec le compte.
 
-use super::{Plafonds, Pose, SOURCE_REFUS};
+use super::par_modele::{annoncer, valeurs};
+use super::{Plafonds, Pose, SOURCE_COMPTE, SOURCE_REFUS};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
@@ -14,6 +15,16 @@ fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> 
         return false;
     };
     let connu = table.get(modele).map(|pose| pose.valeur);
+    if let Some(pose) = table.get(modele) {
+        if pose.source == SOURCE_COMPTE && pose.valeur != plafond {
+            tracing::warn!(
+                "⚠  Quota du jour de {} : le compte annonce {}, un refus dit {}, rang faux ?",
+                modele,
+                pose.valeur,
+                plafond
+            );
+        }
+    }
     table.insert(
         modele.to_string(),
         Pose {
@@ -38,7 +49,49 @@ fn poses(table: &Mutex<HashMap<String, Pose>>) -> Vec<(String, Pose)> {
     connus
 }
 
+/// Pose les quotas déduits du compte, sans toucher à ceux qu'un refus a appris.
+///
+/// Le refus l'emporte : il dit ce qu'Albert applique vraiment, là où la valeur
+/// du compte dépend d'un rattachement par rang qui peut être faux.
+fn poser_compte(
+    table: &Mutex<HashMap<String, Pose>>,
+    deduits: Option<HashMap<String, u64>>,
+    icone: &str,
+    grandeur: &str,
+) {
+    let Ok(mut table) = table.lock() else {
+        return;
+    };
+    let ancien = valeurs(&table);
+    table.retain(|_, pose| pose.source != SOURCE_COMPTE);
+
+    for (modele, valeur) in deduits.unwrap_or_default() {
+        if table.contains_key(&modele) {
+            continue;
+        }
+        table.insert(
+            modele,
+            Pose {
+                valeur,
+                source: SOURCE_COMPTE,
+                depuis: Instant::now(),
+            },
+        );
+    }
+    annoncer(&valeurs(&table), &ancien, icone, grandeur);
+}
+
 impl Plafonds {
+    /// Pose les quotas de requêtes du jour rattachés aux modèles par le rang.
+    pub fn poser_rpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
+        poser_compte(&self.rpd, deduits, "🗓", "RPD");
+    }
+
+    /// Pose les quotas de jetons du jour rattachés aux modèles par le rang.
+    pub fn poser_tpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
+        poser_compte(&self.tpd, deduits, "🗓", "TPD");
+    }
+
     /// Retient le quota de requêtes du jour cité par un refus.
     pub fn retenir_rpd(&self, modele: &str, plafond: u64) -> bool {
         retenir(&self.rpd, modele, plafond)

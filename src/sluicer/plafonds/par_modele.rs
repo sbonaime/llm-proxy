@@ -13,7 +13,7 @@ use std::time::Instant;
 
 /// La valeur de chaque pose, sans sa provenance ni sa date : de quoi comparer
 /// deux états de la table.
-fn valeurs(table: &HashMap<String, Pose>) -> HashMap<String, u64> {
+pub(super) fn valeurs(table: &HashMap<String, Pose>) -> HashMap<String, u64> {
     table
         .iter()
         .map(|(modele, pose)| (modele.clone(), pose.valeur))
@@ -22,7 +22,7 @@ fn valeurs(table: &HashMap<String, Pose>) -> HashMap<String, u64> {
 
 /// Annonce la table déduite quand elle change. Le silence est voulu sinon : le
 /// relevé repasse toutes les six heures et rendrait le journal illisible.
-fn annoncer(
+pub(super) fn annoncer(
     nouveau: &HashMap<String, u64>,
     ancien: &HashMap<String, u64>,
     icone: &str,

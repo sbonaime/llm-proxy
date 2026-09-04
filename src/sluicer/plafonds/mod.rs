@@ -84,7 +84,18 @@ pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 /// identifiant, requêtes par minute, jetons par minute. `None` quand le routeur
 /// ne déclare pas la grandeur ; sa place compte quand même, c'est le rang qui
 /// rattache le quota au modèle.
-pub(super) type QuotasRouteurs = Vec<(u64, Option<u32>, Option<u64>)>;
+pub(super) type QuotasRouteurs = Vec<QuotaRouteur>;
+
+/// Les quotas d'un routeur du compte. Le compte ne nomme pas le modèle : c'est
+/// le rang de l'identifiant qui le rattache, voir [`compte::aligner`].
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub(super) struct QuotaRouteur {
+    pub(super) id: u64,
+    pub(super) rpm: Option<u32>,
+    pub(super) tpm: Option<u64>,
+    pub(super) rpd: Option<u64>,
+    pub(super) tpd: Option<u64>,
+}
 
 /// De quoi interroger le compte, sans dépendre du backend.
 struct Compte {
@@ -104,6 +115,16 @@ struct Compte {
 pub(super) struct Pose {
     pub(super) valeur: u64,
     pub(super) source: &'static str,
+    pub(super) depuis: Instant,
+}
+
+/// Un refus d'authentification essuyé sur le compte.
+///
+/// Sans lui, une clé périmée ne se voit pas : le relevé échoue en silence et
+/// la page affiche l'état d'un proxy qui vient de démarrer.
+#[derive(Clone, Copy)]
+pub(super) struct RefusCle {
+    pub(super) code: u16,
     pub(super) depuis: Instant,
 }
 
@@ -127,6 +148,9 @@ pub(super) struct Plafonds {
     /// bougent qu'avec le compte et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
     tpd: Arc<Mutex<HashMap<String, Pose>>>,
+    /// Le dernier refus d'authentification du compte, effacé au premier relevé
+    /// qui repasse.
+    refus_cle: Arc<Mutex<Option<RefusCle>>>,
     compte: Arc<Compte>,
 }
 
@@ -154,6 +178,7 @@ impl Plafonds {
             modeles: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
             tpd: Arc::new(Mutex::new(HashMap::new())),
+            refus_cle: Arc::new(Mutex::new(None)),
             compte: Arc::new(Compte {
                 client,
                 url_base,
@@ -247,8 +272,10 @@ impl Plafonds {
             return;
         }
 
-        let rpm = aligner(&routeurs, &modeles, |(_, rpm, _)| rpm.map(|v| v as u64));
-        let tpm = aligner(&routeurs, &modeles, |(_, _, tpm)| *tpm);
+        let rpm = aligner(&routeurs, &modeles, |r| r.rpm.map(u64::from));
+        let tpm = aligner(&routeurs, &modeles, |r| r.tpm);
+        let rpd = aligner(&routeurs, &modeles, |r| r.rpd);
+        let tpd = aligner(&routeurs, &modeles, |r| r.tpd);
         if rpm.is_none() {
             tracing::warn!(
                 "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s) : \
@@ -263,6 +290,8 @@ impl Plafonds {
         }
         self.rpm.poser_compte(rpm, "🚦", "RPM");
         self.tpm_par_modele.poser_compte(tpm, "📉", "TPM");
+        self.poser_rpd_compte(rpd);
+        self.poser_tpd_compte(tpd);
     }
 
     /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,

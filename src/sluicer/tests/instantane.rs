@@ -1,7 +1,7 @@
 //! Ce que le portillon donne à voir à la page d'état, avec ses compteurs.
 
 use super::super::*;
-use super::{sluicer_de_test, CLE};
+use super::{routeur, sluicer_de_test, CLE};
 use std::time::Duration;
 
 /// La page d'état ne calcule rien : tout ce qu'elle montre du portillon vient
@@ -61,8 +61,8 @@ fn l_occupation_suit_le_plafond_du_modele() {
         .plafonds
         .retenir_tpm(128_000, "plus bas plafond du compte");
     sluicer.plafonds.retenir_routeurs(vec![
-        (1, Some(50), Some(246_000)),
-        (2, Some(50), Some(128_000)),
+        routeur(1, Some(50), Some(246_000)),
+        routeur(2, Some(50), Some(128_000)),
     ]);
     sluicer.declarer_modeles(vec![
         ("deepseek-v4-flash".to_string(), Vec::new()),

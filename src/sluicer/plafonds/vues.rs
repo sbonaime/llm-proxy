@@ -43,6 +43,35 @@ impl Plafonds {
         self.tpm()
     }
 
+    /// Le dernier refus d'authentification, pour la page d'état.
+    pub fn refus_cle(&self) -> Option<super::RefusCle> {
+        *self.refus_cle.lock().ok()?
+    }
+
+    /// Retient un refus d'authentification, ou l'efface dès qu'un relevé passe.
+    ///
+    /// Albert répond 401 sur `/models` et 403 sur `/me/info` pour la même clé
+    /// invalide : les deux codes disent la même chose.
+    pub fn noter_refus_cle(&self, code: u16) {
+        let Ok(mut refus) = self.refus_cle.lock() else {
+            return;
+        };
+        if code == 401 || code == 403 {
+            if refus.is_none() {
+                tracing::warn!("🔑 Clé Albert refusée : HTTP {}", code);
+            }
+            *refus = Some(super::RefusCle {
+                code,
+                depuis: std::time::Instant::now(),
+            });
+            return;
+        }
+        if refus.is_some() {
+            tracing::info!("🔑 Clé Albert acceptée de nouveau");
+            *refus = None;
+        }
+    }
+
     /// Vrai quand le dernier relevé a rattaché les quotas à leurs modèles.
     pub fn aligne(&self) -> bool {
         self.compte_aligne.lock().map(|etat| *etat).unwrap_or(false)

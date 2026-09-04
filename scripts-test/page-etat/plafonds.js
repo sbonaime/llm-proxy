@@ -69,6 +69,26 @@ assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="va
 assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 128\s000 pour tous<\/summary>/);
 
 /*
+14 quinquies. Clé refusée : la carte le dit et ne montre plus rien d'autre.
+Un compte vide et un proxy qui vient de démarrer se ressemblaient trait pour
+trait, c'est le seul cas où la carte doit accuser la configuration.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      ...base.sluicer.plafonds,
+      cle_refusee: { code: 403, depuis_secs: 125 },
+    },
+  },
+});
+assert.match(cartes.compte.innerHTML, /clé Albert refusée<\/span><span class="val">HTTP 403<\/span>/);
+assert.match(cartes.compte.innerHTML, /aucun modèle ni plafond ne sera relevé/);
+/* Le pli des plafonds n'a plus lieu d'être : il n'y a rien dedans. */
+assert.ok(!cartes.compte.innerHTML.includes("plafonds du compte :"));
+
+/*
 14 bis. Les attentes du portillon ont quitté cette carte pour celle du
     sluicer, toujours visible : sans 429 ni abandon, retry se retire.
 */

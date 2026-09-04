@@ -4,7 +4,9 @@
 //! Albert un modèle est un routeur et les identifiants suivent l'ordre de
 //! création : le rang comble ce trou, voir [`aligner`].
 
-use super::{Plafonds, Pose, QuotasRouteurs, SOURCE_COMPTE, SOURCE_PRUDENT, TIMEOUT_ME_INFO};
+use super::{
+    Plafonds, Pose, QuotaRouteur, QuotasRouteurs, SOURCE_COMPTE, SOURCE_PRUDENT, TIMEOUT_ME_INFO,
+};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::time::Instant;
@@ -55,21 +57,21 @@ pub fn plafond_applicable(declares: &[u64]) -> (Option<u64>, &'static str) {
 pub fn quotas_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
     let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
 
-    let mut par_routeur: HashMap<u64, (Option<u32>, Option<u64>)> = HashMap::new();
+    let mut par_routeur: HashMap<u64, QuotaRouteur> = HashMap::new();
     for limite in info.limits {
-        let entree = par_routeur.entry(limite.router_id).or_insert((None, None));
+        let entree = par_routeur.entry(limite.router_id).or_default();
+        entree.id = limite.router_id;
         match limite.genre.as_str() {
-            "rpm" => entree.0 = limite.value.map(|valeur| valeur as u32),
-            "tpm" => entree.1 = limite.value,
+            "rpm" => entree.rpm = limite.value.map(|valeur| valeur as u32),
+            "tpm" => entree.tpm = limite.value,
+            "rpd" => entree.rpd = limite.value,
+            "tpd" => entree.tpd = limite.value,
             _ => {}
         }
     }
 
-    let mut routeurs: QuotasRouteurs = par_routeur
-        .into_iter()
-        .map(|(id, (rpm, tpm))| (id, rpm, tpm))
-        .collect();
-    routeurs.sort_by_key(|(id, _, _)| *id);
+    let mut routeurs: QuotasRouteurs = par_routeur.into_values().collect();
+    routeurs.sort_by_key(|routeur| routeur.id);
     Ok(routeurs)
 }
 
@@ -82,7 +84,7 @@ pub fn quotas_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
 pub fn aligner<T: Copy>(
     routeurs: &QuotasRouteurs,
     modeles: &[String],
-    grandeur: impl Fn(&(u64, Option<u32>, Option<u64>)) -> Option<T>,
+    grandeur: impl Fn(&QuotaRouteur) -> Option<T>,
 ) -> Option<HashMap<String, T>> {
     if routeurs.is_empty() || routeurs.len() != modeles.len() {
         return None;
@@ -153,7 +155,7 @@ impl Plafonds {
     async fn lire_limites_compte(&self) -> Result<Vec<u64>> {
         let url = crate::utils::joindre_url(&self.compte.url_base, "me/info");
 
-        let corps = self
+        let reponse = self
             .compte
             .client
             .get(&url)
@@ -161,18 +163,24 @@ impl Plafonds {
             .timeout(TIMEOUT_ME_INFO)
             .send()
             .await
-            .context("Appel de /me/info")?
+            .context("Appel de /me/info")?;
+
+        // Une clé refusée est le seul échec que la page doit nommer : tout le
+        // reste tient à Albert, celui-là tient à la configuration.
+        self.noter_refus_cle(reponse.status().as_u16());
+
+        let corps = reponse
             .error_for_status()
             .context("Statut de /me/info")?
             .text()
             .await
             .context("Lecture de /me/info")?;
 
-        // Un seul appel pour les deux lectures : les plafonds TPM et les
-        // plafonds RPM par routeur que `deduire_rpm` rattachera aux modèles.
+        // Un seul appel pour les deux lectures : le plafond TPM de repli et les
+        // quotas par routeur que `deduire_plafonds` rattachera aux modèles.
         match quotas_par_routeur(&corps) {
             Ok(routeurs) => self.retenir_routeurs(routeurs),
-            Err(e) => tracing::warn!("⚠  Plafonds RPM du compte illisibles : {:#}", e),
+            Err(e) => tracing::warn!("⚠  Quotas du compte illisibles : {:#}", e),
         }
 
         tpm_declares(&corps)

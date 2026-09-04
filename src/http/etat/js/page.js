@@ -53,7 +53,8 @@ function afficher(etat) {
   afficherTraduction(etat);
   afficherRetry(etat);
   afficherEndpoints(etat.endpoints);
-  afficherFenetres(etat.fenetres_contexte, etat.modeles);
+  afficherFenetres(etat.fenetres_contexte, etat.modeles,
+                   etat.sluicer.plafonds.cle_refusee);
   afficherConfig(etat.config, etat.backend);
   afficherEmpreinte(etat);
   afficherBilan(etat);

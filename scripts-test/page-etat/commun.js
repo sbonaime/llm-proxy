@@ -130,7 +130,8 @@ const base = {
   passes_traduction: 0,
   fonctionne_depuis_secs: 3600,
   sluicer: {
-    plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [] },
+    plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [],
+                cle_refusee: null },
     fenetres: [],
     en_cours: [],
     compteurs: { portillon: 0, reprise: 0, panne: 0, spreader: 0, total_ms: 0, occupe_ms: 0,

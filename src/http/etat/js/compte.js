@@ -55,6 +55,16 @@ function resumePlafonds(plafonds) {
    où la consommation change à chaque appel. Un plafond TPM inconnu est un
    avertissement, lui reste dehors. */
 function lignesPlafonds(plafonds) {
+  /* La clé refusée passe avant tout le reste : sans elle, un compte vide se
+     lit comme un proxy qui vient de démarrer. */
+  if (plafonds.cle_refusee) {
+    const refus = plafonds.cle_refusee;
+    return ligne("err", "🔑", "clé Albert refusée", "HTTP " + refus.code,
+                 "depuis " + duree(refus.depuis_secs, true)
+                 + ", aucun modèle ni plafond ne sera relevé",
+                 "Vérifier ALBERT_API_KEY dans le fichier .env");
+  }
+
   /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
   const lignesRpm = plafonds.rpm.map(function (plafond) {
     return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),

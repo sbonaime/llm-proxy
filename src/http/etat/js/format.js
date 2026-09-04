@@ -179,11 +179,12 @@ function segments(consomme, plafond) {
   return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part / 5))), "segments", "");
 }
 
-/* Modèle sans quota alors que le compte est rattaché : la rangée reste, éteinte
-   et pâlie. Une ligne sans rangée au milieu de cinq qui en ont se lisait comme
-   un oubli. */
-function segmentsLibres() {
-  return rangeeSegments(0, "segments libre", "Aucun quota du jour sur ce modèle");
+/* Modèle sans cette limite alors que le compte est rattaché : la rangée reste,
+   éteinte et pâlie. Une ligne sans rangée au milieu de celles qui en ont se
+   lisait comme un oubli. */
+function segmentsLibres(grandeur) {
+  return rangeeSegments(0, "segments libre",
+                        "Aucune limite " + grandeur + " sur ce modèle");
 }
 
 /* La rangée elle-même : les premiers segments allumés, le reste éteint. */

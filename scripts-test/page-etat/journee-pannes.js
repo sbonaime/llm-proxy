@@ -251,7 +251,8 @@ afficherCompte({
 const rangeeLibre = cartes.compte.innerHTML
   .match(/<span class="segments libre" title="[^"]*">.*?<\/span><\/span>/);
 assert.ok(rangeeLibre, "la rangée libre devrait être rendue");
-assert.match(rangeeLibre[0], /title="Aucun quota du jour sur ce modèle"/);
+/* L'infobulle nomme la limite absente : la rangée TPM ne parle pas du jour. */
+assert.match(rangeeLibre[0], /title="Aucune limite TPM sur ce modèle"/);
 assert.strictEqual((rangeeLibre[0].match(/allume/g) || []).length, 0,
                    "une rangée libre n'allume rien");
 assert.strictEqual((rangeeLibre[0].match(/<span class="[abcde]"/g) || []).length, 20,

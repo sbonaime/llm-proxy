@@ -134,11 +134,11 @@ function partDuJour(consomme, quota, aligne, grandeur) {
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
    et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
    montrer. */
-function segmentsDuJour(consomme, quota, aligne) {
+function segmentsDuJour(consomme, quota, aligne, grandeur) {
   if (quota) {
     return segments(consomme, quota);
   }
-  return aligne ? segmentsLibres() : "";
+  return aligne ? segmentsLibres(grandeur) : "";
 }
 
 /* Les limites connues d'un modèle, une rangée étiquetée chacune. La minute
@@ -154,7 +154,7 @@ function limitesDuModele(conso, plafonds, fenetres, aligne) {
     ["RPD", conso.requetes, conso.rpd],
     ["TPD", conso.jetons, conso.tpd],
   ].map(function (limite) {
-    const rangee = segmentsDuJour(limite[1], limite[2], aligne);
+    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
     if (!rangee) {
       return "";
     }

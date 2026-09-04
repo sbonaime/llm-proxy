@@ -296,7 +296,7 @@ const ordre = ["presse", "tranquille", "sans-quota"].map(function (modele) {
 });
 assert.ok(ordre[0] < ordre[1] && ordre[1] < ordre[2], "les lignes du jour sont mal triées");
 /* Le résumé du pli nomme le modèle le plus près de son quota. */
-assert.match(cartes.compte.innerHTML, /<summary>jour : 3 modèle\(s\), presse à 85 % du RPD<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>jour : 3 modèle\(s\)<\/summary>/);
 /* Les trois plis, dans l'ordre. */
 const cles = [...cartes.compte.innerHTML.matchAll(/data-cle="([a-z]+)"/g)]
   .map(function (trouve) { return trouve[1]; });
@@ -438,6 +438,6 @@ afficherCompte({
     journee: [],
   },
 });
-assert.match(cartes.compte.innerHTML, /<summary>minute : 2 modèle\(s\), charge à 90 % du TPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>minute : 2 modèle\(s\)<\/summary>/);
 assert.ok(cartes.compte.innerHTML.indexOf(">charge<") < cartes.compte.innerHTML.indexOf(">calme<"),
           "le modèle le plus chargé devrait ouvrir le pli");

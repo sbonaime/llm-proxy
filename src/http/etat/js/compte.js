@@ -230,15 +230,13 @@ function fenetresSuivies(fenetres, modeles) {
   });
 }
 
-/* Le résumé d'un pli : combien de modèles et lequel est le plus chargé. */
-function resumeCharge(titre, lignes, occupation, grandeur) {
+/* Le résumé d'un pli : combien de modèles, rien de plus. Le plus chargé est la
+   première ligne juste en dessous, le nommer ici le répétait. */
+function resumeCharge(titre, lignes) {
   if (lignes.length === 0) {
     return titre + " : aucun modèle";
   }
-  const tete = occupation(lignes[0]);
-  const detail = tete < 0 ? "" : ", " + texte(lignes[0].modele) + " à "
-    + tete + " % du " + grandeur;
-  return titre + " : " + lignes.length + " modèle(s)" + detail;
+  return titre + " : " + lignes.length + " modèle(s)";
 }
 
 /* Un pli de la carte, avec sa clé pour que son état survive au rendu suivant. */
@@ -277,12 +275,12 @@ function afficherCompte(etat) {
   const html =
     alertesCompte(plafonds)
     + pli("minute",
-          resumeCharge("minute", minutes, partMinute, "TPM"),
+          resumeCharge("minute", minutes),
           minutes.map(function (fenetre) {
             return ligneMinute(fenetre, plafonds, aligne);
           }).join(""))
     + pli("jour",
-          resumeCharge("jour", consommes, partJour, "RPD"),
+          resumeCharge("jour", consommes),
           consommes.map(function (conso) {
             return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs, aligne);
           }).join(""))

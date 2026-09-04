@@ -50,14 +50,14 @@ function modelesPlafonnes(plafonds) {
   return Array.from(noms).sort();
 }
 
-/* Les quatre plafonds d'un modèle. "libre" quand le compte n'en déclare pas :
-   c'est une réponse, pas un trou. Un modèle jamais appelé n'a de ligne nulle
-   part ailleurs, c'est ici que son quota se lit. */
+/* Les quatre plafonds d'un modèle. "illimité" quand le compte n'en déclare
+   pas : c'est une réponse, pas un trou. Un modèle jamais appelé n'a de ligne
+   nulle part ailleurs, c'est ici que son quota se lit. */
 function suffixePlafonds(plafonds, modele) {
   return ["RPM", "TPM", "RPD", "TPD"].map(function (grandeur, rang) {
     const liste = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd][rang];
     const pose = plafondDuModele(liste, modele);
-    return grandeur + " " + (pose ? nombre(pose.valeur) : "libre");
+    return grandeur + " " + (pose ? nombre(pose.valeur) : "illimité");
   }).join(" · ");
 }
 
@@ -131,7 +131,7 @@ function partDuJour(consomme, quota, aligne, grandeur) {
     return grandeur + ' <span class="saturation ' + chaleur(part) + '">'
       + part + " %</span>";
   }
-  return aligne ? "sans " + grandeur : grandeur + " inconnu";
+  return grandeur + (aligne ? " illimité" : " inconnu");
 }
 
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste

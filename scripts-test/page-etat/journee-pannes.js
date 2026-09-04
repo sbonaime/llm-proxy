@@ -152,8 +152,8 @@ afficherCompte({
     journee: [{ modele: "deepseek-v4-flash", requetes: 12, jetons: 900, rpd: null, tpd: null }],
   },
 });
-assert.match(cartes.compte.innerHTML, /requêtes, sans RPD/);
-assert.match(cartes.compte.innerHTML, /900 jetons, sans TPD/);
+assert.match(cartes.compte.innerHTML, /requêtes, RPD illimité/);
+assert.match(cartes.compte.innerHTML, /900 jetons, TPD illimité/);
 
 /*
 Les quotas du jour paraissent aussi dans le pli des plafonds : un modèle sans
@@ -175,7 +175,7 @@ afficherCompte({
 assert.match(cartes.compte.innerHTML, /<summary>minute : aucun modèle<\/summary>/);
 assert.match(cartes.compte.innerHTML, /<summary>jour : aucun modèle<\/summary>/);
 assert.match(cartes.compte.innerHTML,
-             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre · RPD 5\s000 · TPD libre</);
+             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM illimité · TPM illimité · RPD 5\s000 · TPD illimité</);
 assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte/);
 
 /*
@@ -253,7 +253,7 @@ const rangeeLibre = cartes.compte.innerHTML
   .match(/<span class="segments libre" title="[^"]*">.*?<\/span><\/span>/);
 assert.ok(rangeeLibre, "la rangée libre devrait être rendue");
 /* L'infobulle nomme la limite absente, pas "le quota du jour" pour toutes. */
-assert.match(rangeeLibre[0], /title="Aucune limite RPD sur ce modèle"/);
+assert.match(rangeeLibre[0], /title="RPD illimité sur ce modèle"/);
 assert.strictEqual((rangeeLibre[0].match(/allume/g) || []).length, 0,
                    "une rangée libre n'allume rien");
 assert.strictEqual((rangeeLibre[0].match(/<span class="[abcde]"/g) || []).length, 20,

@@ -24,7 +24,7 @@ assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="va
 assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
 /* Une ligne par modèle, ses quatre grandeurs en suffixe. */
 assert.match(cartes.compte.innerHTML,
-             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM libre/);
+             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM illimité/);
 /* Un plafond appris d'un refus garde sa provenance dans l'infobulle. */
 assert.match(cartes.compte.innerHTML, /title="Plafonds du compte, cité par un refus"/);
 /*
@@ -59,7 +59,7 @@ assert.match(cartes.compte.innerHTML,
              /deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM 246\s000/);
 /* Le modèle sans RPM le dit, au lieu de laisser un trou. */
 assert.match(cartes.compte.innerHTML,
-             /openweight-medium<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM 128\s000/);
+             /openweight-medium<\/span><span class="val"><\/span><span class="suffixe">RPM illimité · TPM 128\s000/);
 /* Le commun ne paraît plus : chaque modèle a le sien. */
 assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
 

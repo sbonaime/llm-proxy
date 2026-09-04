@@ -184,7 +184,7 @@ function segments(consomme, plafond) {
    lisait comme un oubli. */
 function segmentsLibres(grandeur) {
   return rangeeSegments(0, "segments libre",
-                        "Aucune limite " + grandeur + " sur ce modèle");
+                        grandeur + " illimité sur ce modèle");
 }
 
 /* La rangée elle-même : les premiers segments allumés, le reste éteint. */

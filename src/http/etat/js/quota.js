@@ -39,6 +39,29 @@ function partQuota(modele) {
   return Math.round((modele.jetons_minute / plafond) * 100);
 }
 
+/* Quand la fenêtre se desserre : la plus ancienne entrée sort des 60 s et rend
+   ses jetons. Les secondes descendent au rythme des relevés, sans minuterie. */
+function ligneLiberation(plusCharge) {
+  const plafond = plafondDe(plusCharge.modele);
+  if (!plafond || !plusCharge.jetons_liberes || plusCharge.liberation_secs === null) {
+    return "";
+  }
+
+  const marge = Math.max(0, plafond - plusCharge.jetons_minute);
+  const taille = plusCharge.requetes_minute > 0
+    ? Math.round(plusCharge.jetons_minute / plusCharge.requetes_minute)
+    : 0;
+  const appels = taille > 0
+    ? ", de quoi passer " + Math.floor((marge + plusCharge.jetons_liberes) / taille)
+      + " appel(s) de la taille courante"
+    : "";
+
+  return ligne("info", "⏳", "dans " + duree(plusCharge.liberation_secs, true),
+               nombre(plusCharge.jetons_liberes),
+               "jetons se libèrent" + appels,
+               "La plus ancienne requête sort de la fenêtre de 60 s");
+}
+
 /* Ce qui reste avant le plafond, en jetons puis en appels de la taille de ceux
    qui viennent de passer. C'est ce que cette carte a en propre. */
 function resteQuota(plusCharge, plafond) {
@@ -98,9 +121,12 @@ function afficherQuota(fenetres, modeles) {
       || gauche.modele.localeCompare(droite.modele);
   });
 
-  /* Plus aucune ligne : le pli "minute" de la carte compte les porte toutes.
-     Restent la courbe et le verdict, qui disent ce qui va se passer. */
+  /* Plus aucune ligne de modèle : le pli "minute" de la carte compte les porte
+     toutes. Restent la courbe, le compte à rebours et le verdict, qui disent ce
+     qui va se passer. */
   corps.innerHTML = "";
+  const liberation = document.getElementById("liberation");
+  liberation.innerHTML = "";
 
   const tete = suivis[0];
   if (!tete) {
@@ -118,5 +144,7 @@ function afficherQuota(fenetres, modeles) {
       "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
     return;
   }
+
+  liberation.innerHTML = ligneLiberation(tete);
   verdict.innerHTML = verdictQuota(tete);
 }

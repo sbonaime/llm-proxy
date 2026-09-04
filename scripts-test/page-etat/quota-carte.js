@@ -87,3 +87,20 @@ assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{openweight-medium\}/);
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
 assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 0);
 assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);
+
+/*
+Le compte à rebours de la fenêtre : la plus ancienne requête sort des 60 s et
+rend ses jetons. La marge plus ces jetons donnent le nombre d'appels.
+*/
+poserPlafonds(128000, PAR_MODELE);
+afficherQuota([{
+  modele: "deepseek-v4-flash", jetons_minute: 200000, requetes_minute: 4,
+  liberation_secs: 12, jetons_liberes: 48000,
+}], [metrique]);
+/* Marge 46 000 plus 48 000 libérés, sur des appels de 50 000 : un seul passe. */
+assert.match(cartes.liberation.innerHTML, /dans 12 s/);
+assert.match(cartes.liberation.innerHTML, /48\s000<\/span><span class="suffixe">jetons se libèrent, de quoi passer 1 appel\(s\)/);
+
+/* Au repos, rien à annoncer. */
+afficherQuota([], [metrique]);
+assert.strictEqual(cartes.liberation.innerHTML, "");

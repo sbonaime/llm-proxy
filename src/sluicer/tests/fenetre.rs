@@ -169,3 +169,23 @@ fn confirmer_remplace_l_estimation_par_le_compte_reel() {
         "l'appel compté pèse toujours sur la fenêtre"
     );
 }
+
+/// La page annonce quand la fenêtre se desserre : c'est la plus ancienne
+/// entrée qui sort la première et rend ses jetons.
+#[test]
+fn la_plus_ancienne_entree_donne_sa_date_et_ses_jetons() {
+    let mut fenetre = FenetreModele::default();
+    assert_eq!(fenetre.plus_ancienne_entree(), None);
+
+    let depart = Instant::now();
+    fenetre.reserver(300, 1, depart);
+    fenetre.confirmer(1, 300);
+    fenetre.reserver(700, 2, depart + Duration::from_secs(10));
+    fenetre.confirmer(2, 700);
+
+    let (instant, jetons) = fenetre
+        .plus_ancienne_entree()
+        .expect("deux entrées dans la fenêtre");
+    assert_eq!(jetons, 300, "c'est la première entrée qui sort d'abord");
+    assert_eq!(instant, depart);
+}

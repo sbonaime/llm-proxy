@@ -23,6 +23,16 @@ pub(crate) const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 /// Compteur des identifiants de réservation, unique au processus.
 static PROCHAINE_RESERVATION: AtomicU64 = AtomicU64::new(0);
 
+/// Ce qu'une fenêtre vivante porte, pour la page d'état.
+pub(super) struct ChargeFenetre {
+    pub modele: String,
+    pub jetons: u64,
+    pub requetes: u64,
+    /// Quand la plus ancienne entrée sort de la minute, et ce qu'elle rend.
+    pub liberation_secs: Option<u64>,
+    pub jetons_liberes: Option<u64>,
+}
+
 /// Les fenêtres de quota, une par nom canonique de modèle.
 #[derive(Clone, Default)]
 pub(super) struct Fenetres {
@@ -140,20 +150,34 @@ impl Fenetres {
 
     /// Ce que chaque fenêtre vivante porte : jetons et requêtes de la minute,
     /// réservations comprises. Trié par jetons décroissants.
-    pub(super) fn instantane(&self) -> Vec<(String, u64, u64)> {
+    pub(super) fn instantane(&self) -> Vec<ChargeFenetre> {
         let Ok(mut modeles) = self.modeles.lock() else {
             return Vec::new();
         };
         let maintenant = Instant::now();
-        let mut vues: Vec<(String, u64, u64)> = modeles
+        let mut vues: Vec<ChargeFenetre> = modeles
             .iter_mut()
             .filter_map(|(nom, fenetre)| {
                 fenetre.purger(maintenant);
                 let (jetons, requetes) = fenetre.charge();
-                (requetes > 0).then(|| (nom.clone(), jetons, requetes))
+                if requetes == 0 {
+                    return None;
+                }
+                let plus_ancienne = fenetre.plus_ancienne_entree();
+                Some(ChargeFenetre {
+                    modele: nom.clone(),
+                    jetons,
+                    requetes,
+                    liberation_secs: plus_ancienne.map(|(depart, _)| {
+                        FENETRE_QUOTA
+                            .saturating_sub(maintenant.saturating_duration_since(depart))
+                            .as_secs()
+                    }),
+                    jetons_liberes: plus_ancienne.map(|(_, jetons)| jetons),
+                })
             })
             .collect();
-        vues.sort_by_key(|(_, jetons, _)| std::cmp::Reverse(*jetons));
+        vues.sort_by_key(|vue| std::cmp::Reverse(vue.jetons));
         vues
     }
 

@@ -85,6 +85,10 @@ pub struct VueFenetre {
     /// Part du plafond occupée. Nulle sans plafond connu : aucun contrôle ne
     /// s'applique alors et un pourcentage sans dénominateur tromperait.
     pub occupation_pct: Option<u32>,
+    /// Secondes avant que la plus ancienne entrée sorte de la minute, et les
+    /// jetons qu'elle rendra. La page en fait un "ça repart dans N s".
+    pub liberation_secs: Option<u64>,
+    pub jetons_liberes: Option<u64>,
 }
 
 #[derive(serde::Serialize)]
@@ -209,13 +213,18 @@ impl Sluicer {
         self.fenetres
             .instantane()
             .into_iter()
-            .map(|(modele, jetons_minute, requetes_minute)| {
-                let plafond = self.plafonds.tpm_de(&modele).filter(|valeur| *valeur > 0);
+            .map(|charge| {
+                let plafond = self
+                    .plafonds
+                    .tpm_de(&charge.modele)
+                    .filter(|valeur| *valeur > 0);
                 VueFenetre {
-                    occupation_pct: plafond.map(|valeur| (jetons_minute * 100 / valeur) as u32),
-                    modele,
-                    jetons_minute,
-                    requetes_minute,
+                    occupation_pct: plafond.map(|valeur| (charge.jetons * 100 / valeur) as u32),
+                    modele: charge.modele,
+                    jetons_minute: charge.jetons,
+                    requetes_minute: charge.requetes,
+                    liberation_secs: charge.liberation_secs,
+                    jetons_liberes: charge.jetons_liberes,
                 }
             })
             .collect()

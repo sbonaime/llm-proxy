@@ -88,6 +88,11 @@ fn un_refus_journalier_prime_sur_le_compte() {
     let vue = sluicer.instantane();
     assert_eq!(vue.plafonds.rpd[0].valeur, 500);
     assert_eq!(vue.plafonds.rpd[0].source, SOURCE_REFUS);
+
+    // Un refus qui cite la valeur déjà connue n'apprend rien : pas de ligne de
+    // journal pour la répéter. Un refus qui la contredit, si.
+    assert!(!sluicer.plafonds.retenir_rpd("m", 500));
+    assert!(sluicer.plafonds.retenir_rpd("m", 400));
 }
 
 /// Un quota retiré du compte disparaît de la page au relevé suivant : le

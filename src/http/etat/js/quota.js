@@ -19,17 +19,6 @@ function fenetreDe(fenetres, modele) {
   return trouvee || { modele: modele, jetons_minute: 0, requetes_minute: 0 };
 }
 
-/*
-Les modèles à montrer : ceux dont on connaît le plafond et qui ont déjà servi
-depuis le démarrage. Ils gardent leur ligne à zéro, sans quoi la carte se
-vidait au premier silence et le TPM ne se lisait plus nulle part.
-*/
-function modelesSuivis(fenetres, modeles) {
-  return modeles
-    .filter(function (modele) { return plafondDe(modele.modele); })
-    .map(function (modele) { return fenetreDe(fenetres, modele.modele); });
-}
-
 /* La part du plafond qu'un modèle occupe, 0 quand son plafond est inconnu. */
 function partQuota(modele) {
   const plafond = plafondDe(modele.modele);
@@ -37,6 +26,17 @@ function partQuota(modele) {
     return 0;
   }
   return Math.round((modele.jetons_minute / plafond) * 100);
+}
+
+/* Ce qui reste avant le plafond et la taille moyenne des appels de la minute,
+   les deux chiffres dont vivent le verdict et le compte à rebours. */
+function margeEtTaille(fenetre, plafond) {
+  return {
+    marge: Math.max(0, plafond - fenetre.jetons_minute),
+    taille: fenetre.requetes_minute > 0
+      ? Math.round(fenetre.jetons_minute / fenetre.requetes_minute)
+      : 0,
+  };
 }
 
 /* Quand la fenêtre se desserre : la plus ancienne entrée sort des 60 s et rend
@@ -47,10 +47,7 @@ function ligneLiberation(plusCharge) {
     return "";
   }
 
-  const marge = Math.max(0, plafond - plusCharge.jetons_minute);
-  const taille = plusCharge.requetes_minute > 0
-    ? Math.round(plusCharge.jetons_minute / plusCharge.requetes_minute)
-    : 0;
+  const { marge, taille } = margeEtTaille(plusCharge, plafond);
   const appels = taille > 0
     ? ", de quoi passer " + Math.floor((marge + plusCharge.jetons_liberes) / taille)
       + " appel(s) de la taille courante"
@@ -65,10 +62,7 @@ function ligneLiberation(plusCharge) {
 /* Ce qui reste avant le plafond, en jetons puis en appels de la taille de ceux
    qui viennent de passer. C'est ce que cette carte a en propre. */
 function resteQuota(plusCharge, plafond) {
-  const marge = Math.max(0, plafond - plusCharge.jetons_minute);
-  const taille = plusCharge.requetes_minute > 0
-    ? Math.round(plusCharge.jetons_minute / plusCharge.requetes_minute)
-    : 0;
+  const { marge, taille } = margeEtTaille(plusCharge, plafond);
   if (taille === 0) {
     return "reste " + nombre(marge) + " jetons.";
   }
@@ -104,7 +98,6 @@ function verdictQuota(plusCharge) {
    qui décide si la session va au mur. */
 function afficherQuota(fenetres, modeles) {
   const entete = document.getElementById("entete-quota");
-  const corps = document.getElementById("quota");
   const verdict = document.getElementById("verdict");
 
   /* Avant le tri : une minute sans appel est un point à zéro, pas un trou dans
@@ -115,7 +108,8 @@ function afficherQuota(fenetres, modeles) {
   /* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
      près de sa limite qui la touchera en premier, pas le plus bavard. À part
      égale, l'ordre alphabétique évite que la ligne danse. */
-  const suivis = modelesSuivis(fenetres, modeles);
+  const suivis = fenetresSuivies(fenetres, modeles)
+    .filter(function (fenetre) { return plafondDe(fenetre.modele); });
   suivis.sort(function (gauche, droite) {
     return partQuota(droite) - partQuota(gauche)
       || gauche.modele.localeCompare(droite.modele);
@@ -124,7 +118,6 @@ function afficherQuota(fenetres, modeles) {
   /* Plus aucune ligne de modèle : le pli "minute" de la carte compte les porte
      toutes. Restent la courbe, le compte à rebours et le verdict, qui disent ce
      qui va se passer. */
-  corps.innerHTML = "";
   const liberation = document.getElementById("liberation");
   liberation.innerHTML = "";
 

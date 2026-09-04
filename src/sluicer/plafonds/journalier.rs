@@ -14,8 +14,8 @@ fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> 
     let Ok(mut table) = table.lock() else {
         return false;
     };
-    let connu = table.get(modele).map(|pose| pose.valeur);
-    if let Some(pose) = table.get(modele) {
+    let connu = table.get(modele).copied();
+    if let Some(pose) = connu {
         if pose.source == SOURCE_COMPTE && pose.valeur != plafond {
             tracing::warn!(
                 "⚠  Quota du jour de {} : le compte annonce {}, un refus dit {}, rang faux ?",
@@ -33,7 +33,7 @@ fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> 
             depuis: Instant::now(),
         },
     );
-    connu != Some(plafond)
+    connu.map(|pose| pose.valeur) != Some(plafond)
 }
 
 /// Les quotas d'une table, triés par modèle, pour la page d'état.
@@ -56,7 +56,6 @@ fn poses(table: &Mutex<HashMap<String, Pose>>) -> Vec<(String, Pose)> {
 fn poser_compte(
     table: &Mutex<HashMap<String, Pose>>,
     deduits: Option<HashMap<String, u64>>,
-    icone: &str,
     grandeur: &str,
 ) {
     let Ok(mut table) = table.lock() else {
@@ -78,18 +77,18 @@ fn poser_compte(
             },
         );
     }
-    annoncer(&valeurs(&table), &ancien, icone, grandeur);
+    annoncer(&valeurs(&table), &ancien, "🗓", grandeur);
 }
 
 impl Plafonds {
     /// Pose les quotas de requêtes du jour rattachés aux modèles par le rang.
     pub fn poser_rpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
-        poser_compte(&self.rpd, deduits, "🗓", "RPD");
+        poser_compte(&self.rpd, deduits, "RPD");
     }
 
     /// Pose les quotas de jetons du jour rattachés aux modèles par le rang.
     pub fn poser_tpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
-        poser_compte(&self.tpd, deduits, "🗓", "TPD");
+        poser_compte(&self.tpd, deduits, "TPD");
     }
 
     /// Retient le quota de requêtes du jour cité par un refus.

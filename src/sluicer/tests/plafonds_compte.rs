@@ -2,16 +2,15 @@
 //! repli prudent quand la déduction est impossible.
 
 use super::super::plafonds::{
-    aligner, plafond_applicable, plafond_unique, quotas_par_routeur, tpm_declares, QuotaRouteur,
-    SOURCE_COMPTE, SOURCE_PRUDENT,
+    aligner, plafond_applicable, quotas_par_routeur, QuotaRouteur, SOURCE_COMPTE, SOURCE_PRUDENT,
 };
 use super::super::*;
 use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 
 /// Le compte rend une limite par routeur et par type, `value` nul quand la
-/// limite ne s'applique pas. Seuls les plafonds TPM réels nous intéressent.
+/// limite ne s'applique pas.
 #[test]
-fn les_plafonds_tpm_du_compte_sont_dedupliques() {
+fn les_plafonds_tpm_du_compte_se_lisent_par_routeur() {
     let corps = r#"{
         "object": "userInfo",
         "limits": [
@@ -23,22 +22,17 @@ fn les_plafonds_tpm_du_compte_sont_dedupliques() {
         ]
     }"#;
 
-    assert_eq!(tpm_declares(corps).unwrap(), vec![128000, 246000]);
+    let routeurs = quotas_par_routeur(corps).expect("corps lisible");
+    let declares: Vec<Option<u64>> = routeurs.iter().map(|r| r.tpm).collect();
+    assert_eq!(
+        declares,
+        vec![Some(246000), Some(246000), None, Some(128000)]
+    );
 }
 
 #[test]
 fn un_corps_illisible_ne_donne_pas_de_plafond() {
-    assert!(tpm_declares("pas du json").is_err());
-}
-
-/// Le compte n'associe pas ses plafonds aux modèles. Une valeur unique
-/// s'applique donc à tous ; plusieurs, c'est la plus basse qui sert, faute
-/// de savoir à qui vont les autres.
-#[test]
-fn le_plafond_ne_s_applique_que_s_il_est_unique() {
-    assert_eq!(plafond_unique(&[246000]), Some(246000));
-    assert_eq!(plafond_unique(&[]), None);
-    assert_eq!(plafond_unique(&[128000, 246000]), None);
+    assert!(quotas_par_routeur("pas du json").is_err());
 }
 
 /// Le compte donne ses quotas par routeur sans nommer le modèle. Chez Albert un

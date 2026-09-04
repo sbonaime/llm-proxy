@@ -2,7 +2,7 @@
 
 use super::super::*;
 use super::{routeur, sluicer_de_test, CLE};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// La page d'état ne calcule rien : tout ce qu'elle montre du portillon vient
 /// de cet instantané, plafonds datés compris.
@@ -282,4 +282,36 @@ fn les_durees_se_rangent_par_nature() {
         vue.compteurs.reprise_palier_secs > 0,
         "une référence est servie"
     );
+}
+
+/// La page annonce quand la fenêtre se desserre : l'instantané porte les
+/// secondes qui restent à la plus ancienne entrée et les jetons qu'elle rendra.
+#[test]
+fn l_instantane_porte_le_compte_a_rebours_de_la_fenetre() {
+    let sluicer = sluicer_de_test();
+    let maintenant = Instant::now();
+
+    sluicer
+        .fenetres
+        .compte_a("m", 300, maintenant - Duration::from_secs(48));
+    sluicer.fenetres.compte_a("m", 700, maintenant);
+
+    let vue = sluicer.instantane();
+    assert_eq!(vue.fenetres.len(), 1, "une seule fenêtre vivante");
+    let fenetre = &vue.fenetres[0];
+    assert_eq!(fenetre.jetons_liberes, Some(300), "c'est la première qui sort");
+    let reste = fenetre.liberation_secs.expect("une entrée dans la fenêtre");
+    assert!(
+        (11..=12).contains(&reste),
+        "il devrait rester une douzaine de secondes, pas {}",
+        reste
+    );
+}
+
+/// Un modèle sans requête dans la minute ne figure pas dans l'instantané : sa
+/// ligne dirait une charge nulle là où il n'y a rien à dire.
+#[test]
+fn une_fenetre_vide_ne_figure_pas_dans_l_instantane() {
+    let sluicer = sluicer_de_test();
+    assert!(sluicer.instantane().fenetres.is_empty());
 }

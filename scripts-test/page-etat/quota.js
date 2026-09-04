@@ -45,7 +45,7 @@ Un relevé à zéro garde un trait de base : une barre absente se lirait comme
 un trou dans la mesure, alors que c'est une minute sans appel.
 */
 assert.strictEqual(barres()[0].hauteur, 2, "le relevé à zéro ne laisse pas de trace");
-assert.strictEqual(barres()[0].tranche, "", "le repos devrait être en tranche A");
+assert.strictEqual(barres()[0].tranche, "a", "le repos devrait être en tranche A");
 /*
 Les emplacements vides sont à gauche : le relevé le plus récent reste collé
 au bord droit, au même endroit d'un relevé à l'autre.
@@ -84,7 +84,8 @@ du script ne sortent pas de son eval, d'où les valeurs en clair : un point
 toutes les 30 s, soixante points.
 */
 const repris = quotaRelevesStockes(horloge + 1000);
-assert.deepStrictEqual(repris.v, [0, 50000, 300000], "l'historique n'a pas été rangé");
+assert.deepStrictEqual(repris.points.map(function (point) { return point.v; }),
+                       [0, 50000, 300000], "l'historique n'a pas été rangé");
 
 /*
 Passé la fenêtre affichée, les relevés décrivent une autre session : les
@@ -132,10 +133,9 @@ assert.match(dernieres[2].titre, /openweight-large · 20\s000 jetons/);
 assert.match(cartes["legende-quota"].textContent,
              /deepseek-v4-flash 2 point\(s\), openweight-large 1 point\(s\)/);
 
-/* Une sauvegarde d'avant les noms se relit sans erreur : ces points-là gardent
-   une barre muette plutôt que d'inventer un modèle. */
+/* Une sauvegarde d'avant les points est abandonnée : elle périme en trente
+   minutes de toute façon, et la reconstruire coûterait plus qu'elle ne vaut. */
 localStorage["quota-historique"] =
   JSON.stringify({ t: horloge, v: [1000, 2000], p: [10, 20] });
-const sansNoms = quotaRelevesStockes(horloge);
-assert.deepStrictEqual(sansNoms.m, ["", ""], "les noms manquants sont comblés");
-assert.deepStrictEqual(sansNoms.h, ["", ""], "les heures manquantes aussi");
+assert.strictEqual(quotaRelevesStockes(horloge), null,
+                   "un enregistrement d'un ancien format devrait être ignoré");

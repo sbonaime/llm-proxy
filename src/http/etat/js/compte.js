@@ -40,13 +40,22 @@ function plafondDuModele(liste, modele) {
   });
 }
 
+/* Les quatre tables du relevé avec leur sigle, dans l'ordre d'affichage. */
+function listesPlafonds(plafonds) {
+  return [
+    ["RPM", plafonds.rpm],
+    ["TPM", plafonds.tpm_modeles],
+    ["RPD", plafonds.rpd],
+    ["TPD", plafonds.tpd],
+  ];
+}
+
 /* Les modèles du relevé, dans l'ordre alphabétique : chacun donne une ligne. */
 function modelesPlafonnes(plafonds) {
   const noms = new Set();
-  [plafonds.tpm_modeles, plafonds.rpm, plafonds.rpd, plafonds.tpd]
-    .forEach(function (liste) {
-      liste.forEach(function (plafond) { noms.add(plafond.modele); });
-    });
+  listesPlafonds(plafonds).forEach(function (entree) {
+    entree[1].forEach(function (plafond) { noms.add(plafond.modele); });
+  });
   return Array.from(noms).sort();
 }
 
@@ -54,20 +63,18 @@ function modelesPlafonnes(plafonds) {
    pas : c'est une réponse, pas un trou. Un modèle jamais appelé n'a de ligne
    nulle part ailleurs, c'est ici que son quota se lit. */
 function suffixePlafonds(plafonds, modele) {
-  return ["RPM", "TPM", "RPD", "TPD"].map(function (grandeur, rang) {
-    const liste = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd][rang];
-    const pose = plafondDuModele(liste, modele);
-    return grandeur + " " + (pose ? nombre(pose.valeur) : "illimité");
+  return listesPlafonds(plafonds).map(function (entree) {
+    const pose = plafondDuModele(entree[1], modele);
+    return entree[0] + " " + (pose ? nombre(pose.valeur) : "illimité");
   }).join(" · ");
 }
 
 /* La provenance d'un modèle : celle du relevé, sauf quand un refus a corrigé
    l'une de ses grandeurs. */
 function provenanceDuModele(plafonds, modele) {
-  const poses = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd]
-    .map(function (liste) { return plafondDuModele(liste, modele); })
-    .filter(Boolean);
-  const cite = poses.find(function (pose) { return pose.source !== "relevé sur le compte"; });
+  const cite = listesPlafonds(plafonds)
+    .map(function (entree) { return plafondDuModele(entree[1], modele); })
+    .find(function (pose) { return pose && pose.source !== "relevé sur le compte"; });
   return cite ? texte(cite.source) : "relevé sur le compte";
 }
 
@@ -122,16 +129,21 @@ function pliPlafonds(plafonds) {
   return pli("plafonds", resumePlafonds(plafonds, modeles), lignes);
 }
 
-/* Part du quota du jour consommée, ou pourquoi il n'y en a pas. Rattaché sans
-   quota se dit "sans", non rattaché se dit "inconnu" : les deux se
-   ressemblaient et n'appellent pas la même correction. */
-function partDuJour(consomme, quota, aligne, grandeur) {
-  if (quota) {
-    const part = Math.round((consomme / quota) * 100);
-    return grandeur + ' <span class="saturation ' + chaleur(part) + '">'
-      + part + " %</span>";
+/* Part d'un plafond occupée, -1 quand il n'y en a pas : les modèles sans limite
+   se trient à part au lieu de se mêler à ceux qui approchent la leur. */
+function part(consomme, quota) {
+  return quota ? Math.round((consomme / quota) * 100) : -1;
+}
+
+/* Ce que la ligne dit d'une limite : la part occupée, ou pourquoi il n'y en a
+   pas. Rattaché sans quota se dit "illimité", non rattaché "inconnu" : les deux
+   se ressemblaient et n'appellent pas la même correction. */
+function partDuJour(occupee, aligne, grandeur) {
+  if (occupee < 0) {
+    return grandeur + (aligne ? " illimité" : " inconnu");
   }
-  return grandeur + (aligne ? " illimité" : " inconnu");
+  return grandeur + ' <span class="saturation ' + chaleur(occupee) + '">'
+    + occupee + " %</span>";
 }
 
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
@@ -162,12 +174,13 @@ function rangeesLimites(limites, aligne) {
 function ligneMinute(fenetre, plafonds, aligne) {
   const tpm = plafondDuModele(plafonds.tpm_modeles, fenetre.modele);
   const rpm = plafondDuModele(plafonds.rpm, fenetre.modele);
-  const part = tpm ? Math.round((fenetre.jetons_minute / tpm.valeur) * 100) : null;
-  const [niveau] = part === null ? ["info"] : paliersQuota(part);
+  const occupee = part(fenetre.jetons_minute, tpm && tpm.valeur);
+  const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
   return ligne(niveau, "⏱", fenetre.modele,
-               part === null ? ""
-                 : '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
+               occupee < 0 ? ""
+                 : '<span class="saturation ' + chaleur(occupee) + '">'
+                   + occupee + " %</span>",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
@@ -180,8 +193,8 @@ function ligneMinute(fenetre, plafonds, aligne) {
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
    jour" se répétait autant de fois qu'il y a de modèles. */
 function ligneJournee(conso, releve, aligne) {
-  const partRpd = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : 0;
-  const partTpd = conso.tpd ? Math.round((conso.jetons / conso.tpd) * 100) : 0;
+  const partRpd = part(conso.requetes, conso.rpd);
+  const partTpd = part(conso.jetons, conso.tpd);
   const jetons = nombre(conso.jetons)
     + (conso.tpd ? " / " + nombre(conso.tpd) : "") + " jetons";
   /* Sans relevé, le compte ne porte que ce qui est passé par ce proxy. */
@@ -191,8 +204,8 @@ function ligneJournee(conso, releve, aligne) {
   const [niveau] = paliersQuota(Math.max(partRpd, partTpd));
 
   const details = [
-    "requêtes, " + partDuJour(conso.requetes, conso.rpd, aligne, "RPD"),
-    jetons + ", " + partDuJour(conso.jetons, conso.tpd, aligne, "TPD") + source,
+    "requêtes, " + partDuJour(partRpd, aligne, "RPD"),
+    jetons + ", " + partDuJour(partTpd, aligne, "TPD") + source,
   ];
 
   return ligne(niveau, "🗓", conso.modele,
@@ -203,12 +216,6 @@ function ligneJournee(conso, releve, aligne) {
       ["RPD", conso.requetes, conso.rpd],
       ["TPD", conso.jetons, conso.tpd],
     ], aligne);
-}
-
-/* Part du quota du jour, -1 sans quota : les modèles sans limite passent en
-   dernier plutôt que de se mêler à ceux qui approchent la leur. */
-function partRpd(conso) {
-  return conso.rpd ? conso.requetes / conso.rpd : -1;
 }
 
 /* Les modèles appelés depuis le démarrage, avec leur fenêtre de la minute. Un
@@ -224,13 +231,13 @@ function fenetresSuivies(fenetres, modeles) {
 }
 
 /* Le résumé d'un pli : combien de modèles et lequel est le plus chargé. */
-function resumeCharge(titre, lignes, part, grandeur) {
+function resumeCharge(titre, lignes, occupation, grandeur) {
   if (lignes.length === 0) {
     return titre + " : aucun modèle";
   }
-  const tete = part(lignes[0]);
+  const tete = occupation(lignes[0]);
   const detail = tete < 0 ? "" : ", " + texte(lignes[0].modele) + " à "
-    + Math.round(tete * 100) + " % du " + grandeur;
+    + tete + " % du " + grandeur;
   return titre + " : " + lignes.length + " modèle(s)" + detail;
 }
 
@@ -240,23 +247,24 @@ function pli(cle, resume, contenu) {
     + contenu + "</details>";
 }
 
-/* Part du plafond de jetons à la minute, -1 sans plafond connu. */
-function partTpm(fenetre, plafonds) {
-  const tpm = plafondDuModele(plafonds.tpm_modeles, fenetre.modele);
-  return tpm ? fenetre.jetons_minute / tpm.valeur : -1;
-}
-
 function afficherCompte(etat) {
   const sluicer = etat.sluicer;
   const plafonds = sluicer.plafonds;
   const aligne = plafonds.compte_aligne;
 
+  /* Part du TPM et part du RPD : elles trient les deux plis et nourrissent
+     leurs résumés. */
+  const partMinute = function (fenetre) {
+    const tpm = plafondDuModele(plafonds.tpm_modeles, fenetre.modele);
+    return part(fenetre.jetons_minute, tpm && tpm.valeur);
+  };
+  const partJour = function (conso) { return part(conso.requetes, conso.rpd); };
+
   /* La minute : tout modèle appelé depuis le démarrage, le plus chargé en
      tête. */
   const minutes = fenetresSuivies(sluicer.fenetres || [], etat.modeles || []);
   minutes.sort(function (a, b) {
-    return partTpm(b, plafonds) - partTpm(a, plafonds)
-      || a.modele.localeCompare(b.modele);
+    return partMinute(b) - partMinute(a) || a.modele.localeCompare(b.modele);
   });
 
   /* Le jour : tout modèle qui a consommé depuis minuit UTC, celui qui menace
@@ -264,17 +272,17 @@ function afficherCompte(etat) {
   const consommes = sluicer.journee.filter(function (conso) {
     return conso.requetes > 0 || conso.jetons > 0;
   });
-  consommes.sort(function (a, b) { return partRpd(b) - partRpd(a); });
+  consommes.sort(function (a, b) { return partJour(b) - partJour(a); });
 
   const html =
     alertesCompte(plafonds)
     + pli("minute",
-          resumeCharge("minute", minutes, function (f) { return partTpm(f, plafonds); }, "TPM"),
+          resumeCharge("minute", minutes, partMinute, "TPM"),
           minutes.map(function (fenetre) {
             return ligneMinute(fenetre, plafonds, aligne);
           }).join(""))
     + pli("jour",
-          resumeCharge("jour", consommes, partRpd, "RPD"),
+          resumeCharge("jour", consommes, partJour, "RPD"),
           consommes.map(function (conso) {
             return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs, aligne);
           }).join(""))

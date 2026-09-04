@@ -29,28 +29,17 @@ struct LimiteCompte {
     router_id: u64,
 }
 
-/// Le plafond applicable à tous les modèles, s'il n'y en a qu'un.
-///
-/// Deux valeurs ou plus, aucune attribution n'est possible : le compte ne dit
-/// pas quel routeur sert quel modèle.
-pub fn plafond_unique(declares: &[u64]) -> Option<u64> {
-    match declares {
-        [unique] => Some(*unique),
-        _ => None,
-    }
-}
-
 /// Le plafond à appliquer et d'où il vient.
 ///
-/// Plusieurs plafonds et rien pour dire lequel va à quel modèle : le plus bas
-/// ne fera jamais déborder le vrai. Il bride les modèles mieux dotés, mais un
-/// contrôle trop serré coûte de l'attente là où l'absence de contrôle coûte des
-/// 429.
+/// Une seule valeur déclarée, elle vaut pour tous. Plusieurs, et rien pour dire
+/// laquelle va à quel modèle : le plus bas ne fera jamais déborder le vrai. Il
+/// bride les modèles mieux dotés, mais un contrôle trop serré coûte de
+/// l'attente là où l'absence de contrôle coûte des 429.
 pub fn plafond_applicable(declares: &[u64]) -> (Option<u64>, &'static str) {
-    match plafond_unique(declares) {
-        Some(valeur) => (Some(valeur), SOURCE_COMPTE),
-        None => (declares.iter().copied().min(), SOURCE_PRUDENT),
+    if let [unique] = declares {
+        return (Some(*unique), SOURCE_COMPTE);
     }
+    (declares.iter().copied().min(), SOURCE_PRUDENT)
 }
 
 /// Lit les plafonds du corps de `/me/info`, un par routeur, triés par id.
@@ -99,21 +88,6 @@ pub fn aligner<T: Copy>(
             })
             .collect(),
     )
-}
-
-/// Les plafonds TPM distincts déclarés par le compte, triés.
-pub fn tpm_declares(corps: &str) -> Result<Vec<u64>> {
-    let info: InfoCompte = serde_json::from_str(corps).context("Corps de /me/info")?;
-
-    let mut valeurs: Vec<u64> = info
-        .limits
-        .into_iter()
-        .filter(|limite| limite.genre == "tpm")
-        .filter_map(|limite| limite.value)
-        .collect();
-    valeurs.sort_unstable();
-    valeurs.dedup();
-    Ok(valeurs)
 }
 
 impl Plafonds {
@@ -176,13 +150,15 @@ impl Plafonds {
             .await
             .context("Lecture de /me/info")?;
 
-        // Un seul appel pour les deux lectures : le plafond TPM de repli et les
-        // quotas par routeur que `deduire_plafonds` rattachera aux modèles.
-        match quotas_par_routeur(&corps) {
-            Ok(routeurs) => self.retenir_routeurs(routeurs),
-            Err(e) => tracing::warn!("⚠  Quotas du compte illisibles : {:#}", e),
-        }
+        // Une seule analyse du corps : les quotas par routeur, que
+        // `deduire_plafonds` rattachera aux modèles, et les plafonds TPM
+        // distincts qui en découlent pour le repli commun.
+        let routeurs = quotas_par_routeur(&corps)?;
+        let mut declares: Vec<u64> = routeurs.iter().filter_map(|r| r.tpm).collect();
+        declares.sort_unstable();
+        declares.dedup();
 
-        tpm_declares(&corps)
+        self.retenir_routeurs(routeurs);
+        Ok(declares)
     }
 }

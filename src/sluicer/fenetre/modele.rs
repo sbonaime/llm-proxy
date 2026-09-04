@@ -70,14 +70,8 @@ impl FenetreModele {
         (jetons, (self.comptes.len() + self.reserves.len()) as u64)
     }
 
-    /// Départ de l'entrée la plus ancienne encore dans la minute. C'est elle
-    /// qui rendra sa place en premier.
-    pub fn plus_ancien(&self) -> Option<Instant> {
-        self.plus_ancienne_entree().map(|(instant, _)| instant)
-    }
-
-    /// L'entrée la plus ancienne, avec ses jetons : la page dit quand elle
-    /// sort de la minute et combien de place elle rend.
+    /// L'entrée la plus ancienne, avec ses jetons : c'est elle qui rendra sa
+    /// place en premier, et la page dit combien.
     pub fn plus_ancienne_entree(&self) -> Option<(Instant, u64)> {
         self.comptes
             .iter()

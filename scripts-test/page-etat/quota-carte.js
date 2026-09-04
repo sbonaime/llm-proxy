@@ -50,14 +50,16 @@ plus bavard. deepseek consomme deux fois plus de jetons et occupe deux fois
 moins son quota.
 */
 poserPlafonds(128000, PAR_MODELE);
-const avant = quotaRelevesStockes(Date.now()) || { v: [] };
+const avant = quotaRelevesStockes(Date.now()) || { points: [] };
 releverQuota([actif("deepseek-v4-flash", 120000), actif("openweight-medium", 100000)],
              Date.now() + 30000 * 200);
 const apres = quotaRelevesStockes(Date.now() + 30000 * 200);
-assert.ok(apres.v.length > avant.v.length, "le relevé n'a pas été rangé");
+assert.ok(apres.points.length > avant.points.length, "le relevé n'a pas été rangé");
 /* 100 000 sur 128 000 vaut 78 %, contre 49 % pour deepseek : c'est lui le pic. */
-assert.strictEqual(apres.v[apres.v.length - 1], 100000);
-assert.strictEqual(apres.p[apres.p.length - 1], 78);
+const dernier = apres.points[apres.points.length - 1];
+assert.strictEqual(dernier.v, 100000);
+assert.strictEqual(dernier.p, 78);
+assert.strictEqual(dernier.m, "openweight-medium");
 
 /*
 La carte lit la fenêtre du régulateur, pas les métriques : c'est sur elle que
@@ -68,9 +70,8 @@ poserPlafonds(128000, PAR_MODELE);
 const fenetre = { modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 };
 const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requetes_minute: 1 };
 afficherQuota([fenetre], [metrique]);
-/* Plus aucune ligne : le pli "minute" de la carte compte les porte toutes. */
-assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 0);
-/* Le modèle le plus chargé nomme l'en-tête et porte le verdict. */
+/* Le modèle le plus chargé nomme l'en-tête et porte le verdict. La carte n'a
+   plus de ligne de modèle, le pli "minute" du compte les porte toutes. */
 assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{deepseek-v4-flash\}/);
 assert.match(cartes.verdict.innerHTML, /deepseek-v4-flash à 44 % du plafond/);
 assert.match(cartes.verdict.innerHTML, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
@@ -85,7 +86,6 @@ assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{openweight-medium\}/);
 
 /* Au repos, le verdict dit le silence et la carte garde sa courbe. */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
-assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 0);
 assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);
 
 /*

@@ -412,3 +412,32 @@ afficherCompte({
 });
 assert.match(cartes.compte.innerHTML, /<span class="saturation chaud">90 %<\/span>/);
 assert.match(cartes.compte.innerHTML, /niv err[^>]*>⏱/);
+
+/*
+Le pli de la minute se trie comme celui du jour : le modèle le plus près de
+son TPM ouvre la liste et nomme le résumé.
+*/
+cartes.compte.innerHTML = "";
+afficherCompte({
+  ...base,
+  modeles: [{ modele: "calme" }, { modele: "charge" }],
+  sluicer: {
+    ...base.sluicer,
+    fenetres: [
+      { modele: "calme", jetons_minute: 10000, requetes_minute: 2 },
+      { modele: "charge", jetons_minute: 90000, requetes_minute: 3 },
+    ],
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      tpm_modeles: [
+        { modele: "calme", valeur: 100000, source: "relevé sur le compte", depuis_secs: 5 },
+        { modele: "charge", valeur: 100000, source: "relevé sur le compte", depuis_secs: 5 },
+      ],
+    },
+    journee: [],
+  },
+});
+assert.match(cartes.compte.innerHTML, /<summary>minute : 2 modèle\(s\), charge à 90 % du TPM<\/summary>/);
+assert.ok(cartes.compte.innerHTML.indexOf(">charge<") < cartes.compte.innerHTML.indexOf(">calme<"),
+          "le modèle le plus chargé devrait ouvrir le pli");

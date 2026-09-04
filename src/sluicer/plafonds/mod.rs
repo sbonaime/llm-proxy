@@ -24,7 +24,7 @@ pub(super) use compte::aligner;
 /// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
-pub(super) use compte::{plafond_applicable, plafond_unique, quotas_par_routeur, tpm_declares};
+pub(super) use compte::{plafond_applicable, quotas_par_routeur};
 pub(super) use par_modele::PlafondParModele;
 pub(super) use refus::{rpd_cite, rpm_cite, tpd_cite, tpm_cite};
 

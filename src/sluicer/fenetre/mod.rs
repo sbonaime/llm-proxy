@@ -192,7 +192,10 @@ impl Fenetres {
             return (0, None);
         };
         fenetre.purger(Instant::now());
-        (fenetre.charge().0, fenetre.plus_ancien())
+        (
+            fenetre.charge().0,
+            fenetre.plus_ancienne_entree().map(|(instant, _)| instant),
+        )
     }
 
     /// Note des jetons comptés par Albert sans réservation à confirmer.

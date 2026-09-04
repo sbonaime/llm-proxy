@@ -3,6 +3,7 @@
   "max_tokens": 1,
   "messages": [
     { "role": "user", "content": "Dis oui." },
-    { "role": "assistant", "content": "oui", "tool_calls": [] }
+    { "role": "assistant", "content": "oui", "tool_calls": [] },
+    { "role": "user", "content": "Encore." }
   ]
 }

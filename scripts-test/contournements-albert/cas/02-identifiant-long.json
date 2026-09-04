@@ -19,6 +19,7 @@
       "tool_call_id": "call_0OuvErTuReTrEsLoNgUe123456789",
       "content": "contenu"
     },
-    { "role": "assistant", "content": "voilà" }
+    { "role": "assistant", "content": " " },
+    { "role": "user", "content": "Merci." }
   ]
 }

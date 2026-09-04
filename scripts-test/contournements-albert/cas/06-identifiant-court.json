@@ -15,6 +15,7 @@
       ]
     },
     { "role": "tool", "tool_call_id": "c1", "content": "contenu" },
-    { "role": "assistant", "content": "voilà" }
+    { "role": "assistant", "content": " " },
+    { "role": "user", "content": "Merci." }
   ]
 }

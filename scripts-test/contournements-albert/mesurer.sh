@@ -155,6 +155,23 @@ verdict_du_couple() {
 }
 
 
+# Rend le motif du premier refus trouvé pour ce couple, tel qu'Albert l'écrit.
+#
+# Un code 400 seul ne dit pas ce qui a été refusé : le motif peut porter sur
+# le cas testé comme sur un défaut du scénario. Sans lui, un refus se lit de
+# travers.
+motif_du_refus() {
+  local dossier="$1" cas="$2" modele="$3"
+  local reponse
+  for reponse in "${dossier}"/passe-*/"${modele}__${cas}.json"; do
+    [ -f "${reponse}" ] || continue
+    jq -r '.detail.error.message // .detail // empty' "${reponse}" 2>/dev/null \
+      | head -1 | cut -c1-110
+    return
+  done
+}
+
+
 # Écrit le résumé horodaté et l'affiche. La date compte autant que le
 # résultat : "accepté aujourd'hui" est une propriété qui se périme.
 ecrire_resume() {
@@ -182,8 +199,23 @@ ecrire_resume() {
     done
 
     echo
+    echo "## Motifs des refus, tels qu'Albert les écrit"
+    echo
+    for fichier_cas in "${DOSSIER}"/cas/*.json; do
+      local cas
+      cas="$(basename "${fichier_cas}" .json)"
+      for modele in "${MODELES[@]}"; do
+        if [[ "$(verdict_du_couple "${releve}" "${cas}" "${modele}")" != accepté ]]; then
+          printf -- '- `%s` / `%s` : %s\n' "${cas}" "${modele}" \
+            "$(motif_du_refus "$(dirname "${releve}")" "${cas}" "${modele}")"
+        fi
+      done
+    done
+
+    echo
     echo "Réponses brutes conservées à côté de ce fichier."
-    echo "Un seul refus suffit à conclure qu'un contournement sert encore."
+    echo "Un refus ne se lit qu'avec son motif : il peut porter sur le cas"
+    echo "testé comme sur un défaut du scénario."
   } > "${resume}"
 
   echo

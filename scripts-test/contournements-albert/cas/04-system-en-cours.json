@@ -1,0 +1,11 @@
+{
+  "model": "MODELE",
+  "max_tokens": 1,
+  "messages": [
+    { "role": "system", "content": "Tu es concis." },
+    { "role": "user", "content": "Bonjour." },
+    { "role": "assistant", "content": "Bonjour." },
+    { "role": "system", "content": "Rappel inséré en cours de conversation." },
+    { "role": "user", "content": "Dis oui." }
+  ]
+}

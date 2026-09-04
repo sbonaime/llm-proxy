@@ -1,0 +1,20 @@
+{
+  "model": "MODELE",
+  "max_tokens": 1,
+  "messages": [
+    { "role": "user", "content": "Lis le fichier." },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "abc123def",
+          "type": "function",
+          "function": { "name": "lire", "arguments": "{}" }
+        }
+      ]
+    },
+    { "role": "tool", "tool_call_id": "abc123def", "content": "contenu" },
+    { "role": "user", "content": "Et maintenant résume." }
+  ]
+}

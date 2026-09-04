@@ -1,0 +1,20 @@
+{
+  "model": "MODELE",
+  "max_tokens": 1,
+  "messages": [
+    { "role": "user", "content": "Lis le fichier." },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "c1",
+          "type": "function",
+          "function": { "name": "lire", "arguments": "{}" }
+        }
+      ]
+    },
+    { "role": "tool", "tool_call_id": "c1", "content": "contenu" },
+    { "role": "assistant", "content": "voilà" }
+  ]
+}

@@ -11,20 +11,23 @@ function paliersQuota(part) {
   return ["info", "INFO"];
 }
 
+/* La fenêtre d'un modèle, à zéro s'il n'a rien envoyé dans la minute. */
+function fenetreDe(fenetres, modele) {
+  const trouvee = fenetres.find(function (fenetre) {
+    return fenetre.modele === modele;
+  });
+  return trouvee || { modele: modele, jetons_minute: 0, requetes_minute: 0 };
+}
+
 /*
-La carte garde sa structure au repos : réduite à une phrase, elle donnait
-l'impression d'une page cassée alors que le silence est l'état normal entre
-deux sessions.
+Les modèles à montrer : ceux dont on connaît le plafond et qui ont déjà servi
+depuis le démarrage. Ils gardent leur ligne à zéro, sans quoi la carte se
+vidait au premier silence et le TPM ne se lisait plus nulle part.
 */
-function afficherQuotaAuRepos(entete, corps, verdict) {
-  entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s";
-  corps.innerHTML =
-    ligne("info", "INFO", "jetons d'entrée consommés", "0", "aucun appel")
-    + (PLAFOND
-        ? ligne("info", "INFO", "jetons d'entrée disponibles", nombre(PLAFOND),
-                "plafond du compte")
-        : "");
-  verdict.textContent = "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
+function modelesSuivis(fenetres, modeles) {
+  return modeles
+    .filter(function (modele) { return plafondDe(modele.modele); })
+    .map(function (modele) { return fenetreDe(fenetres, modele.modele); });
 }
 
 /* La part du plafond qu'un modèle occupe, 0 quand son plafond est inconnu. */
@@ -96,36 +99,36 @@ function verdictQuota(plusCharge) {
 
 /* Carte de tête : le modèle le plus sollicité de la dernière minute, celui
    qui décide si la session va au mur. */
-function afficherQuota(modeles) {
+function afficherQuota(fenetres, modeles) {
   const entete = document.getElementById("entete-quota");
   const corps = document.getElementById("quota");
   const verdict = document.getElementById("verdict");
 
-  /* Avant le tri et avant tout retour anticipé : une minute sans appel est un
-     point à zéro, pas un trou dans la courbe. */
-  releverQuota(modeles, Date.now());
+  /* Avant le tri : une minute sans appel est un point à zéro, pas un trou dans
+     la courbe. */
+  releverQuota(fenetres, Date.now());
   afficherCourbeQuota(PLAFOND);
 
-  const actifs = modeles.filter(function (modele) {
-    return modele.jetons_minute > 0;
-  });
-  if (actifs.length === 0) {
-    afficherQuotaAuRepos(entete, corps, verdict);
-    return;
-  }
-
-  /* Une ligne par modèle actif : le quota d'Albert se compte par modèle, et
-     n'en montrer qu'un masquait le second quand deux tournaient ensemble.
-     Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
-     près de sa limite qui la touchera en premier, pas le plus bavard. */
-  actifs.sort(function (gauche, droite) {
-    return partQuota(droite) - partQuota(gauche);
+  /* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
+     près de sa limite qui la touchera en premier, pas le plus bavard. À part
+     égale, l'ordre alphabétique évite que les lignes dansent. */
+  const suivis = modelesSuivis(fenetres, modeles);
+  suivis.sort(function (gauche, droite) {
+    return partQuota(droite) - partQuota(gauche)
+      || gauche.modele.localeCompare(droite.modele);
   });
 
   entete.innerHTML = "<b>quota</b>"
-    + (actifs.length === 1 ? "{" + texte(actifs[0].modele) + "}" : "")
+    + (suivis.length === 1 ? "{" + texte(suivis[0].modele) + "}" : "")
     + ": fenêtre glissante de 60 s, jetons d'entrée";
 
-  corps.innerHTML = actifs.map(ligneQuota).join("");
-  verdict.innerHTML = verdictQuota(actifs[0]);
+  corps.innerHTML = suivis.map(ligneQuota).join("");
+
+  /* Le repos se dit dans le verdict, pas par des lignes qui disparaissent. */
+  if (suivis.length === 0 || suivis[0].jetons_minute === 0) {
+    verdict.textContent =
+      "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
+    return;
+  }
+  verdict.innerHTML = verdictQuota(suivis[0]);
 }

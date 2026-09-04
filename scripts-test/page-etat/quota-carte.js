@@ -73,6 +73,19 @@ le proxy retient. Les deux comptages divergent, la fixture les met en
 désaccord et c'est la fenêtre qui doit gagner.
 */
 poserPlafonds(128000, PAR_MODELE);
-afficherQuota([{ modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 }]);
+const fenetre = { modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 };
+const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requetes_minute: 1 };
+afficherQuota([fenetre], [metrique]);
 assert.match(cartes.quota.innerHTML, /108\s800 jetons/);
 assert.match(cartes.quota.innerHTML, />44 %</);
+
+/*
+La carte garde ses lignes au repos : sans elles, le TPM ne se lisait plus
+nulle part une fois la minute passée. C'est le verdict qui dit le silence.
+*/
+afficherQuota([], [metrique, { modele: "openweight-medium" }]);
+assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 2);
+assert.match(cartes.quota.innerHTML, />0 %</);
+/* Un segment allumé par ligne, la rangée doit se voir même à zéro. */
+assert.strictEqual((cartes.quota.innerHTML.match(/allume/g) || []).length, 2);
+assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);

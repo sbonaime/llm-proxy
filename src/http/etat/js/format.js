@@ -176,11 +176,22 @@ function segments(consomme, plafond) {
     return "";
   }
   const part = (consomme / plafond) * 100;
-  const allumes = Math.max(1, Math.min(20, Math.ceil(part / 5)));
+  return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part / 5))), "segments", "");
+}
 
-  const rangee = TRANCHES.map(function (tranche, rang) {
+/* Modèle sans quota alors que le compte est rattaché : la rangée reste, éteinte
+   et pâlie. Une ligne sans rangée au milieu de cinq qui en ont se lisait comme
+   un oubli. */
+function segmentsLibres() {
+  return rangeeSegments(0, "segments libre", "Aucun quota du jour sur ce modèle");
+}
+
+/* La rangée elle-même : les premiers segments allumés, le reste éteint. */
+function rangeeSegments(allumes, classes, infobulle) {
+  const titre = infobulle ? ' title="' + infobulle + '"' : "";
+  const corps = TRANCHES.map(function (tranche, rang) {
     const etat = rang < allumes ? " allume" : "";
     return '<span class="' + tranche + etat + '"></span>';
   }).join("");
-  return '<span class="segments">' + rangee + "</span>";
+  return '<span class="' + classes + '"' + titre + ">" + corps + "</span>";
 }

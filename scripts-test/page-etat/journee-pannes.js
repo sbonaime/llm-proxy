@@ -229,3 +229,35 @@ afficherCompte({
   },
 });
 assert.ok(!cartes.compte.innerHTML.includes('class="segments"'));
+
+/*
+Compte rattaché et modèle sans quota : la rangée reste, éteinte. Une ligne
+sans rangée au milieu de cinq qui en ont se lisait comme un oubli.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: { ...base.sluicer.plafonds, compte_aligne: true },
+    journee: [{ modele: "deepseek-v4-flash", requetes: 12, jetons: 900, rpd: null, tpd: null }],
+  },
+});
+const rangeeLibre = cartes.compte.innerHTML
+  .match(/<span class="segments libre" title="[^"]*">.*?<\/span><\/span>/);
+assert.ok(rangeeLibre, "la rangée libre devrait être rendue");
+assert.match(rangeeLibre[0], /title="Aucun quota du jour sur ce modèle"/);
+assert.strictEqual((rangeeLibre[0].match(/allume/g) || []).length, 0,
+                   "une rangée libre n'allume rien");
+assert.strictEqual((rangeeLibre[0].match(/<span class="[abcde]"/g) || []).length, 20,
+                   "elle garde ses vingt segments");
+
+/* Quota inconnu : rien n'est su, donc rien à montrer. */
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: { ...base.sluicer.plafonds, compte_aligne: false },
+    journee: [{ modele: "deepseek-v4-flash", requetes: 12, jetons: 900, rpd: null, tpd: null }],
+  },
+});
+assert.ok(!cartes.compte.innerHTML.includes('class="segments'));

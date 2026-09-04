@@ -142,6 +142,16 @@ function partDuJour(consomme, quota, aligne, grandeur) {
   return aligne ? "sans " + grandeur : grandeur + " inconnu";
 }
 
+/* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
+   et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
+   montrer. */
+function segmentsDuJour(consomme, quota, aligne) {
+  if (quota) {
+    return segments(consomme, quota);
+  }
+  return aligne ? segmentsLibres() : "";
+}
+
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
    jour" se répétait autant de fois qu'il y a de modèles. */
 function ligneJournee(conso, releve, aligne) {
@@ -162,8 +172,8 @@ function ligneJournee(conso, releve, aligne) {
                nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
                details.join(", "),
                "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit")
-    + segments(conso.requetes, conso.rpd)
-    + segments(conso.jetons, conso.tpd);
+    + segmentsDuJour(conso.requetes, conso.rpd, aligne)
+    + segmentsDuJour(conso.jetons, conso.tpd, aligne);
 }
 
 function afficherCompte(etat) {

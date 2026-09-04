@@ -232,6 +232,10 @@ body {
 .segments { display: flex; gap: 1px; height: 4px; margin: 0.15rem 0 0.5rem; }
 .segments span { flex: 1 1 0; background: var(--trait); }
 
+/* Rangée d'un modèle sans quota : elle tient la colonne sans prétendre
+   mesurer quoi que ce soit. */
+.segments.libre { opacity: 0.45; }
+
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans
    distinguer les teintes.

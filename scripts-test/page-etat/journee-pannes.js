@@ -170,3 +170,62 @@ afficherCompte({
 assert.match(cartes.compte.innerHTML,
              /openweight-large<\/span><span class="val">5\s000<\/span><span class="suffixe">RPD, /);
 assert.match(cartes.compte.innerHTML, /<summary>[^<]*1 plafond RPD<\/summary>/);
+
+/*
+Les segments sous une ligne de plafond : la part consommée allume les rangs,
+le premier reste allumé même à zéro pour que la rangée se voie.
+*/
+function allumes(html) {
+  const rangee = html.match(/<span class="segments">.*?<\/span><\/span>/);
+  return rangee ? (rangee[0].match(/allume/g) || []).length : 0;
+}
+
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: { ...base.sluicer.plafonds, compte_aligne: true },
+    /* Quelques jetons pour que la ligne existe : un modèle sans rien consommé
+       n'en a pas. Le quota de requêtes, lui, est à zéro. */
+    journee: [{ modele: "m", requetes: 0, jetons: 5, rpd: 1000, tpd: null }],
+  },
+});
+assert.strictEqual(allumes(cartes.compte.innerHTML), 1, "zéro doit garder un segment");
+
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 20, jetons: 0, rpd: 1000, tpd: null }],
+  },
+});
+assert.strictEqual(allumes(cartes.compte.innerHTML), 1, "2 % tient dans le premier segment");
+
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 850, jetons: 0, rpd: 1000, tpd: null }],
+  },
+});
+assert.strictEqual(allumes(cartes.compte.innerHTML), 17, "85 % allume dix-sept segments");
+
+/* Quota dépassé : tout est allumé, rien ne déborde. */
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 1200, jetons: 0, rpd: 1000, tpd: null }],
+  },
+});
+assert.strictEqual(allumes(cartes.compte.innerHTML), 20, "120 % allume toute la rangée");
+
+/* Sans quota, pas de rangée : il n'y a rien à situer. */
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    journee: [{ modele: "m", requetes: 12, jetons: 900, rpd: null, tpd: null }],
+  },
+});
+assert.ok(!cartes.compte.innerHTML.includes('class="segments"'));

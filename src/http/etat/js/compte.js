@@ -63,6 +63,36 @@ function resumePlafonds(plafonds) {
   return parties.join(" - ");
 }
 
+/* Vingt segments de 5 %, quatre par tranche de couleur. La teinte vient du rang
+   du segment, pas de la consommation. */
+const TRANCHES = ["a", "a", "a", "a", "b", "b", "b", "b", "c", "c",
+                  "c", "c", "d", "d", "d", "d", "e", "e", "e", "e"];
+
+/* Rangée de segments sous une ligne de plafond. Rien à rendre sans plafond
+   connu. Le premier segment reste allumé, même à zéro : une rangée éteinte se
+   confondrait avec un filet de séparation. */
+function segments(consomme, plafond) {
+  if (!plafond) {
+    return "";
+  }
+  const part = (consomme / plafond) * 100;
+  const allumes = Math.max(1, Math.min(20, Math.ceil(part / 5)));
+
+  const rangee = TRANCHES.map(function (tranche, rang) {
+    const etat = rang < allumes ? " allume" : "";
+    return '<span class="' + tranche + etat + '"></span>';
+  }).join("");
+  return '<span class="segments">' + rangee + "</span>";
+}
+
+/* Ce qu'un modèle a consommé dans la minute écoulée, 0 s'il n'a rien envoyé. */
+function fenetreDe(fenetres, modele) {
+  const trouvee = (fenetres || []).find(function (fenetre) {
+    return fenetre.modele === modele;
+  });
+  return trouvee || { jetons_minute: 0, requetes_minute: 0 };
+}
+
 /* Les quotas du jour d'une grandeur, une ligne par modèle. */
 function lignesQuotaJour(quotas, grandeur, infobulle) {
   return quotas.map(function (plafond) {
@@ -74,7 +104,7 @@ function lignesQuotaJour(quotas, grandeur, infobulle) {
 /* Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
    où la consommation change à chaque appel. Un plafond TPM inconnu est un
    avertissement, lui reste dehors. */
-function lignesPlafonds(plafonds) {
+function lignesPlafonds(plafonds, fenetres) {
   /* La clé refusée passe avant tout le reste : sans elle, un compte vide se
      lit comme un proxy qui vient de démarrer. */
   if (plafonds.cle_refusee) {
@@ -88,7 +118,8 @@ function lignesPlafonds(plafonds) {
   /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
   const lignesRpm = plafonds.rpm.map(function (plafond) {
     return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),
-                 "RPM, " + provenance(plafond), "Plafond de requêtes par minute");
+                 "RPM, " + provenance(plafond), "Plafond de requêtes par minute")
+      + segments(fenetreDe(fenetres, plafond.modele).requetes_minute, plafond.valeur);
   }).join("");
 
   if (plafonds.tpm === null && !plafonds.compte_aligne) {
@@ -102,7 +133,8 @@ function lignesPlafonds(plafonds) {
   if (plafonds.compte_aligne) {
     lignesTpm = plafonds.tpm_modeles.map(function (plafond) {
       return ligne("ok", "📉", plafond.modele, nombre(plafond.valeur),
-                   "TPM, " + provenance(plafond), "Plafond de jetons par minute");
+                   "TPM, " + provenance(plafond), "Plafond de jetons par minute")
+        + segments(fenetreDe(fenetres, plafond.modele).jetons_minute, plafond.valeur);
     }).join("");
   }
 
@@ -151,12 +183,14 @@ function ligneJournee(conso, releve, aligne) {
   return ligne(atteint ? "warn" : "ok", "🗓", conso.modele,
                nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
                details.join(", "),
-               "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit");
+               "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit")
+    + segments(conso.requetes, conso.rpd)
+    + segments(conso.jetons, conso.tpd);
 }
 
 function afficherCompte(etat) {
   const sluicer = etat.sluicer;
-  let html = lignesPlafonds(sluicer.plafonds);
+  let html = lignesPlafonds(sluicer.plafonds, sluicer.fenetres);
 
   /* Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
      ouvre une entrée dès le premier appel, que le relevé ramène à zéro. */

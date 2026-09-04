@@ -230,6 +230,12 @@ body {
 .barre span.tiede { background: var(--warn); }
 .barre span.chaud { background: var(--erreur); }
 
+/* Rangée de vingt segments sous un plafond, 5 % chacun. La couleur vient de la
+   position, pas de la consommation : vert à gauche, rouge à droite. Le premier
+   reste allumé même à zéro, sans quoi la rangée passerait inaperçue. */
+.segments { display: flex; gap: 1px; height: 4px; margin: 0.15rem 0 0.5rem; }
+.segments span { flex: 1 1 0; background: var(--trait); }
+
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans
    distinguer les teintes.
@@ -255,10 +261,13 @@ body {
 
 /* Emplacement réservé, pas encore relevé : il tient la largeur des barres. */
 .courbe .barres span.vide { background: none; min-height: 0; }
-.courbe .barres span.b { background: var(--quota-b); }
-.courbe .barres span.c { background: var(--quota-c); }
-.courbe .barres span.d { background: var(--quota-d); }
-.courbe .barres span.e { background: var(--quota-e); }
+/* Les cinq tranches servent aux deux : l'histogramme du quota et les rangées de
+   segments de la carte compte. */
+.courbe .barres span.a, .segments span.allume.a { background: var(--quota-a); }
+.courbe .barres span.b, .segments span.allume.b { background: var(--quota-b); }
+.courbe .barres span.c, .segments span.allume.c { background: var(--quota-c); }
+.courbe .barres span.d, .segments span.allume.d { background: var(--quota-d); }
+.courbe .barres span.e, .segments span.allume.e { background: var(--quota-e); }
 /* La figure sort du corps de la carte pour que les barres aillent d'un bord à
    l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
    retrait qu'eux. */

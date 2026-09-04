@@ -41,12 +41,12 @@ function rendreEnGardantLesPlis(cible, html) {
 function resumePlafonds(plafonds) {
   const parties = [];
   if (plafonds.compte_aligne) {
-    parties.push(plafonds.tpm_modeles.length + " TPM");
+    parties.push(plafonds.tpm_modeles.length + " pour TPM");
   } else if (plafonds.tpm !== null) {
     parties.push("TPM " + nombre(plafonds.tpm.valeur) + " pour tous");
   }
   if (plafonds.rpm.length > 0) {
-    parties.push(plafonds.rpm.length + " RPM");
+    parties.push(plafonds.rpm.length + " pour RPM");
   }
   return "plafonds du compte : " + parties.join(", ");
 }

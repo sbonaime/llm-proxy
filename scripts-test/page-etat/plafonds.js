@@ -27,7 +27,7 @@ assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
 Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
 l'autre, là où la consommation change à chaque appel.
 */
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000 pour tous, 1 RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : TPM 246\s000 pour tous, 1 pour RPM<\/summary>/);
 
 /*
 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
@@ -49,7 +49,7 @@ afficherCompte({
     },
   },
 });
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 TPM, 1 RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 pour TPM, 1 pour RPM<\/summary>/);
 assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">jetons\/min/);
 /* Le commun ne paraît plus : chaque modèle a le sien. */
 assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));

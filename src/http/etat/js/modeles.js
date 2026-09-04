@@ -76,7 +76,7 @@ function ligneModele(modele) {
                complementsModele(modele).join(" · ") || null);
 }
 
-/* La phrase sous la carte : ce qui cloche vient d'Albert, pas du proxy. */
+/* La phrase sous la carte : le débit du moment comparé à l'habitude. */
 function noteEnnuis(ennuis) {
   const phrases = ennuis.map(function (modele) {
     if (ralenti(modele)) {
@@ -86,8 +86,7 @@ function noteEnnuis(ennuis) {
     return modele.modele + " est irrégulier, jusqu'à "
       + debitPhrase(modele.debit_creux) + " sur un appel";
   });
-  return phrases.join(", ") + ". Cela vient d'Albert : le proxy relaie au fil "
-    + "de l'eau, il n'ajoute rien à cette attente.";
+  return phrases.join(", ") + ".";
 }
 
 function afficherModeles(modeles) {

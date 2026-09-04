@@ -90,8 +90,11 @@ export const AlbertModeles = async () => {
     async config(config) {
       const provider = config.provider?.[PROVIDER];
       if (!provider) {
+        /* Nommer les providers déclarés : le plus souvent celui du proxy
+           porte un autre nom et il suffit de corriger PROVIDER. */
+        const declares = Object.keys(config.provider || {}).join(", ") || "aucun";
         console.error(
-          `[albert-modeles] provider "${PROVIDER}" absent de la configuration, découverte ignorée.`,
+          `[albert-modeles] provider "${PROVIDER}" absent de la configuration (déclarés : ${declares}), découverte ignorée.`,
         );
         return;
       }

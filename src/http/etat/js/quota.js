@@ -121,15 +121,15 @@ function afficherQuota(fenetres, modeles) {
   const liberation = document.getElementById("liberation");
   liberation.innerHTML = "";
 
+  /* L'en-tête décrit la carte, pas un modèle : la courbe couvre trente minutes
+     et ses points changent de modèle. Le verdict et la légende les nomment. */
+  entete.innerHTML = "<b>quota</b>: la minute qui vient";
+
   const tete = suivis[0];
   if (!tete) {
-    entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s, jetons d'entrée";
     verdict.textContent = "Aucun modèle appelé depuis le démarrage.";
     return;
   }
-
-  entete.innerHTML = "<b>quota</b>{" + texte(tete.modele)
-    + "}: fenêtre glissante de 60 s, jetons d'entrée";
 
   /* Le repos se dit dans le verdict, pas par une ligne qui disparaît. */
   if (tete.jetons_minute === 0) {

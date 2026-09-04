@@ -70,9 +70,9 @@ poserPlafonds(128000, PAR_MODELE);
 const fenetre = { modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 };
 const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requetes_minute: 1 };
 afficherQuota([fenetre], [metrique]);
-/* Le modèle le plus chargé nomme l'en-tête et porte le verdict. La carte n'a
-   plus de ligne de modèle, le pli "minute" du compte les porte toutes. */
-assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{deepseek-v4-flash\}/);
+/* L'en-tête décrit la carte, le verdict nomme le modèle le plus chargé : la
+   courbe couvre trente minutes et ses points changent de modèle. */
+assert.match(cartes["entete-quota"].innerHTML, /<b>quota<\/b>: la minute qui vient/);
 assert.match(cartes.verdict.innerHTML, /deepseek-v4-flash à 44 % du plafond/);
 assert.match(cartes.verdict.innerHTML, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
 
@@ -82,7 +82,7 @@ afficherQuota(
   [fenetre, { modele: "openweight-medium", jetons_minute: 120000, requetes_minute: 1 }],
   [metrique, { modele: "openweight-medium" }]
 );
-assert.match(cartes["entete-quota"].innerHTML, /<\/b>\{openweight-medium\}/);
+assert.match(cartes.verdict.innerHTML, /openweight-medium à 94 % du plafond/);
 
 /* Au repos, le verdict dit le silence et la carte garde sa courbe. */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);

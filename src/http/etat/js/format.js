@@ -50,9 +50,12 @@ const ICONE_CORRECTION = {
 const REJET_ALBERT = [
   "outils_vides_retires",       // 400 "`tools` must not be an empty array"
   "tool_choice_orphelin_retire", // 400 "When using `tool_choice`, `tools` must be set"
-  "system_replie",              // 400 "Unexpected role 'system' after role 'assistant'"
-  "tool_calls_vides_retires"    // `tool_calls: []`, refusé par Albert
+  "system_replie"               // 400 "Unexpected role 'system' after role 'assistant'"
 ];
+/* tool_calls_vides_retires en est sorti le 2026-09-04 : les six modèles
+   acceptent `tool_calls: []`, trois passes chacun, relevé dans
+   scripts-test/contournements-albert/resultats/. Le retrait reste utile par
+   prudence, mais il n'évite plus de 400. */
 
 /* Refusées par le tokenizer Mistral, acceptées ailleurs : mesuré le 2026-09-02,
    openweight-medium et -small refusent, -large (gpt-oss) et -code (Qwen)

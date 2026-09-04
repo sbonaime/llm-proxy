@@ -229,6 +229,15 @@ body {
 /* Rangée de vingt segments sous un plafond, 5 % chacun. La couleur vient de la
    position, pas de la consommation : vert à gauche, rouge à droite. Le premier
    reste allumé même à zéro, sans quoi la rangée passerait inaperçue. */
+/* Une limite du modèle : son sigle à gauche, sa rangée sur le reste. La
+   largeur fixe du sigle aligne les quatre rangées d'une même ligne. */
+.limite { display: flex; align-items: center; gap: 0.4rem; }
+.limite .grandeur {
+  width: 2.6em; flex: none;
+  color: var(--attenue); font-size: 0.72rem;
+}
+.limite .segments { flex: 1 1 auto; margin: 0.12rem 0; }
+
 .segments { display: flex; gap: 1px; height: 4px; margin: 0.15rem 0 0.5rem; }
 .segments span { flex: 1 1 0; background: var(--trait); }
 

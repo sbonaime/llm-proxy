@@ -296,3 +296,45 @@ assert.ok(ordre[0] < ordre[1] && ordre[1] < ordre[2], "les lignes du jour sont m
 /* Le pli des plafonds vient après elles. */
 assert.ok(ordre[2] < cartes.compte.innerHTML.indexOf("<summary>"),
           "le pli devrait fermer la carte");
+
+/*
+Les quatre limites d'un modèle sous sa ligne du jour, étiquetées et dans
+l'ordre. Les numérateurs de la minute viennent de la fenêtre du régulateur.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    fenetres: [{ modele: "m", jetons_minute: 123000, requetes_minute: 25 }],
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      tpm_modeles: [{ modele: "m", valeur: 246000, source: "relevé sur le compte", depuis_secs: 5 }],
+      rpm: [{ modele: "m", valeur: 50, source: "relevé sur le compte", depuis_secs: 5 }],
+    },
+    journee: [{ modele: "m", requetes: 100, jetons: 1000, rpd: 1000, tpd: 20000 }],
+  },
+});
+const etiquettes = [...cartes.compte.innerHTML.matchAll(/class="grandeur">([A-Z]{3})</g)]
+  .map(function (trouve) { return trouve[1]; });
+assert.deepStrictEqual(etiquettes, ["TPM", "RPM", "RPD", "TPD"]);
+/* 123 000 sur 246 000 : la moitié, dix segments allumés. */
+const rangeeTpm = cartes.compte.innerHTML
+  .match(/TPM<\/span><span class="segments">.*?<\/span><\/span>/)[0];
+assert.strictEqual((rangeeTpm.match(/allume/g) || []).length, 10);
+
+/* Modèle sans quota du jour : les rangées restent, éteintes. */
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    fenetres: [],
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      rpm: [{ modele: "m", valeur: 50, source: "relevé sur le compte", depuis_secs: 5 }],
+    },
+    journee: [{ modele: "m", requetes: 100, jetons: 1000, rpd: null, tpd: null }],
+  },
+});
+assert.strictEqual((cartes.compte.innerHTML.match(/segments libre/g) || []).length, 3);

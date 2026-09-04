@@ -141,9 +141,31 @@ function segmentsDuJour(consomme, quota, aligne) {
   return aligne ? segmentsLibres() : "";
 }
 
+/* Les limites connues d'un modèle, une rangée étiquetée chacune. La minute
+   vient de la fenêtre du régulateur, le jour du relevé de consommation. */
+function limitesDuModele(conso, plafonds, fenetres, aligne) {
+  const fenetre = fenetreDe(fenetres, conso.modele);
+  const tpm = plafondDuModele(plafonds.tpm_modeles, conso.modele);
+  const rpm = plafondDuModele(plafonds.rpm, conso.modele);
+
+  return [
+    ["TPM", fenetre.jetons_minute, tpm ? tpm.valeur : null],
+    ["RPM", fenetre.requetes_minute, rpm ? rpm.valeur : null],
+    ["RPD", conso.requetes, conso.rpd],
+    ["TPD", conso.jetons, conso.tpd],
+  ].map(function (limite) {
+    const rangee = segmentsDuJour(limite[1], limite[2], aligne);
+    if (!rangee) {
+      return "";
+    }
+    return '<span class="limite"><span class="grandeur">' + limite[0]
+      + "</span>" + rangee + "</span>";
+  }).join("");
+}
+
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
    jour" se répétait autant de fois qu'il y a de modèles. */
-function ligneJournee(conso, releve, aligne) {
+function ligneJournee(conso, releve, aligne, plafonds, fenetres) {
   const partRpd = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : 0;
   const partTpd = conso.tpd ? Math.round((conso.jetons / conso.tpd) * 100) : 0;
   const jetons = nombre(conso.jetons)
@@ -161,8 +183,7 @@ function ligneJournee(conso, releve, aligne) {
                nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
                details.join(", "),
                "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit")
-    + segmentsDuJour(conso.requetes, conso.rpd, aligne)
-    + segmentsDuJour(conso.jetons, conso.tpd, aligne);
+    + limitesDuModele(conso, plafonds, fenetres, aligne);
 }
 
 /* Part du quota du jour, -1 sans quota : les modèles sans limite passent en
@@ -205,7 +226,8 @@ function afficherCompte(etat) {
 
   const rendre = function (conso) {
     return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs,
-                        sluicer.plafonds.compte_aligne);
+                        sluicer.plafonds.compte_aligne,
+                        sluicer.plafonds, sluicer.fenetres || []);
   };
 
   /* Dépliées et en tête : c'est ce qui change d'un appel à l'autre. */

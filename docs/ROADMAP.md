@@ -70,14 +70,15 @@ long (mesuré 200 les deux). Ces deux rejets sont certains sur medium et
 small, pas sur large. Le bilan de la page d'état ne le sait pas, il classe
 sans regarder le modèle.
 
-Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
-variable à `false` par défaut casserait medium, small et code au premier
-appel d'outil : pas d'interrupteur, on supprime quand la mesure dit obsolète.
+Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas, et une
+variable à `false` par défaut casserait medium, small et code au premier appel
+d'outil. Pas d'interrupteur. « Accepté aujourd'hui » ne suffit pas non plus à
+supprimer : le catalogue change. On garde, et on rejoue le script.
 
-- [ ] Supprimer la suppression de `tool_calls: []`. Mesuré accepté par les six
-  modèles, trois passes, le 2026-09-04 (`scripts-test/contournements-albert/`).
-  Reste à décider : la page d'état le classe encore en rejet certain
-  (`REJET_ALBERT` dans `js/format.js`), ce qui n'est plus vrai.
+- [x] Suppression de `tool_calls: []` : gardée, décidé le 2026-09-04. Les six
+  modèles l'acceptent, elle n'évite donc plus de 400 et sort de `REJET_ALBERT`.
+  Mais le catalogue bouge et le prochain modèle peut la redemander : cinq
+  lignes inertes valent mieux qu'un 400 chez un utilisateur.
 
 ### Identifiants d'outil : la règle, et ce qu'elle a corrigé
 
@@ -110,11 +111,9 @@ cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
   produisent le défaut sont justement ceux qu'on n'observe pas. Le coût est
   asymétrique, cinq lignes inertes contre un appel d'outil cassé en silence.
 
-- [ ] Poser le script de mesure dans `scripts-test/` et le rejouer à chaque
-  changement de modèles sur Albert. Les six modèles du catalogue, plusieurs
-  passes étalées et non une requête un jour donné, réponses brutes conservées,
-  date du dernier passage inscrite à côté de la conclusion : « accepté
-  aujourd'hui » est une propriété qui se périme.
+- [x] Script de mesure posé dans `scripts-test/contournements-albert/` : huit
+  cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
+  Albert change ses modèles, « accepté aujourd'hui » se périme.
 
 ### D'où viennent les journaux, et ce qu'ils ne voient pas
 

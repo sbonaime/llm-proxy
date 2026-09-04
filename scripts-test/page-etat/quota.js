@@ -10,7 +10,7 @@ const PLAFOND_TEST = 100000;
 let horloge = 1000000;
 const releve = (jetons) => {
   horloge += 30000;
-  releverQuota([{ jetons_entree_minute: jetons }], horloge);
+  releverQuota([{ jetons_minute: jetons }], horloge);
   afficherCourbeQuota(PLAFOND_TEST);
 };
 /* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche. */
@@ -29,7 +29,7 @@ assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé seul ne fait
 Un relevé arrivé 5 s après le précédent ne doit pas créer de barre : la
 mesure porte sur une fenêtre de 60 s, six barres par minute la redessinent.
 */
-releverQuota([{ jetons_entree_minute: 50000 }], horloge + 5000);
+releverQuota([{ jetons_minute: 50000 }], horloge + 5000);
 afficherCourbeQuota(PLAFOND_TEST);
 assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé trop rapproché a créé une barre");
 

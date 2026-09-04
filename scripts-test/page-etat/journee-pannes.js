@@ -167,9 +167,10 @@ afficherCompte({
     },
   },
 });
+/* Une ligne par modèle, ses quatre grandeurs en suffixe. */
 assert.match(cartes.compte.innerHTML,
-             /openweight-large<\/span><span class="val">5\s000<\/span><span class="suffixe">RPD, /);
-assert.match(cartes.compte.innerHTML, /<summary>[^<]*1 plafond RPD<\/summary>/);
+             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre · RPD 5\s000 · TPD libre</);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte/);
 
 /*
 Les segments sous une ligne de plafond : la part consommée allume les rangs,
@@ -261,3 +262,32 @@ afficherCompte({
   },
 });
 assert.ok(!cartes.compte.innerHTML.includes('class="segments'));
+
+/*
+Les lignes du jour se lisent par urgence : le modèle le plus près de son quota
+ouvre la carte, ceux qui n'en ont pas ferment la marche.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      rpd: [{ modele: "presse", valeur: 1000, source: "relevé sur le compte", depuis_secs: 5 }],
+    },
+    journee: [
+      { modele: "tranquille", requetes: 20, jetons: 10, rpd: 1000, tpd: null },
+      { modele: "sans-quota", requetes: 900, jetons: 10, rpd: null, tpd: null },
+      { modele: "presse", requetes: 850, jetons: 10, rpd: 1000, tpd: null },
+    ],
+    journee_relevee_il_y_a_secs: 5,
+  },
+});
+const ordre = ["presse", "tranquille", "sans-quota"].map(function (modele) {
+  return cartes.compte.innerHTML.indexOf(">" + modele + "<");
+});
+assert.ok(ordre[0] < ordre[1] && ordre[1] < ordre[2], "les lignes du jour sont mal triées");
+/* Le pli des plafonds vient après elles. */
+assert.ok(ordre[2] < cartes.compte.innerHTML.indexOf("<summary>"),
+          "le pli devrait fermer la carte");

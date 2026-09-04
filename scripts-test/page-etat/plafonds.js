@@ -13,22 +13,26 @@ afficherCompte({
     ...base.sluicer,
     plafonds: {
       tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 3720 },
+      compte_aligne: false, tpm_modeles: [],
       rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "cité par un refus", depuis_secs: 1740 }],
       rpd: [], tpd: [],
     },
   },
 });
+/* Le plafond commun reste hors du pli : il vaut pour tous les modèles. */
+assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">246\s000</);
 assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
-assert.match(cartes.compte.innerHTML, /title="relevé sur le compte"/);
-/* Le modèle est la clé de la ligne, la source son suffixe. */
-assert.match(cartes.compte.innerHTML, /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val">50</);
-assert.match(cartes.compte.innerHTML, /RPM, <span[^>]*>refus il y a 29 min/);
-assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
+/* Une ligne par modèle, ses quatre grandeurs en suffixe. */
+assert.match(cartes.compte.innerHTML,
+             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM libre/);
+/* Un plafond appris d'un refus garde sa provenance dans l'infobulle. */
+assert.match(cartes.compte.innerHTML, /title="Plafonds du compte, cité par un refus"/);
 /*
-Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
-l'autre, là où la consommation change à chaque appel.
+Les plafonds sont sous un pli : ils ne bougent pas d'un jour à l'autre, là où
+la consommation change à chaque appel. Seule leur fraîcheur mérite le résumé.
 */
-assert.match(cartes.compte.innerHTML, /<summary>TPM 246\s000 pour tous - 1 plafond RPM<\/summary>/);
+assert.match(cartes.compte.innerHTML,
+             /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte il y a 29 min<\/summary>/);
 
 /*
 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
@@ -50,8 +54,12 @@ afficherCompte({
     },
   },
 });
-assert.match(cartes.compte.innerHTML, /<summary>2 plafonds TPM - 1 plafond RPM<\/summary>/);
-assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">TPM/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 modèle\(s\)/);
+assert.match(cartes.compte.innerHTML,
+             /deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM 246\s000/);
+/* Le modèle sans RPM le dit, au lieu de laisser un trou. */
+assert.match(cartes.compte.innerHTML,
+             /openweight-medium<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM 128\s000/);
 /* Le commun ne paraît plus : chaque modèle a le sien. */
 assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
 
@@ -67,7 +75,8 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">128\s000<\/span>/);
-assert.match(cartes.compte.innerHTML, /<summary>TPM 128\s000 pour tous<\/summary>/);
+/* Aucun plafond par modèle : pas de pli, la ligne commune se suffit. */
+assert.ok(!cartes.compte.innerHTML.includes("<summary>"));
 
 /*
 14 quinquies. Clé refusée : la carte le dit et ne montre plus rien d'autre.

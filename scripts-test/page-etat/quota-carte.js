@@ -4,7 +4,7 @@ commun : les deux diffèrent d'un facteur deux sur deepseek-v4-flash, où la
 carte annonçait un 429 certain à 44 % du quota réel.
 */
 
-const { assert } = require("./commun");
+const { assert, cartes } = require("./commun");
 
 /* Le proxy sert ces deux valeurs séparément, la page les gardait confondues. */
 const PAR_MODELE = [
@@ -13,8 +13,9 @@ const PAR_MODELE = [
 ];
 poserPlafonds(128000, PAR_MODELE);
 
+/* La carte lit la fenêtre du régulateur : `jetons_minute`, pas la métrique. */
 function actif(nom, jetons) {
-  return { modele: nom, jetons_entree_minute: jetons, requetes_minute: 4 };
+  return { modele: nom, jetons_minute: jetons, requetes_minute: 4 };
 }
 
 /* 48. Chaque modèle se mesure à son propre plafond. */
@@ -65,3 +66,13 @@ assert.ok(apres.v.length > avant.v.length, "le relevé n'a pas été rangé");
 /* 100 000 sur 128 000 vaut 78 %, contre 49 % pour deepseek : c'est lui le pic. */
 assert.strictEqual(apres.v[apres.v.length - 1], 100000);
 assert.strictEqual(apres.p[apres.p.length - 1], 78);
+
+/*
+La carte lit la fenêtre du régulateur, pas les métriques : c'est sur elle que
+le proxy retient. Les deux comptages divergent, la fixture les met en
+désaccord et c'est la fenêtre qui doit gagner.
+*/
+poserPlafonds(128000, PAR_MODELE);
+afficherQuota([{ modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 }]);
+assert.match(cartes.quota.innerHTML, /108\s800 jetons/);
+assert.match(cartes.quota.innerHTML, />44 %</);

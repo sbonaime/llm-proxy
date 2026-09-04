@@ -33,7 +33,7 @@ function partQuota(modele) {
   if (!plafond) {
     return 0;
   }
-  return Math.round((modele.jetons_entree_minute / plafond) * 100);
+  return Math.round((modele.jetons_minute / plafond) * 100);
 }
 
 /* La ligne d'un modèle actif et sa barre de saturation. */
@@ -45,20 +45,20 @@ function ligneQuota(modele) {
   /* Sans plafond connu, la ligne se limite à ce qui est mesuré. */
   if (!plafond) {
     return ligne("info", "INFO", modele.modele,
-                 nombre(modele.jetons_entree_minute) + " jetons",
+                 nombre(modele.jetons_minute) + " jetons",
                  nombre(modele.requetes_minute) + " appel(s)", modele.modele);
   }
 
   const part = partQuota(modele);
-  const marge = Math.max(0, plafond - modele.jetons_entree_minute);
+  const marge = Math.max(0, plafond - modele.jetons_minute);
   const taille = modele.requetes_minute > 0
-    ? Math.round(modele.jetons_entree_minute / modele.requetes_minute)
+    ? Math.round(modele.jetons_minute / modele.requetes_minute)
     : 0;
   const [niveau, etiquette] = paliersQuota(part);
 
   /* La projection en appels restants n'a d'intérêt qu'une fois la marge
      entamée : plus bas, elle allonge la ligne pour rien. */
-  const details = [nombre(modele.jetons_entree_minute) + " jetons",
+  const details = [nombre(modele.jetons_minute) + " jetons",
                    nombre(modele.requetes_minute) + " appel(s)"];
   if (part >= 60 && taille > 0) {
     details.push("reste " + nombre(marge) + " jetons ≈ "
@@ -70,7 +70,7 @@ function ligneQuota(modele) {
   return ligne(niveau, etiquette, modele.modele,
                '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
                details.join(" · "), modele.modele)
-    + segments(modele.jetons_entree_minute, plafond);
+    + segments(modele.jetons_minute, plafond);
 }
 
 /* Verdict porté par le modèle le plus chargé, celui qui touchera le quota en
@@ -81,7 +81,7 @@ function verdictQuota(plusCharge) {
     return "Aucun plafond connu : le compte n'en déclare pas encore.";
   }
 
-  const part = Math.round((plusCharge.jetons_entree_minute / plafond) * 100);
+  const part = Math.round((plusCharge.jetons_minute / plafond) * 100);
   if (part >= 85) {
     return '<span class="niv err">🛑'
       + "</span> La prochaine requête de taille comparable franchit le quota : Albert répondra 429.";
@@ -107,7 +107,7 @@ function afficherQuota(modeles) {
   afficherCourbeQuota(PLAFOND);
 
   const actifs = modeles.filter(function (modele) {
-    return modele.jetons_entree_minute > 0;
+    return modele.jetons_minute > 0;
   });
   if (actifs.length === 0) {
     afficherQuotaAuRepos(entete, corps, verdict);

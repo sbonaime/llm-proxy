@@ -37,52 +37,55 @@ function rendreEnGardantLesPlis(cible, html) {
   });
 }
 
-/* Combien de plafonds d'une grandeur, au singulier ou au pluriel. */
-function comptePlafonds(combien, grandeur) {
-  const pluriel = combien > 1 ? "plafonds" : "plafond";
-  return combien + " " + pluriel + " " + grandeur;
-}
-
-/* Le résumé du pli des plafonds : ce qu'on vient y chercher sans l'ouvrir. */
-function resumePlafonds(plafonds) {
-  const parties = [];
-  if (plafonds.compte_aligne) {
-    parties.push(comptePlafonds(plafonds.tpm_modeles.length, "TPM"));
-  } else if (plafonds.tpm !== null) {
-    parties.push("TPM " + nombre(plafonds.tpm.valeur) + " pour tous");
-  }
-  if (plafonds.rpm.length > 0) {
-    parties.push(comptePlafonds(plafonds.rpm.length, "RPM"));
-  }
-  if (plafonds.rpd.length > 0) {
-    parties.push(comptePlafonds(plafonds.rpd.length, "RPD"));
-  }
-  if (plafonds.tpd.length > 0) {
-    parties.push(comptePlafonds(plafonds.tpd.length, "TPD"));
-  }
-  return parties.join(" - ");
-}
-
-/* Ce qu'un modèle a consommé dans la minute écoulée, 0 s'il n'a rien envoyé. */
-function fenetreDe(fenetres, modele) {
-  const trouvee = (fenetres || []).find(function (fenetre) {
-    return fenetre.modele === modele;
+/* Le plafond d'un modèle dans une liste du relevé, s'il y figure. */
+function plafondDuModele(liste, modele) {
+  return liste.find(function (plafond) {
+    return plafond.modele === modele;
   });
-  return trouvee || { jetons_minute: 0, requetes_minute: 0 };
 }
 
-/* Les quotas du jour d'une grandeur, une ligne par modèle. */
-function lignesQuotaJour(quotas, grandeur, infobulle) {
-  return quotas.map(function (plafond) {
-    return ligne("ok", "🗓", plafond.modele, nombre(plafond.valeur),
-                 grandeur + ", " + provenance(plafond), infobulle);
-  }).join("");
+/* Les modèles du relevé, dans l'ordre alphabétique : chacun donne une ligne. */
+function modelesPlafonnes(plafonds) {
+  const noms = new Set();
+  [plafonds.tpm_modeles, plafonds.rpm, plafonds.rpd, plafonds.tpd]
+    .forEach(function (liste) {
+      liste.forEach(function (plafond) { noms.add(plafond.modele); });
+    });
+  return Array.from(noms).sort();
+}
+
+/* Les quatre plafonds d'un modèle en un suffixe. "libre" quand le compte n'en
+   déclare pas : c'est une réponse, pas un trou. */
+function suffixePlafonds(plafonds, modele) {
+  return ["RPM", "TPM", "RPD", "TPD"].map(function (grandeur, rang) {
+    const liste = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd][rang];
+    const pose = plafondDuModele(liste, modele);
+    return grandeur + " " + (pose ? nombre(pose.valeur) : "libre");
+  }).join(" · ");
+}
+
+/* La provenance d'un modèle : celle du relevé, sauf quand un refus a corrigé
+   l'une de ses grandeurs. */
+function provenanceDuModele(plafonds, modele) {
+  const poses = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd]
+    .map(function (liste) { return plafondDuModele(liste, modele); })
+    .filter(Boolean);
+  const cite = poses.find(function (pose) { return pose.source !== "relevé sur le compte"; });
+  return cite ? texte(cite.source) : "relevé sur le compte";
+}
+
+/* Le résumé du pli : les plafonds ne bougent pas, seule leur fraîcheur compte
+   et elle vaut pour tout le relevé. */
+function resumePlafonds(plafonds, modeles) {
+  const premier = plafonds.rpm[0] || plafonds.tpm_modeles[0] || plafonds.rpd[0];
+  const age = premier ? ", relevé sur le compte " + anciennete(premier.depuis_secs) : "";
+  return "plafonds du compte : " + modeles.length + " modèle(s)" + age;
 }
 
 /* Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
    où la consommation change à chaque appel. Un plafond TPM inconnu est un
    avertissement, lui reste dehors. */
-function lignesPlafonds(plafonds, fenetres) {
+function lignesPlafonds(plafonds) {
   /* La clé refusée passe avant tout le reste : sans elle, un compte vide se
      lit comme un proxy qui vient de démarrer. */
   if (plafonds.cle_refusee) {
@@ -93,43 +96,28 @@ function lignesPlafonds(plafonds, fenetres) {
                  "Vérifier ALBERT_API_KEY dans le fichier .env");
   }
 
-  /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
-  const lignesRpm = plafonds.rpm.map(function (plafond) {
-    return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),
-                 "RPM, " + provenance(plafond), "Plafond de requêtes par minute")
-      + segments(fenetreDe(fenetres, plafond.modele).requetes_minute, plafond.valeur);
+  let horsPli = "";
+  if (plafonds.tpm === null && !plafonds.compte_aligne) {
+    horsPli = ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
+  } else if (!plafonds.compte_aligne && plafonds.tpm !== null) {
+    horsPli = ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
+                    "TPM, " + provenance(plafonds.tpm));
+  }
+
+  /* Une ligne par modèle et non par grandeur : le pli répétait chaque modèle
+     jusqu'à trois fois. Pas de segments, ce sont des constantes. */
+  const modeles = modelesPlafonnes(plafonds);
+  if (modeles.length === 0) {
+    return horsPli;
+  }
+
+  const lignes = modeles.map(function (modele) {
+    return ligne("ok", "🎚", modele, "", suffixePlafonds(plafonds, modele),
+                 "Plafonds du compte, " + provenanceDuModele(plafonds, modele));
   }).join("");
 
-  if (plafonds.tpm === null && !plafonds.compte_aligne) {
-    return ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué")
-      + lignesRpm;
-  }
-
-  /* Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux de
-     requêtes. Le plafond commun ne paraît que si le rattachement a échoué. */
-  let lignesTpm = "";
-  if (plafonds.compte_aligne) {
-    lignesTpm = plafonds.tpm_modeles.map(function (plafond) {
-      return ligne("ok", "📉", plafond.modele, nombre(plafond.valeur),
-                   "TPM, " + provenance(plafond), "Plafond de jetons par minute")
-        + segments(fenetreDe(fenetres, plafond.modele).jetons_minute, plafond.valeur);
-    }).join("");
-  }
-
-  let commun = "";
-  if (!plafonds.compte_aligne && plafonds.tpm !== null) {
-    commun = ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
-                   "TPM, " + provenance(plafonds.tpm));
-  }
-
-  /* Les quotas du jour sous ceux de la minute : un modèle sans trafic
-     aujourd'hui n'a pas de ligne du jour, c'est ici qu'on voit son quota. */
-  const lignesRpd = lignesQuotaJour(plafonds.rpd, "RPD", "Quota de requêtes par jour");
-  const lignesTpd = lignesQuotaJour(plafonds.tpd, "TPD", "Quota de jetons par jour");
-
-  return '<details data-cle="plafonds"><summary>' + resumePlafonds(plafonds)
-    + "</summary>" + commun + lignesTpm + lignesRpm + lignesRpd + lignesTpd
-    + "</details>";
+  return horsPli + '<details data-cle="plafonds"><summary>'
+    + resumePlafonds(plafonds, modeles) + "</summary>" + lignes + "</details>";
 }
 
 /* Part du quota du jour consommée, ou pourquoi il n'y en a pas. Rattaché sans
@@ -176,9 +164,14 @@ function ligneJournee(conso, releve, aligne) {
     + segmentsDuJour(conso.jetons, conso.tpd, aligne);
 }
 
+/* Part du quota du jour, -1 sans quota : les modèles sans limite passent en
+   dernier plutôt que de se mêler à ceux qui approchent la leur. */
+function partRpd(conso) {
+  return conso.rpd ? conso.requetes / conso.rpd : -1;
+}
+
 function afficherCompte(etat) {
   const sluicer = etat.sluicer;
-  let html = lignesPlafonds(sluicer.plafonds, sluicer.fenetres);
 
   /* Un modèle qui n'a rien consommé n'a pas de ligne : le compteur local lui
      ouvre une entrée dès le premier appel, que le relevé ramène à zéro. */
@@ -186,11 +179,16 @@ function afficherCompte(etat) {
     return conso.requetes > 0 || conso.jetons > 0;
   });
 
-  /* Dépliées : c'est ce qui change d'un appel à l'autre. */
-  html += consommes.map(function (conso) {
+  /* Ce qui menace le compte se lit en première ligne. */
+  consommes.sort(function (a, b) { return partRpd(b) - partRpd(a); });
+
+  /* Dépliées et en tête : c'est ce qui change d'un appel à l'autre. */
+  let html = consommes.map(function (conso) {
     return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs,
                         sluicer.plafonds.compte_aligne);
   }).join("");
+
+  html += lignesPlafonds(sluicer.plafonds);
 
   /* Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre. */
   rendreEnGardantLesPlis(document.getElementById("compte"), html);

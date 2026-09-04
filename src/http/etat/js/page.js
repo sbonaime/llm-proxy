@@ -46,7 +46,9 @@ function afficher(etat) {
                 etat.sluicer ? etat.sluicer.plafonds.tpm_modeles : []);
   afficherSluicer(etat);
   afficherCompte(etat);
-  afficherQuota(etat.modeles);
+  /* La fenêtre du régulateur, pas les métriques : c'est sur elle que le proxy
+     retient, et elle imite le comptage d'Albert à l'admission. */
+  afficherQuota(etat.sluicer ? etat.sluicer.fenetres : []);
   afficherModeles(etat.modeles);
   afficherClients(etat.clients);
   afficherCorrections(etat);

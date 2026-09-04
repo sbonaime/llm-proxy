@@ -25,14 +25,14 @@ function releverQuota(modeles, maintenant) {
   modeles.forEach(function (modele) {
     const plafond = plafondDe(modele.modele);
     const part = plafond
-      ? Math.round((modele.jetons_entree_minute / plafond) * 100)
+      ? Math.round((modele.jetons_minute / plafond) * 100)
       : null;
     /* À part connue, elle décide ; sinon on retombe sur les jetons bruts. */
     const gagne = pic.part === null || part === null
-      ? modele.jetons_entree_minute > pic.jetons
+      ? modele.jetons_minute > pic.jetons
       : part > pic.part;
     if (gagne) {
-      pic = { jetons: modele.jetons_entree_minute, part: part };
+      pic = { jetons: modele.jetons_minute, part: part };
     }
   });
 

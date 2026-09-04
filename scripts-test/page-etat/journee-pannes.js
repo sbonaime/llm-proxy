@@ -343,8 +343,8 @@ afficherCompte({
 assert.strictEqual((cartes.compte.innerHTML.match(/segments libre/g) || []).length, 3);
 
 /*
-Au premier rendu, la minute et le jour s'ouvrent, les plafonds restent fermés.
-Ensuite c'est le choix de l'utilisateur qui vaut, y compris s'il les referme.
+Au premier rendu, seule la minute s'ouvre : c'est ce qui bouge. Ensuite c'est
+le choix de l'utilisateur qui vaut, y compris s'il la referme.
 */
 function pliDe(cle) {
   return cartes.compte.querySelectorAll("details")
@@ -368,7 +368,7 @@ const etatCompte = {
 };
 afficherCompte(etatCompte);
 assert.strictEqual(pliDe("minute").open, true, "la minute devrait s'ouvrir");
-assert.strictEqual(pliDe("jour").open, true, "le jour devrait s'ouvrir");
+assert.strictEqual(pliDe("jour").open, false, "le jour devrait rester fermé");
 assert.strictEqual(pliDe("plafonds").open, false, "les plafonds devraient rester fermés");
 
 /* Le choix de l'utilisateur survit au relevé suivant. */

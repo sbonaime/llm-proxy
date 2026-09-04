@@ -280,14 +280,14 @@ function afficherCompte(etat) {
     + pliPlafonds(plafonds);
 
   /* Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre.
-     Au premier rendu, la carte est vide et personne n'a encore choisi : la
-     minute et le jour s'ouvrent, les plafonds restent fermés. */
+     Au premier rendu, la carte est vide et personne n'a encore choisi : seule
+     la minute s'ouvre, c'est ce qui bouge. */
   const cible = document.getElementById("compte");
   const premier = cible.innerHTML === "";
   rendreEnGardantLesPlis(cible, html);
   if (premier) {
     cible.querySelectorAll("details").forEach(function (pli) {
-      pli.open = pli.dataset.cle !== "plafonds";
+      pli.open = pli.dataset.cle === "minute";
     });
   }
 }

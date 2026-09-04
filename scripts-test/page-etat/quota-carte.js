@@ -80,12 +80,26 @@ assert.match(cartes.quota.innerHTML, /108\s800 jetons/);
 assert.match(cartes.quota.innerHTML, />44 %</);
 
 /*
-La carte garde ses lignes au repos : sans elles, le TPM ne se lisait plus
-nulle part une fois la minute passée. C'est le verdict qui dit le silence.
+Une seule ligne, celle du modèle le plus chargé : les autres se lisent dans le
+pli "minute" de la carte compte, la carte quota ne les répète plus.
+*/
+afficherQuota(
+  [fenetre, { modele: "openweight-medium", jetons_minute: 1000, requetes_minute: 1 }],
+  [metrique, { modele: "openweight-medium" }]
+);
+assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 1);
+assert.match(cartes.quota.innerHTML, /deepseek-v4-flash/);
+assert.ok(!cartes.quota.innerHTML.includes("openweight-medium"));
+/* La projection en appels restants est ce que la carte a en propre. */
+assert.match(cartes.quota.innerHTML, /reste 137\s200 jetons ≈ 5 appel\(s\)/);
+
+/*
+Au repos, la ligne reste, à zéro : le verdict dit le silence, la carte ne se
+vide pas.
 */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
-assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 2);
+assert.strictEqual((cartes.quota.innerHTML.match(/class="ligne"/g) || []).length, 1);
 assert.match(cartes.quota.innerHTML, />0 %</);
-/* Un segment allumé par ligne, la rangée doit se voir même à zéro. */
-assert.strictEqual((cartes.quota.innerHTML.match(/allume/g) || []).length, 2);
+/* Un segment allumé, la rangée doit se voir même à zéro. */
+assert.strictEqual((cartes.quota.innerHTML.match(/allume/g) || []).length, 1);
 assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);

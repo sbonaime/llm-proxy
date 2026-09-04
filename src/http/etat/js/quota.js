@@ -59,11 +59,11 @@ function ligneQuota(modele) {
     : 0;
   const [niveau, etiquette] = paliersQuota(part);
 
-  /* La projection en appels restants n'a d'intérêt qu'une fois la marge
-     entamée : plus bas, elle allonge la ligne pour rien. */
+  /* La projection en appels restants est ce que cette carte a en propre : le
+     pli "minute" du compte donne déjà la part et les rangées. */
   const details = [nombre(modele.jetons_minute) + " jetons",
                    nombre(modele.requetes_minute) + " appel(s)"];
-  if (part >= 60 && taille > 0) {
+  if (taille > 0) {
     details.push("reste " + nombre(marge) + " jetons ≈ "
                  + Math.floor(marge / taille) + " appel(s)");
   } else {
@@ -111,24 +111,33 @@ function afficherQuota(fenetres, modeles) {
 
   /* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
      près de sa limite qui la touchera en premier, pas le plus bavard. À part
-     égale, l'ordre alphabétique évite que les lignes dansent. */
+     égale, l'ordre alphabétique évite que la ligne danse. */
   const suivis = modelesSuivis(fenetres, modeles);
   suivis.sort(function (gauche, droite) {
     return partQuota(droite) - partQuota(gauche)
       || gauche.modele.localeCompare(droite.modele);
   });
 
-  entete.innerHTML = "<b>quota</b>"
-    + (suivis.length === 1 ? "{" + texte(suivis[0].modele) + "}" : "")
-    + ": fenêtre glissante de 60 s, jetons d'entrée";
+  /* Une seule ligne, celle du modèle le plus chargé : les autres se lisent
+     dans le pli "minute" de la carte compte. Ici c'est la projection en appels
+     restants qui compte. */
+  const tete = suivis[0];
+  if (!tete) {
+    entete.innerHTML = "<b>quota</b>: fenêtre glissante de 60 s, jetons d'entrée";
+    corps.innerHTML = vide("Aucun modèle appelé depuis le démarrage.");
+    verdict.textContent = "";
+    return;
+  }
 
-  corps.innerHTML = suivis.map(ligneQuota).join("");
+  entete.innerHTML = "<b>quota</b>{" + texte(tete.modele)
+    + "}: fenêtre glissante de 60 s, jetons d'entrée";
+  corps.innerHTML = ligneQuota(tete);
 
-  /* Le repos se dit dans le verdict, pas par des lignes qui disparaissent. */
-  if (suivis.length === 0 || suivis[0].jetons_minute === 0) {
+  /* Le repos se dit dans le verdict, pas par une ligne qui disparaît. */
+  if (tete.jetons_minute === 0) {
     verdict.textContent =
       "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
     return;
   }
-  verdict.innerHTML = verdictQuota(suivis[0]);
+  verdict.innerHTML = verdictQuota(tete);
 }

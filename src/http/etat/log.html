@@ -72,8 +72,8 @@ filtre.addEventListener("change", function () {
 /* Sert seulement à colorer : une ligne non reconnue garde la couleur du
    texte. */
 /* Les marques du sluicer : portillon, retenue du spreader, reprise, plafonds
-   appris. Toutes en vert, ce sont autant de 429 évités. */
-const MARQUES_SLUICER = ["⏳", "🪣", "🔁", "🚦", "📉", "🔮"];
+   appris, quotas du jour. Toutes en vert, ce sont autant de 429 évités. */
+const MARQUES_SLUICER = ["⏳", "🪣", "🔁", "🚦", "📉", "🔮", "🗓"];
 
 function estSluicer(texte) {
   return MARQUES_SLUICER.some(function (m) { return texte.includes(m); });

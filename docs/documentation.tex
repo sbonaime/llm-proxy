@@ -19,7 +19,7 @@
 \newcommand{\sousTitre}{Adapter les harnais agentiques du marché aux modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Adapter les harnais agentiques aux modèles Albert}
-\newcommand{\version}{v0.15.1}
+\newcommand{\version}{v0.16.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -593,8 +593,8 @@ Les cartes vont du direct au constant : ce qui se passe à la seconde vient en p
 
 \begin{itemize}
 \item régulateur de débit : ce qui est retenu à l'instant, le temps qu'il reste à attendre et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, depuis le démarrage, les requêtes et les réponses retenues, le cumul par plafond, les reprises retardées, les reprises sur panne et l'écart de la dernière prédiction. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;
-\item part du quota par minute consommée, une ligne par modèle actif et sous elles un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche. Il est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé. L'historique relève de l'export OTLP dès qu'on veut plus que cela ;
-\item compte : la consommation du jour par modèle, en face du quota journalier quand un refus l'a cité. Sous un pli, les plafonds du compte avec leur origine datée, un TPM par modèle quand le rang les a rattachés ;
+\item quota : la minute qui vient. Un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche ; sous lui, le moment où la fenêtre se desserre et les jetons qu'elle rend, puis un verdict qui nomme le modèle le plus près de son plafond. Les lignes par modèle sont dans la carte du compte. L'histogramme est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé. L'historique relève de l'export OTLP dès qu'on veut plus que cela ;
+\item compte : limites et consommation, en trois plis. La minute, le jour, puis les plafonds du compte avec leur origine datée. Chaque limite porte une rangée de segments et le mot \emph{illimité} quand le compte n'en déclare pas. Les quotas RPD et TPD sont lus sur le compte comme ceux par minute, rattachés aux modèles par leur rang ;
 \item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Une ligne vient du régulateur : le nombre de retenues, leur coût et les 429 tombés derrière. Des retenues, non des refus évités : la page ne sait pas ce qu'Albert aurait répondu sans elles. Une seconde ligne compare l'attente d'une retenue à celle d'une reprise, mais seulement si des reprises ont eu lieu ; un 429 derrière une retenue passe la ligne en avertissement ;
 \item agents : les appels par client, reconnu à son \verb|User-Agent|, avec les corrections qu'il a demandées ;
 \item modèles : fenêtres de contexte réellement servies, carte repliée par défaut. Chaque modèle porte l'état constaté au dernier appel, \verb|down| ou \verb|online| ;

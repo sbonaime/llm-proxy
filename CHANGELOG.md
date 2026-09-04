@@ -7,7 +7,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.16.0] - 2026-09-05
+
 ### Ajouté
+- Quotas du jour RPD et TPD lus sur le compte et rattachés par le rang, comme les plafonds par minute. Ils ne s'apprenaient que d'un refus, donc la page ne montrait rien avant le premier 429.
+
+- Carte du compte en trois plis : la minute, le jour, les plafonds. Chaque limite porte une rangée de segments, et "illimité" quand le compte n'en déclare pas.
+
+- La carte du quota dit quand la fenêtre se desserre, combien de jetons se libèrent et quel modèle a tenu le pic de la courbe.
+
 - Plafonds TPM déduits par modèle, du même rang que les RPM. Le plus bas du compte s'appliquait à tous et `deepseek-v4-flash` tournait à 128 000 au lieu de 246 000. Il ne sert plus que si le rattachement échoue.
 
 - Plafonds RPM déduits du compte, sans rien écrire à la main : chez Albert un modèle est un routeur et le proxy aligne les deux listes à chaque relevé. `ALBERT_RPM` devient une soupape pour corriger une déduction fausse.
@@ -36,6 +44,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Module Nix home-manager : quatre pièges corrigés, le secret qui partait en clair dans le store, le service qui redémarrait sans fin, OpenCode qui prenait un 401 avec `apiKeyFile` et le module qui cassait à l'import sur un home-manager sans OpenCode. Issues #43 et #44.
 
 ### Modifié
+- Le relevé du compte est permanent et `TPM_LIMITES` disparaît. La variable restée dans un `.env` est ignorée, avec un avertissement au démarrage.
+
+- Thème clair assombri, gris ardoise au lieu de blanc.
+
 - 48 commits de qualité, sans changement de comportement : fichiers de production et de tests découpés sous 200 lignes, fonctions longues coupées, commentaires JS en blocs, ponctuation ASCII, scripts dotés d'un en-tête et de `set -euo pipefail`.
 
 - `docs/architecture.md` réduit au schéma du trajet d'une requête, seule chose qu'il ait en propre. La carte des modules et le pipeline d'intercepteurs doublonnaient la documentation LaTeX, qui les tient à jour. Le schéma gagne le chemin de retour de l'API Responses, absent jusqu'ici.

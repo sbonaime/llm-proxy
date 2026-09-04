@@ -12,7 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Quotas du jour RPD et TPD lus sur le compte et rattachés par le rang, comme les plafonds par minute. Ils ne s'apprenaient que d'un refus, donc la page ne montrait rien avant le premier 429.
 
-- Carte du compte en trois plis : la minute, le jour, les plafonds. Chaque limite porte une rangée de segments, et "illimité" quand le compte n'en déclare pas.
+- Carte du compte en trois plis : la minute, le jour, les plafonds. Chaque limite porte une rangée de segments et "illimité" quand le compte n'en déclare pas.
 
 - La carte du quota dit quand la fenêtre se desserre, combien de jetons se libèrent et quel modèle a tenu le pic de la courbe.
 

@@ -167,14 +167,12 @@ afficherCompte({
     },
   },
 });
-/* Un modèle du compte sans appel aujourd'hui garde sa ligne du jour, pliée. */
-assert.match(cartes.compte.innerHTML, /<summary>1 modèle\(s\) sans appel aujourd'hui<\/summary>/);
+/* Jamais appelé : le modèle n'a de ligne que dans le pli des plafonds, où ses
+   quatre grandeurs se lisent. */
+assert.match(cartes.compte.innerHTML, /<summary>minute : aucun modèle<\/summary>/);
+assert.match(cartes.compte.innerHTML, /<summary>jour : aucun modèle<\/summary>/);
 assert.match(cartes.compte.innerHTML,
-             /openweight-large<\/span><span class="val">0 \/ 5\s000<\/span><span class="suffixe">requêtes, RPD 0 %/);
-/* Le pli des plafonds ne garde que la minute : le RPD est déjà au-dessus. */
-assert.match(cartes.compte.innerHTML,
-             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre</);
-assert.ok(!cartes.compte.innerHTML.includes("· RPD"));
+             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre · RPD 5\s000 · TPD libre</);
 assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte/);
 
 /*
@@ -251,8 +249,8 @@ afficherCompte({
 const rangeeLibre = cartes.compte.innerHTML
   .match(/<span class="segments libre" title="[^"]*">.*?<\/span><\/span>/);
 assert.ok(rangeeLibre, "la rangée libre devrait être rendue");
-/* L'infobulle nomme la limite absente : la rangée TPM ne parle pas du jour. */
-assert.match(rangeeLibre[0], /title="Aucune limite TPM sur ce modèle"/);
+/* L'infobulle nomme la limite absente, pas "le quota du jour" pour toutes. */
+assert.match(rangeeLibre[0], /title="Aucune limite RPD sur ce modèle"/);
 assert.strictEqual((rangeeLibre[0].match(/allume/g) || []).length, 0,
                    "une rangée libre n'allume rien");
 assert.strictEqual((rangeeLibre[0].match(/<span class="[abcde]"/g) || []).length, 20,
@@ -294,9 +292,12 @@ const ordre = ["presse", "tranquille", "sans-quota"].map(function (modele) {
   return cartes.compte.innerHTML.indexOf(">" + modele + "<");
 });
 assert.ok(ordre[0] < ordre[1] && ordre[1] < ordre[2], "les lignes du jour sont mal triées");
-/* Le pli des plafonds vient après elles. */
-assert.ok(ordre[2] < cartes.compte.innerHTML.indexOf("<summary>"),
-          "le pli devrait fermer la carte");
+/* Le résumé du pli nomme le modèle le plus près de son quota. */
+assert.match(cartes.compte.innerHTML, /<summary>jour : 3 modèle\(s\), presse à 85 % du RPD<\/summary>/);
+/* Les trois plis, dans l'ordre. */
+const cles = [...cartes.compte.innerHTML.matchAll(/data-cle="([a-z]+)"/g)]
+  .map(function (trouve) { return trouve[1]; });
+assert.deepStrictEqual(cles, ["minute", "jour", "plafonds"]);
 
 /*
 Les quatre limites d'un modèle sous sa ligne du jour, étiquetées et dans
@@ -324,9 +325,10 @@ const rangeeTpm = cartes.compte.innerHTML
   .match(/TPM<\/span><span class="segments">.*?<\/span><\/span>/)[0];
 assert.strictEqual((rangeeTpm.match(/allume/g) || []).length, 10);
 
-/* Modèle sans quota du jour : les rangées restent, éteintes. */
+/* Modèle sans TPM ni quota du jour : les trois rangées restent, éteintes. */
 afficherCompte({
   ...base,
+  modeles: [{ modele: "m" }],
   sluicer: {
     ...base.sluicer,
     fenetres: [],
@@ -339,3 +341,49 @@ afficherCompte({
   },
 });
 assert.strictEqual((cartes.compte.innerHTML.match(/segments libre/g) || []).length, 3);
+
+/*
+Au premier rendu, la minute et le jour s'ouvrent, les plafonds restent fermés.
+Ensuite c'est le choix de l'utilisateur qui vaut, y compris s'il les referme.
+*/
+function pliDe(cle) {
+  return cartes.compte.querySelectorAll("details")
+    .find(function (candidat) { return candidat.dataset.cle === cle; });
+}
+
+cartes.compte.innerHTML = "";
+const etatCompte = {
+  ...base,
+  modeles: [{ modele: "m" }],
+  sluicer: {
+    ...base.sluicer,
+    fenetres: [{ modele: "m", jetons_minute: 10, requetes_minute: 1 }],
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      tpm_modeles: [{ modele: "m", valeur: 100, source: "relevé sur le compte", depuis_secs: 5 }],
+    },
+    journee: [{ modele: "m", requetes: 3, jetons: 10, rpd: 100, tpd: null }],
+  },
+};
+afficherCompte(etatCompte);
+assert.strictEqual(pliDe("minute").open, true, "la minute devrait s'ouvrir");
+assert.strictEqual(pliDe("jour").open, true, "le jour devrait s'ouvrir");
+assert.strictEqual(pliDe("plafonds").open, false, "les plafonds devraient rester fermés");
+
+/* Le choix de l'utilisateur survit au relevé suivant. */
+pliDe("minute").open = false;
+pliDe("plafonds").open = true;
+afficherCompte(etatCompte);
+assert.strictEqual(pliDe("minute").open, false, "le pli refermé s'est rouvert");
+assert.strictEqual(pliDe("plafonds").open, true, "le pli ouvert s'est refermé");
+
+/* Appelé depuis le démarrage mais rien consommé aujourd'hui : dans la minute,
+   pas dans le jour. */
+cartes.compte.innerHTML = "";
+afficherCompte({
+  ...etatCompte,
+  sluicer: { ...etatCompte.sluicer, journee: [] },
+});
+assert.match(cartes.compte.innerHTML, /<summary>minute : 1 modèle\(s\)/);
+assert.match(cartes.compte.innerHTML, /<summary>jour : aucun modèle<\/summary>/);

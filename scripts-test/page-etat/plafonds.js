@@ -75,8 +75,8 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">128\s000<\/span>/);
-/* Aucun plafond par modèle : pas de pli, la ligne commune se suffit. */
-assert.ok(!cartes.compte.innerHTML.includes("<summary>"));
+/* Aucun plafond par modèle : pas de pli des plafonds, la ligne commune suffit. */
+assert.ok(!cartes.compte.innerHTML.includes('data-cle="plafonds"'));
 
 /*
 14 quinquies. Clé refusée : la carte le dit et ne montre plus rien d'autre.

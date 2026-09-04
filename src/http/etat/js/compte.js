@@ -58,7 +58,7 @@ function lignesPlafonds(plafonds) {
   /* Le modèle en clé : "plafond RPM" onze fois de suite ne disait rien. */
   const lignesRpm = plafonds.rpm.map(function (plafond) {
     return ligne("ok", "🚦", plafond.modele, nombre(plafond.valeur),
-                 "req/min, " + provenance(plafond), "Plafond de requêtes par minute");
+                 "RPM, " + provenance(plafond), "Plafond de requêtes par minute");
   }).join("");
 
   if (plafonds.tpm === null && !plafonds.compte_aligne) {
@@ -72,14 +72,14 @@ function lignesPlafonds(plafonds) {
   if (plafonds.compte_aligne) {
     lignesTpm = plafonds.tpm_modeles.map(function (plafond) {
       return ligne("ok", "📉", plafond.modele, nombre(plafond.valeur),
-                   "jetons/min, " + provenance(plafond), "Plafond de jetons par minute");
+                   "TPM, " + provenance(plafond), "Plafond de jetons par minute");
     }).join("");
   }
 
   let commun = "";
   if (!plafonds.compte_aligne && plafonds.tpm !== null) {
     commun = ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
-                   "jetons/min, " + provenance(plafonds.tpm));
+                   "TPM, " + provenance(plafonds.tpm));
   }
 
   return '<details data-cle="plafonds"><summary>' + resumePlafonds(plafonds)

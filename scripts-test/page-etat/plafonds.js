@@ -21,7 +21,7 @@ assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
 assert.match(cartes.compte.innerHTML, /title="relevé sur le compte"/);
 /* Le modèle est la clé de la ligne, la source son suffixe. */
 assert.match(cartes.compte.innerHTML, /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val">50</);
-assert.match(cartes.compte.innerHTML, /req\/min, <span[^>]*>refus il y a 29 min/);
+assert.match(cartes.compte.innerHTML, /RPM, <span[^>]*>refus il y a 29 min/);
 assert.match(cartes.compte.innerHTML, /title="cité par un refus"/);
 /*
 Les plafonds sont sous un pli, TPM compris : ils ne bougent pas d'un jour à
@@ -50,7 +50,7 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 2 pour TPM, 1 pour RPM<\/summary>/);
-assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">jetons\/min/);
+assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span><span class="val">246\s000<\/span><span class="suffixe">TPM/);
 /* Le commun ne paraît plus : chaque modèle a le sien. */
 assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
 

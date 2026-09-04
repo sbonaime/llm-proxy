@@ -25,9 +25,13 @@ insécable étroite.
 La clé nomme le modèle, le suffixe la grandeur : 850 tout seul ne dit rien.
 */
 assert.match(cartes.compte.innerHTML, /openweight-large<\/span><span class="val">850\s\/\s1\s000<\/span>/);
-assert.match(cartes.compte.innerHTML, /requêtes, 900\s000\s\/\s1\s280\s000 jetons/);
+assert.match(cartes.compte.innerHTML,
+             /requêtes, RPD 85 %, 900\s000\s\/\s1\s280\s000 jetons, TPD 70 %/);
+/* Compte non rattaché : le quota manquant se dit inconnu, pas absent. */
+assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span>.*?RPD inconnu/);
 /* "du jour" ne se répète plus par modèle : il est dans la bulle de la clé. */
-assert.match(cartes.compte.innerHTML, /title="Depuis le reset UTC de minuit"/);
+assert.match(cartes.compte.innerHTML,
+             /title="RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit"/);
 /* 85 % du quota : la ligne alerte. */
 assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓/);
 /* Sans quota connu, le compte s'affiche seul, sans barre de fraction. */
@@ -132,3 +136,37 @@ assert.ok(
 /* 13 octies. Albert debout : aucune ligne de panne ne s'invite. */
 afficherSluicer({ ...base, backend: { panne: null } });
 assert.doesNotMatch(cartes.sluicer.innerHTML, /Albert injoignable/);
+
+/*
+Compte rattaché et modèle sans quota du jour : "sans RPD" et non "inconnu".
+Les deux se ressemblaient et n'appellent pas la même correction.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: { ...base.sluicer.plafonds, compte_aligne: true },
+    journee: [{ modele: "deepseek-v4-flash", requetes: 12, jetons: 900, rpd: null, tpd: null }],
+  },
+});
+assert.match(cartes.compte.innerHTML, /requêtes, sans RPD/);
+assert.match(cartes.compte.innerHTML, /900 jetons, sans TPD/);
+
+/*
+Les quotas du jour paraissent aussi dans le pli des plafonds : un modèle sans
+trafic aujourd'hui n'a pas de ligne du jour, c'est là qu'on voit son quota.
+*/
+afficherCompte({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      rpd: [{ modele: "openweight-large", valeur: 5000, source: "relevé sur le compte", depuis_secs: 30 }],
+    },
+  },
+});
+assert.match(cartes.compte.innerHTML,
+             /openweight-large<\/span><span class="val">5\s000<\/span><span class="suffixe">RPD, /);
+assert.match(cartes.compte.innerHTML, /<summary>[^<]*1 plafond RPD<\/summary>/);

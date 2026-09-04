@@ -54,7 +54,21 @@ function resumePlafonds(plafonds) {
   if (plafonds.rpm.length > 0) {
     parties.push(comptePlafonds(plafonds.rpm.length, "RPM"));
   }
+  if (plafonds.rpd.length > 0) {
+    parties.push(comptePlafonds(plafonds.rpd.length, "RPD"));
+  }
+  if (plafonds.tpd.length > 0) {
+    parties.push(comptePlafonds(plafonds.tpd.length, "TPD"));
+  }
   return parties.join(" - ");
+}
+
+/* Les quotas du jour d'une grandeur, une ligne par modèle. */
+function lignesQuotaJour(quotas, grandeur, infobulle) {
+  return quotas.map(function (plafond) {
+    return ligne("ok", "🗓", plafond.modele, nombre(plafond.valeur),
+                 grandeur + ", " + provenance(plafond), infobulle);
+  }).join("");
 }
 
 /* Les plafonds sous un pli fermé : ils ne bougent pas d'un jour à l'autre, là
@@ -98,23 +112,46 @@ function lignesPlafonds(plafonds) {
                    "TPM, " + provenance(plafonds.tpm));
   }
 
+  /* Les quotas du jour sous ceux de la minute : un modèle sans trafic
+     aujourd'hui n'a pas de ligne du jour, c'est ici qu'on voit son quota. */
+  const lignesRpd = lignesQuotaJour(plafonds.rpd, "RPD", "Quota de requêtes par jour");
+  const lignesTpd = lignesQuotaJour(plafonds.tpd, "TPD", "Quota de jetons par jour");
+
   return '<details data-cle="plafonds"><summary>' + resumePlafonds(plafonds)
-    + "</summary>" + commun + lignesTpm + lignesRpm + "</details>";
+    + "</summary>" + commun + lignesTpm + lignesRpm + lignesRpd + lignesTpd
+    + "</details>";
+}
+
+/* Part du quota du jour consommée, ou pourquoi il n'y en a pas. Rattaché sans
+   quota se dit "sans", non rattaché se dit "inconnu" : les deux se
+   ressemblaient et n'appellent pas la même correction. */
+function partDuJour(consomme, quota, aligne, grandeur) {
+  if (quota) {
+    return grandeur + " " + Math.round((consomme / quota) * 100) + " %";
+  }
+  return aligne ? "sans " + grandeur : grandeur + " inconnu";
 }
 
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
    jour" se répétait autant de fois qu'il y a de modèles. */
-function ligneJournee(conso, releve) {
-  const part = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : null;
+function ligneJournee(conso, releve, aligne) {
+  const partRpd = conso.rpd ? Math.round((conso.requetes / conso.rpd) * 100) : 0;
+  const partTpd = conso.tpd ? Math.round((conso.jetons / conso.tpd) * 100) : 0;
   const jetons = nombre(conso.jetons)
     + (conso.tpd ? " / " + nombre(conso.tpd) : "") + " jetons";
   /* Sans relevé, le compte ne porte que ce qui est passé par ce proxy. */
   const source = releve === null ? ", compté ici seulement" : "";
+  const atteint = Math.max(partRpd, partTpd) >= SEUIL_QUOTA_JOUR;
 
-  return ligne(part !== null && part >= SEUIL_QUOTA_JOUR ? "warn" : "ok", "🗓", conso.modele,
+  const details = [
+    "requêtes, " + partDuJour(conso.requetes, conso.rpd, aligne, "RPD"),
+    jetons + ", " + partDuJour(conso.jetons, conso.tpd, aligne, "TPD") + source,
+  ];
+
+  return ligne(atteint ? "warn" : "ok", "🗓", conso.modele,
                nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
-               "requêtes, " + jetons + source,
-               "Depuis le reset UTC de minuit");
+               details.join(", "),
+               "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit");
 }
 
 function afficherCompte(etat) {
@@ -129,7 +166,8 @@ function afficherCompte(etat) {
 
   /* Dépliées : c'est ce qui change d'un appel à l'autre. */
   html += consommes.map(function (conso) {
-    return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs);
+    return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs,
+                        sluicer.plafonds.compte_aligne);
   }).join("");
 
   /* Le relevé réécrit la carte toutes les cinq secondes : le pli doit survivre. */

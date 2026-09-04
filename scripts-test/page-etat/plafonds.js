@@ -14,6 +14,7 @@ afficherCompte({
     plafonds: {
       tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 3720 },
       rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "cité par un refus", depuis_secs: 1740 }],
+      rpd: [], tpd: [],
     },
   },
 });

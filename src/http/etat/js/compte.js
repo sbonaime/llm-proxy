@@ -19,10 +19,6 @@ function provenance(plafond) {
     + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
 }
 
-/* Part du quota journalier au-delà de laquelle la ligne passe en avertissement.
-   Le quota épuisé ne se rattrape pas, il faut le voir venir de loin. */
-const SEUIL_QUOTA_JOUR = 80;
-
 /* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
    réécrit la carte entière toutes les cinq secondes. Les plis sont repérés par
    `data-cle` et non par leur position, qui suit le tri des fenêtres. */
@@ -131,7 +127,9 @@ function pliPlafonds(plafonds) {
    ressemblaient et n'appellent pas la même correction. */
 function partDuJour(consomme, quota, aligne, grandeur) {
   if (quota) {
-    return grandeur + " " + Math.round((consomme / quota) * 100) + " %";
+    const part = Math.round((consomme / quota) * 100);
+    return grandeur + ' <span class="saturation ' + chaleur(part) + '">'
+      + part + " %</span>";
   }
   return aligne ? "sans " + grandeur : grandeur + " inconnu";
 }
@@ -165,10 +163,11 @@ function ligneMinute(fenetre, plafonds, aligne) {
   const tpm = plafondDuModele(plafonds.tpm_modeles, fenetre.modele);
   const rpm = plafondDuModele(plafonds.rpm, fenetre.modele);
   const part = tpm ? Math.round((fenetre.jetons_minute / tpm.valeur) * 100) : null;
-  const [niveau, etiquette] = part === null ? ["info", "INFO"] : paliersQuota(part);
+  const [niveau] = part === null ? ["info"] : paliersQuota(part);
 
-  return ligne(niveau, etiquette, fenetre.modele,
-               part === null ? "" : part + " %",
+  return ligne(niveau, "⏱", fenetre.modele,
+               part === null ? ""
+                 : '<span class="saturation ' + chaleur(part) + '">' + part + " %</span>",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
@@ -187,14 +186,16 @@ function ligneJournee(conso, releve, aligne) {
     + (conso.tpd ? " / " + nombre(conso.tpd) : "") + " jetons";
   /* Sans relevé, le compte ne porte que ce qui est passé par ce proxy. */
   const source = releve === null ? ", compté ici seulement" : "";
-  const atteint = Math.max(partRpd, partTpd) >= SEUIL_QUOTA_JOUR;
+  /* Les mêmes paliers que la carte quota, mais l'icône reste : elle distingue
+     la ligne du jour de celle de la minute. */
+  const [niveau] = paliersQuota(Math.max(partRpd, partTpd));
 
   const details = [
     "requêtes, " + partDuJour(conso.requetes, conso.rpd, aligne, "RPD"),
     jetons + ", " + partDuJour(conso.jetons, conso.tpd, aligne, "TPD") + source,
   ];
 
-  return ligne(atteint ? "warn" : "ok", "🗓", conso.modele,
+  return ligne(niveau, "🗓", conso.modele,
                nombre(conso.requetes) + (conso.rpd ? " / " + nombre(conso.rpd) : ""),
                details.join(", "),
                "RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit")

@@ -25,15 +25,18 @@ insécable étroite.
 La clé nomme le modèle, le suffixe la grandeur : 850 tout seul ne dit rien.
 */
 assert.match(cartes.compte.innerHTML, /openweight-large<\/span><span class="val">850\s\/\s1\s000<\/span>/);
+/* Le pourcentage est coloré comme sur la carte quota : chaud à 85 %. */
 assert.match(cartes.compte.innerHTML,
-             /requêtes, RPD 85 %, 900\s000\s\/\s1\s280\s000 jetons, TPD 70 %/);
+             /requêtes, RPD <span class="saturation chaud">85 %<\/span>, 900\s000\s\/\s1\s280\s000 jetons, TPD <span class="saturation tiede">70 %<\/span>/);
+/* Et le niveau de la ligne suit les mêmes paliers. */
+assert.match(cartes.compte.innerHTML, /niv err[^>]*>🗓<\/span><span class="cle"[^>]*>openweight-large/);
 /* Compte non rattaché : le quota manquant se dit inconnu, pas absent. */
 assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span>.*?RPD inconnu/);
 /* "du jour" ne se répète plus par modèle : il est dans la bulle de la clé. */
 assert.match(cartes.compte.innerHTML,
              /title="RPD et TPD : quotas du jour relevés sur le compte, reset UTC à minuit"/);
-/* 85 % du quota : la ligne alerte. */
-assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓/);
+/* 85 % du quota : la ligne passe en erreur, comme sur la carte quota. */
+assert.match(cartes.compte.innerHTML, /niv err[^>]*>🗓/);
 /* Sans quota connu, le compte s'affiche seul, sans barre de fraction. */
 assert.match(cartes.compte.innerHTML, /<span class="val">665<\/span>/);
 /* Le relevé a eu lieu : le compte vaut pour toute la clé, pas seulement ce proxy. */
@@ -62,7 +65,7 @@ afficherCompte({
   },
 });
 assert.ok(!cartes.compte.innerHTML.includes('data-cle="journee"'));
-assert.match(cartes.compte.innerHTML, /niv warn[^>]*>🗓<\/span><span class="cle"[^>]*>presse/);
+assert.match(cartes.compte.innerHTML, /niv err[^>]*>🗓<\/span><span class="cle"[^>]*>presse/);
 
 /* 13 nonies. Sans relevé, le compte ne vaut que pour ce proxy et le dit. */
 afficherCompte({
@@ -387,3 +390,25 @@ afficherCompte({
 });
 assert.match(cartes.compte.innerHTML, /<summary>minute : 1 modèle\(s\)/);
 assert.match(cartes.compte.innerHTML, /<summary>jour : aucun modèle<\/summary>/);
+
+/*
+Le pourcentage de la minute se colore aux mêmes paliers que la carte quota,
+et le niveau de la ligne suit : 90 % du TPM passe en rouge.
+*/
+cartes.compte.innerHTML = "";
+afficherCompte({
+  ...base,
+  modeles: [{ modele: "m" }],
+  sluicer: {
+    ...base.sluicer,
+    fenetres: [{ modele: "m", jetons_minute: 90, requetes_minute: 1 }],
+    plafonds: {
+      ...base.sluicer.plafonds,
+      compte_aligne: true,
+      tpm_modeles: [{ modele: "m", valeur: 100, source: "relevé sur le compte", depuis_secs: 5 }],
+    },
+    journee: [],
+  },
+});
+assert.match(cartes.compte.innerHTML, /<span class="saturation chaud">90 %<\/span>/);
+assert.match(cartes.compte.innerHTML, /niv err[^>]*>⏱/);

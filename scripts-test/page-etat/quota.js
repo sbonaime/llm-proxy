@@ -13,12 +13,13 @@ const releve = (jetons) => {
   releverQuota([{ jetons_minute: jetons }], horloge);
   afficherCourbeQuota(PLAFOND_TEST);
 };
-/* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche. */
-const BARRE = /<span class="([a-e]?)" style="height:(\d+)%">/g;
+/* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche,
+   son titre pour dire quand, qui et combien. */
+const BARRE = /<span class="([a-e]?)" style="height:(\d+)%" title="([^"]*)">/g;
 function barres() {
   const trouvees = [...cartes["trace-quota"].innerHTML.matchAll(BARRE)];
   return trouvees.map(function (barre) {
-    return { tranche: barre[1], hauteur: +barre[2] };
+    return { tranche: barre[1], hauteur: +barre[2], titre: barre[3] };
   });
 }
 
@@ -59,7 +60,8 @@ assert.strictEqual(
 Le séparateur de milliers de fr-FR est une espace fine insécable, pas une
 espace ordinaire : le motif ne s'y attache pas.
 */
-assert.match(cartes["legende-quota"].textContent, /pic 50.000 jetons\/min \(50 % du plafond\)/);
+assert.match(cartes["legende-quota"].textContent,
+             /pic 50.000 jetons\/min à \d\d:\d\d \(50 % du plafond\)/);
 
 /* Au-delà du plafond, la barre est écrêtée à 100 % plutôt que de déborder. */
 releve(300000);
@@ -108,3 +110,32 @@ for (let i = 0; i < 80; i += 1) { releve(1000); }
 assert.strictEqual(barres().length, 60, "le tampon de l'histogramme n'est pas borné");
 /* 60 relevés espacés de 30 s couvrent 29 min 30, arrondies à la minute. */
 assert.match(cartes["legende-quota"].textContent, /^30 min · /);
+
+/*
+La courbe dit qui a tenu le pic : chaque barre porte l'heure, le modèle et sa
+part, et la légende classe les modèles par nombre de points.
+*/
+const releveModele = (nom, jetons) => {
+  horloge += 30000;
+  releverQuota([{ modele: nom, jetons_minute: jetons, requetes_minute: 1 }], horloge);
+  afficherCourbeQuota(PLAFOND_TEST);
+};
+releveModele("deepseek-v4-flash", 80000);
+releveModele("deepseek-v4-flash", 90000);
+releveModele("openweight-large", 20000);
+
+/* Sans plafond posé pour ces modèles, le titre se tait sur la part plutôt que
+   d'en inventer une. */
+const dernieres = barres().slice(-3);
+assert.match(dernieres[0].titre, /^\d\d:\d\d · deepseek-v4-flash · 80\s000 jetons$/);
+assert.match(dernieres[2].titre, /openweight-large · 20\s000 jetons/);
+assert.match(cartes["legende-quota"].textContent,
+             /deepseek-v4-flash 2 point\(s\), openweight-large 1 point\(s\)/);
+
+/* Une sauvegarde d'avant les noms se relit sans erreur : ces points-là gardent
+   une barre muette plutôt que d'inventer un modèle. */
+localStorage["quota-historique"] =
+  JSON.stringify({ t: horloge, v: [1000, 2000], p: [10, 20] });
+const sansNoms = quotaRelevesStockes(horloge);
+assert.deepStrictEqual(sansNoms.m, ["", ""], "les noms manquants sont comblés");
+assert.deepStrictEqual(sansNoms.h, ["", ""], "les heures manquantes aussi");

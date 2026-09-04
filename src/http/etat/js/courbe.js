@@ -12,7 +12,20 @@ const quotaHistorique = [];
    Les jetons seuls ne suffisent pas : deux modèles n'ont pas le même plafond,
    et 200 000 jetons valent 81 % chez deepseek-v4-flash pour 100 % ailleurs. */
 const quotaParts = [];
+/* Le modèle du point et l'heure à laquelle il a été relevé : une barre sans
+   nom ne dit pas de qui elle parle, et le pic change de modèle au fil de la
+   séance. */
+const quotaModeles = [];
+const quotaHeures = [];
 let quotaDernierPoint = 0;
+
+/* L'heure d'un point, en heures et minutes : la seconde n'apporte rien sur un
+   pas de trente secondes. */
+function heureCourte(maintenant) {
+  const date = new Date(maintenant);
+  return String(date.getHours()).padStart(2, "0") + ":"
+    + String(date.getMinutes()).padStart(2, "0");
+}
 
 /* Le modèle le plus chargé, celui que le verdict commente déjà : c'est lui qui
    touchera le quota en premier. Le quota d'Albert se comptant par modèle, le
@@ -21,7 +34,7 @@ function releverQuota(modeles, maintenant) {
   if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return; }
   quotaDernierPoint = maintenant;
 
-  let pic = { jetons: 0, part: null };
+  let pic = { jetons: 0, part: null, modele: "" };
   modeles.forEach(function (modele) {
     const plafond = plafondDe(modele.modele);
     const part = plafond
@@ -32,15 +45,19 @@ function releverQuota(modeles, maintenant) {
       ? modele.jetons_minute > pic.jetons
       : part > pic.part;
     if (gagne) {
-      pic = { jetons: modele.jetons_minute, part: part };
+      pic = { jetons: modele.jetons_minute, part: part, modele: modele.modele };
     }
   });
 
   quotaHistorique.push(pic.jetons);
   quotaParts.push(pic.part);
+  quotaModeles.push(pic.modele);
+  quotaHeures.push(heureCourte(maintenant));
   if (quotaHistorique.length > QUOTA_POINTS) {
     quotaHistorique.shift();
     quotaParts.shift();
+    quotaModeles.shift();
+    quotaHeures.shift();
   }
   quotaSauver();
 }
@@ -54,6 +71,7 @@ function quotaSauver() {
   try {
     localStorage[QUOTA_CLE] = JSON.stringify({
       t: quotaDernierPoint, v: quotaHistorique, p: quotaParts,
+      m: quotaModeles, h: quotaHeures,
     });
   } catch (e) { /* stockage indisponible */ }
 }
@@ -71,7 +89,12 @@ function quotaRelevesStockes(maintenant) {
        une part inconnue plutôt qu'une part inventée. */
     const p = Array.isArray(brut.p) ? brut.p.slice(-QUOTA_POINTS) : [];
     while (p.length < v.length) { p.push(null); }
-    return { t: brut.t, v: v, p: p };
+    /* Mêmes égards pour les noms et les heures, arrivés plus tard encore. */
+    const m = Array.isArray(brut.m) ? brut.m.slice(-QUOTA_POINTS) : [];
+    while (m.length < v.length) { m.push(""); }
+    const h = Array.isArray(brut.h) ? brut.h.slice(-QUOTA_POINTS) : [];
+    while (h.length < v.length) { h.push(""); }
+    return { t: brut.t, v: v, p: p, m: m, h: h };
   } catch (e) { return null; /* entrée illisible */ }
 }
 
@@ -80,6 +103,8 @@ function quotaRestaurer(maintenant) {
   if (!repris) { return; }
   quotaHistorique.push.apply(quotaHistorique, repris.v);
   quotaParts.push.apply(quotaParts, repris.p);
+  quotaModeles.push.apply(quotaModeles, repris.m);
+  quotaHeures.push.apply(quotaHeures, repris.h);
   quotaDernierPoint = repris.t;
 }
 
@@ -92,6 +117,35 @@ function quotaTranche(part) {
   if (part >= 40) { return "c"; }
   if (part >= 20) { return "b"; }
   return "";
+}
+
+/* Ce qu'une barre dit au survol : quand, qui, combien. Les points d'avant
+   l'enregistrement des noms n'en ont pas, ils se contentent des jetons. */
+function titreBarre(rang, jetons, partConnue) {
+  const morceaux = [];
+  if (quotaHeures[rang]) { morceaux.push(quotaHeures[rang]); }
+  if (quotaModeles[rang]) { morceaux.push(quotaModeles[rang]); }
+  morceaux.push(nombre(jetons) + " jetons"
+                + (partConnue ? " (" + quotaParts[rang] + " %)" : ""));
+  return morceaux.join(" · ");
+}
+
+/* Les modèles qui ont tenu le pic, du plus souvent au moins souvent. Au-delà
+   de trois la légende s'allonge sans rien apprendre. */
+function modelesDeLaCourbe() {
+  const comptes = new Map();
+  quotaModeles.forEach(function (modele) {
+    if (modele) { comptes.set(modele, (comptes.get(modele) || 0) + 1); }
+  });
+
+  const classes = Array.from(comptes.entries()).sort(function (a, b) {
+    return b[1] - a[1] || a[0].localeCompare(b[0]);
+  });
+  const tete = classes.slice(0, 3).map(function (entree) {
+    return entree[0] + " " + entree[1] + " point(s)";
+  });
+  if (classes.length > 3) { tete.push("+ " + (classes.length - 3) + " autres"); }
+  return tete.join(", ");
 }
 
 /*
@@ -108,7 +162,8 @@ function barresQuota(echelle, plafond) {
     /* La couleur demande un dénominateur réel : celui du point ou, à défaut,
        le plafond commun passé à la courbe. */
     const tranche = connue || plafond ? quotaTranche(part) : "";
-    return '<span class="' + tranche + '" style="height:' + Math.max(2, part) + '%"></span>';
+    return '<span class="' + tranche + '" style="height:' + Math.max(2, part)
+      + '%" title="' + texte(titreBarre(rang, jetons, connue)) + '"></span>';
   });
 }
 
@@ -143,9 +198,12 @@ function afficherCourbeQuota(plafond) {
     ? Math.round((pic.jetons / echelle) * 100)
     : pic.part;
   const minutes = Math.round((quotaHistorique.length - 1) * QUOTA_PAS_MS / 60000);
+  const quand = quotaHeures[pic.rang] ? " à " + quotaHeures[pic.rang] : "";
+  const qui = modelesDeLaCourbe();
   legende.textContent = (minutes < 1 ? "moins d'une minute" : minutes + " min")
-    + " · pic " + nombre(pic.jetons) + " jetons/min"
-    + (partPic === null ? "" : " (" + partPic + " % du plafond)");
+    + " · pic " + nombre(pic.jetons) + " jetons/min" + quand
+    + (partPic === null ? "" : " (" + partPic + " % du plafond)")
+    + (qui ? " · " + qui : "");
 }
 
 /*
@@ -154,14 +212,14 @@ les jetons : le relevé le plus bavard n'est pas le plus près de sa limite quan
 deux modèles n'ont pas le même plafond.
 */
 function picQuota() {
-  let pic = { jetons: 0, part: null };
+  let pic = { jetons: 0, part: null, rang: -1 };
   quotaHistorique.forEach(function (jetons, rang) {
     const part = quotaParts[rang] === undefined ? null : quotaParts[rang];
     const gagne = pic.part === null || part === null
       ? jetons > pic.jetons
       : part > pic.part;
     if (gagne) {
-      pic = { jetons: jetons, part: part };
+      pic = { jetons: jetons, part: part, rang: rang };
     }
   });
   return pic;

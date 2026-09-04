@@ -20,8 +20,18 @@ pub(super) fn conformer_id(id: &str) -> String {
 
     let mut hasher = DefaultHasher::new();
     id.hash(&mut hasher);
-    let conforme = format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64);
-    tracing::debug!("identifiant de tool call réécrit : {} -> {}", id, conforme);
+    format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64)
+}
+
+/// `conformer_id`, plus la trace de la réécriture quand elle a lieu.
+///
+/// La fonction reste pure pour que le prédicat ci-dessous puisse l'appeler
+/// sans journaliser : sinon chaque identifiant sortait deux fois du journal.
+fn reecrire_id(id: &str) -> String {
+    let conforme = conformer_id(id);
+    if conforme != id {
+        tracing::debug!("identifiant de tool call réécrit : {} -> {}", id, conforme);
+    }
     conforme
 }
 
@@ -67,13 +77,13 @@ pub(super) fn sanitize_message(mut msg: Message) -> Message {
     // Conformer les IDs de tool calls individuels
     if let Some(ref mut tcs) = msg.tool_calls {
         for tc in tcs.iter_mut() {
-            tc.id = conformer_id(&tc.id);
+            tc.id = reecrire_id(&tc.id);
         }
     }
 
     // Conformer le tool_call_id de référence (messages role: "tool")
     if let Some(ref id) = msg.tool_call_id.clone() {
-        msg.tool_call_id = Some(conformer_id(id));
+        msg.tool_call_id = Some(reecrire_id(id));
     }
 
     msg

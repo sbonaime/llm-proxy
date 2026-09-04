@@ -55,8 +55,10 @@ Toujours nécessaire, ne pas toucher :
 - Appels d'outils en texte : openweight-code répond en `<tool_call>`,
   openweight-medium en `[TOOL_CALLS]`. Seul openweight-large rend du JSON.
 - Identifiants d'outil : medium et small valident sur `^[a-zA-Z0-9]{9}$`.
-- Pont entre `tool` et `user`, repli des `system` en cours de conversation,
-  pas de `chat_template_kwargs` : 400 sur medium et small (tokenizer Mistral).
+- Repli des `system` en cours de conversation, pas de `chat_template_kwargs` :
+  400 sur medium et small (tokenizer Mistral).
+- Pont entre `tool` et `user` : 400 sur medium seul. small l'acceptait sur sept
+  passes le 2026-09-04, alors que la mesure du 2026-09-02 le disait refusé.
 - Traduction `/v1/messages` et `/v1/responses` : Albert répond 404.
 
 Fréquence sur un agent réel, session Crush du 2026-09-02 : 7 requêtes, 7 ponts
@@ -93,7 +95,8 @@ les entrées refusées changent de sortie.
 
 Mesuré sur medium et small, mêmes verdicts : `123456789` et
 `call_0Ouv...123456789` passent, `c1`, `abcdefgh` et `abc-defgh` sont refusés.
-Les quatre autres modèles n'ont pas ce filtre.
+Les quatre autres modèles n'ont pas ce filtre. Les trois refus se rejouent,
+cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
 
 - [x] Réparation du JSON des arguments : ne pas supprimer. Décidé le
   2026-09-04. L'entrée mélangeait deux mécanismes.

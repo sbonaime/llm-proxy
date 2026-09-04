@@ -72,18 +72,53 @@ Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
 variable à `false` par défaut casserait medium, small et code au premier
 appel d'outil : pas d'interrupteur, on supprime quand la mesure dit obsolète.
 
-- [ ] Supprimer la suppression de `tool_calls: []` : accepté aujourd'hui par
-  les trois modèles.
-- [ ] Réparation du JSON des arguments : sur le pi4, 9 déclenchements en un
-  mois, tous irréparables, jamais une réussite. Garder l'avertissement,
-  retirer la réparation ?
-- [ ] Poser le script de mesure dans `scripts-test/` et le rejouer à chaque
-  changement de modèles sur Albert.
+- [ ] Supprimer la suppression de `tool_calls: []`. La mesure du 2026-09-02
+  couvre `openweight-large`, `-medium` et `-small`, une requête chacun. Le
+  catalogue en sert six : `-code`, `deepseek-v4-flash` et `gemma-4-31b-it`
+  n'ont pas été sondés sur ce cas. `-code` est celui qui écrit ses appels
+  d'outils en texte, donc le plus susceptible de le produire. Rien à supprimer
+  avant que le script ci-dessous ait couvert les six.
 
-Usage du pi4 depuis le 22 août : 199 appels, 195 sur openweight-large, aucune
-correction déclenchée. Le proxy y sert de portillon de quota et de relais
-audio. Un seul client (hermes-agent), un seul modèle : la preuve est la mesure
-directe, pas ce journal.
+- [x] Réparation du JSON des arguments : ne pas supprimer. Décidé le
+  2026-09-04. L'entrée mélangeait deux mécanismes.
+
+  La normalisation d'une chaîne vide en `{}` (`json_repair.rs:50`) traite un
+  cas légal, la convention des appels d'outil sans paramètre. Elle n'a rien
+  d'une réparation et se garde sans discussion.
+
+  La réparation structurelle ne se supprimera pas sur une preuve d'absence :
+  aucune source ne couvre le parc (voir ci-dessous), et les modèles qui
+  produisent le défaut sont justement ceux qu'on n'observe pas. Le coût est
+  asymétrique, cinq lignes inertes contre un appel d'outil cassé en silence.
+
+- [ ] Poser le script de mesure dans `scripts-test/` et le rejouer à chaque
+  changement de modèles sur Albert. Les six modèles du catalogue, plusieurs
+  passes étalées et non une requête un jour donné, réponses brutes conservées,
+  date du dernier passage inscrite à côté de la conclusion : « accepté
+  aujourd'hui » est une propriété qui se périme.
+
+### D'où viennent les journaux, et ce qu'ils ne voient pas
+
+Relevé du 2026-09-04, à refaire avant toute conclusion : aucune source
+existante ne mesure la fréquence de ces corrections sur le parc.
+
+Le journal systemd ne voit que le trafic passé par le service. Les sessions
+Crush et OpenCode du 2 septembre au soir, 48 requêtes sur `deepseek-v4-flash`
+et 17 tours sur `openweight-code` relatées dans `docs/notes-techniques.md`,
+n'y figurent pas : le journal local de ce jour-là est vide. Le trafic sur les
+modèles non couverts par la mesure est donc invisible, et un « zéro » y est un
+artefact de la source.
+
+Les étiquettes de correction n'entrent jamais dans le journal. Elles vont de
+`preparation.rs:96` aux compteurs de `src/metriques/`, qui n'écrivent pas sur
+disque : la page d'état les remet à zéro à chaque redémarrage. Seuls les
+`WARN` de `tool_call_args_repair.rs` laissent une trace durable.
+
+Sur 60 jours, le service du pi4 compte 402 requêtes dont 398 sur
+`openweight-large`, celui du poste 35 dont 31 : 98 % d'un seul modèle, et
+quatre arguments irréparables, tous des cas où le modèle avait émis autre
+chose que du JSON. Un client, un modèle : la preuve est la mesure directe,
+pas ce journal.
 
 ## Prochaine publication
 

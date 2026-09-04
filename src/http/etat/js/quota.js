@@ -79,7 +79,7 @@ function ligneQuota(modele) {
 function verdictQuota(plusCharge) {
   const plafond = plafondDe(plusCharge.modele);
   if (!plafond) {
-    return "Aucun plafond connu : TPM_LIMITES=auto le relève sur le compte Albert.";
+    return "Aucun plafond connu : le compte n'en déclare pas encore.";
   }
 
   const part = Math.round((plusCharge.jetons_entree_minute / plafond) * 100);

@@ -56,7 +56,6 @@ fn sluicer_avec_rpm(spreader: bool, lissage: u8, rpm_config: HashMap<String, u32
         Client::new(),
         "http://127.0.0.1:1/v1".to_string(),
         "cle_de_test".to_string(),
-        false,
         spreader,
         lissage,
         rpm_config,

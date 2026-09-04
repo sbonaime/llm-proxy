@@ -92,27 +92,12 @@ impl Sluicer {
             client,
             config.albert_api_url.clone(),
             config.albert_api_key.clone(),
-            config.tpm_auto,
             config.spreader_enabled,
             config.spreader_lissage,
             config.albert_rpm.clone(),
         );
 
-        // Le plafond posé à la main tient dès le démarrage. Un refus d'Albert
-        // citant autre chose l'écrasera : lui seul mesure la vérité.
-        if let Some(valeur) = config.tpm_fixe {
-            sluicer
-                .plafonds
-                .retenir_tpm(valeur, plafonds::SOURCE_CONFIG);
-        }
-
-        // Le mode se lisait seulement dans les plafonds qui arrivaient ensuite,
-        // et rien du tout quand il n'y en avait aucun.
-        if config.tpm_auto {
-            tracing::info!("📉 Plafonds relevés sur le compte Albert (TPM_LIMITES=auto)");
-        } else if config.tpm_fixe.is_none() {
-            tracing::warn!("⚠  Aucun plafond de jetons : contrôle suspendu (TPM_LIMITES vide)");
-        }
+        tracing::info!("📉 Plafonds relevés sur le compte Albert, toutes les six heures");
 
         // Les plafonds RPM entrent en silence dans leur table : sans cette
         // ligne, rien ne dirait qu'ALBERT_RPM a été lu.
@@ -135,7 +120,6 @@ impl Sluicer {
             Client::new(),
             "http://127.0.0.1:1/v1".to_string(),
             "cle_de_test".to_string(),
-            false,
             true,
             0,
             HashMap::new(),
@@ -146,19 +130,12 @@ impl Sluicer {
         client: Client,
         url_base: String,
         cle: String,
-        tpm_auto: bool,
         spreader: bool,
         lissage: u8,
         rpm_config: HashMap<String, u32>,
     ) -> Self {
         Sluicer {
-            plafonds: Plafonds::new(
-                client.clone(),
-                url_base.clone(),
-                cle.clone(),
-                tpm_auto,
-                rpm_config,
-            ),
+            plafonds: Plafonds::new(client.clone(), url_base.clone(), cle.clone(), rpm_config),
             fenetres: Fenetres::default(),
             prediction: Prediction::default(),
             spreader,
@@ -168,16 +145,12 @@ impl Sluicer {
         }
     }
 
-    /// Relève le plafond sur le compte, puis recommence toutes les
-    /// [`RELEVE_PLAFONDS`]. Ne fait rien hors du mode `auto`.
+    /// Relève les plafonds sur le compte, puis recommence toutes les
+    /// [`RELEVE_PLAFONDS`].
     ///
     /// Le relevé remplace une table écrite à la main : un chiffre recopié dans
     /// un `.env` vieillit sans le dire.
     pub fn surveiller_plafonds(&self) {
-        if !self.plafonds.auto() {
-            return;
-        }
-
         let sluicer = self.clone();
         tokio::spawn(async move {
             loop {
@@ -189,7 +162,7 @@ impl Sluicer {
 
     /// Relève la consommation du jour toutes les [`RELEVE_JOURNEE`].
     ///
-    /// Sans lien avec `TPM_LIMITES` : le relevé ne pose aucun plafond, il dit
+    /// Sans lien avec les plafonds : le relevé n'en pose aucun, il dit
     /// seulement où en est la journée.
     pub fn surveiller_journee(&self) {
         let journee = self.journee.clone();

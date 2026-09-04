@@ -9,8 +9,7 @@ use crate::sluicer::{GardeAttente, Reservation};
 use std::time::Duration;
 
 impl AlbertBackend {
-    /// Relève les plafonds du compte en tâche de fond. Sans `TPM_LIMITES=auto`,
-    /// ne fait rien.
+    /// Relève les plafonds du compte en tâche de fond.
     pub fn surveiller_plafonds(&self) {
         self.sluicer.surveiller_plafonds();
         self.sluicer.surveiller_journee();

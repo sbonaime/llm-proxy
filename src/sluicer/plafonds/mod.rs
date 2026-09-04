@@ -77,7 +77,7 @@ pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
 /// pour les modèles mieux dotés.
 pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
 
-/// Posé à la main par `TPM_LIMITES`.
+/// Posé à la main par `ALBERT_RPM`.
 pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 
 /// Les plafonds du compte, un par routeur, dans l'ordre des `router_id` :
@@ -102,8 +102,6 @@ struct Compte {
     client: Client,
     url_base: String,
     cle: String,
-    /// Le relevé n'a lieu qu'avec `TPM_LIMITES=auto`.
-    auto: bool,
 }
 
 /// Un plafond retenu, avec d'où il vient et depuis quand.
@@ -133,7 +131,7 @@ pub(super) struct RefusCle {
 #[derive(Clone)]
 pub(super) struct Plafonds {
     /// Plafond de jetons commun, quand la déduction par rang n'a pas pu se
-    /// faire : relevé du compte, plus bas plafond prudent ou `TPM_LIMITES`.
+    /// faire : relevé du compte ou plus bas plafond prudent.
     tpm: Arc<Mutex<Option<Pose>>>,
     /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,
@@ -159,7 +157,6 @@ impl Plafonds {
         client: Client,
         url_base: String,
         cle: String,
-        auto: bool,
         rpm_config: HashMap<String, u32>,
     ) -> Self {
         Plafonds {
@@ -170,8 +167,6 @@ impl Plafonds {
                     .map(|(modele, plafond)| (modele, plafond as u64))
                     .collect(),
             ),
-            // `TPM_LIMITES` reste global : il vaut pour tous les modèles, là
-            // où la déduction et les refus nomment le leur.
             tpm_par_modele: PlafondParModele::new(HashMap::new()),
             compte_aligne: Arc::new(Mutex::new(false)),
             routeurs: Arc::new(Mutex::new(Vec::new())),
@@ -183,14 +178,8 @@ impl Plafonds {
                 client,
                 url_base,
                 cle,
-                auto,
             }),
         }
-    }
-
-    /// Vrai si le relevé automatique est demandé.
-    pub(super) fn auto(&self) -> bool {
-        self.compte.auto
     }
 
     /// Pose un plafond de jetons sans passer par le compte, pour les tests.
@@ -209,6 +198,10 @@ impl Plafonds {
     /// qu'Albert applique maintenant, un appel accepté au-dessus du plafond
     /// prouve que la valeur connue est fausse. `source` nomme d'où vient le
     /// chiffre, pour la ligne de journal.
+    ///
+    /// Depuis le relevé permanent, seuls les tests posent ce plafond commun :
+    /// en service, c'est `resoudre_tpm` qui l'écrit après lecture du compte.
+    #[cfg(test)]
     pub(super) fn retenir_tpm(&self, valeur: u64, source: &'static str) {
         if !TPM_VRAISEMBLABLE.contains(&valeur) {
             SIGNALER_INVRAISEMBLABLE.call_once(|| {

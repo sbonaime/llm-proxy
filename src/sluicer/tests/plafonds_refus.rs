@@ -6,33 +6,6 @@ use super::super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
 use super::super::*;
 use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 
-/// Le plafond posé par `TPM_LIMITES=<nombre>` s'affiche avec sa source ; un
-/// refus d'Albert l'écrase : lui seul mesure la vérité.
-#[test]
-fn un_plafond_configure_cede_devant_un_refus() {
-    let sluicer = sluicer_de_test();
-    sluicer
-        .plafonds
-        .retenir_tpm(246_000, plafonds::SOURCE_CONFIG);
-
-    let pose = sluicer.plafonds.tpm_pose().expect("plafond posé");
-    assert_eq!(pose.valeur, 246_000);
-    assert_eq!(pose.source, plafonds::SOURCE_CONFIG);
-
-    sluicer.apprendre_du_refus(
-        "m",
-        r#"{"detail":"128000 input tokens per minute exceeded (remaining: 0)."}"#,
-    );
-    // Le refus range sous son modèle, la valeur posée à la main reste globale.
-    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(128_000));
-    assert_eq!(
-        sluicer.plafonds.tpm_pose().expect("plafond posé").source,
-        plafonds::SOURCE_CONFIG
-    );
-    // Un autre modèle garde la valeur posée à la main.
-    assert_eq!(sluicer.plafonds.tpm_de("autre"), Some(246_000));
-}
-
 /// Un refus ne parle que du modèle refusé. Rangé globalement, il bridait tous
 /// les autres jusqu'à sa péremption.
 #[test]

@@ -145,16 +145,6 @@ pub struct Config {
     /// `/api/v1/models`. Défaut : true, sans quoi Claude Code n'en voit aucun.
     pub anthropic_modeles_prefixe: bool,
 
-    /// `TPM_LIMITES=auto` : le proxy relève le plafond de jetons par minute sur
-    /// le compte et fait attendre la requête plutôt que de la laisser essuyer
-    /// un 429 TPM. Toute autre valeur, aucun contrôle. Voir
-    /// `AlbertBackend::resoudre_plafonds`.
-    pub tpm_auto: bool,
-
-    /// `TPM_LIMITES=<nombre>` : plafond posé à la main, quand le relevé du
-    /// compte se trompe. Un refus d'Albert citant une autre valeur l'emporte.
-    pub tpm_fixe: Option<u64>,
-
     /// `ALBERT_RPM="modele:valeur,..."` : plafonds de requêtes par minute posés
     /// à la main, par modèle. Ils ne s'apprennent sinon que d'un refus, donc
     /// chaque redémarrage coûtait une rafale de 429.
@@ -204,6 +194,12 @@ impl Config {
     /// touche pas : il reste ainsi utilisable tel quel dans un contexte sans
     /// `main` (tests d'intégration, outil en ligne de commande).
     pub fn from_env() -> Result<Self> {
+        // La variable a disparu avec le relevé permanent. Le rappel saute à la
+        // version suivante.
+        if env::var("TPM_LIMITES").is_ok() {
+            tracing::warn!("⚠  TPM_LIMITES ignoré : le relevé du compte est permanent");
+        }
+
         Ok(Config {
             proxy_host: env::var("PROXY_HOST")
                 .unwrap_or_else(|_| "127.0.0.1".to_string()),
@@ -237,8 +233,6 @@ impl Config {
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
-            tpm_auto: env_ou_defaut("TPM_LIMITES", "").trim().eq_ignore_ascii_case("auto"),
-            tpm_fixe: env_ou_defaut("TPM_LIMITES", "").trim().parse().ok(),
             albert_rpm: parse_rpm_env("ALBERT_RPM"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
@@ -276,6 +270,23 @@ mod tests {
             abreger_home(chemin, Some("/")),
             "/home/moi/.local/share/llm-proxy/.env"
         );
+    }
+
+    /// La variable a disparu mais traîne dans les `.env` existants : elle doit
+    /// être ignorée sans faire échouer le démarrage.
+    #[test]
+    fn tpm_limites_est_ignore_sans_faire_echouer() {
+        env::set_var("ALBERT_API_KEY", "cle_de_test");
+        env::set_var("TPM_LIMITES", "auto");
+
+        let config = Config::from_env().expect("la configuration se charge");
+        assert_eq!(config.albert_api_key, "cle_de_test");
+
+        env::set_var("TPM_LIMITES", "246000");
+        assert!(Config::from_env().is_ok());
+
+        env::remove_var("TPM_LIMITES");
+        env::remove_var("ALBERT_API_KEY");
     }
 
     #[test]

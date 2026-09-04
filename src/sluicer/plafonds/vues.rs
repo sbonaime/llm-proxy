@@ -3,9 +3,7 @@
 //! Les décisions sont ailleurs : ce fichier ne fait que choisir la valeur qui
 //! parle pour un modèle ou rendre la liste pour l'affichage.
 
-use super::{
-    Plafonds, Pose, SIGNALER_INVRAISEMBLABLE, SOURCE_CONFIG, SOURCE_TRAFIC, TPM_VRAISEMBLABLE,
-};
+use super::{Plafonds, Pose, SIGNALER_INVRAISEMBLABLE, SOURCE_TRAFIC, TPM_VRAISEMBLABLE};
 
 impl Plafonds {
     /// Plafond de jetons relevé sur le compte ou `None` tant qu'il n'y en a
@@ -22,17 +20,11 @@ impl Plafonds {
         *self.tpm.lock().ok()?
     }
 
-    /// Le plafond de jetons du modèle : le refus, puis `TPM_LIMITES`, puis la
-    /// déduction. Déduction muette sur ce modèle, son routeur n'en déclare
-    /// pas : aucune retenue.
+    /// Le plafond de jetons du modèle : le refus, puis la déduction. Déduction
+    /// muette sur ce modèle, son routeur n'en déclare pas : aucune retenue.
     pub fn tpm_de(&self, modele: &str) -> Option<u64> {
         if let Some(valeur) = self.tpm_par_modele.appris(modele) {
             return Some(valeur);
-        }
-        if let Some(pose) = self.tpm_pose() {
-            if pose.source == SOURCE_CONFIG {
-                return Some(pose.valeur);
-            }
         }
         if let Some(valeur) = self.tpm_par_modele.deduit(modele) {
             return Some(valeur);

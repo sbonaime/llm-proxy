@@ -71,8 +71,7 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     // contexte dans les logs. Non bloquant : un échec ne coûte que ce chiffre.
     backend.warm_context_lengths().await;
 
-    // Relève les plafonds TPM sur le compte, puis toutes les six heures.
-    // Sans TPM_LIMITES=auto, ne fait rien.
+    // Relève les plafonds du compte, puis toutes les six heures.
     backend.surveiller_plafonds();
 
     // L'ordre compte : le fixer convertit les tool_calls XML en JSON, le

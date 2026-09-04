@@ -231,7 +231,6 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
-\verb|TPM_LIMITES| & \verb|auto| : plafond de jetons d'entrée par minute relevé sur le compte, au-delà duquel la requête attend au lieu de partir & \emph{vide} \\
 \hline
 \end{xltabular}
 }
@@ -500,7 +499,7 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 \subsubsection{Le plafond de jetons par minute}
 
-\verb|TPM_LIMITES=auto| commande le relevé sur \verb|/v1/me/info|, au démarrage puis toutes les six heures. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Un nombre à la place de \verb|auto| s'applique, lui, à tous les modèles. Le plafond s'apprend aussi des refus, avec ou sans ce réglage. Un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
+Le relevé sur \verb|/v1/me/info| est permanent : au démarrage puis toutes les six heures, sans réglage. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Le plafond s'apprend aussi des refus. Un 429 qui cite un chiffre le fixe, à la hausse comme à la baisse. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
 
 \subsubsection{Le plafond de requêtes par minute}
 

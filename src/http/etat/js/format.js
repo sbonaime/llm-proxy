@@ -37,7 +37,7 @@ function plafondDe(modele) {
    même chose qu'une ligne de `journalctl`. */
 const ICONE_CORRECTION = {
   tool_calls_xml: "🔧", tool_calls_crochets: "🔧", tool_choice_auto_ajoute: "🔧",
-  identifiants_raccourcis: "🔧", noms_outils_ecartes: "🧹",
+  identifiants_conformes: "🔧", noms_outils_ecartes: "🧹",
   tool_calls_vides_retires: "🧹", outils_vides_retires: "🧹",
   tool_choice_orphelin_retire: "🧹", arguments_json_repares: "🩹",
   tour_assistant_insere: "🩹", system_replie: "🩹",
@@ -60,7 +60,7 @@ const REJET_ALBERT = [
    premiers et le proxy ne sait pas lequel il sert sans nommer les modèles. */
 const REJET_TOKENIZER = [
   "tour_assistant_insere",      // "Unexpected role 'user' after role 'tool'"
-  "identifiants_raccourcis"     // identifiant de tool call au-delà de 9 caractères
+  "identifiants_conformes"      // identifiant de tool call hors ^[a-zA-Z0-9]{9}$
 ];
 
 /* Le proxy a échoué lui aussi : ne compte d'aucun côté. */

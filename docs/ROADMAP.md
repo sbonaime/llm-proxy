@@ -54,7 +54,7 @@ Toujours nécessaire, ne pas toucher :
 
 - Appels d'outils en texte : openweight-code répond en `<tool_call>`,
   openweight-medium en `[TOOL_CALLS]`. Seul openweight-large rend du JSON.
-- Identifiants d'outil à 9 caractères : openweight-small refuse `c1`.
+- Identifiants d'outil : medium et small valident sur `^[a-zA-Z0-9]{9}$`.
 - Pont entre `tool` et `user`, repli des `system` en cours de conversation,
   pas de `chat_template_kwargs` : 400 sur medium et small (tokenizer Mistral).
 - Traduction `/v1/messages` et `/v1/responses` : Albert répond 404.
@@ -72,12 +72,28 @@ Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
 variable à `false` par défaut casserait medium, small et code au premier
 appel d'outil : pas d'interrupteur, on supprime quand la mesure dit obsolète.
 
-- [ ] Supprimer la suppression de `tool_calls: []`. La mesure du 2026-09-02
-  couvre `openweight-large`, `-medium` et `-small`, une requête chacun. Le
-  catalogue en sert six : `-code`, `deepseek-v4-flash` et `gemma-4-31b-it`
-  n'ont pas été sondés sur ce cas. `-code` est celui qui écrit ses appels
-  d'outils en texte, donc le plus susceptible de le produire. Rien à supprimer
-  avant que le script ci-dessous ait couvert les six.
+- [ ] Supprimer la suppression de `tool_calls: []`. Mesuré accepté par les six
+  modèles, trois passes, le 2026-09-04 (`scripts-test/contournements-albert/`).
+  Reste à décider : la page d'état le classe encore en rejet certain
+  (`REJET_ALBERT` dans `js/format.js`), ce qui n'est plus vrai.
+
+### Identifiants d'outil : la règle, et ce qu'elle a corrigé
+
+Corrigé le 2026-09-04. vLLM tronque l'identifiant à ses neuf derniers
+caractères s'il en compte plus de neuf (`truncate_tool_call_ids` dans
+`vllm/tokenizers/mistral.py`), puis mistral-common valide `^[a-zA-Z0-9]{9}$`
+(`_TOOL_CALL_ID_REGEX`). D'où l'erreur qui cite les neuf derniers caractères
+et non l'identifiant envoyé.
+
+`shorten_id` ne réécrivait qu'au-delà de neuf caractères : il traitait le cas
+qu'Albert accepte de toute façon et laissait passer les deux qui cassent, un
+identifiant trop court et un identifiant de neuf caractères non alphanumérique.
+Devenu `conformer_id`, qui réécrit tout ce qui ne passe pas la regex. Seules
+les entrées refusées changent de sortie.
+
+Mesuré sur medium et small, mêmes verdicts : `123456789` et
+`call_0Ouv...123456789` passent, `c1`, `abcdefgh` et `abc-defgh` sont refusés.
+Les quatre autres modèles n'ont pas ce filtre.
 
 - [x] Réparation du JSON des arguments : ne pas supprimer. Décidé le
   2026-09-04. L'entrée mélangeait deux mécanismes.

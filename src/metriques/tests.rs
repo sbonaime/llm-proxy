@@ -104,7 +104,7 @@ fn le_taux_de_correction_ne_depasse_pas_cent_pour_cent() {
     // aboutit chez Albert.
     for _ in 0..2 {
         metriques.enregistrer_requete_traitee();
-        metriques.enregistrer_corrections("test", &["identifiants_raccourcis"]);
+        metriques.enregistrer_corrections("test", &["identifiants_conformes"]);
     }
     metriques.enregistrer_appel(appel("openweight-code"));
 

@@ -9,8 +9,8 @@
 //! [`super::message_sanitize`] : ce module ne fait que les enchaîner.
 
 use super::message_sanitize::{
-    a_des_identifiants_longs, a_des_tool_calls_vides, bridge_tool_to_user, fold_inline_system,
-    sanitize_message,
+    a_des_identifiants_a_conformer, a_des_tool_calls_vides, bridge_tool_to_user,
+    fold_inline_system, sanitize_message,
 };
 use crate::models::openai::{ChatCompletionRequest, ToolChoice};
 use anyhow::{Context, Result};
@@ -96,8 +96,8 @@ fn adapter_messages(request: &mut ChatCompletionRequest) -> Vec<&'static str> {
     if messages.iter().any(a_des_tool_calls_vides) {
         corrections.push("tool_calls_vides_retires");
     }
-    if messages.iter().any(a_des_identifiants_longs) {
-        corrections.push("identifiants_raccourcis");
+    if messages.iter().any(a_des_identifiants_a_conformer) {
+        corrections.push("identifiants_conformes");
     }
 
     let nettoyes: Vec<_> = messages.into_iter().map(sanitize_message).collect();

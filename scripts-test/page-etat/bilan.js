@@ -103,7 +103,7 @@ afficherBilan({
   requetes_traitees: 7,
   corrections: [
     { nom: "tour_assistant_insere", total: 7 },
-    { nom: "identifiants_raccourcis", total: 7 },
+    { nom: "identifiants_conformes", total: 7 },
   ],
 });
 assert.match(cartes.bilan.innerHTML, /adaptations tokenizer<\/span><span class="val">14<\/span>/);

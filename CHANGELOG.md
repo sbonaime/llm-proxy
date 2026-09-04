@@ -25,6 +25,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Le plugin OpenCode porte le jeton du proxy jusqu'à la découverte des modèles, qui échouait sur un proxy protégé.
 
 ### Corrigé
+- Les identifiants d'appel d'outil que `openweight-medium` et `-small` refusaient passent maintenant. Le proxy ne réécrivait qu'au-delà de neuf caractères, alors qu'Albert valide sur `^[a-zA-Z0-9]{9}$` : un identifiant trop court comme `c1`, ou de neuf caractères avec un tiret, partait tel quel et prenait un 400.
+
 - Le témoin d'assiette TPM ne compare qu'au repos, après une période de relevé sans requête. Il criait à chaque grosse session, `/v1/me/usage` ayant du retard sur le trafic en cours.
 
 - La carte du compte nomme les modèles par leur nom court. Le relevé d'Albert rendait l'identifiant complet, qui doublait chaque ligne.

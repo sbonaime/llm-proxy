@@ -1,4 +1,4 @@
-//! Adaptation des messages aux contraintes de l'API Albert : raccourcissement
+//! Adaptation des messages aux contraintes de l'API Albert : mise en forme
 //! des IDs de tool calls, pontage d'un tour `tool` -> `user` et repli des
 //! messages `system` insérés en cours de conversation.
 
@@ -6,34 +6,39 @@ use crate::models::openai::{Message, MessageContent};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-/// Réduit un ID de tool call à 9 caractères de façon déterministe.
+/// Rend un identifiant de tool call acceptable par Albert.
 ///
-/// L'API Albert impose une limite de longueur sur les IDs de tool calls.
-/// Cette fonction produit toujours la même sortie pour une même entrée,
-/// ce qui garantit la cohérence dans les conversations multi-tours.
-pub(super) fn shorten_id(id: &str) -> String {
-    if id.len() <= 9 {
+/// Les modèles à tokenizer Mistral le valident sur `^[a-zA-Z0-9]{9}$`. Un
+/// identifiant conforme passe intact, les autres sont hachés en neuf
+/// caractères hexadécimaux. Le hachage est déterministe, sinon un appel et
+/// sa réponse porteraient des identifiants différents.
+pub(super) fn conformer_id(id: &str) -> String {
+    let deja_conforme = id.len() == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric());
+    if deja_conforme {
         return id.to_string();
     }
+
     let mut hasher = DefaultHasher::new();
     id.hash(&mut hasher);
-    format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64)
+    let conforme = format!("{:09x}", hasher.finish() % 0x0010_0000_0000u64);
+    tracing::debug!("identifiant de tool call réécrit : {} -> {}", id, conforme);
+    conforme
 }
 
-/// Vrai si ce message porte un identifiant de tool call qui sera raccourci.
+/// Vrai si ce message porte un identifiant de tool call qui sera réécrit.
 ///
 /// Sert au seul comptage des corrections, avant que `sanitize_message` ne les
 /// applique : la transformation elle-même n'a pas à savoir qu'on l'observe.
-pub(super) fn a_des_identifiants_longs(msg: &Message) -> bool {
+pub(super) fn a_des_identifiants_a_conformer(msg: &Message) -> bool {
     let dans_les_appels = msg
         .tool_calls
         .iter()
         .flatten()
-        .any(|appel| appel.id != shorten_id(&appel.id));
+        .any(|appel| appel.id != conformer_id(&appel.id));
     let dans_la_reference = msg
         .tool_call_id
         .as_ref()
-        .is_some_and(|id| *id != shorten_id(id));
+        .is_some_and(|id| *id != conformer_id(id));
 
     dans_les_appels || dans_la_reference
 }
@@ -49,8 +54,8 @@ pub(super) fn a_des_tool_calls_vides(msg: &Message) -> bool {
 ///
 /// Corrections appliquées :
 /// - `tool_calls: []` vide → supprimé (champ absent)
-/// - `tool_calls[].id` trop long → tronqué à 9 caractères
-/// - `tool_call_id` trop long → tronqué à 9 caractères
+/// - `tool_calls[].id` non conforme → remplacé par neuf caractères
+/// - `tool_call_id` non conforme → remplacé par neuf caractères
 pub(super) fn sanitize_message(mut msg: Message) -> Message {
     // Supprimer tool_calls vide
     if let Some(ref tcs) = msg.tool_calls {
@@ -59,16 +64,16 @@ pub(super) fn sanitize_message(mut msg: Message) -> Message {
         }
     }
 
-    // Raccourcir les IDs de tool calls individuels
+    // Conformer les IDs de tool calls individuels
     if let Some(ref mut tcs) = msg.tool_calls {
         for tc in tcs.iter_mut() {
-            tc.id = shorten_id(&tc.id);
+            tc.id = conformer_id(&tc.id);
         }
     }
 
-    // Raccourcir le tool_call_id de référence (messages role: "tool")
+    // Conformer le tool_call_id de référence (messages role: "tool")
     if let Some(ref id) = msg.tool_call_id.clone() {
-        msg.tool_call_id = Some(shorten_id(id));
+        msg.tool_call_id = Some(conformer_id(id));
     }
 
     msg

@@ -1,24 +1,37 @@
 //! Adaptations de messages exigées par Albert.
 
 use super::super::message_sanitize::{
-    bridge_tool_to_user, fold_inline_system, sanitize_message, shorten_id,
+    bridge_tool_to_user, conformer_id, fold_inline_system, sanitize_message,
 };
 use super::{msg, msg_txt, roles, texte};
 use crate::models::openai::{Message, MessageContent};
 
+/// Seul un identifiant qui passe déjà `^[a-zA-Z0-9]{9}$` sort intact.
 #[test]
-fn test_shorten_id_short_unchanged() {
-    assert_eq!(shorten_id("abc123"), "abc123");
-    assert_eq!(shorten_id("123456789"), "123456789"); // exactement 9 chars
+fn un_identifiant_conforme_reste_intact() {
+    assert_eq!(conformer_id("123456789"), "123456789");
+    assert_eq!(conformer_id("aB3dEf9hZ"), "aB3dEf9hZ");
+}
+
+/// Les trois formes qu'Albert refuse, mesurées le 2026-09-04 sur
+/// openweight-medium et -small : trop court, presque assez long, et neuf
+/// caractères dont un non alphanumérique.
+#[test]
+fn un_identifiant_refuse_par_albert_est_reecrit() {
+    for refuse in ["c1", "abc123", "abcdefgh", "abc-defgh"] {
+        let conforme = conformer_id(refuse);
+        assert_ne!(conforme, refuse, "{} aurait dû être réécrit", refuse);
+        assert_eq!(conforme.len(), 9);
+        assert!(conforme.bytes().all(|b| b.is_ascii_alphanumeric()));
+    }
 }
 
 #[test]
-fn test_shorten_id_long_truncated() {
+fn un_identifiant_long_est_reecrit_de_facon_deterministe() {
     let long_id = "call_550e8400e29b41d4a716446655440000";
-    let short = shorten_id(long_id);
-    assert_eq!(short.len(), 9);
-    // Déterministe : même entrée → même sortie
-    assert_eq!(shorten_id(long_id), short);
+    let conforme = conformer_id(long_id);
+    assert_eq!(conforme.len(), 9);
+    assert_eq!(conformer_id(long_id), conforme);
 }
 
 #[test]

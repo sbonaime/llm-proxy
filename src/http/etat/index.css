@@ -259,7 +259,13 @@ body {
 .courbe .barres span.c { background: var(--quota-c); }
 .courbe .barres span.d { background: var(--quota-d); }
 .courbe .barres span.e { background: var(--quota-e); }
-.courbe figcaption { color: var(--attenue); font-size: 0.78rem; margin-top: 0.2rem; }
+/* La figure sort du corps de la carte pour que les barres aillent d'un bord à
+   l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
+   retrait qu'eux. */
+.courbe figcaption {
+  color: var(--attenue); font-size: 0.78rem;
+  margin-top: 0.2rem; padding: 0 0.75rem;
+}
 
 /* La part de quota se distingue par la couleur, pas par la taille : la carte
    se lit comme les autres. */

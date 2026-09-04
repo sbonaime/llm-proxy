@@ -99,14 +99,16 @@ function phraseRegulation(retenues, compteurs) {
     return "";
   }
   const essuyes = compteurs.refus_apres_retenue;
-  const cout = duree(Math.round(compteurs.ms_retenue / 1000));
+  /* Le temps réel d'attente, pas le cumul : les retenues se chevauchent et
+     leur somme dépasse vite la durée du service. */
+  const cout = duree(Math.round(compteurs.occupe_ms / 1000));
   if (essuyes > 0) {
-    return " Le régulateur a retenu " + nombre(retenues) + " requêtes, " + cout
-      + " au total, dont " + nombre(essuyes) + " ont pris un 429 malgré tout :"
+    return " Le régulateur est intervenu " + nombre(retenues) + " fois, " + cout
+      + " d'attente réelle, dont " + nombre(essuyes) + " ont pris un 429 malgré tout :"
       + " un plafond est faux.";
   }
-  return " Le régulateur a retenu " + nombre(retenues) + " requêtes, " + cout
-    + " au total, sans qu'aucun 429 ne tombe.";
+  return " Le régulateur est intervenu " + nombre(retenues) + " fois, " + cout
+    + " d'attente réelle, sans qu'aucun 429 ne tombe.";
 }
 
 /* Répond à "je branche mon agent en direct et tout va bien". Cinq raisons
@@ -203,7 +205,7 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
 
   const entete = "Sur " + duree(secondes) + " et " + nombre(requetes) + " requêtes, ";
   if (certains.length === 0 && redresses === 0) {
-    return entete + "un branchement direct aurait fait aussi bien." + regulation;
+    return entete + "le proxy n'a évité aucun échec certain." + regulation;
   }
 
   const phrases = [];

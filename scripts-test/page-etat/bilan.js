@@ -7,9 +7,10 @@ afficherBilan(base);
 assert.match(cartes.bilan.innerHTML, /rien à comparer/);
 assert.strictEqual(cartes["note-bilan"].textContent, "");
 
-/* 2. Trafic propre : le direct aurait fait aussi bien et la carte le dit. */
+/* 2. Trafic propre : aucun échec certain évité et la carte le dit, sans rien
+   supposer de ce qu'un branchement direct aurait donné. */
 afficherBilan({ ...base, requetes_traitees: 500 });
-assert.match(cartes["note-bilan"].textContent, /aurait fait aussi bien/);
+assert.match(cartes["note-bilan"].textContent, /n'a évité aucun échec certain/);
 
 /*
 3. Tous les axes actifs. Les 429 rendus au client sont des échecs du proxy :
@@ -46,7 +47,9 @@ afficherBilan({
   requetes_traitees: 39,
   sluicer: {
     ...base.sluicer,
-    compteurs: { ...base.sluicer.compteurs, spreader: 30, ms_retenue: 89000 },
+    /* Les retenues se chevauchent : le cumul dépasse le temps réel d'attente. */
+    compteurs: { ...base.sluicer.compteurs, spreader: 30, ms_retenue: 89000,
+                 occupe_ms: 52000 },
   },
 });
 assert.match(cartes.bilan.innerHTML, /retenues<\/span><span class="val">30<\/span>/);
@@ -54,7 +57,7 @@ assert.match(cartes.bilan.innerHTML, /1 min 29 s au total, aucun refus derrière
 /* Aucune reprise : pas de terme de comparaison, donc pas de ligne d'attente. */
 assert.ok(!cartes.bilan.innerHTML.includes("attente par requête"));
 assert.match(cartes["note-bilan"].textContent,
-             /a retenu 30 requêtes, 1 min 29 s au total, sans qu'aucun 429 ne tombe/);
+             /est intervenu 30 fois, 52 s d'attente réelle, sans qu'aucun 429 ne tombe/);
 /* Ni "refus évités" ni "temps gagné" : la page ne mesure ni l'un ni l'autre. */
 assert.ok(!cartes.bilan.innerHTML.includes("refus évités"));
 assert.ok(!cartes.bilan.innerHTML.includes("temps gagné"));
@@ -70,7 +73,8 @@ afficherBilan({
   sluicer: {
     ...base.sluicer,
     compteurs: { ...base.sluicer.compteurs, portillon: 47, ms_retenue: 47000,
-                 reprise: 3, ms_reprise: 19200, refus_apres_retenue: 2 },
+                 occupe_ms: 31000, reprise: 3, ms_reprise: 19200,
+                 refus_apres_retenue: 2 },
   },
 });
 assert.match(cartes.bilan.innerHTML, /niv warn[^>]*>🛟/);

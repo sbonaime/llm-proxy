@@ -54,11 +54,12 @@ function modelesPlafonnes(plafonds) {
   return Array.from(noms).sort();
 }
 
-/* Les quatre plafonds d'un modèle en un suffixe. "libre" quand le compte n'en
-   déclare pas : c'est une réponse, pas un trou. */
+/* Les deux plafonds à la minute d'un modèle. "libre" quand le compte n'en
+   déclare pas : c'est une réponse, pas un trou. Les quotas du jour n'entrent
+   pas ici, ils sont déjà le dénominateur de la ligne du jour. */
 function suffixePlafonds(plafonds, modele) {
-  return ["RPM", "TPM", "RPD", "TPD"].map(function (grandeur, rang) {
-    const liste = [plafonds.rpm, plafonds.tpm_modeles, plafonds.rpd, plafonds.tpd][rang];
+  return ["RPM", "TPM"].map(function (grandeur, rang) {
+    const liste = [plafonds.rpm, plafonds.tpm_modeles][rang];
     const pose = plafondDuModele(liste, modele);
     return grandeur + " " + (pose ? nombre(pose.valeur) : "libre");
   }).join(" · ");
@@ -170,6 +171,26 @@ function partRpd(conso) {
   return conso.rpd ? conso.requetes / conso.rpd : -1;
 }
 
+/* Les modèles du compte qui n'ont rien envoyé aujourd'hui, sous la forme d'une
+   ligne du jour à zéro. Leur quota se lit là, comme celui des autres. */
+function journeeSansAppel(plafonds, consommes) {
+  const actifs = new Set(consommes.map(function (conso) { return conso.modele; }));
+
+  return modelesPlafonnes(plafonds)
+    .filter(function (modele) { return !actifs.has(modele); })
+    .map(function (modele) {
+      const rpd = plafondDuModele(plafonds.rpd, modele);
+      const tpd = plafondDuModele(plafonds.tpd, modele);
+      return {
+        modele: modele,
+        requetes: 0,
+        jetons: 0,
+        rpd: rpd ? rpd.valeur : null,
+        tpd: tpd ? tpd.valeur : null,
+      };
+    });
+}
+
 function afficherCompte(etat) {
   const sluicer = etat.sluicer;
 
@@ -182,11 +203,22 @@ function afficherCompte(etat) {
   /* Ce qui menace le compte se lit en première ligne. */
   consommes.sort(function (a, b) { return partRpd(b) - partRpd(a); });
 
-  /* Dépliées et en tête : c'est ce qui change d'un appel à l'autre. */
-  let html = consommes.map(function (conso) {
+  const rendre = function (conso) {
     return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs,
                         sluicer.plafonds.compte_aligne);
-  }).join("");
+  };
+
+  /* Dépliées et en tête : c'est ce qui change d'un appel à l'autre. */
+  let html = consommes.map(rendre).join("");
+
+  /* Les modèles restés muets aujourd'hui gardent une ligne, mais pliée : leur
+     quota se lit quand on le cherche, sans allonger la carte. */
+  const muets = journeeSansAppel(sluicer.plafonds, consommes);
+  if (muets.length > 0) {
+    html += '<details data-cle="muets"><summary>' + muets.length
+      + " modèle(s) sans appel aujourd'hui</summary>"
+      + muets.map(rendre).join("") + "</details>";
+  }
 
   html += lignesPlafonds(sluicer.plafonds);
 

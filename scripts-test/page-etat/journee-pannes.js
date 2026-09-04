@@ -167,9 +167,14 @@ afficherCompte({
     },
   },
 });
-/* Une ligne par modèle, ses quatre grandeurs en suffixe. */
+/* Un modèle du compte sans appel aujourd'hui garde sa ligne du jour, pliée. */
+assert.match(cartes.compte.innerHTML, /<summary>1 modèle\(s\) sans appel aujourd'hui<\/summary>/);
 assert.match(cartes.compte.innerHTML,
-             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre · RPD 5\s000 · TPD libre</);
+             /openweight-large<\/span><span class="val">0 \/ 5\s000<\/span><span class="suffixe">requêtes, RPD 0 %/);
+/* Le pli des plafonds ne garde que la minute : le RPD est déjà au-dessus. */
+assert.match(cartes.compte.innerHTML,
+             /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM libre · TPM libre</);
+assert.ok(!cartes.compte.innerHTML.includes("· RPD"));
 assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte/);
 
 /*

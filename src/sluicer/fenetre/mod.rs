@@ -23,10 +23,14 @@ pub(crate) const FENETRE_QUOTA: Duration = Duration::from_secs(60);
 /// Compteur des identifiants de réservation, unique au processus.
 static PROCHAINE_RESERVATION: AtomicU64 = AtomicU64::new(0);
 
-/// Ce qu'une fenêtre vivante porte, pour la page d'état.
-pub(super) struct ChargeFenetre {
+/// Ce qu'une fenêtre vivante porte, pour la page d'état. Sérialisée telle
+/// quelle dans `/status`, d'où les noms de champs qui y paraissent.
+#[derive(serde::Serialize)]
+pub(crate) struct ChargeFenetre {
     pub modele: String,
+    #[serde(rename = "jetons_minute")]
     pub jetons: u64,
+    #[serde(rename = "requetes_minute")]
     pub requetes: u64,
     /// Quand la plus ancienne entrée sort de la minute et ce qu'elle rend. Une
     /// fenêtre vivante en a toujours une, sinon elle n'est pas dans la liste.

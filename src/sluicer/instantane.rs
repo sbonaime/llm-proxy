@@ -4,6 +4,7 @@
 //! Le portillon, la reprise et la retenue ne laissent aucune autre trace,
 //! n'étant ni des refus ni des erreurs.
 
+use super::fenetre::ChargeFenetre;
 use super::plafonds::Pose;
 use super::Sluicer;
 
@@ -79,16 +80,12 @@ pub struct VuePlafondModele {
 
 #[derive(serde::Serialize)]
 pub struct VueFenetre {
-    pub modele: String,
-    pub jetons_minute: u64,
-    pub requetes_minute: u64,
+    /// Reprise telle quelle du régulateur, sans recopier champ par champ.
+    #[serde(flatten)]
+    pub charge: ChargeFenetre,
     /// Part du plafond occupée. Nulle sans plafond connu : aucun contrôle ne
     /// s'applique alors et un pourcentage sans dénominateur tromperait.
     pub occupation_pct: Option<u32>,
-    /// Secondes avant que la plus ancienne entrée sorte de la minute et les
-    /// jetons qu'elle rendra. La page en fait un "ça repart dans N s".
-    pub liberation_secs: u64,
-    pub jetons_liberes: u64,
 }
 
 #[derive(serde::Serialize)]
@@ -220,11 +217,7 @@ impl Sluicer {
                     .filter(|valeur| *valeur > 0);
                 VueFenetre {
                     occupation_pct: plafond.map(|valeur| (charge.jetons * 100 / valeur) as u32),
-                    modele: charge.modele,
-                    jetons_minute: charge.jetons,
-                    requetes_minute: charge.requetes,
-                    liberation_secs: charge.liberation_secs,
-                    jetons_liberes: charge.jetons_liberes,
+                    charge,
                 }
             })
             .collect()

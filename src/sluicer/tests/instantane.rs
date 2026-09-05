@@ -45,10 +45,43 @@ fn l_instantane_montre_les_fenetres_et_leur_occupation() {
     sluicer.plafonds.poser_tpm(240_000);
     let vue = sluicer.instantane();
     assert_eq!(vue.fenetres.len(), 1);
-    assert_eq!(vue.fenetres[0].modele, "m");
-    assert_eq!(vue.fenetres[0].jetons_minute, 60_000);
-    assert_eq!(vue.fenetres[0].requetes_minute, 1);
+    assert_eq!(vue.fenetres[0].charge.modele, "m");
+    assert_eq!(vue.fenetres[0].charge.jetons, 60_000);
+    assert_eq!(vue.fenetres[0].charge.requetes, 1);
     assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
+}
+
+/// Les six clés que la page lit sur une fenêtre, dans le JSON de `/status`.
+/// Figées ici : la structure est aplatie côté Rust et rien ne doit bouger sur
+/// le fil.
+#[test]
+fn une_fenetre_garde_ses_six_cles_dans_le_json() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(240_000);
+    sluicer.fenetres.compte("m", 60_000);
+
+    let vue = sluicer.instantane();
+    let json = serde_json::to_value(&vue.fenetres[0]).expect("la vue se sérialise");
+    let objet = json.as_object().expect("un objet");
+
+    let mut cles: Vec<&str> = objet.keys().map(String::as_str).collect();
+    cles.sort_unstable();
+    assert_eq!(
+        cles,
+        [
+            "jetons_liberes",
+            "jetons_minute",
+            "liberation_secs",
+            "modele",
+            "occupation_pct",
+            "requetes_minute"
+        ]
+    );
+    assert_eq!(objet["modele"], "m");
+    assert_eq!(objet["jetons_minute"], 60_000);
+    assert_eq!(objet["requetes_minute"], 1);
+    assert_eq!(objet["occupation_pct"], 25);
+    assert_eq!(objet["jetons_liberes"], 60_000);
 }
 
 /// L'occupation se rapporte au plafond du modèle, pas au global : depuis la
@@ -71,7 +104,7 @@ fn l_occupation_suit_le_plafond_du_modele() {
     sluicer.fenetres.compte("deepseek-v4-flash", 62_797);
 
     let vue = sluicer.instantane();
-    assert_eq!(vue.fenetres[0].modele, "deepseek-v4-flash");
+    assert_eq!(vue.fenetres[0].charge.modele, "deepseek-v4-flash");
     assert_eq!(
         vue.fenetres[0].occupation_pct,
         Some(25),
@@ -299,8 +332,11 @@ fn l_instantane_porte_le_compte_a_rebours_de_la_fenetre() {
     let vue = sluicer.instantane();
     assert_eq!(vue.fenetres.len(), 1, "une seule fenêtre vivante");
     let fenetre = &vue.fenetres[0];
-    assert_eq!(fenetre.jetons_liberes, 300, "c'est la première qui sort");
-    let reste = fenetre.liberation_secs;
+    assert_eq!(
+        fenetre.charge.jetons_liberes, 300,
+        "c'est la première qui sort"
+    );
+    let reste = fenetre.charge.liberation_secs;
     assert!(
         (11..=12).contains(&reste),
         "il devrait rester une douzaine de secondes, pas {}",

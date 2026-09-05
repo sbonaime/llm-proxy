@@ -10,6 +10,7 @@ use crate::models::openai::{
 };
 use crate::models::responses::{Entree, ItemEntree, OutilResponses, ResponsesRequest};
 use serde_json::{json, Map, Value};
+use tracing::warn;
 
 /// Convertit une requête Responses en requête `chat/completions`.
 pub fn responses_to_openai(requete: ResponsesRequest) -> ChatCompletionRequest {
@@ -29,13 +30,20 @@ pub fn responses_to_openai(requete: ResponsesRequest) -> ChatCompletionRequest {
         None => {}
     }
 
+    // Un tableau `tools` vide est refusé par le backend, le champ absent passe.
+    let outils = requete.tools.and_then(|outils| {
+        let gardes: Vec<Tool> = outils.into_iter().filter_map(en_outil_openai).collect();
+        (!gardes.is_empty()).then_some(gardes)
+    });
+
+    // Un tool_choice sans aucun outil déclaré est un 400 côté backend.
+    let choix_outil = outils.as_ref().and(requete.tool_choice);
+
     ChatCompletionRequest {
         model: requete.model,
         messages,
-        tools: requete
-            .tools
-            .map(|outils| outils.into_iter().map(en_outil_openai).collect()),
-        tool_choice: requete.tool_choice,
+        tools: outils,
+        tool_choice: choix_outil,
         temperature: requete.temperature,
         max_tokens: requete.max_output_tokens,
         stream: requete.stream,
@@ -86,17 +94,27 @@ fn ajouter_item(messages: &mut Vec<Message>, item: ItemEntree) {
 }
 
 /// Réimbrique un outil Responses sous `function`, comme chat/completions.
-fn en_outil_openai(outil: OutilResponses) -> Tool {
-    Tool {
+///
+/// Écarte les outils intégrés d'OpenAI (`web_search`, le `namespace` de Codex),
+/// qu'Albert ne sait pas servir.
+fn en_outil_openai(outil: OutilResponses) -> Option<Tool> {
+    // DBeaver envoie l'outil sans type ; Codex le type explicitement.
+    let type_declare = outil.tool_type.as_deref().unwrap_or("function");
+    let Some(nom) = outil.name.filter(|_| type_declare == "function") else {
+        warn!("🧰 Outil intégré \"{type_declare}\" écarté : pas d'équivalent Albert");
+        return None;
+    };
+
+    Some(Tool {
         tool_type: "function".to_string(),
         function: FunctionDefinition {
-            name: outil.name,
+            name: nom,
             description: outil.description.unwrap_or_default(),
             parameters: outil
                 .parameters
                 .unwrap_or_else(|| json!({"type": "object", "properties": {}})),
         },
-    }
+    })
 }
 
 /// Message sans contenu ni appel d'outil, base des messages partiels.

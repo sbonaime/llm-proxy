@@ -89,6 +89,55 @@ fn un_outil_plat_est_reimbrique() {
     assert_eq!(outils[0].function.name, "compter");
 }
 
+/// Le cas de Codex CLI : `web_search` n'a pas de nom, il part sans emporter
+/// les fonctions voisines.
+#[test]
+fn un_outil_integre_sans_nom_est_ecarte() {
+    let requete = requete(json!({
+        "model": "m",
+        "tools": [
+            {"type": "function", "name": "avant"},
+            {"type": "web_search"},
+            {"type": "function", "name": "apres"}
+        ]
+    }));
+
+    let outils = requete.tools.expect("outils");
+    assert_eq!(outils.len(), 2);
+    assert_eq!(outils[0].function.name, "avant");
+    assert_eq!(outils[1].function.name, "apres");
+}
+
+/// Le `namespace` de Codex porte un nom mais n'est pas une fonction : c'est le
+/// type qui tranche.
+#[test]
+fn un_outil_de_type_namespace_est_ecarte() {
+    let requete = requete(json!({
+        "model": "m",
+        "tools": [
+            {"type": "namespace", "name": "multi_agent_v1"},
+            {"type": "function", "name": "compter"}
+        ]
+    }));
+
+    let outils = requete.tools.expect("outils");
+    assert_eq!(outils.len(), 1);
+    assert_eq!(outils[0].function.name, "compter");
+}
+
+/// Plus aucun outil : le champ tombe, le `tool_choice` avec lui.
+#[test]
+fn un_seul_outil_integre_efface_aussi_le_choix_d_outil() {
+    let requete = requete(json!({
+        "model": "m",
+        "tools": [{"type": "web_search"}],
+        "tool_choice": "auto"
+    }));
+
+    assert!(requete.tools.is_none());
+    assert!(requete.tool_choice.is_none());
+}
+
 fn reponse(message: Message, id: &str) -> ChatCompletionResponse {
     ChatCompletionResponse {
         id: id.to_string(),

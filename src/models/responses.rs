@@ -99,7 +99,12 @@ impl Contenu {
 /// L'API Responses aplatit ce que `chat/completions` imbrique sous `function`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OutilResponses {
-    pub name: String,
+    /// Absent ou `function` pour une fonction. Les outils intégrés d'OpenAI
+    /// portent leur propre type et n'ont pas de nom.
+    #[serde(default, rename = "type")]
+    pub tool_type: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]

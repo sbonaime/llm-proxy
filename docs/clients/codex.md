@@ -1,11 +1,7 @@
 # Codex CLI
 
-Codex CLI ne fonctionne pas encore avec le proxy, mais pas pour la raison
-longtemps inscrite ici. Le motif "le proxy ne sert pas `/responses`" est faux
-depuis la version 0.8.0, qui a ajouté cet endpoint pour DBeaver. Deux obstacles
-se cachaient derrière : le premier est levé, le second reste.
-
-Testé avec codex-cli 0.153.4 le 5 septembre 2026.
+> [!NOTE]
+> **Codex CLI ne fonctionne pas avec le proxy**, mais peut être ajouté si des utilisateurs le demandent (lourd). Testé avec codex-cli 0.153.4 le 5 septembre 2026.
 
 ## La configuration
 
@@ -22,8 +18,11 @@ wire_api = "responses"
 requires_openai_auth = false
 ```
 
-`wire_api = "responses"` est obligatoire : sans lui Codex vise
-`/chat/completions`, qu'il n'émet plus dans la forme attendue.
+`wire_api = "responses"` est la seule valeur possible. `wire_api = "chat"` a
+été supprimé en 0.92.0 et Codex refuse maintenant de démarrer avec, sans même
+tenter l'appel. Passer par `/chat/completions` n'est donc pas une porte de
+sortie.
+
 `requires_openai_auth = false` évite l'écran de connexion, le proxy portant
 déjà la clé Albert.
 

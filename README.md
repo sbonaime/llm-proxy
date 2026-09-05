@@ -173,3 +173,12 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
   qui embarque ce proxy et Crush, prête à l'emploi. On branche la clé, on
   double-clique, on saisit sa clé Albert une fois. Rien à installer sur le
   poste, aucune trace après retrait.
+- [Albert-Board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
+  widget OpenBoard qui interroge Albert depuis le tableau de la classe, avec
+  rendu LaTeX et Mermaid. Il passe par ce proxy, l'API Albert ne renvoyant pas
+  les en-têtes CORS qu'attend un navigateur. Dix travaux pratiques sur le
+  fonctionnement d'un chatbot accompagnent le widget.
+- [Albert Correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
+  extension Firefox, Thunderbird et Brave qui souligne les fautes dans les
+  champs de saisie et traduit une sélection en quatre langues. Elle appelle
+  Albert directement, sans passer par ce proxy.

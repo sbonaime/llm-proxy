@@ -172,8 +172,8 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 - [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
   qui embarque llm-proxy et l'agent Crush CLI, sans rien installer sur le
   poste.
-- [Albert-Board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
+- [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
   widget OpenBoard qui interroge Albert depuis le tableau de la classe.
-- [Albert Correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
+- [albert-correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
   extension Firefox, Thunderbird et Brave qui corrige et traduit dans les champs
   de saisie.

@@ -126,7 +126,9 @@ pub fn annoncer_routes(config: &Config) {
     info!("     POST /v1/chat/completions   (format OpenAI)");
     info!("     POST /v1/responses          (API Responses d'OpenAI)");
     info!("     POST /v1/messages           (format Anthropic / Claude Code)");
-    info!("     POST /v1/messages/count_tokens  (format Anthropic, estimation du nombre de tokens)");
+    info!(
+        "     POST /v1/messages/count_tokens  (format Anthropic, estimation du nombre de tokens)"
+    );
     info!("     POST /v1/audio/transcriptions   (relais de la transcription audio)");
     // Annoncé dans les deux cas : le préfixe décide si Claude Code voit les
     // modèles ou non.

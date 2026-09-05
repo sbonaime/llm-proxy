@@ -53,8 +53,8 @@ fn les_plafonds_du_compte_se_rattachent_par_le_rang() {
         "openweight-medium".to_string(),
     ];
 
-    let rpm = aligner(&routeurs, &modeles, |r| r.rpm)
-        .expect("les deux listes ont la même longueur");
+    let rpm =
+        aligner(&routeurs, &modeles, |r| r.rpm).expect("les deux listes ont la même longueur");
     assert_eq!(rpm.get("openweight-large"), Some(&10));
     assert_eq!(rpm.get("bge-m3"), Some(&500));
     assert_eq!(rpm.get("openweight-medium"), Some(&50));
@@ -97,12 +97,10 @@ fn chaque_modele_prend_le_plafond_de_jetons_de_son_routeur() {
 fn un_routeur_sans_jetons_ne_retombe_pas_sur_le_plafond_commun() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
-    sluicer
-        .plafonds
-        .retenir_routeurs(vec![
-            routeur(1, Some(50), Some(128_000)),
-            routeur(2, Some(500), None),
-        ]);
+    sluicer.plafonds.retenir_routeurs(vec![
+        routeur(1, Some(50), Some(128_000)),
+        routeur(2, Some(500), None),
+    ]);
     sluicer.declarer_modeles(vec![
         ("openweight-medium".to_string(), Vec::new()),
         ("openweight-embeddings".to_string(), Vec::new()),

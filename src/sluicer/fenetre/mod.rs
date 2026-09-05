@@ -162,7 +162,7 @@ impl Fenetres {
                 fenetre.purger(maintenant);
                 let (jetons, requetes) = fenetre.charge();
                 /* Pas d'entrée, pas de fenêtre : le `?` remplace le test sur
-                   les requêtes, les deux disent la même chose. */
+                les requêtes, les deux disent la même chose. */
                 let (depart, jetons_liberes) = fenetre.plus_ancienne_entree()?;
                 Some(ChargeFenetre {
                     modele: nom.clone(),

@@ -20,6 +20,7 @@ pub(super) const SCRIPT: &str = concat!(
     include_str!("js/modeles.js"),
     include_str!("js/cartes.js"),
     include_str!("js/regulateur.js"),
+    include_str!("js/compte-plafonds.js"),
     include_str!("js/compte.js"),
     include_str!("js/reglages.js"),
     include_str!("js/fenetres.js"),

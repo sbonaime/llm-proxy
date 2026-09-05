@@ -33,8 +33,9 @@ const assert = new Proxy(require("assert"), {
 
 /* Les fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
 const FICHIERS = ["format.js", "courbe.js", "quota.js", "modeles.js",
-                  "cartes.js", "regulateur.js", "compte.js", "reglages.js",
-                  "fenetres.js", "bilan.js", "page.js"];
+                  "cartes.js", "regulateur.js", "compte-plafonds.js",
+                  "compte.js", "reglages.js", "fenetres.js", "bilan.js",
+                  "page.js"];
 function lireScript(fichier) {
   const chemin = path.join(__dirname, "..", "..", "src", "http", "etat", "js", fichier);
   return fs.readFileSync(chemin, "utf8");

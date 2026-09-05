@@ -129,6 +129,26 @@ function ligne(niveau, marque, cle, valeur, suffixe, titre) {
 
 function vide(message) { return '<p class="rien">' + texte(message) + "</p>"; }
 
+/* Un pli d'une carte, avec sa clé pour que son état survive au rendu suivant. */
+function pli(cle, resume, contenu) {
+  return '<details data-cle="' + cle + '"><summary>' + resume + "</summary>"
+    + contenu + "</details>";
+}
+
+/* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
+   réécrit la carte entière toutes les deux secondes. Les plis sont repérés par
+   `data-cle` et non par leur position, qui suit le tri des lignes. */
+function rendreEnGardantLesPlis(cible, html) {
+  const ouverts = new Set();
+  cible.querySelectorAll("details[open]").forEach(function (pli) {
+    ouverts.add(pli.dataset.cle);
+  });
+  cible.innerHTML = html;
+  cible.querySelectorAll("details").forEach(function (pli) {
+    pli.open = ouverts.has(pli.dataset.cle);
+  });
+}
+
 /* Consommation d'un client sur la minute. Au-delà de dix mille, le millier est
    une précision inutile pour comparer deux agents, "52 683" rongeant la ligne :
    on passe au kilojeton. Le quota, lui, garde ses chiffres exacts, une marge

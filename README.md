@@ -165,3 +165,10 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 - Pierre Gambarotto (CNRS) pour sa participation au développement et
   l'empaquetage Nix
 - La communauté Rust pour ses librairies (Axum, Tokio, Reqwest)
+
+## Projets connexes
+
+- [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
+  qui embarque ce proxy et Crush, prête à l'emploi. On branche la clé, on
+  double-clique, on saisit sa clé Albert une fois. Rien à installer sur le
+  poste, aucune trace après retrait.

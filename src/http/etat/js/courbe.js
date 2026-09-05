@@ -4,7 +4,7 @@
    garde qu'un instantané, l'historique relevant de l'export OTLP.
 
    Un point toutes les 30 s, 60 points, soit une demi-heure. Le relevé arrive
-   toutes les 5 s mais la mesure porte sur une fenêtre glissante de 60 s. */
+   toutes les 2 s mais la mesure porte sur une fenêtre glissante de 60 s. */
 const QUOTA_PAS_MS = 30000;
 const QUOTA_POINTS = 60;
 /* Un point par relevé : les jetons `v`, la part du plafond `p`, le modèle `m`
@@ -24,9 +24,11 @@ function heureCourte(maintenant) {
 
 /* Le modèle le plus chargé, celui que le verdict commente déjà : c'est lui qui
    touchera le quota en premier. Le quota d'Albert se comptant par modèle, le
-   plus chargé est celui qui occupe la plus grande part de son propre plafond. */
+   plus chargé est celui qui occupe la plus grande part de son propre plafond.
+   Rend vrai quand un point a été ajouté : l'appelant sait alors qu'il y a
+   quelque chose de neuf à dessiner. */
 function releverQuota(modeles, maintenant) {
-  if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return; }
+  if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return false; }
   quotaDernierPoint = maintenant;
 
   let pic = { jetons: 0, part: null, modele: "" };
@@ -49,6 +51,7 @@ function releverQuota(modeles, maintenant) {
   });
   if (quotaPoints.length > QUOTA_POINTS) { quotaPoints.shift(); }
   quotaSauver();
+  return true;
 }
 
 /* L'historique survit à la navigation entre les trois pages et au rechargement
@@ -147,9 +150,10 @@ function afficherCourbeQuota(plafond) {
   figure.hidden = false;
 
   const pic = picQuota();
-  /* Sans plafond connu, l'échelle suit le pic observé : la forme reste
-     lisible, seule la hauteur perd son sens absolu. */
-  const echelle = plafond || pic.jetons || 1;
+  /* Sans plafond connu, l'échelle suit la plus grosse barre, pas le pic : ce
+     dernier est choisi à la part et peut être plus petit en jetons, ce qui
+     écrêtait les barres au-dessus de lui. */
+  const echelle = plafond || plusGrosseBarre() || 1;
   const remplies = barresQuota(echelle, plafond);
 
   /*
@@ -171,6 +175,14 @@ function afficherCourbeQuota(plafond) {
     + " · pic " + nombre(pic.jetons) + " jetons/min" + quand
     + (partPic === null ? "" : " (" + partPic + " % du plafond)")
     + (qui ? " · " + qui : "");
+}
+
+/* Les jetons du plus gros relevé : l'échelle de secours quand aucun plafond
+   n'est connu, pour qu'aucune barre ne dépasse le haut du cadre. */
+function plusGrosseBarre() {
+  return quotaPoints.reduce(function (haut, point) {
+    return Math.max(haut, point.v);
+  }, 0);
 }
 
 /*

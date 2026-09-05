@@ -85,10 +85,10 @@ pub struct VueFenetre {
     /// Part du plafond occupée. Nulle sans plafond connu : aucun contrôle ne
     /// s'applique alors et un pourcentage sans dénominateur tromperait.
     pub occupation_pct: Option<u32>,
-    /// Secondes avant que la plus ancienne entrée sorte de la minute, et les
+    /// Secondes avant que la plus ancienne entrée sorte de la minute et les
     /// jetons qu'elle rendra. La page en fait un "ça repart dans N s".
-    pub liberation_secs: Option<u64>,
-    pub jetons_liberes: Option<u64>,
+    pub liberation_secs: u64,
+    pub jetons_liberes: u64,
 }
 
 #[derive(serde::Serialize)]

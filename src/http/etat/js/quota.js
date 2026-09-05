@@ -43,13 +43,20 @@ function margeEtTaille(fenetre, plafond) {
    ses jetons. Les secondes descendent au rythme des relevés, sans minuterie. */
 function ligneLiberation(plusCharge) {
   const plafond = plafondDe(plusCharge.modele);
-  if (!plafond || !plusCharge.jetons_liberes || plusCharge.liberation_secs === null) {
+  /* Sur la présence des champs, pas sur leur valeur : une entrée confirmée à
+     zéro jeton, qu'un usage tronqué produit, a quand même sa place à rendre. */
+  if (!plafond || plusCharge.jetons_liberes == null
+      || plusCharge.liberation_secs == null) {
     return "";
   }
 
-  const { marge, taille } = margeEtTaille(plusCharge, plafond);
+  /* La marge n'est pas bornée à zéro ici : au-dessus du plafond, ce qui se
+     libère commence par combler le dépassement. */
+  const { taille } = margeEtTaille(plusCharge, plafond);
+  const apres = Math.max(
+    0, plafond - plusCharge.jetons_minute + plusCharge.jetons_liberes);
   const appels = taille > 0
-    ? ", de quoi passer " + Math.floor((marge + plusCharge.jetons_liberes) / taille)
+    ? ", de quoi passer " + Math.floor(apres / taille)
       + " appel(s) de la taille courante"
     : "";
 
@@ -101,17 +108,20 @@ function afficherQuota(fenetres, modeles) {
   const verdict = document.getElementById("verdict");
 
   /* Avant le tri : une minute sans appel est un point à zéro, pas un trou dans
-     la courbe. */
-  releverQuota(fenetres, Date.now());
-  afficherCourbeQuota(PLAFOND);
+     la courbe. La courbe n'est redessinée que sur un point neuf, sans quoi le
+     relevé de deux secondes efface l'infobulle sous le curseur. */
+  if (releverQuota(fenetres, Date.now())) {
+    afficherCourbeQuota(PLAFOND);
+  }
 
   /* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
-     près de sa limite qui la touchera en premier, pas le plus bavard. À part
-     égale, l'ordre alphabétique évite que la ligne danse. */
-  const suivis = fenetresSuivies(fenetres, modeles)
-    .filter(function (fenetre) { return plafondDe(fenetre.modele); });
+     près de sa limite qui la touchera en premier, pas le plus bavard. Les
+     jetons départagent avant le nom, deux parts arrondies pareil pouvant
+     couvrir une fenêtre vide et une fenêtre chargée. */
+  const suivis = fenetresSuivies(fenetres, modeles);
   suivis.sort(function (gauche, droite) {
     return partQuota(droite) - partQuota(gauche)
+      || droite.jetons_minute - gauche.jetons_minute
       || gauche.modele.localeCompare(droite.modele);
   });
 

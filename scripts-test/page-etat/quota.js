@@ -114,7 +114,7 @@ assert.match(cartes["legende-quota"].textContent, /^30 min · /);
 
 /*
 La courbe dit qui a tenu le pic : chaque barre porte l'heure, le modèle et sa
-part, et la légende classe les modèles par nombre de points.
+part et la légende classe les modèles par nombre de points.
 */
 const releveModele = (nom, jetons) => {
   horloge += 30000;
@@ -134,7 +134,7 @@ assert.match(cartes["legende-quota"].textContent,
              /deepseek-v4-flash 2 point\(s\), openweight-large 1 point\(s\)/);
 
 /* Une sauvegarde d'avant les points est abandonnée : elle périme en trente
-   minutes de toute façon, et la reconstruire coûterait plus qu'elle ne vaut. */
+   minutes de toute façon et la reconstruire coûterait plus qu'elle ne vaut. */
 localStorage["quota-historique"] =
   JSON.stringify({ t: horloge, v: [1000, 2000], p: [10, 20] });
 assert.strictEqual(quotaRelevesStockes(horloge), null,

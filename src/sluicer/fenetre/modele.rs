@@ -71,7 +71,7 @@ impl FenetreModele {
     }
 
     /// L'entrée la plus ancienne, avec ses jetons : c'est elle qui rendra sa
-    /// place en premier, et la page dit combien.
+    /// place en premier et la page dit combien.
     pub fn plus_ancienne_entree(&self) -> Option<(Instant, u64)> {
         self.comptes
             .iter()

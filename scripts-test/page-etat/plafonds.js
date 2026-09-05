@@ -22,17 +22,21 @@ afficherCompte({
 /* Le plafond commun reste hors du pli : il vaut pour tous les modèles. */
 assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">246\s000</);
 assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
-/* Une ligne par modèle, ses quatre grandeurs en suffixe. */
+/* Une ligne par modèle, ses quatre grandeurs en suffixe. Le TPM reprend le
+   repli commun, qui est ce que le régulateur applique ; sans rattachement, un
+   quota absent se dit "inconnu" et non "illimité". */
 assert.match(cartes.compte.innerHTML,
-             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM illimité/);
+             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM 246\s000 · RPD inconnu · TPD inconnu/);
 /* Un plafond appris d'un refus garde sa provenance dans l'infobulle. */
 assert.match(cartes.compte.innerHTML, /title="Plafonds du compte, cité par un refus"/);
 /*
 Les plafonds sont sous un pli : ils ne bougent pas d'un jour à l'autre, là où
 la consommation change à chaque appel. Seule leur fraîcheur mérite le résumé.
 */
+/* La provenance est celle du premier plafond de la liste, ici un refus : le
+   résumé ne peut pas annoncer le compte sans le contredire au survol. */
 assert.match(cartes.compte.innerHTML,
-             /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte il y a 29 min<\/summary>/);
+             /<summary>plafonds du compte : 1 modèle\(s\), refus il y a 29 min<\/summary>/);
 
 /*
 14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux

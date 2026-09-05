@@ -299,8 +299,8 @@ fn l_instantane_porte_le_compte_a_rebours_de_la_fenetre() {
     let vue = sluicer.instantane();
     assert_eq!(vue.fenetres.len(), 1, "une seule fenêtre vivante");
     let fenetre = &vue.fenetres[0];
-    assert_eq!(fenetre.jetons_liberes, Some(300), "c'est la première qui sort");
-    let reste = fenetre.liberation_secs.expect("une entrée dans la fenêtre");
+    assert_eq!(fenetre.jetons_liberes, 300, "c'est la première qui sort");
+    let reste = fenetre.liberation_secs;
     assert!(
         (11..=12).contains(&reste),
         "il devrait rester une douzaine de secondes, pas {}",

@@ -31,7 +31,7 @@ struct LimiteCompte {
 
 /// Le plafond à appliquer et d'où il vient.
 ///
-/// Une seule valeur déclarée, elle vaut pour tous. Plusieurs, et rien pour dire
+/// Une seule valeur déclarée, elle vaut pour tous. Plusieurs et rien pour dire
 /// laquelle va à quel modèle : le plus bas ne fera jamais déborder le vrai. Il
 /// bride les modèles mieux dotés, mais un contrôle trop serré coûte de
 /// l'attente là où l'absence de contrôle coûte des 429.
@@ -151,7 +151,7 @@ impl Plafonds {
             .context("Lecture de /me/info")?;
 
         // Une seule analyse du corps : les quotas par routeur, que
-        // `deduire_plafonds` rattachera aux modèles, et les plafonds TPM
+        // `deduire_plafonds` rattachera aux modèles et les plafonds TPM
         // distincts qui en découlent pour le repli commun.
         let routeurs = quotas_par_routeur(&corps)?;
         let mut declares: Vec<u64> = routeurs.iter().filter_map(|r| r.tpm).collect();

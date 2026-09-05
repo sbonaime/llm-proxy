@@ -28,9 +28,10 @@ pub(super) struct ChargeFenetre {
     pub modele: String,
     pub jetons: u64,
     pub requetes: u64,
-    /// Quand la plus ancienne entrée sort de la minute, et ce qu'elle rend.
-    pub liberation_secs: Option<u64>,
-    pub jetons_liberes: Option<u64>,
+    /// Quand la plus ancienne entrée sort de la minute et ce qu'elle rend. Une
+    /// fenêtre vivante en a toujours une, sinon elle n'est pas dans la liste.
+    pub liberation_secs: u64,
+    pub jetons_liberes: u64,
 }
 
 /// Les fenêtres de quota, une par nom canonique de modèle.
@@ -160,20 +161,17 @@ impl Fenetres {
             .filter_map(|(nom, fenetre)| {
                 fenetre.purger(maintenant);
                 let (jetons, requetes) = fenetre.charge();
-                if requetes == 0 {
-                    return None;
-                }
-                let plus_ancienne = fenetre.plus_ancienne_entree();
+                /* Pas d'entrée, pas de fenêtre : le `?` remplace le test sur
+                   les requêtes, les deux disent la même chose. */
+                let (depart, jetons_liberes) = fenetre.plus_ancienne_entree()?;
                 Some(ChargeFenetre {
                     modele: nom.clone(),
                     jetons,
                     requetes,
-                    liberation_secs: plus_ancienne.map(|(depart, _)| {
-                        FENETRE_QUOTA
-                            .saturating_sub(maintenant.saturating_duration_since(depart))
-                            .as_secs()
-                    }),
-                    jetons_liberes: plus_ancienne.map(|(_, jetons)| jetons),
+                    liberation_secs: FENETRE_QUOTA
+                        .saturating_sub(maintenant.saturating_duration_since(depart))
+                        .as_secs(),
+                    jetons_liberes,
                 })
             })
             .collect();

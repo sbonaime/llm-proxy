@@ -176,7 +176,9 @@ assert.match(cartes.compte.innerHTML, /<summary>minute : aucun modèle<\/summary
 assert.match(cartes.compte.innerHTML, /<summary>jour : aucun modèle<\/summary>/);
 assert.match(cartes.compte.innerHTML,
              /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM illimité · TPM illimité · RPD 5\s000 · TPD illimité</);
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), relevé sur le compte/);
+/* La provenance en abrégé, comme sur chaque ligne de plafond : elle n'est pas
+   toujours le compte, un refus ou ALBERT_RPM peuvent l'avoir posée. */
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), compte il y a 30 s/);
 
 /*
 Les segments sous une ligne de plafond : la part consommée allume les rangs,

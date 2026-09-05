@@ -276,6 +276,9 @@ mod tests {
     /// être ignorée sans faire échouer le démarrage.
     #[test]
     fn tpm_limites_est_ignore_sans_faire_echouer() {
+        // La clé de l'opérateur est rendue en sortant : `--include-ignored`
+        // lance un vrai appel à Albert qui en a besoin.
+        let cle_initiale = env::var("ALBERT_API_KEY").ok();
         env::set_var("ALBERT_API_KEY", "cle_de_test");
         env::set_var("TPM_LIMITES", "auto");
 
@@ -286,7 +289,10 @@ mod tests {
         assert!(Config::from_env().is_ok());
 
         env::remove_var("TPM_LIMITES");
-        env::remove_var("ALBERT_API_KEY");
+        match cle_initiale {
+            Some(cle) => env::set_var("ALBERT_API_KEY", cle),
+            None => env::remove_var("ALBERT_API_KEY"),
+        }
     }
 
     #[test]

@@ -104,3 +104,53 @@ assert.match(cartes.liberation.innerHTML, /48\s000<\/span><span class="suffixe">
 /* Au repos, rien à annoncer. */
 afficherQuota([], [metrique]);
 assert.strictEqual(cartes.liberation.innerHTML, "");
+
+/*
+Une entrée confirmée à zéro jeton, ce qu'un usage tronqué produit, rend quand
+même sa place : la ligne doit rester. Elle disparaissait, testée sur la valeur
+au lieu de la présence du champ.
+*/
+afficherQuota([{
+  modele: "deepseek-v4-flash", jetons_minute: 200000, requetes_minute: 4,
+  liberation_secs: 12, jetons_liberes: 0,
+}], [metrique]);
+assert.match(cartes.liberation.innerHTML, /dans 12 s/);
+
+/*
+Fenêtre au-dessus du plafond, ce qu'un 429 qui l'abaisse laisse : ce qui se
+libère comble d'abord le dépassement. 246 000 - 300 000 + 100 000 = 46 000,
+sur des appels de 75 000, aucun ne passe. La marge bornée à zéro en annonçait
+un.
+*/
+afficherQuota([{
+  modele: "deepseek-v4-flash", jetons_minute: 300000, requetes_minute: 4,
+  liberation_secs: 5, jetons_liberes: 100000,
+}], [metrique]);
+assert.match(cartes.liberation.innerHTML, /de quoi passer 0 appel\(s\)/);
+
+/*
+Sans aucun plafond connu, la carte doit dire qu'elle ne sait pas situer la
+charge. Le filtre sur les modèles plafonnés la faisait annoncer "aucun modèle
+appelé" avec des jetons en vol.
+*/
+poserPlafonds(null, []);
+afficherQuota([{ modele: "modele-neuf", jetons_minute: 50000, requetes_minute: 2 }],
+              [{ modele: "modele-neuf" }]);
+assert.match(cartes.verdict.innerHTML, /Aucun plafond connu/);
+
+/*
+Deux modèles sous le demi pour cent : la part arrondie les met à égalité et
+c'est le plus chargé qui doit parler. Par ordre alphabétique, deepseek passait
+devant avec sa fenêtre vide et la carte annonçait un quota reconstitué alors
+que l'autre avait des jetons en vol.
+*/
+poserPlafonds(128000, PAR_MODELE);
+afficherQuota([actif("openweight-medium", 300), actif("deepseek-v4-flash", 0)],
+              [metrique]);
+assert.match(cartes.verdict.innerHTML, /openweight-medium à 0 % du plafond/);
+
+/* Le relevé ne rend vrai qu'en posant un point : sinon la courbe est
+   redessinée à chaque relevé et l'infobulle meurt sous le curseur. */
+const instant = Date.now() + 30000 * 400;
+assert.strictEqual(releverQuota([actif("openweight-medium", 1000)], instant), true);
+assert.strictEqual(releverQuota([actif("openweight-medium", 1000)], instant + 2000), false);

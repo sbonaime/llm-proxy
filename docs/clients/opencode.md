@@ -1,6 +1,6 @@
 # OpenCode CLI
 
-Testé avec OpenCode 1.18.23 le 27 août 2026.
+Testé avec OpenCode 1.18.29 le 5 septembre 2026.
 
 ## Déclarer llm-proxy
 

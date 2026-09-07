@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="titre">
+  <title id="titre">llm-proxy</title>
+  <!-- Une seule couleur, héritée du texte : gravure, tampon, impression. -->
+  <g fill="currentColor" stroke="currentColor" stroke-width="12" stroke-linejoin="round">
+    <path d="M71 22 H109 L75 152 H37 Z"/>
+    <path d="M125 48 H163 L129 178 H91 Z"/>
+  </g>
+</svg>

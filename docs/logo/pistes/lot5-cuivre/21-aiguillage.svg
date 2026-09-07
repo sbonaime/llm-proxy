@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - l'aiguillage</title>
+  <!-- Une voie entre, deux repartent : le proxy choisit le modèle, et
+       bascule sur l'autre quand le premier sature. -->
+  <g fill="none" stroke-width="26" stroke-linecap="round">
+    <path d="M96 100 C136 100 142 62 178 54" stroke="#C0703A"/>
+    <path d="M96 100 C136 100 142 138 178 146" stroke="#4E8C7A"/>
+    <path d="M22 100 H98" stroke="#E0A45C"/>
+  </g>
+</svg>

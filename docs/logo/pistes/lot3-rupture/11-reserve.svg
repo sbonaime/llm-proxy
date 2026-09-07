@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - réserve</title>
+  <!-- Albert pose des formes sur le vide. Ici c'est l'inverse : un bloc plein,
+       et le trajet est creusé dedans. Le carré rouge est le proxy, posé
+       sur le coude du conduit. -->
+  <defs>
+    <mask id="conduit">
+      <rect width="200" height="200" fill="#fff"/>
+      <path d="M-10 74 H96 V126 H210" fill="none" stroke="#000" stroke-width="28"
+            stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="200" height="200" rx="46" fill="#2845C1" mask="url(#conduit)"/>
+  <rect x="82" y="86" width="28" height="28" rx="9" fill="#C83E49"/>
+</svg>

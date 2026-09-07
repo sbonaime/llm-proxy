@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - anneau</title>
+  <!-- Le circuit aller-retour, ouvert en un point. Le segment rouge est
+       posé dans la coupure : rien ne passe sans lui. Rond, là où Albert
+       est anguleux et vertical. -->
+  <g fill="none" stroke-width="34" stroke-linecap="round">
+    <circle cx="100" cy="100" r="58" stroke="#2845C1"
+            stroke-dasharray="284 80.42" stroke-dashoffset="0"/>
+    <circle cx="100" cy="100" r="58" stroke="#C83E49"
+            stroke-dasharray="44 320.42" stroke-dashoffset="-302"/>
+  </g>
+</svg>

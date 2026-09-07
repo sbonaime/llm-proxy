@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 120" width="460" height="120" role="img" aria-labelledby="titre">
+  <title id="titre">llm-proxy</title>
+  <!-- Verrouillage horizontal pour en-tête de README. Le nom est en chasse
+       fixe : c'est un démon, on le rencontre dans un terminal et un fichier
+       de service, pas sur une affiche. -->
+  <g transform="translate(24,18) scale(0.5) translate(-31,-16)"
+     stroke-width="12" stroke-linejoin="round">
+    <path d="M71 22 H109 L75 152 H37 Z" fill="#2845C1" stroke="#2845C1"/>
+    <path d="M125 48 H163 L129 178 H91 Z" fill="#C83E49" stroke="#C83E49"/>
+  </g>
+  <text x="126" y="60" fill="#10131A" font-size="42" font-weight="600"
+        letter-spacing="-1" dominant-baseline="central"
+        font-family="ui-monospace, 'DejaVu Sans Mono', 'Liberation Mono', monospace">llm-proxy</text>
+</svg>

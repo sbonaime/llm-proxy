@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - sablier</title>
+  <!-- Tout passe par un goulot : quotas, cadence, un seul point de passage.
+       Le contour de même couleur que le remplissage arrondit les angles. -->
+  <g stroke-width="16" stroke-linejoin="round">
+    <path d="M42 40 H158 L100 88 Z" fill="#2845C1" stroke="#2845C1"/>
+    <path d="M42 160 H158 L100 112 Z" fill="#C83E49" stroke="#C83E49"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - le double</title>
+  <!-- La définition même du mot : un corps plein, et à côté le même corps
+       en creux, qui passe pour lui. Mêmes dimensions au pixel. -->
+  <rect x="20" y="34" width="72" height="132" rx="24" fill="#2845C1"/>
+  <rect x="117" y="43" width="54" height="114" rx="15"
+        fill="none" stroke="#C83E49" stroke-width="18"/>
+</svg>

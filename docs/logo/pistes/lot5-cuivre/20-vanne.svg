@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - la vanne</title>
+  <!-- Un objet, pas un schéma : la conduite passe, le corps de vanne est
+       posé dessus, la manette décide du débit. C'est le travail du proxy. -->
+  <rect x="16" y="112" width="168" height="26" rx="13" fill="#C0703A"/>
+  <rect x="72" y="102" width="56" height="46" rx="14" fill="#10131A"/>
+  <rect x="88" y="66" width="24" height="44" rx="12" fill="#10131A"/>
+  <rect x="60" y="52" width="80" height="20" rx="10" fill="#4E8C7A"/>
+</svg>

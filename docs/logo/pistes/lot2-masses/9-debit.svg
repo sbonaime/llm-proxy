@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - débit</title>
+  <!-- La jauge de quota : trois barres qui montent, la quatrième au plafond. -->
+  <g>
+    <rect x="30" y="110" width="26" height="60" rx="13" fill="#2845C1"/>
+    <rect x="68" y="80" width="26" height="90" rx="13" fill="#2845C1"/>
+    <rect x="106" y="50" width="26" height="120" rx="13" fill="#2845C1"/>
+    <rect x="144" y="20" width="26" height="150" rx="13" fill="#C83E49"/>
+  </g>
+</svg>

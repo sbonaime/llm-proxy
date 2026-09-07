@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - le guichet</title>
+  <!-- On ne s'adresse jamais au service, on s'adresse au guichet. La
+       tablette de cuivre déborde de part et d'autre : elle sert les deux
+       côtés. -->
+  <defs>
+    <mask id="ouverture">
+      <rect width="200" height="200" fill="#fff"/>
+      <rect x="64" y="62" width="72" height="76" rx="16" fill="#000"/>
+    </mask>
+  </defs>
+  <rect x="26" y="26" width="148" height="148" rx="32" fill="#10131A" mask="url(#ouverture)"/>
+  <rect x="40" y="118" width="120" height="24" rx="12" fill="#C0703A"/>
+</svg>

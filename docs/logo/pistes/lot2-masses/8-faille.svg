@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - faille</title>
+  <!-- Un bloc plein fendu en diagonale : les deux côtés du proxy,
+       et la barre oblique de l'URL. -->
+  <defs>
+    <clipPath id="bloc"><rect x="14" y="14" width="172" height="172" rx="44"/></clipPath>
+  </defs>
+  <g clip-path="url(#bloc)">
+    <path d="M0 14 L186 200 L0 200 Z" fill="#2845C1"/>
+    <path d="M14 0 L200 186 L200 0 Z" fill="#C83E49"/>
+  </g>
+</svg>

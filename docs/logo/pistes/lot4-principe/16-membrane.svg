@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - la membrane</title>
+  <!-- Ce qui traverse ressort autre : la requête entre bleue à gauche et
+       repart rouge à droite. Le montant central est le proxy. -->
+  <rect x="18" y="112" width="88" height="30" rx="15" fill="#2845C1"/>
+  <rect x="94" y="112" width="88" height="30" rx="15" fill="#C83E49"/>
+  <rect x="86" y="24" width="28" height="152" rx="14" fill="#10131A"/>
+</svg>

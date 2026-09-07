@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140" width="300" height="140">
+  <title>llm-proxy - emblème</title>
+  <!-- Reprise à plat de la proposition utilisateur : le moyeu hexagonal, les
+       deux ailes, le glissement indigo vers sarcelle. La lueur devient trois
+       lames fuselées par côté ; l'aile droite est l'aile gauche retournée. -->
+  <defs>
+    <!-- Le contour de la couleur du remplissage émousse les bouts : sans lui
+         l'effilement finit en aiguille, qui crénelle et pique. -->
+    <g id="ailes" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M104 60 Q56 66 18 68 L18 72 Q56 74 104 80 Z"/>
+      <path d="M105 51 Q74 48 48 36 L47 39.5 Q74 54 105 59 Z"/>
+      <path d="M105 89 Q74 92 48 104 L47 100.5 Q74 86 105 81 Z"/>
+    </g>
+  </defs>
+  <use href="#ailes" fill="#5D68C4" stroke="#5D68C4"/>
+  <use href="#ailes" fill="#1F9E8E" stroke="#1F9E8E" transform="translate(300,0) scale(-1,1)"/>
+  <g fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="butt">
+    <path d="M150 35.4 H130 L110 70 L130 104.6 H150" stroke="#5D68C4"/>
+    <path d="M150 35.4 H170 L190 70 L170 104.6 H150" stroke="#1F9E8E"/>
+  </g>
+</svg>

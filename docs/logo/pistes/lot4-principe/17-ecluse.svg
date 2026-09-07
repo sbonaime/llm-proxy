@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - l'écluse</title>
+  <!-- Deux portes et un sas : la requête entre, attend son tour de quota,
+       et repart. Le travail réel du proxy, pas sa position. -->
+  <g fill="none" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 30 H36 V170 H78" stroke="#2845C1"/>
+    <path d="M122 30 H164 V170 H122" stroke="#C83E49"/>
+  </g>
+  <rect x="86" y="86" width="28" height="28" rx="9" fill="#10131A"/>
+</svg>

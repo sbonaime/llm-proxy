@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - oblique</title>
+  <!-- Les deux barres obliques d'une URL, en volumes pleins. -->
+  <g stroke-width="14" stroke-linejoin="round">
+    <path d="M70 28 H106 L66 172 H30 Z" fill="#2845C1" stroke="#2845C1"/>
+    <path d="M134 28 H170 L130 172 H94 Z" fill="#C83E49" stroke="#C83E49"/>
+  </g>
+</svg>

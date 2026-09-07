@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - trame</title>
+  <!-- Une matrice de destinations, une seule route allumée en travers :
+       le proxy choisit le modèle. Rien à voir avec deux formes libres. -->
+  <g fill="#C3C9D6">
+    <rect x="22" y="22" width="44" height="44" rx="13"/>
+    <rect x="78" y="22" width="44" height="44" rx="13"/>
+    <rect x="22" y="78" width="44" height="44" rx="13"/>
+    <rect x="134" y="78" width="44" height="44" rx="13"/>
+    <rect x="78" y="134" width="44" height="44" rx="13"/>
+    <rect x="134" y="134" width="44" height="44" rx="13"/>
+  </g>
+  <rect x="22" y="134" width="44" height="44" rx="13" fill="#2845C1"/>
+  <rect x="78" y="78" width="44" height="44" rx="13" fill="#2845C1"/>
+  <rect x="134" y="22" width="44" height="44" rx="13" fill="#C83E49"/>
+</svg>

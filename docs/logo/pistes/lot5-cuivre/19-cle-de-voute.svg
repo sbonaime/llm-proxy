@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - clé de voûte</title>
+  <!-- Une arche et son claveau : la pièce du milieu ne porte rien, mais
+       tout s'effondre sans elle. Deux traits sur le même chemin, le second
+       n'allumant que la clé, plus épais parce qu'un claveau déborde. -->
+  <defs>
+    <path id="arche" d="M32 176 V96 A68 68 0 0 1 168 96 V176"/>
+  </defs>
+  <use href="#arche" fill="none" stroke="#10131A" stroke-width="30" stroke-linecap="butt"/>
+  <use href="#arche" fill="none" stroke="#C0703A" stroke-width="44" stroke-linecap="butt"
+       stroke-dasharray="58 320" stroke-dashoffset="-160"/>
+</svg>

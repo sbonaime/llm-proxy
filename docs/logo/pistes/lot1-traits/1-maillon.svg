@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - maillon</title>
+  <g fill="none" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 46 V132 H162" stroke="#2845C1"/>
+    <path d="M142 154 V68 H38" stroke="#C83E49"/>
+    <!-- re-trace du bras bleu pour l'effet de tissage au croisement droit -->
+    <path d="M120 132 H162" stroke="#2845C1"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - ruban</title>
+  <!-- Albert a deux formes, deux couleurs. Ici une seule forme continue :
+       elle part, fait demi-tour et revient. La couleur bascule au pli. -->
+  <defs>
+    <linearGradient id="pli" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="50%" stop-color="#2845C1"/>
+      <stop offset="50%" stop-color="#C83E49"/>
+    </linearGradient>
+  </defs>
+  <path d="M25 32 H105 A68 68 0 0 1 105 168 H25 V126 H105 A26 26 0 0 0 105 74 H25 Z"
+        fill="url(#pli)" stroke="url(#pli)" stroke-width="14" stroke-linejoin="round"/>
+</svg>

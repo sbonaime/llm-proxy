@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="titre">
+  <title id="titre">llm-proxy</title>
+  <!-- Deux obliques décalées, se chevauchant en bande centrale : la requête
+       passe la main à la réponse. Le contour de la couleur du remplissage
+       arrondit les angles sans toucher aux coupes horizontales. -->
+  <g stroke-width="12" stroke-linejoin="round">
+    <path d="M71 22 H109 L75 152 H37 Z" fill="#2845C1" stroke="#2845C1"/>
+    <path d="M125 48 H163 L129 178 H91 Z" fill="#C83E49" stroke="#C83E49"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - le tiers</title>
+  <!-- Trois corps, et un seul touche les deux autres. Le client et l'API
+       ne se rencontrent jamais. -->
+  <circle cx="46" cy="100" r="30" fill="#2845C1"/>
+  <circle cx="154" cy="100" r="30" fill="#C83E49"/>
+  <rect x="74" y="40" width="52" height="120" rx="20" fill="#10131A"/>
+</svg>

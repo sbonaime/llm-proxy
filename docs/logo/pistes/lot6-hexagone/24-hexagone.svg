@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <title>llm-proxy - hexagone</title>
+  <!-- Le moyeu seul, pour les formats carrés : les ailes ne tiennent pas
+       à 16 pixels, l'hexagone si. La coupure haut et bas porte le passage
+       d'une couleur à l'autre. -->
+  <g fill="none" stroke-width="26" stroke-linejoin="round" stroke-linecap="butt">
+    <path d="M100 44.6 H68 L36 100 L68 155.4 H100" stroke="#5D68C4"/>
+    <path d="M100 44.6 H132 L164 100 L132 155.4 H100" stroke="#1F9E8E"/>
+  </g>
+</svg>

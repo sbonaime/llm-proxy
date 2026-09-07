@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-labelledby="titre">
+  <title id="titre">llm-proxy</title>
+  <!-- Version monochrome : hérite de la couleur du texte environnant. -->
+  <g fill="none" stroke="currentColor" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 46 V120 Q44 140 64 140 H120"/>
+    <path d="M106 124 L124 140 L106 156"/>
+    <path d="M156 154 V80 Q156 60 136 60 H80"/>
+    <path d="M94 76 L76 60 L94 44"/>
+  </g>
+</svg>

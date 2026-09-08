@@ -412,7 +412,10 @@ afficherCompte({
     journee: [],
   },
 });
-assert.match(cartes.compte.innerHTML, /<span class="saturation chaud">90 %<\/span>/);
+/* La barre porte la part, sans chiffre : 90 % du TPM, soit 18 segments sur
+   20. C'est le seul endroit où l'occupation de la minute se lit. */
+const tpm = cartes.compte.innerHTML.match(/TPM<\/span><span class="segments">(.*?)<\/span><\/span>/);
+assert.strictEqual((tpm[1].match(/allume/g) || []).length, 18);
 assert.match(cartes.compte.innerHTML, /niv err[^>]*>⏱/);
 
 /*

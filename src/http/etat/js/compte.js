@@ -67,7 +67,7 @@ function segmentsDuJour(consomme, quota, aligne, grandeur) {
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
    consommé et le plafond, nul quand le compte n'en déclare pas. Le bout de la
-   rangée porte le plafond : le consommé se lit déjà dans le remplissage. */
+   rangée porte le plafond : le remplissage dit déjà la part occupée. */
 function rangeesLimites(limites, aligne) {
   return limites.map(function (limite) {
     const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
@@ -88,10 +88,10 @@ function ligneMinute(fenetre, plafonds, aligne) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
-  return ligne(niveau, "⏱", fenetre.modele,
-               occupee < 0 ? ""
-                 : '<span class="saturation ' + chaleur(occupee) + '">'
-                   + occupee + " %</span>",
+  /* Aucun pourcentage : les deux barres le disent. Le niveau, lui, suit la
+     plus chargée des deux limites, c'est ce qui attire l'oeil sur le modèle
+     en danger. */
+  return ligne(niveau, "⏱", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")

@@ -107,7 +107,7 @@ function afficherFenetres(fenetres, modeles, cleRefusee) {
   /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
      l'essentiel et c'est le chiffre qu'on vient y chercher. */
   document.getElementById("entete-fenetres").innerHTML =
-    fenetres.length + " <b>models</b>: fenêtres de contexte connues";
+    "<b>" + fenetres.length + " models</b>: fenêtres de contexte connues";
   if (fenetres.length === 0) {
     /* Une table vide a deux causes très différentes : Albert muet, ou la clé
        refusée. La seconde se corrige, encore faut-il la nommer. */

@@ -8,11 +8,11 @@ Clés courtes : dans une colonne de trois cartes, un libellé de plus de vingt
 caractères se coupe. Le portillon porte la fenêtre qui l'a bloqué ; "panne"
 dit qu'Albert est tombé, pas qu'on attend un quota.
 */
-const LIBELLE_ATTENTE = { portillon: "retenue avant envoi", spreader: "retenue de fin de réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
+const LIBELLE_ATTENTE = { portillon: "retenue avant envoi", spreader: "retenue réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
 const OBJET_ATTENTE = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
 
 /* Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas. */
-const LIBELLE_ATTENTE_N = { portillon: "retenues avant envoi", spreader: "fins de réponse retenues", reprise: "reprises" };
+const LIBELLE_ATTENTE_N = { portillon: "retenues avant envoi", spreader: "retenues réponse", reprise: "reprises" };
 const OBJET_ATTENTE_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
 
 /* Les deux bornes du décompte d'un groupe d'attentes. Bornes confondues, une
@@ -53,7 +53,13 @@ function ligneAttente(groupe) {
   /* `??` et non `||` : les compléments de reprise et de panne sont vides, et
      un `||` les remplaçait par celui du portillon. */
   const objets = seul ? OBJET_ATTENTE : OBJET_ATTENTE_N;
-  const objet = objets[groupe.nature] ?? objets.portillon;
+
+  /* Le spreader dit sa cause là où il disait "réponse", que la clé porte déjà :
+     "lissage" étale la cadence, "fenêtre pleine" évite un refus. */
+  const spreader = groupe.nature === "spreader" && groupe.cause;
+  const objet = spreader
+    ? texte(groupe.cause) + ", "
+    : (objets[groupe.nature] ?? objets.portillon);
 
   const pluriel = LIBELLE_ATTENTE_N[groupe.nature];
   const cle = !seul && pluriel
@@ -62,7 +68,7 @@ function ligneAttente(groupe) {
   const compte = !seul && !pluriel ? groupe.n + " reprises, " : "";
 
   /* "plafond RPM" et non "RPM" seul : le mot dit ce qui freine. */
-  const cause = groupe.cause ? ", plafond " + texte(groupe.cause) : "";
+  const cause = groupe.cause && !spreader ? ", plafond " + texte(groupe.cause) : "";
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
                fourchette(groupe.min, groupe.max),
                compte + objet + texte(groupe.modele) + cause, groupe.nature);

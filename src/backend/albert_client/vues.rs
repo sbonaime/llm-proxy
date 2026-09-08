@@ -37,8 +37,13 @@ impl AlbertBackend {
     }
 
     /// Inscrit une retenue au registre du sluicer, pour la page d'état.
-    pub fn retenir_spreader(&self, modele: &str, prevue: Duration) -> GardeAttente {
-        self.sluicer.retenir_spreader(modele, prevue)
+    pub fn retenir_spreader(
+        &self,
+        modele: &str,
+        cause: &'static str,
+        prevue: Duration,
+    ) -> GardeAttente {
+        self.sluicer.retenir_spreader(modele, cause, prevue)
     }
 
     /// L'état du portillon, pour la page d'état.

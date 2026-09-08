@@ -315,10 +315,16 @@ impl Sluicer {
     }
 
     /// Inscrit au registre la retenue d'une fin de réponse.
-    pub fn retenir_spreader(&self, nom: &str, prevue: Duration) -> GardeAttente {
-        // Sans cause : "fin de réponse retenue" se suffit ; la distinguer du
-        // lissage demanderait de la faire remonter des trois appelants.
-        self.registre.ouvrir(nom, Nature::Spreader, "", prevue)
+    ///
+    /// `cause` vaut "fenêtre pleine" ou "lissage" : la page les distingue,
+    /// ce ne sont pas les mêmes nouvelles.
+    pub fn retenir_spreader(
+        &self,
+        nom: &str,
+        cause: &'static str,
+        prevue: Duration,
+    ) -> GardeAttente {
+        self.registre.ouvrir(nom, Nature::Spreader, cause, prevue)
     }
 
     /// Temps à attendre avant de renvoyer une requête déjà partie, la plus

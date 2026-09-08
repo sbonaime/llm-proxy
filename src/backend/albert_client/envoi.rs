@@ -136,7 +136,7 @@ impl AlbertBackend {
             attente.as_secs_f32(),
             cause
         );
-        let _garde = self.sluicer.retenir_spreader(modele, attente);
+        let _garde = self.sluicer.retenir_spreader(modele, cause, attente);
         tokio::time::sleep(attente).await;
     }
 

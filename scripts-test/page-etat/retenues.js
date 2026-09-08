@@ -13,13 +13,15 @@ afficherSluicer({
     ...base.sluicer,
     en_cours: [{
       modele: "deepseek-v4-flash", nature: "spreader",
-      depuis_secs: 31, reste_secs: 9,
+      cause: "lissage", depuis_secs: 31, reste_secs: 9,
     }],
   },
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="val">9 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /retenue de fin de réponse/);
-assert.match(cartes.sluicer.innerHTML, /réponse, deepseek-v4-flash/);
+assert.match(cartes.sluicer.innerHTML, /retenue réponse/);
+/* La cause prend la place de "réponse", que la clé dit déjà : sans elle on ne
+   sait pas si le proxy étale la cadence ou évite un refus. */
+assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
 /* La ligne d'attente ne porte pas les mots du compteur cumulé. */
 assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
 /* Le temps déjà écoulé n'est plus affiché : seul le décompte compte. */
@@ -87,7 +89,18 @@ assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond RPM/);
 assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond TPM/);
 /* Deux lignes, pas une : les deux plafonds ne se rejoignent pas. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/retenue avant envoi/g) || []).length, 2);
-/* La retenue de fin de réponse n'a pas de cause à afficher. */
+/* La retenue de réponse ne dit jamais "plafond" : sa cause n'en est pas un. */
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "spreader", cause: "fenêtre pleine",
+                 depuis_secs: 1, reste_secs: 3 }],
+  },
+});
+assert.ok(!cartes.sluicer.innerHTML.includes("plafond"));
+assert.match(cartes.sluicer.innerHTML, /fenêtre pleine, m/);
+/* Sans cause, la ligne retombe sur "réponse" plutôt que de laisser un vide. */
 afficherSluicer({
   ...base,
   sluicer: {
@@ -95,7 +108,7 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "spreader", cause: "", depuis_secs: 1, reste_secs: 3 }],
   },
 });
-assert.ok(!cartes.sluicer.innerHTML.includes("plafond"));
+assert.match(cartes.sluicer.innerHTML, /réponse, m/);
 
 /*
 13 sexies ter. Le cumul dit lequel des deux plafonds freine, en complément

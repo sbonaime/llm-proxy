@@ -148,7 +148,7 @@ async fn une_attente_en_cours_paraît_dans_l_instantane() {
 #[test]
 fn le_decompte_d_une_attente_suit_les_reevaluations() {
     let sluicer = sluicer_de_test();
-    let garde = sluicer.retenir_spreader("m", Duration::from_secs(40));
+    let garde = sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(40));
     assert_eq!(sluicer.instantane().en_cours[0].reste_secs, 39);
 
     // La fenêtre s'est vidée plus vite que prévu.
@@ -165,7 +165,7 @@ fn le_decompte_d_une_attente_suit_les_reevaluations() {
 #[test]
 fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
     let sluicer = sluicer_de_test();
-    drop(sluicer.retenir_spreader("m", Duration::from_secs(10)));
+    drop(sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(10)));
 
     let place = sluicer.fenetres.reserver("m", 105, 400, CLE);
     sluicer.confirmer(&place, 100, 5);
@@ -185,8 +185,8 @@ fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
 fn les_attentes_simultanees_ne_comptent_qu_une_fois_dans_le_temps_occupe() {
     let sluicer = sluicer_de_test();
 
-    let a = sluicer.retenir_spreader("m", Duration::from_secs(1));
-    let b = sluicer.retenir_spreader("m", Duration::from_secs(1));
+    let a = sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(1));
+    let b = sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(1));
     std::thread::sleep(Duration::from_millis(30));
     drop(a);
     drop(b);
@@ -298,7 +298,7 @@ async fn un_refus_ne_compte_qu_apres_une_retenue() {
 fn les_durees_se_rangent_par_nature() {
     let sluicer = sluicer_de_test();
 
-    drop(sluicer.retenir_spreader("m", Duration::from_secs(1)));
+    drop(sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(1)));
     drop(sluicer.retenir_reprise("m", Duration::from_secs(1)));
     drop(sluicer.retenir_panne("m", Duration::from_secs(1)));
 

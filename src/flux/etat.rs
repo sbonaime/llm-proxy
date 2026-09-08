@@ -207,7 +207,11 @@ impl<E: Emetteur> EtatFlux<E> {
     /// Ouvre la retenue au premier tour où elle s'impose et rend la ligne à
     /// envoyer au client, vide dans le cas ordinaire. Elle part au début : sans
     /// elle le journal ne montre rien pendant toute la retenue.
-    pub fn ouvrir_retenue(&mut self, reste: std::time::Duration, cause: &str) -> Vec<u8> {
+    pub fn ouvrir_retenue(
+        &mut self,
+        reste: std::time::Duration,
+        cause: &'static str,
+    ) -> Vec<u8> {
         if let Some(garde) = &self.garde_retenue {
             // Le décompte de la page d'état suit la valeur du moment : la
             // fenêtre se recalcule, le lissage décroît vers son échéance.
@@ -218,7 +222,7 @@ impl<E: Emetteur> EtatFlux<E> {
         self.garde_retenue = Some(
             self.contexte
                 .backend
-                .retenir_spreader(&self.contexte.modele_demande, reste),
+                .retenir_spreader(&self.contexte.modele_demande, cause, reste),
         );
         tracing::info!(
             "🪣 [spreader] fin de réponse de {} retenue, {}, relâchement dans ~{:.0} s",

@@ -443,3 +443,21 @@ afficherCompte({
 assert.match(cartes.compte.innerHTML, /<summary>minute : 2 modèle\(s\)<\/summary>/);
 assert.ok(cartes.compte.innerHTML.indexOf(">charge<") < cartes.compte.innerHTML.indexOf(">calme<"),
           "le modèle le plus chargé devrait ouvrir le pli");
+
+/*
+Un modèle qui ne consomme plus garde sa ligne un moment, puis la perd : la
+carte revient à ce qu'elle montre au lancement plutôt que d'accumuler des
+lignes à zéro. Le temps est passé en argument, sans quoi il faudrait attendre
+cinq minutes pour vérifier l'oubli.
+*/
+const repos = [{ modele: "parti", jetons_minute: 0, requetes_minute: 0 }];
+const actif = [{ modele: "parti", jetons_minute: 500, requetes_minute: 1 }];
+const t0 = 1_000_000;
+
+assert.strictEqual(fenetresActives(repos, t0).length, 0,
+                   "un modèle jamais vu travailler n'a pas de ligne");
+assert.strictEqual(fenetresActives(actif, t0).length, 1);
+assert.strictEqual(fenetresActives(repos, t0 + 4 * 60 * 1000).length, 1,
+                   "quatre minutes plus tard, la ligne est encore là");
+assert.strictEqual(fenetresActives(repos, t0 + 6 * 60 * 1000).length, 0,
+                   "au-delà de cinq minutes, elle s'en va");

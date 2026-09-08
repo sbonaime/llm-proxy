@@ -91,6 +91,14 @@ function texte(valeur) {
 
 function nombre(n) { return n.toLocaleString("fr-FR"); }
 
+/* Le même nombre en écriture courte, pour les colonnes étroites : 246000 devient
+   246K. L'espace et la minuscule que pose le français sont repris, "246 k" au
+   bout d'une barre se lisant comme deux valeurs. */
+function nombreCourt(n) {
+  return n.toLocaleString("fr-FR", { notation: "compact", maximumFractionDigits: 1 })
+    .replace(/\s/g, "").replace("k", "K");
+}
+
 /* `avecSecondes` à faux coupe les secondes au-delà de la minute. Un décompte
    les garde, c'est ce qu'on y regarde ; une ancienneté les perd, elles n'y
    changent aucune lecture et font clignoter la ligne à chaque relevé. */

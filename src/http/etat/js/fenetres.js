@@ -34,25 +34,41 @@ function suffixeFenetre(fenetre, ecart) {
   return undefined;
 }
 
+/* Les colonnes de pastilles à réserver : seulement celles qu'au moins un
+   modèle porte. Les trois d'office prenaient 150 px que la carte n'a pas et
+   le nombre débordait du cadre. */
+function colonnesPastilles(fenetres, outils) {
+  return {
+    sante: fenetres.some(function (f) { return f.panne || f.online; }),
+    outils: fenetres.some(function (f) { return outils.has(f.modele); }),
+    vision: fenetres.some(function (f) { return f.vision; }),
+  };
+}
+
+/* Une colonne par capacité présente, vide quand ce modèle-là ne l'a pas :
+   sinon la même capacité changeait de place d'une ligne à l'autre selon le
+   nombre de voisines. */
+function creneauPastille(reservee, badge) {
+  return reservee ? '<span class="creneau">' + badge + "</span>" : "";
+}
+
 /* Les pastilles d'un modèle : son état, les outils qu'il a servis, la vision.
    Albert n'annonce rien sur les outils, la pastille vient des appels passés. */
-function pastillesFenetre(fenetre, outils) {
-  let badges = pastilleSante(fenetre);
-  if (outils.has(fenetre.modele)) {
-    badges += '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>';
-  }
-  if (fenetre.vision) {
-    badges += '<span class="badge">vision</span>';
-  }
-  return badges;
+function pastillesFenetre(fenetre, outils, colonnes) {
+  return creneauPastille(colonnes.sante, pastilleSante(fenetre))
+    + creneauPastille(colonnes.outils, outils.has(fenetre.modele)
+      ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
+      : "")
+    + creneauPastille(colonnes.vision,
+                      fenetre.vision ? '<span class="badge">vision</span>' : "");
 }
 
 /* Seulement le nom et la fenêtre en tête : les noms partagent onze caractères
    de préfixe et se tronquaient. Une fenêtre plus étroite que celle annoncée
    passe en rouge, elle vient d'un refus et non d'une déclaration. */
-function ligneFenetre(fenetre, outils) {
+function ligneFenetre(fenetre, outils, colonnes) {
   const ecart = fenetre.declaree !== undefined && fenetre.declaree !== fenetre.fenetre;
-  let valeur = pastillesFenetre(fenetre, outils);
+  let valeur = pastillesFenetre(fenetre, outils, colonnes);
   if (ecart) {
     valeur += '<span class="ecart" title="annoncé ' + nombre(fenetre.declaree) + '">'
       + nombre(fenetre.fenetre) + "</span>";
@@ -101,7 +117,12 @@ function afficherFenetres(fenetres, modeles, cleRefusee) {
     return;
   }
 
-  const rendre = function (fenetre) { return ligneFenetre(fenetre, outils); };
+  /* Les colonnes se décident sur toute la table, pli compris : les lignes
+     dépliées doivent s'aligner sur celles du dessus. */
+  const colonnes = colonnesPastilles(fenetres, outils);
+  const rendre = function (fenetre) {
+    return ligneFenetre(fenetre, outils, colonnes);
+  };
 
   /* La liste arrive déjà triée par fenêtre décroissante. */
   const reste = fenetres.slice(FENETRES_VISIBLES);

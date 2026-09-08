@@ -204,13 +204,19 @@ body {
 
 /* 11em, la longueur des noms de modèles d'Albert : `openweight-medium` et ses
    voisins tombaient à "openweight-co...", où plus rien ne les distingue. */
-.ligne .cle { flex: 1 1 auto; min-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+/* 11em de largeur souhaitée, pas un plancher : avec `min-width` la clé
+   refusait de rétrécir et c'est le nombre qui sortait du cadre. Elle se coupe
+   proprement, son infobulle garde le nom entier. */
+.ligne .cle { flex: 1 1 11em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ligne .val { flex: none; font-weight: 700; }
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
 
 /* Capacité du modèle en pastille :
    `vision` est déclaré par Albert,
    `tools` est constaté à l'usage. */
+/* Largeur de la plus large pastille, marge comprise : les trois capacités
+   tiennent chacune leur colonne d'une ligne à l'autre. */
+.ligne .creneau { display: inline-block; width: 4em; }
 .ligne .badge {
   margin-right: 0.4rem; padding: 0 0.4em; border-radius: 0.7em;
   background: var(--capacite-vision); color: var(--fond); font-size: 0.85em; font-weight: 600;
@@ -237,6 +243,13 @@ body {
   color: var(--attenue); font-size: 0.72rem;
 }
 .limite .segments { flex: 1 1 auto; margin: 0.12rem 0; }
+/* Le chiffre au bout de la rangée. Largeur fixe et chiffres de même chasse :
+   les rangées finissent toutes à la même abscisse, colonne par colonne. */
+.limite .valeur {
+  width: 4.5em; flex: none; text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--attenue); font-size: 0.72rem;
+}
 
 .segments { display: flex; gap: 1px; height: 4px; margin: 0.15rem 0 0.5rem; }
 .segments span { flex: 1 1 0; background: var(--trait); }

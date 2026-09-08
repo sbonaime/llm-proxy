@@ -66,7 +66,8 @@ function segmentsDuJour(consomme, quota, aligne, grandeur) {
 }
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
-   consommé et le plafond, nul quand le compte n'en déclare pas. */
+   consommé et le plafond, nul quand le compte n'en déclare pas. Le bout de la
+   rangée porte le plafond : le consommé se lit déjà dans le remplissage. */
 function rangeesLimites(limites, aligne) {
   return limites.map(function (limite) {
     const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
@@ -74,7 +75,8 @@ function rangeesLimites(limites, aligne) {
       return "";
     }
     return '<span class="limite"><span class="grandeur">' + limite[0]
-      + "</span>" + rangee + "</span>";
+      + "</span>" + rangee + '<span class="valeur">'
+      + (limite[2] ? nombreCourt(limite[2]) : "illimité") + "</span></span>";
   }).join("");
 }
 
@@ -128,14 +130,35 @@ function ligneJournee(conso, releve, aligne) {
 }
 
 /* Les modèles appelés depuis le démarrage, avec leur fenêtre de la minute. Un
-   modèle entre dans la carte au premier appel et n'en sort plus : sa ligne
-   redescend à zéro plutôt que de disparaître. */
+   modèle entre au premier appel et sa ligne redescend à zéro ; c'est
+   `fenetresActives` qui décide quand elle s'en va. */
 function fenetresSuivies(fenetres, modeles) {
   const noms = new Set(fenetres.map(function (f) { return f.modele; }));
   modeles.forEach(function (modele) { noms.add(modele.modele); });
 
   return Array.from(noms).map(function (nom) {
     return fenetreDe(fenetres, nom);
+  });
+}
+
+/* Un modèle quitte la carte après ce temps sans rien consommer : sa ligne à
+   zéro n'apprend plus rien. */
+const OUBLI_MODELE_MS = 5 * 60 * 1000;
+
+/* Dernier instant où chaque modèle a consommé quelque chose. En mémoire et non
+   en localStorage : au rechargement, la carte repart comme au lancement, avec
+   les seuls modèles qui travaillent. */
+const derniereActivite = new Map();
+
+/* Les modèles assez récents pour garder leur ligne. */
+function fenetresActives(fenetres, maintenant) {
+  return fenetres.filter(function (fenetre) {
+    if (fenetre.jetons_minute > 0 || fenetre.requetes_minute > 0) {
+      derniereActivite.set(fenetre.modele, maintenant);
+      return true;
+    }
+    const vue = derniereActivite.get(fenetre.modele);
+    return vue !== undefined && maintenant - vue < OUBLI_MODELE_MS;
   });
 }
 
@@ -153,10 +176,11 @@ function afficherCompte(etat) {
   const plafonds = sluicer.plafonds;
   const aligne = plafonds.compte_aligne;
 
-  /* La minute : tout modèle appelé depuis le démarrage, le plus chargé en
+  /* La minute : tout modèle qui a travaillé récemment, le plus chargé en
      tête. Les jetons départagent avant le nom, deux parts arrondies pareil
      pouvant couvrir une fenêtre vide et une fenêtre chargée. */
-  const minutes = fenetresSuivies(sluicer.fenetres || [], etat.modeles || []);
+  const minutes = fenetresActives(
+    fenetresSuivies(sluicer.fenetres || [], etat.modeles || []), Date.now());
   minutes.sort(function (a, b) {
     return partMinute(b, plafonds) - partMinute(a, plafonds)
       || b.jetons_minute - a.jetons_minute

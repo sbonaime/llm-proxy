@@ -7,8 +7,28 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.17.0] - 2026-09-09
+
 ### Ajouté
 - Lecture de `usage.prompt_tokens_details.cached_tokens` et retrait de ce nombre de la fenêtre TPM. Etalab a confirmé le 9 septembre 2026 que l'historique est compté en entier aujourd'hui et que le cache du moteur sera retiré du quota quand il sera rapporté. Champ absent, rien ne change. Une ligne de journal signale le premier cache non nul.
+
+- La page d'état dit pourquoi le spreader retient une réponse : lissage ou fenêtre pleine.
+
+- Les archives de release embarquent `docs/notes-techniques.md`. L'avertissement du témoin d'assiette y renvoyait, mais le fichier n'était livré nulle part.
+
+### Corrigé
+- Le témoin d'assiette TPM criait à tort après une grosse session. Il compare maintenant une fois que le compte d'Albert a cessé de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser.
+
+- Le message de ce même avertissement dit ce qu'il constate au lieu de renvoyer à un fichier absent des archives.
+
+- Les outils intégrés d'OpenAI sont ignorés sur `/v1/responses` au lieu de faire échouer la requête.
+
+- Les cartes de la page d'état ne s'étirent plus sur la hauteur de leur voisine.
+
+### Documentation
+- Le manuel décrit le témoin d'assiette et ce que la mesure du 9 septembre 2026 dit du comptage d'Albert.
+
+- Guides Codex et OpenCode remis à jour, logo du projet ajouté, projets connexes réduits à une phrase chacun.
 
 ## [0.16.0] - 2026-09-05
 

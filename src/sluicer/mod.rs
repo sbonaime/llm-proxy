@@ -44,6 +44,7 @@ use plafonds::{Plafonds, RELEVE_PLAFONDS};
 use prediction::Prediction;
 use reqwest::Client;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Marge ajoutée à toute attente calculée sur la fenêtre.
@@ -257,13 +258,29 @@ impl Sluicer {
     ///
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
     /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
-    /// La fenêtre compte l'entrée complète, assiette du quota d'Albert
-    /// aujourd'hui. Etalab veut n'y garder que les jetons recalculés : voir
-    /// "Assiette du comptage TPM" dans `docs/notes-techniques.md`.
-    pub fn confirmer(&self, place: &Reservation, prompt_tokens: u32, completion_tokens: u32) {
+    ///
+    /// La fenêtre compte l'entrée moins les jetons servis par le cache.
+    /// Etalab a dit le 9 septembre 2026 que le cache sera retiré du quota
+    /// quand le moteur le rapportera. Tant qu'Albert ne renvoie pas
+    /// `cached_tokens`, `jetons_caches` vaut 0 et la fenêtre compte tout,
+    /// comme Albert aujourd'hui. Voir "Assiette du comptage TPM" dans
+    /// `docs/notes-techniques.md`.
+    ///
+    /// Le relevé du jour et la prédiction gardent l'entrée complète : le
+    /// premier se compare à la facture d'Albert, la seconde estime ce que le
+    /// moteur lira, cache compris.
+    pub fn confirmer(
+        &self,
+        place: &Reservation,
+        prompt_tokens: u32,
+        completion_tokens: u32,
+        jetons_caches: u32,
+    ) {
+        signaler_premier_cache(place.modele(), prompt_tokens, jetons_caches);
+        let jetons_fenetre = prompt_tokens.saturating_sub(jetons_caches);
         let total = self
             .fenetres
-            .confirmer(place.modele(), place.id(), prompt_tokens);
+            .confirmer(place.modele(), place.id(), jetons_fenetre);
 
         // Albert a accepté plus que le plafond connu : c'est ce modèle qui est
         // mieux doté, pas tous.
@@ -276,10 +293,11 @@ impl Sluicer {
         }
 
         tracing::debug!(
-            "🔮 {} : {} jetons prédits, {} comptés ({} octets)",
+            "🔮 {} : {} jetons prédits, {} comptés dont {} en cache ({} octets)",
             place.modele(),
             place.jetons(),
             prompt_tokens,
+            jetons_caches,
             place.octets()
         );
 
@@ -340,4 +358,26 @@ impl Sluicer {
         let (requetes, jetons) = self.attentes(place.modele(), place.jetons(), Some(place.id()));
         requetes.max(jetons)
     }
+}
+
+/// Vrai dès qu'Albert a renvoyé un `cached_tokens` non nul.
+static CACHE_DEJA_VU: AtomicBool = AtomicBool::new(false);
+
+/// Écrit une ligne de journal la première fois qu'Albert rapporte des jetons
+/// en cache. C'est le signal que l'assiette du quota a changé côté Etalab :
+/// à partir de là, la fenêtre compte moins que l'entrée complète.
+fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) {
+    if jetons_caches == 0 {
+        return;
+    }
+    if CACHE_DEJA_VU.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    tracing::info!(
+        "📦 Albert rapporte des jetons en cache : {} sur {} pour {}. \
+         La fenêtre TPM les retranche désormais.",
+        jetons_caches,
+        prompt_tokens,
+        modele
+    );
 }

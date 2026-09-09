@@ -209,9 +209,14 @@ impl AlbertBackend {
 
             // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert
             // a réellement lu, pas la prédiction faite au départ et le tour
-            // suivant de cette conversation s'en déduira.
-            self.sluicer
-                .confirmer(place, usage.prompt_tokens, usage.completion_tokens);
+            // suivant de cette conversation s'en déduira. Les jetons servis
+            // par le cache lui sont donnés à part, il les retranche.
+            self.sluicer.confirmer(
+                place,
+                usage.prompt_tokens,
+                usage.completion_tokens,
+                usage.jetons_caches(),
+            );
 
             // L'empreinte vient d'Albert et n'est pas recalculée ici. Elle
             // manque sur certains appels, d'où le cumul à part.

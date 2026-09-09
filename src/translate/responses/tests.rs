@@ -157,6 +157,7 @@ fn reponse(message: Message, id: &str) -> ChatCompletionResponse {
             cost: None,
             carbon: None,
             requests: None,
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
         service_tier: None,

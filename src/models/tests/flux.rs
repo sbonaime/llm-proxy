@@ -68,6 +68,7 @@ fn test_serialize_chunk_with_tool_calls() {
             cost: None,
             carbon: None,
             requests: None,
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
     };

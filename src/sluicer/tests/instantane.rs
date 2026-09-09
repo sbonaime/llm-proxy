@@ -168,7 +168,7 @@ fn les_compteurs_et_l_ecart_de_prediction_se_relisent() {
     drop(sluicer.retenir_spreader("m", spreader::CAUSE_LISSAGE, Duration::from_secs(10)));
 
     let place = sluicer.fenetres.reserver("m", 105, 400, CLE);
-    sluicer.confirmer(&place, 100, 5);
+    sluicer.confirmer(&place, 100, 5, 0);
 
     let vue = sluicer.instantane();
     assert_eq!(vue.compteurs.spreader, 1);

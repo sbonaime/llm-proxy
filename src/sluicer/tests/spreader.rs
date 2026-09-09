@@ -17,7 +17,7 @@ pub(super) fn conversation(
     let mut derniere = None;
     for _ in 0..tours {
         let place = sluicer.fenetres.reserver("m", entree, octets, CLE);
-        sluicer.confirmer(&place, entree, sortie);
+        sluicer.confirmer(&place, entree, sortie, 0);
         derniere = Some(place);
     }
     derniere.expect("au moins un tour")

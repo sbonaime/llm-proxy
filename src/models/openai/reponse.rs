@@ -43,6 +43,29 @@ pub struct Usage {
     pub carbon: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub requests: Option<u32>,
+    /// Détail des jetons d'entrée, format OpenAI. Albert ne le renvoie pas
+    /// encore (vérifié le 1er septembre 2026). Le jour où il le fera, c'est
+    /// ici qu'arrivera le nombre de jetons servis par le cache du moteur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens_details: Option<PromptTokensDetails>,
+}
+
+impl Usage {
+    /// Jetons d'entrée servis par le cache du moteur, 0 si Albert ne le dit pas.
+    pub fn jetons_caches(&self) -> u32 {
+        self.prompt_tokens_details
+            .as_ref()
+            .and_then(|details| details.cached_tokens)
+            .unwrap_or(0)
+    }
+}
+
+/// Le `prompt_tokens_details` d'OpenAI. Seul `cached_tokens` intéresse le
+/// proxy ; les autres champs sont ignorés à la lecture.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PromptTokensDetails {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_tokens: Option<u32>,
 }
 
 // ============================================================================

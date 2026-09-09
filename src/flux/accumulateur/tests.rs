@@ -1,6 +1,7 @@
 //! Tests de l'accumulateur de deltas : assemblage des chunks en réponse.
 
 use super::*;
+use crate::models::openai::PromptTokensDetails;
 
 /// Construit un chunk portant un unique delta.
 fn chunk(delta: serde_json::Value) -> ChatCompletionChunk {
@@ -94,6 +95,7 @@ fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
         cost: None,
         carbon: None,
         requests: None,
+        prompt_tokens_details: None,
     });
     let mut second = chunk(serde_json::json!({}));
     second.choices.clear();
@@ -104,6 +106,7 @@ fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
         cost: Some(0.0),
         carbon: None,
         requests: Some(1),
+        prompt_tokens_details: None,
     });
 
     acc.absorber(premier);
@@ -114,6 +117,43 @@ fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
     assert_eq!(usage.completion_tokens, 4);
     assert_eq!(usage.total_tokens, 19);
     assert_eq!(usage.requests, Some(1));
+    assert_eq!(usage.cost, Some(0.0));
+}
+
+/// Le chunk de vLLM porte le détail du cache, celui d'Albert non : on garde
+/// celui de vLLM.
+#[test]
+fn le_detail_du_cache_survit_au_dernier_chunk() {
+    let mut acc = Accumulateur::default();
+    let mut premier = chunk(serde_json::json!({"content": "x"}));
+    premier.usage = Some(Usage {
+        prompt_tokens: 15,
+        completion_tokens: 5,
+        total_tokens: 20,
+        cost: None,
+        carbon: None,
+        requests: None,
+        prompt_tokens_details: Some(PromptTokensDetails {
+            cached_tokens: Some(10),
+        }),
+    });
+    let mut second = chunk(serde_json::json!({}));
+    second.choices.clear();
+    second.usage = Some(Usage {
+        prompt_tokens: 15,
+        completion_tokens: 5,
+        total_tokens: 20,
+        cost: Some(0.0),
+        carbon: None,
+        requests: Some(1),
+        prompt_tokens_details: None,
+    });
+
+    acc.absorber(premier);
+    acc.absorber(second);
+
+    let usage = acc.en_reponse().usage.expect("usage attendu");
+    assert_eq!(usage.jetons_caches(), 10);
     assert_eq!(usage.cost, Some(0.0));
 }
 
@@ -129,6 +169,7 @@ fn un_dernier_usage_complet_passe_intact() {
         cost: None,
         carbon: None,
         requests: None,
+        prompt_tokens_details: None,
     });
     let mut second = chunk(serde_json::json!({}));
     second.choices.clear();
@@ -139,6 +180,7 @@ fn un_dernier_usage_complet_passe_intact() {
         cost: Some(0.0),
         carbon: None,
         requests: Some(1),
+        prompt_tokens_details: None,
     });
 
     acc.absorber(premier);

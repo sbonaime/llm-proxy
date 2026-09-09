@@ -69,6 +69,14 @@ impl Accumulateur {
                 usage.prompt_tokens = deja_vu;
                 usage.total_tokens = deja_vu + usage.completion_tokens;
             }
+            // Même règle pour le détail du cache : si le dernier chunk ne le
+            // porte pas, on garde celui du chunk de vLLM.
+            if usage.prompt_tokens_details.is_none() {
+                usage.prompt_tokens_details = self
+                    .usage
+                    .as_mut()
+                    .and_then(|precedent| precedent.prompt_tokens_details.take());
+            }
             self.usage = Some(usage);
         }
         if chunk.system_fingerprint.is_some() {

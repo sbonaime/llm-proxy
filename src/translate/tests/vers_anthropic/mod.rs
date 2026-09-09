@@ -25,6 +25,7 @@ fn reponse_openai(message: oai::Message, finish: &str) -> oai::ChatCompletionRes
             cost: None,
             carbon: None,
             requests: None,
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
         service_tier: None,

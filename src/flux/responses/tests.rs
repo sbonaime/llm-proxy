@@ -35,6 +35,7 @@ fn reponse(message: Message) -> ChatCompletionResponse {
             cost: None,
             carbon: None,
             requests: None,
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
         service_tier: None,

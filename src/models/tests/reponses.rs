@@ -112,6 +112,7 @@ fn test_serialize_corrected_response() {
             cost: Some(0.0),
             carbon: None,
             requests: Some(1),
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
         service_tier: None,
@@ -213,4 +214,30 @@ fn test_deserialize_multimodal_content() {
     } else {
         panic!("Le contenu devrait être multimodal");
     }
+}
+
+/// Sans `prompt_tokens_details`, ce qu'Albert renvoie aujourd'hui, le cache
+/// vaut 0. Avec, au format OpenAI, on lit `cached_tokens`.
+#[test]
+fn le_cache_se_lit_dans_prompt_tokens_details() {
+    let sans: Usage = serde_json::from_str(
+        r#"{"prompt_tokens": 20, "completion_tokens": 4, "total_tokens": 24}"#,
+    )
+    .expect("usage sans détail");
+    assert_eq!(sans.jetons_caches(), 0);
+
+    let avec: Usage = serde_json::from_str(
+        r#"{"prompt_tokens": 20, "completion_tokens": 4, "total_tokens": 24,
+            "prompt_tokens_details": {"cached_tokens": 16, "audio_tokens": 0}}"#,
+    )
+    .expect("usage avec détail");
+    assert_eq!(avec.jetons_caches(), 16);
+
+    // Un détail sans `cached_tokens` ne casse rien.
+    let vide: Usage = serde_json::from_str(
+        r#"{"prompt_tokens": 20, "completion_tokens": 4, "total_tokens": 24,
+            "prompt_tokens_details": {}}"#,
+    )
+    .expect("usage au détail vide");
+    assert_eq!(vide.jetons_caches(), 0);
 }

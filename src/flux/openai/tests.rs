@@ -23,6 +23,7 @@ fn reponse(message: Message, finish_reason: &str) -> ChatCompletionResponse {
             cost: None,
             carbon: None,
             requests: None,
+            prompt_tokens_details: None,
         }),
         system_fingerprint: None,
         service_tier: None,

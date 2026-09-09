@@ -316,6 +316,17 @@ Correction : retrancher les jetons servis par le cache. Albert ne les expose
 pas encore, mesuré le 1er septembre 2026, `usage` n'a pas de
 `prompt_tokens_details`. C'est ce champ à guetter.
 
+Etalab a confirmé sur Tchap le 9 septembre 2026 : l'historique est décompté en
+entier aujourd'hui, la prise en compte du cache est en cours et portera sur
+les jetons réellement en cache dans le moteur, pas sur l'historique.
+
+Depuis le 9 septembre 2026, le proxy lit `usage.prompt_tokens_details.cached_tokens`,
+format OpenAI, et `Sluicer::confirmer` retranche ce nombre de la fenêtre TPM.
+Champ absent, cache à 0, fenêtre inchangée. En flux, le détail du chunk de
+vLLM survit au chunk d'Albert qui ne le porte pas. Le relevé du jour et la
+prédiction gardent l'entrée complète. Une ligne "Albert rapporte des jetons en
+cache" sort dans le journal la première fois que le champ arrive non nul.
+
 ### Plafonds RPM du compte, mesurés le 2 septembre 2026
 
 `GET /v1/me/info` donne les quotas par `router_id`, sans dire quel routeur sert

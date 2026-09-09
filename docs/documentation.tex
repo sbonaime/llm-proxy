@@ -481,6 +481,8 @@ Une requête refusée reste comptée une minute entière. La mesure du 29 août 
 
 La fenêtre compte l'entrée moins les jetons que le moteur a servis depuis son cache, lus dans \verb|usage.prompt_tokens_details.cached_tokens|. Albert ne renvoie pas encore ce champ ; tant qu'il manque, la fenêtre compte l'entrée entière, ce qu'Albert facture aujourd'hui. Etalab a confirmé le 9 septembre 2026 que le cache sera retiré du quota quand le moteur le rapportera. Le relevé du jour et la prédiction gardent l'entrée complète. Une ligne de journal sort au premier cache non nul : c'est le signal que l'assiette a changé.
 
+Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté, et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. La même mesure montre qu'Albert facture aujourd'hui plus que ce que sa propre réponse annonce, jamais moins.
+
 \subsubsection{La prédiction du tour suivant}
 
 Le coût d'une requête se déduit du tour précédent de la même conversation. Le calcul additionne les jetons comptés par Albert au tour $N$, ceux de sa réponse et ce que le corps a gagné depuis. Ce dernier terme passe par un ratio appris modèle par modèle. Le total prend 5 \% de marge. Sur cinq tours mesurés, la prédiction s'est tenue entre 1 et 5 \% au-dessus du compte réel. La taille du corps divisée par quatre sert de repli au premier tour d'une conversation. Cette division vaut sur du texte et se trompe d'un facteur 2,7 sur du base64.

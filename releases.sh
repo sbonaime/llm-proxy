@@ -190,7 +190,7 @@ make_archive() {
     cp "$bin" "$dir/$exe"
     chmod +x "$dir/$exe"
     cp "$DOC_PDF" "$dir/documentation.pdf"
-    cp "$WT/.env.example" "$WT/LICENSE.md" "$dir/"
+    cp "$WT/.env.example" "$WT/LICENSE.md" "$WT/docs/notes-techniques.md" "$dir/"
     if [ "$format" = zip ]; then
         ( cd dist && zip -qr "$nom.zip" "$nom" )
         ASSETS+=("$nom.zip")

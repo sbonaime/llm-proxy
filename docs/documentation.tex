@@ -477,6 +477,10 @@ Le sluicer \code{src/sluicer/} est une vanne : il retient à l'entrée et relâc
 
 Une requête refusée reste comptée une minute entière. La mesure du 29 août 2026 donne un 429 aussi coûteux qu'une requête servie. Albert compte les jetons qu'il reçoit, pas ceux auxquels il répond. La fenêtre retient donc toute requête partie, qu'elle aboutisse, qu'elle soit refusée ou qu'elle se perde en route.
 
+\subsubsection{Les jetons servis par le cache}
+
+La fenêtre compte l'entrée moins les jetons que le moteur a servis depuis son cache, lus dans \verb|usage.prompt_tokens_details.cached_tokens|. Albert ne renvoie pas encore ce champ ; tant qu'il manque, la fenêtre compte l'entrée entière, ce qu'Albert facture aujourd'hui. Etalab a confirmé le 9 septembre 2026 que le cache sera retiré du quota quand le moteur le rapportera. Le relevé du jour et la prédiction gardent l'entrée complète. Une ligne de journal sort au premier cache non nul : c'est le signal que l'assiette a changé.
+
 \subsubsection{La prédiction du tour suivant}
 
 Le coût d'une requête se déduit du tour précédent de la même conversation. Le calcul additionne les jetons comptés par Albert au tour $N$, ceux de sa réponse et ce que le corps a gagné depuis. Ce dernier terme passe par un ratio appris modèle par modèle. Le total prend 5 \% de marge. Sur cinq tours mesurés, la prédiction s'est tenue entre 1 et 5 \% au-dessus du compte réel. La taille du corps divisée par quatre sert de repli au premier tour d'une conversation. Cette division vaut sur du texte et se trompe d'un facteur 2,7 sur du base64.

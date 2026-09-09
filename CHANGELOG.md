@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Lecture de `usage.prompt_tokens_details.cached_tokens` et retrait de ce nombre de la fenêtre TPM. Etalab a confirmé le 9 septembre 2026 que l'historique est compté en entier aujourd'hui et que le cache du moteur sera retiré du quota quand il sera rapporté. Champ absent, rien ne change. Une ligne de journal signale le premier cache non nul.
+
 ## [0.16.0] - 2026-09-05
 
 ### Ajouté

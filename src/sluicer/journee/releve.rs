@@ -171,6 +171,7 @@ fn trier_neufs(etat: &Etat, page: Vec<Enregistrement>) -> Neufs {
 /// dire qu'Albert a changé d'assiette : voir `docs/notes-techniques.md`.
 fn comparer(etat: &mut Etat) {
     let albert: u64 = etat.modeles.values().map(|conso| conso.jetons).sum();
+    let precedent = etat.dernier_albert.replace(albert);
 
     // Premier relevé : il porte la journée entière, dont ce qui a précédé le
     // démarrage. C'est le point zéro, pas une mesure.
@@ -194,13 +195,19 @@ fn comparer(etat: &mut Etat) {
         return;
     }
 
+    // Albert facture avec des minutes de retard : un total qui bouge encore
+    // n'est qu'un arriéré. Seul le palier compte.
+    if precedent != Some(albert) {
+        return;
+    }
+
     let part = vus_albert as f64 / etat.jetons_proxy as f64;
     if part < PART_TEMOIN {
         etat.temoin_signale = true;
         tracing::warn!(
             "⚖ Albert facture {:.0} % des jetons que le proxy a comptés ({} contre {}). \
              La fenêtre TPM du proxy surestime donc la consommation et le portillon \
-             retient pour rien. Cause probable : Albert a sorti le cache du quota.",
+             retient pour rien. Assiette du comptage changée côté Albert ?",
             part * 100.0,
             vus_albert,
             etat.jetons_proxy

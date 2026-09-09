@@ -180,8 +180,34 @@ fn le_temoin_signale_quand_albert_compte_moins() {
     reposer(&journee);
     journee.ranger(jour, vec![enregistrement(200, 200_000)]);
 
+    // Relevé sans rien de neuf : le total d'Albert s'est figé, l'écart devient
+    // un fait.
+    journee.ranger(jour, vec![]);
+
     let etat = journee.etat.lock().expect("verrou");
     assert!(etat.temoin_signale, "50 % d'écart doit alerter");
+}
+
+/// La facturation d'Albert a plusieurs minutes de retard et arrive par
+/// à-coups. Tant que son total monte encore, l'écart n'est qu'un arriéré.
+#[test]
+fn le_temoin_attend_que_le_compte_d_albert_se_fige() {
+    let journee = journee_de_test();
+    let jour = jour_utc();
+
+    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.noter(MODELE, 400_000);
+    reposer(&journee);
+
+    // Deux relevés au repos, mais le compte d'Albert bouge entre les deux.
+    journee.ranger(jour, vec![enregistrement(200, 100_000)]);
+    reposer(&journee);
+    journee.ranger(jour, vec![enregistrement(300, 100_000)]);
+
+    assert!(
+        !journee.etat.lock().expect("verrou").temoin_signale,
+        "un total qui monte encore ne dit rien de l'assiette"
+    );
 }
 
 /// En pleine rafale, le relevé a du retard sur le proxy : l'écart n'est qu'une

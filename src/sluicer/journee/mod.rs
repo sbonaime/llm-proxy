@@ -71,6 +71,9 @@ struct Etat {
     /// en pleine rafale, le relevé a du retard sur le proxy et l'écart n'est
     /// qu'une avance, pas un changement d'assiette.
     dernier_noter: Option<Instant>,
+    /// Total d'Albert au relevé précédent. Tant qu'il bouge, la facturation
+    /// rattrape encore et l'écart ne prouve rien.
+    dernier_albert: Option<u64>,
     temoin_signale: bool,
 }
 

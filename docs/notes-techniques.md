@@ -320,8 +320,20 @@ Etalab a confirmé sur Tchap le 9 septembre 2026 : l'historique est décompté e
 entier aujourd'hui, la prise en compte du cache est en cours et portera sur
 les jetons réellement en cache dans le moteur, pas sur l'historique.
 
+Mesure du 9 septembre 2026, deux appels identiques de 4221 jetons d'entrée sur
+`openweight-code`, aucun autre trafic sur le compte : la réponse ne porte aucun
+`prompt_tokens_details`, le premier enregistrement arrive dans `/me/usage` après
+trois minutes, trois enregistrements finissent par sortir pour deux appels et le
+total se fige à la dixième minute, à 20 395 jetons pour 8 446 envoyés. Albert
+facture donc plus que ce que sa propre réponse annonce, pas moins.
+
+Le témoin ne compare qu'une fois ce total figé. La garde de 300 secondes sans
+requête ne suffisait pas : une session lourde met bien plus longtemps à finir
+d'être facturée, d'où le faux positif signalé le 9 septembre 2026 après une
+session de 1,8 million de jetons.
+
 Depuis le 9 septembre 2026, le proxy lit `usage.prompt_tokens_details.cached_tokens`,
-format OpenAI, et `Sluicer::confirmer` retranche ce nombre de la fenêtre TPM.
+format OpenAI ; `Sluicer::confirmer` retranche ce nombre de la fenêtre TPM.
 Champ absent, cache à 0, fenêtre inchangée. En flux, le détail du chunk de
 vLLM survit au chunk d'Albert qui ne le porte pas. Le relevé du jour et la
 prédiction gardent l'entrée complète. Une ligne "Albert rapporte des jetons en

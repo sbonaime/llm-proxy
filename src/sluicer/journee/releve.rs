@@ -198,8 +198,9 @@ fn comparer(etat: &mut Etat) {
     if part < PART_TEMOIN {
         etat.temoin_signale = true;
         tracing::warn!(
-            "⚖ Albert compte {:.0} % des jetons que le proxy a vus ({} contre {}). \
-             Assiette du comptage TPM changée ? Voir docs/notes-techniques.md",
+            "⚖ Albert facture {:.0} % des jetons que le proxy a comptés ({} contre {}). \
+             La fenêtre TPM du proxy surestime donc la consommation et le portillon \
+             retient pour rien. Cause probable : Albert a sorti le cache du quota.",
             part * 100.0,
             vus_albert,
             etat.jetons_proxy

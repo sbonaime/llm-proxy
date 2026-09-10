@@ -1,6 +1,6 @@
 # Mistral Vibe CLI
 
-Déclarez les [modèles Albert disponibles](../documentation.pdf) qui vous servent, sous leurs alias courts, pour pouvoir basculer avec `/model`. L'exemple ci-dessous en déclare quatre ; la liste complète et les fenêtres de contexte sont dans le README, ce client ne sachant pas les découvrir seul.
+Déclarez les [modèles Albert disponibles](../documentation.pdf) qui vous servent, sous leurs alias courts, pour pouvoir basculer avec `/model`. L'exemple ci-dessous en déclare quatre ; la liste complète et les fenêtres de contexte figurent dans la documentation générale, ce client ne sachant pas les découvrir seul.
 
 Dans le fichier `.vibe/config.toml` :
 ```toml

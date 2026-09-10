@@ -107,11 +107,11 @@ Albert pour un refus au bout du voyage.
 
 ## Alléger le prompt système
 
-Crush envoie environ 7900 jetons d'entrée avant même votre question : son prompt
-de 21 Ko, les descriptions d'outils et celles de tous les skills chargés.
-Écarter les skills sans rapport avec du code ramène ce plancher à 5613 jetons,
-soit 29 % de moins sur chaque appel, donc autant de temps de lecture en moins
-côté Albert. Exemples :
+Crush envoie environ 7 900 jetons d'entrée avant même votre question : son
+prompt de 21 Ko, les descriptions d'outils et celles de tous les skills
+chargés. Écarter les skills sans rapport avec du code ramène ce plancher à
+5 613 jetons, soit 29 % de moins sur chaque appel, donc autant de temps de
+lecture en moins côté Albert. Exemples :
 
 ```bash
 option disable-skill audit-web
@@ -138,8 +138,13 @@ permissions allow view ls write edit
 ## Vérifier
 
 ```bash
-crush run -q -m albert/deepseek-v4-flash "dis OK"
+crush run -q -m albert/anthropic-albert/openweight-small "dis OK"
 ```
+
+L'identifiant reprend le préfixe `anthropic-albert/` de la découverte
+automatique ; `crush models` donne la forme exacte. Un identifiant absent de
+cette liste arrête la commande sur un `large model "..." not found`, sans
+appeler le proxy.
 
 La page d'état du proxy nomme ensuite ce client `Charm-Crush/<version>` dans sa
 carte `clients`, à côté des autres agents.

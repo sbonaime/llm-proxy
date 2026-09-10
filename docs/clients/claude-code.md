@@ -65,6 +65,30 @@ Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet, Ha
 
 Ce repli se règle aussi palier par palier, avec `ALBERT_FALLBACK_HAIKU`, `ALBERT_FALLBACK_SONNET`, `ALBERT_FALLBACK_OPUS` et `ALBERT_FALLBACK_FABLE`. L'intérêt tient à ce que Claude Code envoie en Haiku : les titres de conversation, les résumés et le compactage de l'historique. Router ce palier vers `openweight-small` évite de payer un modèle lourd pour ces tâches. Voir `.env.example`.
 
+## Passthrough Anthropic (routeur par modèle)
+
+Par défaut, `/v1/messages` traduit tout vers Albert. En activant le passthrough, le proxy devient un **routeur par nom de modèle** :
+
+- un modèle qui commence par `claude` est **relayé tel quel** vers l'API Anthropic réelle (aucune traduction, réponse streamée de bout en bout) ;
+- les autres modèles (`openweight-*`) continuent de passer par Albert.
+
+Intérêt : Claude Code vise un seul endpoint et bascule entre modèles Albert et modèles Claude avec la commande `/model`. Cela rend aussi possible de mettre `ANTHROPIC_BASE_URL` en configuration globale sans perdre l'accès aux vrais modèles Claude.
+
+Activation dans le `.env` du proxy :
+
+```dotenv
+PASSTHROUGH_ENABLED=true
+ANTHROPIC_API_KEY=votre_cle_anthropic_obligatoire
+# Optionnel (valeurs par défaut) :
+ANTHROPIC_API_URL=https://api.anthropic.com
+PASSTHROUGH_MODEL_PREFIX=claude
+ANTHROPIC_VERSION=2023-06-01
+```
+
+Le proxy porte alors deux clés (Albert et Anthropic) : les garder dans un `.env` local à accès restreint (`chmod 600`). Sans `ANTHROPIC_API_KEY`, le passthrough reste désactivé et tout passe par Albert.
+
+Note : sous passthrough, `/v1/messages/count_tokens` renvoie toujours l'estimation locale sans interroger l'API Anthropic (approximative pour un modèle Claude).
+
 ## Consommation de jetons : deux pièges à connaître
 
 Les quotas d'Albert comptent les jetons d'entrée par minute et une session Claude Code en consomme beaucoup plus que la difficulté des questions ne le laisse croire. Le plafond dépend du modèle visé et du rôle du compte : il vaut 246 000 jetons par minute pour tous les rôles sur `DeepSeek-V4-Flash`, valeur retenue comme ordre de grandeur dans ce qui suit. Les autres se lisent sur la [page des tarifs et limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/) et dans la [documentation des quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas). Deux mécanismes suffisent à saturer un tel plafond.
@@ -94,27 +118,3 @@ Le proxy journalise le coût d'entrée réel de chaque requête, ce qui permet d
 ```
 📊 Contexte openweight-large : 25260 / 131072 tokens (19%) · réponse en 3.1 s pour 210 jeton(s), 68 jeton(s)/s
 ```
-
-## Passthrough Anthropic (routeur par modèle)
-
-Par défaut, `/v1/messages` traduit tout vers Albert. En activant le passthrough, le proxy devient un **routeur par nom de modèle** :
-
-- un modèle qui commence par `claude` est **relayé tel quel** vers l'API Anthropic réelle (aucune traduction, réponse streamée de bout en bout) ;
-- les autres modèles (`openweight-*`) continuent de passer par Albert.
-
-Intérêt : Claude Code vise un seul endpoint et bascule entre modèles Albert et modèles Claude avec la commande `/model`. Cela rend aussi possible de mettre `ANTHROPIC_BASE_URL` en configuration globale sans perdre l'accès aux vrais modèles Claude.
-
-Activation dans le `.env` du proxy :
-
-```dotenv
-PASSTHROUGH_ENABLED=true
-ANTHROPIC_API_KEY=votre_cle_anthropic_obligatoire
-# Optionnel (valeurs par défaut) :
-ANTHROPIC_API_URL=https://api.anthropic.com
-PASSTHROUGH_MODEL_PREFIX=claude
-ANTHROPIC_VERSION=2023-06-01
-```
-
-Le proxy porte alors deux clés (Albert et Anthropic) : les garder dans un `.env` local à accès restreint (`chmod 600`). Sans `ANTHROPIC_API_KEY`, le passthrough reste désactivé et tout passe par Albert.
-
-Note : sous passthrough, `/v1/messages/count_tokens` renvoie toujours l'estimation locale sans interroger l'API Anthropic (approximative pour un modèle Claude).

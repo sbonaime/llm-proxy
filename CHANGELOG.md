@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Route `GET /proxy/attente?model=X` : attentes de quota en cours sur un modèle (`en_cours`, `reste_max_secs`) et attente prévue pour une requête envoyée maintenant (`prevision_secs`). Albert-Board s'en sert pour afficher un décompte. `reste_max_secs` couvre toutes les requêtes du modèle, y compris celles d'autres clients. Le modèle s'écrit avec ou sans le préfixe `anthropic-albert/`, comme sur les routes de conversation. 404 si Albert ne le connaît pas.
+
 ### Modifié
 - La durée et le débit du journal et de la page d'état ne comptent plus l'attente de quota du portillon. Le journal l'affiche à part, en fin de ligne.
 

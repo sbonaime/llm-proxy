@@ -96,7 +96,7 @@ endpoints.
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 | `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
 | `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
-| `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, pour afficher un décompte |
+| `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` avec ou sans le préfixe `anthropic-albert/` |
 
 ## Supervision
 

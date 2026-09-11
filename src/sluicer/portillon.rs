@@ -75,6 +75,8 @@ impl Sluicer {
     pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
         let mut tour = 0;
+        // Horloge de tokio : en temps figé, les tests la font avancer pendant le sommeil.
+        let debut = tokio::time::Instant::now();
 
         // Un seul garde pour toute l'attente, ajusté à chaque tour : la page
         // d'état compte une requête retenue, pas une par tentative.
@@ -84,7 +86,7 @@ impl Sluicer {
             let (requetes, jetons) = match self.tenter_place(nom, predits, octets, cle) {
                 Ok(mut place) => {
                     if tour > 0 {
-                        place.marquer_retenue();
+                        place.marquer_attente(debut.elapsed());
                     }
                     return place;
                 }
@@ -130,7 +132,7 @@ impl Sluicer {
 
         let mut place = self.fenetres.reserver(nom, predits, octets, cle);
         if tour > 0 {
-            place.marquer_retenue();
+            place.marquer_attente(debut.elapsed());
         }
         place
     }

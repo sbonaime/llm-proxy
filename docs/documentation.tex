@@ -560,7 +560,7 @@ Contexte openweight-code : 230145 / 262144 tokens (88%)
 
 Les jetons d'entrée viennent d'Albert (\verb|usage.prompt_tokens|) ; la taille de la fenêtre est chargée au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en \verb|WARN| et propose de compacter la conversation, avant le 400 qui tombe quand l'entrée dépasse la fenêtre.
 
-La durée et les jetons de sortie couvrent le trajet complet, du départ de la requête à la clôture du flux. Sur une réponse qui porte un appel d'outil, la ligne annonce l'appel plutôt qu'un compte de jetons, Albert renvoyant \verb|completion_tokens: 0| sur une réponse pourtant complète.
+La durée va du départ de la requête à la clôture du flux, sans l'attente de quota. Quand le portillon a retenu la requête, la ligne finit par \verb|après 46.8 s d'attente de quota| et la durée comme le débit ne comptent que la génération. Sur une réponse qui porte un appel d'outil, la ligne annonce l'appel plutôt qu'un compte de jetons, Albert renvoyant \verb|completion_tokens: 0| sur une réponse pourtant complète.
 
 Chaque ligne émise pendant une requête porte un préfixe qui distingue les requêtes concurrentes :
 
@@ -614,7 +614,7 @@ Les cartes vont du direct au constant : ce qui se passe à la seconde vient en p
 \item empreinte : énergie et gaz à effet de serre du trafic servi.
 \end{itemize}
 
-Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul.
+Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul. L'attente de quota imposée par le proxy n'entre ni dans le débit ni dans les latences : la carte du régulateur la compte à part.
 
 Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé.
 

@@ -167,6 +167,11 @@ impl AlbertBackend {
         // fraîcheur de la table et la cadence des tentatives.
         self.relancer_chargement_fenetres();
 
+        // L'attente de quota n'est pas du temps de génération.
+        // ponytail: les reprises après un 429 restent comptées dans la durée.
+        let attente = place.attente();
+        let generation = duree.saturating_sub(attente);
+
         // Compté sous le nom stable du modèle, pas sous celui demandé : deux
         // clients visant le même modèle par deux alias différents doivent
         // alimenter une seule ligne. Table pas encore chargée, on garde le nom
@@ -203,7 +208,7 @@ impl AlbertBackend {
                 client,
                 jetons_entree: usage.prompt_tokens,
                 jetons_sortie: usage.completion_tokens,
-                duree,
+                duree: generation,
                 occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
             });
 
@@ -230,7 +235,7 @@ impl AlbertBackend {
             }
         }
 
-        journaliser_cout(modele_demande, reponse, duree, fenetre);
+        journaliser_cout(modele_demande, reponse, generation, attente, fenetre);
     }
 }
 

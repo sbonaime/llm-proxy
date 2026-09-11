@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- La durée et le débit du journal et de la page d'état ne comptent plus l'attente de quota du portillon. Le journal l'affiche à part, en fin de ligne.
+
 ## [0.17.0] - 2026-09-09
 
 ### Ajouté

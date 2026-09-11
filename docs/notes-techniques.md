@@ -120,6 +120,13 @@ ce que la génération a coûté, par exemple :
 INFO 📊 http{POST /v1/messages}:albert_send{openweight-code}: Contexte openweight-code : 230145 / 262144 tokens (88%) -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 ```
 
+Si le portillon a retenu la requête, l'attente de quota s'affiche en fin de
+ligne, hors durée et hors débit :
+
+```
+INFO 📊 http{POST /v1/chat/completions}:albert_send{openweight-large}: Contexte openweight-large : 568 / 131072 tokens (0%) -- réponse en 7.4 s pour 1111 jeton(s), 150 jeton(s)/s, après 46.8 s d'attente de quota
+```
+
 L'icône précède le contexte de spans, au contact du niveau, pour rester
 reconnaissable dans un journal qui défile ; le contexte, lui, ne garde que les
 attributs utiles à l'oeil, les autres restant réservés à l'export OTLP.
@@ -182,16 +189,13 @@ est faux en amont et l'afficher tel quel laisserait croire à une réponse vide,
 donc à un défaut du proxy. En session agentique, où la plupart des tours sont
 des appels d'outils, cette ligne revient souvent : ce n'est pas une anomalie.
 
-La seconde moitié de la ligne mesure l'attente, du départ de la requête à la
-clôture du flux. Depuis le relais, ce n'est plus la durée que le client passe
-sans rien voir : le texte lui parvient à mesure qu'Albert le produit et son
-attente réelle se limite au premier delta. La ligne reste en revanche ce qu'il
-faut regarder pour juger de la vitesse du modèle. Avec `STREAM_ENABLED=false`,
-les deux durées redeviennent la même : silence complet, puis tout le texte d'un
-coup. Le débit n'est
-affiché qu'au-delà d'une seconde d'appel, en dessous il mesurerait surtout la
-latence réseau. La durée inclut les éventuels réessais 429, dont les
-avertissements de la couche retry détaillent alors la cause.
+La durée va du départ de la requête à la clôture du flux, sans l'attente de
+quota. Les réessais 429 restent comptés, la couche retry en donne la cause. Le
+débit n'est affiché qu'au-delà d'une seconde, en dessous il mesurerait surtout
+la latence réseau.
+
+En streaming, le client voit le texte arriver pendant ce temps. Avec
+`STREAM_ENABLED=false`, il ne voit rien jusqu'à la fin.
 
 ## Support du streaming SSE
 

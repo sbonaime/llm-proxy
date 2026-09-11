@@ -29,6 +29,7 @@ pub struct AppelAlbert<'a> {
     pub client: &'a str,
     pub jetons_entree: u32,
     pub jetons_sortie: u32,
+    /// Durée de génération, attente de quota exclue, reprises 429 comprises.
     pub duree: Duration,
     /// Part de la fenêtre de contexte occupée, quand celle-ci est connue.
     pub occupation_contexte_pct: Option<u32>,

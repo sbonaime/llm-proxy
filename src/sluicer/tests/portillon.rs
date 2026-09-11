@@ -47,6 +47,23 @@ async fn une_fenetre_rpm_libre_laisse_passer() {
     assert_eq!(depart.elapsed(), Duration::ZERO);
 }
 
+/// La place garde le temps d'attente, que le journal retire de la durée.
+#[tokio::test(start_paused = true)]
+async fn la_place_garde_le_temps_d_attente() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    sluicer.fenetres.compte("m", 1);
+
+    let libre = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert_eq!(libre.attente(), Duration::ZERO);
+    assert!(!libre.retenue());
+
+    // La fenêtre est pleine : la requête suivante attend.
+    let retenue = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(retenue.attente() > Duration::from_secs(1));
+    assert!(retenue.retenue());
+}
+
 /// Un 429 a coûté son volume à Albert, qui compte à l'admission. Sans cette
 /// entrée, la requête suivante repartait en croyant la fenêtre libre.
 #[tokio::test(start_paused = true)]

@@ -45,41 +45,49 @@ pub(super) fn context_usage_message(
     }
 }
 
-/// Construit le résumé du coût de la génération : temps d'attente et jetons
-/// produits.
+/// Résumé de la génération : durée, jetons produits, attente de quota.
 ///
-/// La durée est celle de l'appel HTTP entier, réessais et backoff compris : un
-/// appel qui a essuyé des 429 paraît long ici, la couche retry en détaille la
-/// cause.
+/// `duree` exclut l'attente de quota, mais pas les reprises après un 429.
 ///
 /// `contient_appel_outil` évite un compte faux : sur un `tool_calls`, Albert
 /// annonce `completion_tokens: 0`, vérifié le 2026-07-30 sur des arguments
 /// pourtant complets. La ligne nomme alors la cause au lieu d'afficher zéro.
 pub(super) fn generation_summary(
     duree: Duration,
+    attente: Duration,
     completion_tokens: u32,
     contient_appel_outil: bool,
 ) -> String {
     let secondes = duree.as_secs_f64();
 
-    if completion_tokens == 0 && contient_appel_outil {
-        return format!(
+    let mut resume = if completion_tokens == 0 && contient_appel_outil {
+        format!(
             "réponse en {:.1} s (appel d'outil, jetons de sortie non comptés par Albert)",
             secondes
+        )
+    } else {
+        let mut resume = format!(
+            "réponse en {:.1} s pour {} jeton(s)",
+            secondes, completion_tokens
         );
-    }
+        if secondes >= DUREE_MIN_DEBIT && completion_tokens > 0 {
+            let debit = completion_tokens as f64 / secondes;
+            resume.push_str(&format!(", {:.0} jeton(s)/s", debit));
+        }
+        resume
+    };
 
-    let mut resume = format!(
-        "réponse en {:.1} s pour {} jeton(s)",
-        secondes, completion_tokens
-    );
-
-    if secondes >= DUREE_MIN_DEBIT && completion_tokens > 0 {
-        let debit = completion_tokens as f64 / secondes;
-        resume.push_str(&format!(", {:.0} jeton(s)/s", debit));
-    }
-
+    resume.push_str(&suffixe_attente(attente));
     resume
+}
+
+/// `", après 46.8 s d'attente de quota"`, vide si le portillon n'a pas retenu
+/// la requête.
+fn suffixe_attente(attente: Duration) -> String {
+    if attente.is_zero() {
+        return String::new();
+    }
+    format!(", après {:.1} s d'attente de quota", attente.as_secs_f64())
 }
 
 /// Journalise l'usage du contexte et le coût de la génération.
@@ -87,21 +95,24 @@ pub(super) fn generation_summary(
 /// Le compte de jetons d'entrée vient d'Albert (`usage.prompt_tokens`), et
 /// rapporté à la fenêtre du modèle il donne le pourcentage consommé, qui
 /// passe en `WARN` au-delà du seuil pour signaler qu'une compaction approche.
-/// La même ligne porte la durée de l'appel et les jetons de sortie, pour
-/// qu'une attente longue se lise sans recouper le journal.
+/// La même ligne porte la durée de génération, les jetons de sortie et
+/// l'attente de quota, pour qu'une réponse lente se lise sans recouper le
+/// journal.
 pub(super) fn journaliser_cout(
     modele_demande: &str,
     reponse: &ChatCompletionResponse,
-    duree_appel: Duration,
+    duree_generation: Duration,
+    attente: Duration,
     fenetre: Option<u32>,
 ) {
     let Some(usage) = reponse.usage.as_ref() else {
         // Albert n'a pas renvoyé de bloc `usage`. Le temps d'attente reste
         // l'information la plus utile du journal, on ne le perd pas.
         tracing::info!(
-            "📊 Contexte {} : usage absent de la réponse, réponse en {:.1} s",
+            "📊 Contexte {} : usage absent de la réponse, réponse en {:.1} s{}",
             modele_demande,
-            duree_appel.as_secs_f64()
+            duree_generation.as_secs_f64(),
+            suffixe_attente(attente)
         );
         return;
     };
@@ -118,7 +129,12 @@ pub(super) fn journaliser_cout(
 
     let (message, depasse_seuil) =
         context_usage_message(modele_demande, usage.prompt_tokens, fenetre);
-    let generation = generation_summary(duree_appel, usage.completion_tokens, contient_appel_outil);
+    let generation = generation_summary(
+        duree_generation,
+        attente,
+        usage.completion_tokens,
+        contient_appel_outil,
+    );
 
     if depasse_seuil {
         tracing::warn!(
@@ -137,21 +153,21 @@ mod tests {
 
     #[test]
     fn le_resume_donne_la_duree_et_les_jetons() {
-        let resume = generation_summary(Duration::from_millis(56_200), 912, false);
+        let resume = generation_summary(Duration::from_millis(56_200), Duration::ZERO, 912, false);
         assert!(resume.contains("56.2 s"), "reçu : {}", resume);
         assert!(resume.contains("912 jeton(s)"), "reçu : {}", resume);
     }
 
     #[test]
     fn le_debit_est_calcule_au_dela_d_une_seconde() {
-        let resume = generation_summary(Duration::from_secs(10), 160, false);
+        let resume = generation_summary(Duration::from_secs(10), Duration::ZERO, 160, false);
         assert!(resume.contains("16 jeton(s)/s"), "reçu : {}", resume);
     }
 
     /// En dessous d'une seconde, le débit mesurerait surtout la latence réseau.
     #[test]
     fn le_debit_est_omis_sur_un_appel_court() {
-        let resume = generation_summary(Duration::from_millis(300), 12, false);
+        let resume = generation_summary(Duration::from_millis(300), Duration::ZERO, 12, false);
         assert!(!resume.contains("/s"), "reçu : {}", resume);
     }
 
@@ -159,7 +175,7 @@ mod tests {
     /// produire un débit nul trompeur.
     #[test]
     fn le_debit_est_omis_sans_jeton_de_sortie() {
-        let resume = generation_summary(Duration::from_secs(5), 0, false);
+        let resume = generation_summary(Duration::from_secs(5), Duration::ZERO, 0, false);
         assert!(resume.contains("0 jeton(s)"), "reçu : {}", resume);
         assert!(!resume.contains("/s"), "reçu : {}", resume);
     }
@@ -168,7 +184,7 @@ mod tests {
     /// nommer la cause plutôt que d'afficher un compte qu'on sait faux.
     #[test]
     fn un_appel_d_outil_ne_montre_pas_zero_jeton() {
-        let resume = generation_summary(Duration::from_secs(1), 0, true);
+        let resume = generation_summary(Duration::from_secs(1), Duration::ZERO, 0, true);
         assert!(resume.contains("appel d'outil"), "reçu : {}", resume);
         assert!(!resume.contains("0 jeton(s)"), "reçu : {}", resume);
         assert!(!resume.contains("/s"), "reçu : {}", resume);
@@ -178,9 +194,43 @@ mod tests {
     /// l'affichage habituel : le cas particulier ne vise que le compte à zéro.
     #[test]
     fn un_appel_d_outil_compte_garde_l_affichage_habituel() {
-        let resume = generation_summary(Duration::from_secs(2), 40, true);
+        let resume = generation_summary(Duration::from_secs(2), Duration::ZERO, 40, true);
         assert!(resume.contains("40 jeton(s)"), "reçu : {}", resume);
         assert!(!resume.contains("appel d'outil"), "reçu : {}", resume);
+    }
+
+    /// Cas du 2026-09-11 : avec l'attente comptée, le débit affichait 21.
+    #[test]
+    fn l_attente_de_quota_est_affichee_a_part_du_debit() {
+        let resume = generation_summary(
+            Duration::from_secs(7),
+            Duration::from_millis(46_800),
+            1111,
+            false,
+        );
+        assert!(resume.contains("159 jeton(s)/s"), "reçu : {}", resume);
+        assert!(
+            resume.contains("après 46.8 s d'attente de quota"),
+            "reçu : {}",
+            resume
+        );
+    }
+
+    #[test]
+    fn sans_attente_la_ligne_ne_parle_pas_de_quota() {
+        let resume = generation_summary(Duration::from_secs(7), Duration::ZERO, 1111, false);
+        assert!(!resume.contains("attente"), "reçu : {}", resume);
+    }
+
+    #[test]
+    fn un_appel_d_outil_garde_l_attente_de_quota() {
+        let resume = generation_summary(Duration::from_secs(1), Duration::from_secs(12), 0, true);
+        assert!(resume.contains("appel d'outil"), "reçu : {}", resume);
+        assert!(
+            resume.contains("après 12.0 s d'attente de quota"),
+            "reçu : {}",
+            resume
+        );
     }
 
     #[test]

@@ -97,7 +97,7 @@ impl Fenetres {
             jetons: jetons_predits,
             octets,
             cle,
-            retenue: false,
+            attente: Duration::ZERO,
         }
     }
 
@@ -120,7 +120,7 @@ impl Fenetres {
             jetons: jetons_predits,
             octets,
             cle,
-            retenue: false,
+            attente: Duration::ZERO,
         };
 
         // Verrou empoisonné : la place part sans être enregistrée, comme dans
@@ -247,9 +247,9 @@ pub struct Reservation {
     /// apprendre la prédiction quand Albert aura rendu son compte.
     octets: usize,
     cle: u64,
-    /// Vrai si le portillon a fait attendre cette requête avant de l'envoyer.
+    /// Temps passé à attendre le portillon avant l'envoi, zéro sans retenue.
     /// Un 429 derrière une retenue dit que le plafond appliqué est faux.
-    retenue: bool,
+    attente: Duration,
 }
 
 impl Reservation {
@@ -257,12 +257,17 @@ impl Reservation {
         &self.modele
     }
 
-    pub(super) fn marquer_retenue(&mut self) {
-        self.retenue = true;
+    pub(super) fn marquer_attente(&mut self, attente: Duration) {
+        self.attente = attente;
     }
 
     pub(super) fn retenue(&self) -> bool {
-        self.retenue
+        !self.attente.is_zero()
+    }
+
+    /// Temps passé à attendre le portillon, retiré de la durée de génération.
+    pub fn attente(&self) -> Duration {
+        self.attente
     }
 
     pub(super) fn id(&self) -> u64 {

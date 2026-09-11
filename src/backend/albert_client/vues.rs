@@ -51,6 +51,13 @@ impl AlbertBackend {
         self.sluicer.instantane()
     }
 
+    /// Les attentes d'un modèle, pour `GET /proxy/attente`. `None` si Albert ne
+    /// connaît pas ce modèle.
+    pub fn attente_modele(&self, modele: &str) -> Option<crate::sluicer::VueAttenteModele> {
+        let canonique = self.fenetres.nom_canonique(modele)?;
+        Some(self.sluicer.attente_modele(&canonique, modele))
+    }
+
     /// Compteurs d'activité, pour la page d'état.
     pub fn metriques(&self) -> &Metriques {
         &self.metriques

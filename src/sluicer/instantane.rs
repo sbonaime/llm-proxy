@@ -88,6 +88,17 @@ pub struct VueFenetre {
     pub occupation_pct: Option<u32>,
 }
 
+/// Les attentes d'un seul modèle, sérialisées dans `/proxy/attente`.
+#[derive(serde::Serialize)]
+pub struct VueAttenteModele {
+    pub modele: String,
+    pub en_cours: usize,
+    /// La plus longue des attentes en cours, 0 s'il n'y en a pas.
+    pub reste_max_secs: u64,
+    /// Attente d'une requête envoyée maintenant, son propre volume non compté.
+    pub prevision_secs: u64,
+}
+
 #[derive(serde::Serialize)]
 pub struct VueAttente {
     pub modele: String,
@@ -135,6 +146,27 @@ pub struct VuePrediction {
 }
 
 impl Sluicer {
+    /// Les attentes d'un modèle, pour un client qui veut afficher un décompte.
+    ///
+    /// Le spreader inscrit le nom demandé, le portillon le nom canonique : les
+    /// deux sont retenus.
+    pub fn attente_modele(&self, canonique: &str, demande: &str) -> VueAttenteModele {
+        let (attentes, _) = self.registre.instantane();
+        let restes: Vec<u64> = attentes
+            .iter()
+            .filter(|a| a.modele == canonique || a.modele == demande)
+            .map(|a| a.reste.as_secs())
+            .collect();
+        let (requetes, jetons) = self.attentes(canonique, 0, None);
+
+        VueAttenteModele {
+            modele: canonique.to_string(),
+            en_cours: restes.len(),
+            reste_max_secs: restes.iter().copied().max().unwrap_or(0),
+            prevision_secs: requetes.max(jetons).map_or(0, |attente| attente.as_secs()),
+        }
+    }
+
     /// L'état du portillon, pour la page d'état.
     pub fn instantane(&self) -> InstantaneSluicer {
         let tpm = self.plafonds.tpm_pose();

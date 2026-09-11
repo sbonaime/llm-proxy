@@ -144,6 +144,7 @@ pub fn annoncer_routes(config: &Config) {
     info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
     info!("     GET  /v1/me/info            (relais du compte Albert : plafonds)");
     info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
+    info!("     GET  /proxy/attente         (attentes de quota sur un modèle)");
 
     if !config.status_enabled {
         return;

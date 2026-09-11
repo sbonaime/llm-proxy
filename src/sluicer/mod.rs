@@ -30,7 +30,7 @@ pub type NomsModeles = Vec<(String, Vec<String>)>;
 pub use attentes::GardeAttente;
 pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;
-pub use instantane::InstantaneSluicer;
+pub use instantane::{InstantaneSluicer, VueAttenteModele};
 pub use prediction::empreinte_conversation;
 pub(crate) use spreader::{
     annonce_visible, retenue_bornee, CAUSE_FENETRE, CAUSE_LISSAGE, TICK_PING,

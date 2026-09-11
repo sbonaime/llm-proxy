@@ -143,6 +143,28 @@ async fn une_attente_en_cours_paraît_dans_l_instantane() {
     assert_eq!(apres.compteurs.portillon, 1);
 }
 
+/// `/proxy/attente` ne rend que le modèle demandé, sous ses deux noms.
+#[test]
+fn l_attente_d_un_modele_ne_compte_que_lui() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_rpm("m", 2);
+    for _ in 0..2 {
+        sluicer.fenetres.compte("m", 1);
+    }
+    let _alias =
+        sluicer.retenir_spreader("alias", spreader::CAUSE_LISSAGE, Duration::from_secs(40));
+    let _autre =
+        sluicer.retenir_spreader("autre", spreader::CAUSE_LISSAGE, Duration::from_secs(90));
+
+    let vue = sluicer.attente_modele("m", "alias");
+    assert_eq!(vue.en_cours, 1);
+    assert_eq!(vue.reste_max_secs, 39);
+    assert!(vue.prevision_secs > 0, "fenêtre RPM pleine");
+
+    let libre = sluicer.attente_modele("libre", "libre");
+    assert_eq!((libre.en_cours, libre.prevision_secs), (0, 0));
+}
+
 /// Le décompte affiché est la seule valeur visible d'une attente : il doit
 /// suivre la retenue, que le spreader recalcule à chaque tick.
 #[test]

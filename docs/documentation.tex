@@ -268,7 +268,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 % une coupure de page pouvait les séparer.
 \begin{minipage}{\textwidth}
 \captionsetup{type=table}
-\caption{Les neuf endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
+\caption{Les dix endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -283,6 +283,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
 \verb|/v1/me/info| et \verb|/v1/me/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy (\autoref{sec:endpoints:compte}). \\
+\verb|/proxy/attente?model=X| & Attentes de quota en cours sur un modèle et prévision pour une requête envoyée maintenant, pour qu'un client affiche un décompte. 404 si Albert ne connaît pas le modèle. \\
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
 \end{tabularx}

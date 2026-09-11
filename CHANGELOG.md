@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Route `GET /proxy/attente?model=X` : attentes de quota en cours sur un modèle (`en_cours`, `reste_max_secs`) et attente prévue pour une requête envoyée maintenant (`prevision_secs`). Albert-Board s'en sert pour afficher un décompte. 404 si Albert ne connaît pas le modèle.
+
 ## [0.17.0] - 2026-09-09
 
 ### Ajouté

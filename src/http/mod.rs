@@ -12,6 +12,7 @@
 //! - `audio` : `/v1/audio/transcriptions` (relais de la transcription).
 
 pub mod anthropic;
+mod attente;
 mod audio;
 pub mod count_tokens;
 mod erreurs;
@@ -194,6 +195,7 @@ fn routes_api() -> Router<AppState> {
         .route("/api/v1/models", get(models::api_models_handler))
         .route("/v1/me/info", get(me::info_handler))
         .route("/v1/me/usage", get(me::usage_handler))
+        .route("/proxy/attente", get(attente::attente_handler))
 }
 
 /// Les routes des pages locales, état et bac à sable, montées sans CORS et

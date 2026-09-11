@@ -23,9 +23,9 @@ porter.
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
   `POST /v1/messages`, `POST /v1/messages/count_tokens`,
   `POST /v1/audio/transcriptions`, `GET /v1/models`, `GET /api/v1/models`,
-  `GET /v1/me/info`, `GET /v1/me/usage`. Ce sont les seules qu'un client
-  branche : les pages locales ci-dessous n'en font pas partie et relèvent d'un
-  autre régime
+  `GET /v1/me/info`, `GET /v1/me/usage`, `GET /proxy/attente`. Ce sont les
+  seules qu'un client branche : les pages locales ci-dessous n'en font pas
+  partie et relèvent d'un autre régime
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
   du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le
@@ -96,7 +96,7 @@ protections.
 
 | | Routes de l'API | Pages locales |
 |---|---|---|
-| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
+| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage`, `/proxy/attente` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
 | Public | les clients CLI et les agents | un navigateur, sur la machine elle-même |
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |

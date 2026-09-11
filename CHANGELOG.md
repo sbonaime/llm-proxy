@@ -13,6 +13,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - La durée et le débit du journal et de la page d'état ne comptent plus l'attente de quota du portillon. Le journal l'affiche à part, en fin de ligne.
 
+### Documentation
+- Le manuel compte dix endpoints au lieu de neuf, cite `attente.rs` et ajoute `SPREADER_ENABLED`, `SPREADER_LISSAGE` et `SPREADER_MESSAGE` au tableau des variables. Texte resserré, sans changement de fond.
+
 ## [0.17.0] - 2026-09-09
 
 ### Ajouté

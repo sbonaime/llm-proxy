@@ -1,5 +1,10 @@
 # DBeaver
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 L'assistant IA de [DBeaver](https://dbeaver.io/) parle l'API Responses
 d'OpenAI, servie par le proxy sur `/v1/responses` depuis la version 0.8.0.
 Testé avec DBeaver CE 26.1.5.

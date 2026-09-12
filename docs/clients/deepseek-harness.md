@@ -1,0 +1,73 @@
+# DeepSeek Harness
+
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`)
+parle OpenAI natif et vise `/v1/chat/completions`. Testé en 0.1.5-rc.1 le 13
+septembre 2026 (`headless`) : réponse simple et boucle d'outils (écriture de
+fichier, bash) passent.
+
+## Prérequis : Node 24
+
+Le paquet annonce `node >=20`, à tort. En 23.1, `dsh` sort sans rien afficher
+(code 0), faute de `import.meta.main`. Lancé autrement, il plante sur
+`zlib.createZstdCompress` et `module.stripTypeScriptTypes`.
+
+```bash
+nvm install 24
+```
+
+## Configurer
+
+`albert.yml` :
+
+```yaml
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: deepseek-v4-flash
+- id: llm-deepseek
+  config:
+    baseURL: http://127.0.0.1:8080/v1
+    maxTokens: 32000
+    defaultContextWindow: 131072
+    models:
+      - id: deepseek-v4-flash
+        contextWindow: 131072
+```
+
+Sans `--patch` : même contenu dans `~/.dsh/profiles/<profil>/cordis.patch.yml`,
+créé au premier lancement du profil.
+
+`DEEPSEEK_API_KEY` est obligatoire, avec une valeur factice. Si le proxy porte
+`PROXY_API_KEY`, mettre ce jeton.
+
+## Vérifier
+
+```bash
+DEEPSEEK_API_KEY=none npx @deepseek-ai/dsh --profile headless \
+    --patch albert.yml "Réponds uniquement par le mot OK."
+```
+
+Interface web (non testée, même adaptateur) :
+`npx @deepseek-ai/dsh web --patch albert.yml`.
+
+## Remarques
+
+### Modèle par défaut absent chez Albert
+
+Sans patch, `dsh` demande `deepseek-flash` : `404 Model not found`.
+
+### Plafond de sortie trop haut
+
+`maxTokens` vaut 256 000 par défaut, au-delà des 131 072 jetons de
+`deepseek-v4-flash` : relayé tel quel, Albert répond 400.
+
+### Raisonnement ignoré
+
+Le flux relayé porte `delta.reasoning`, mais `dsh` ne lit que
+`delta.reasoning_content`. Le raisonnement ne s'affiche pas et ne repart pas au
+tour suivant, ce qu'Albert n'exige pas.

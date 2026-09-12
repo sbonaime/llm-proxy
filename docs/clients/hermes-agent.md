@@ -1,5 +1,10 @@
 # Hermes Agent
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 Hermes Agent parle le format OpenAI (`/v1/chat/completions`), même si son fichier de config accepte un champ `type: "anthropic"` sur un provider `custom` : ce champ n'est pas utilisé pour choisir le protocole. Hermes détecte le mode d'appel à partir de l'URL du provider et comme le proxy n'a pas `anthropic` dans son hôte, il retombe sur `chat_completions`. Configurez donc ce client comme un client OpenAI classique.
 
 Version en place au 27 août 2026 : v0.20.4.

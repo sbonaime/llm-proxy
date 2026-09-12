@@ -1,5 +1,10 @@
 # OpenCode CLI
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 Testé avec OpenCode 1.18.29 le 5 septembre 2026.
 
 ## Déclarer llm-proxy

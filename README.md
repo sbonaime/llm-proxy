@@ -143,7 +143,8 @@ module home-manager pour l'intégrer à sa session.
   configuration, clients, corrections, architecture, sécurité. Source LaTeX
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
-  Crush, DBeaver, Hermes Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode.
+  Crush, DBeaver, DeepSeek Harness, Hermes Agent, jcode, Mistral Vibe, OpenCode,
+  Pi, QwenCode.
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),

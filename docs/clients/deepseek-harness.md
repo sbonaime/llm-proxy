@@ -59,10 +59,10 @@ conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
 
 Ce fichier se passe à chaque lancement par `--patch`. Le chemin se lit depuis
 le dossier courant : un chemin relatif absent arrête `dsh` en `ENOENT`. Pour
-s'en passer, copier son contenu à la place du `[]` de
-`~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée au premier
-lancement du profil. Chaque profil a son fichier : remplir celui de `headless`
-ne règle pas `web`.
+s'en passer, copier son contenu dans `~/.dsh/cordis.patch.yml` : ce fichier vaut
+pour tous les profils, `headless` comme `web`. Pour un seul profil, le mettre à
+la place du `[]` de `~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée
+au premier lancement du profil.
 
 `DEEPSEEK_API_KEY` est obligatoire, avec une valeur factice. Si le proxy porte
 `PROXY_API_KEY`, mettre ce jeton.

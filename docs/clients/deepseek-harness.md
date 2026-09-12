@@ -6,19 +6,24 @@
 > le lisez.
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`)
-parle OpenAI natif et vise `/v1/chat/completions`. Testé en 0.1.5-rc.1 le 13
-septembre 2026 (`headless`) : réponse simple et boucle d'outils (écriture de
-fichier, bash) passent.
+parle OpenAI natif et vise `/v1/chat/completions`. Testé le 13 septembre 2026
+en mode `headless`, avec `dsh` 0.1.5-rc.1 qui installe l'adaptateur
+`dsh-llm-deepseek` en 0.1.5-rc.2 : réponse simple et boucle d'outils (écriture
+de fichier, bash) passent.
 
 ## Prérequis : Node 24
 
 Le paquet annonce `node >=20`, à tort. En 23.1, `dsh` sort sans rien afficher
-(code 0), faute de `import.meta.main`. Lancé autrement, il plante sur
-`zlib.createZstdCompress` et `module.stripTypeScriptTypes`.
+(code 0), faute de `import.meta.main`. Démarré en contournant ce test, il
+plante sur `zlib.createZstdCompress` et `module.stripTypeScriptTypes`.
+
+```bash
+nvm install 24 && nvm use 24
+```
 
 ## Configurer
 
-`albert.yml` :
+`~/.dsh/albert.yml` :
 
 ```yaml
 - id: agent-default-model
@@ -35,8 +40,9 @@ Le paquet annonce `node >=20`, à tort. En 23.1, `dsh` sort sans rien afficher
         contextWindow: 131072
 ```
 
-Ce fichier se passe à chaque lancement par `--patch albert.yml`. Pour s'en
-passer, copier son contenu à la place du `[]` de
+Ce fichier se passe à chaque lancement par `--patch`. Le chemin se lit depuis
+le dossier courant : un chemin relatif absent arrête `dsh` en `ENOENT`. Pour
+s'en passer, copier son contenu à la place du `[]` de
 `~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée au premier
 lancement du profil. Chaque profil a son fichier : remplir celui de `headless`
 ne règle pas `web`.
@@ -48,11 +54,11 @@ ne règle pas `web`.
 
 ```bash
 DEEPSEEK_API_KEY=none npx @deepseek-ai/dsh --profile headless \
-    --patch albert.yml "Réponds uniquement par le mot OK."
+    --patch ~/.dsh/albert.yml "Réponds uniquement par le mot OK."
 ```
 
 Interface web (non testée, même adaptateur) :
-`npx @deepseek-ai/dsh web --patch albert.yml`.
+`npx @deepseek-ai/dsh web --patch ~/.dsh/albert.yml`.
 
 ## Remarques
 
@@ -63,7 +69,8 @@ Sans patch, `dsh` demande `deepseek-flash` : `404 Model not found`.
 ### Plafond de sortie trop haut
 
 `maxTokens` vaut 256 000 par défaut, au-delà des 131 072 jetons de
-`deepseek-v4-flash` : relayé tel quel, Albert répond 400.
+`deepseek-v4-flash` : relayé tel quel, Albert répond 400. Déclarer
+`contextWindow` dans `models` ne le réduit pas, seul `maxTokens` le fait.
 
 ### Raisonnement ignoré
 

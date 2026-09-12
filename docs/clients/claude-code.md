@@ -1,5 +1,10 @@
 # Claude Code
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 Claude Code parle le format Anthropic (`/v1/messages`), pas le format
 OpenAI. Le proxy le prend en charge via son endpoint `/v1/messages`, qui
 traduit automatiquement vers Albert : aucune configuration de traduction

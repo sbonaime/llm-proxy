@@ -3,6 +3,11 @@
 > [!WARNING]
 > **Codex CLI ne fonctionne pas avec le proxy**, mais peut être ajouté si des utilisateurs le demandent (lourd). Testé avec codex-cli 0.153.4 le 5 septembre 2026.
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 ## La configuration
 
 Dans `~/.codex/config.toml` :

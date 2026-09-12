@@ -15,6 +15,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Documentation
 - Le manuel compte dix endpoints au lieu de neuf, cite `attente.rs` et ajoute `SPREADER_ENABLED`, `SPREADER_LISSAGE` et `SPREADER_MESSAGE` au tableau des variables. Texte resserré, sans changement de fond.
+- Guide de configuration du client DeepSeek Harness (`docs/clients/deepseek-harness.md`). Il demande Node 24 et un patch YAML qui fixe le modèle et ramène `maxTokens` sous la fenêtre d'Albert. Le raisonnement relayé dans `delta.reasoning` n'est pas lu, `dsh` n'attendant que `reasoning_content`.
+- Chaque guide de `docs/clients/` précise en tête qu'il ne remplace pas la documentation officielle du client et qu'il peut être obsolète à la lecture.
 
 ## [0.17.0] - 2026-09-09
 

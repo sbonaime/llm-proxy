@@ -1,5 +1,10 @@
 # jcode
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 [jcode](https://jcode.sh) parle OpenAI natif : il vise `/v1/chat/completions`,
 sans passer par la traduction Anthropic. Testé en v0.80.0.
 

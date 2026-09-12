@@ -1,5 +1,10 @@
 # QwenCode CLI
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 Déclarez les [modèles Albert disponibles](../documentation.pdf) qui vous servent, sous leurs alias courts, pour pouvoir basculer avec `/model`. L'exemple ci-dessous en déclare quatre ; la liste complète et les fenêtres de contexte figurent dans la documentation générale, ce client ne sachant pas les découvrir seul.
 
 Dans le fichier `.qwen/settings.json`, ajoutez l'objet `"modelProviders"` dans l'objet principal :

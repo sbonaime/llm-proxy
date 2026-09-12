@@ -1,5 +1,10 @@
 # Pi
 
+> [!NOTE]
+> Ce guide ne remplace pas la documentation officielle du client. Il décrit
+> une configuration testée à une date donnée et peut être obsolète quand vous
+> le lisez.
+
 [Pi](https://pi.dev/docs/latest) parle OpenAI natif via `/v1/chat/completions`.
 
 Version en place au 27 août 2026 : 0.84.2.

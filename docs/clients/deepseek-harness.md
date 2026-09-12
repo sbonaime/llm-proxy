@@ -7,9 +7,9 @@
 
 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`)
 parle OpenAI natif et vise `/v1/chat/completions`. Testé le 13 septembre 2026
-en mode `headless`, avec `dsh` 0.1.5-rc.1 qui installe l'adaptateur
-`dsh-llm-deepseek` en 0.1.5-rc.2 : réponse simple et boucle d'outils (écriture
-de fichier, bash) passent.
+en mode `headless` et dans l'interface web, avec `dsh` 0.1.5-rc.1 qui installe
+l'adaptateur `dsh-llm-deepseek` en 0.1.5-rc.2 : réponse simple et boucle
+d'outils (écriture de fichier, bash) passent.
 
 ## Prérequis : Node 24
 
@@ -57,7 +57,7 @@ DEEPSEEK_API_KEY=none npx @deepseek-ai/dsh --profile headless \
     --patch ~/.dsh/albert.yml "Réponds uniquement par le mot OK."
 ```
 
-Interface web (non testée, même adaptateur) :
+Interface web, sur http://127.0.0.1:3080 :
 `npx @deepseek-ai/dsh web --patch ~/.dsh/albert.yml`.
 
 ## Remarques

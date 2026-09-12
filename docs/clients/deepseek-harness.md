@@ -21,9 +21,26 @@ plante sur `zlib.createZstdCompress` et `module.stripTypeScriptTypes`.
 nvm install 24 && nvm use 24
 ```
 
-## Configurer
+## Lancer avec le lanceur du dépôt
 
-`~/.dsh/albert.yml` :
+`dsh` ne lit pas `/v1/models` : il ne propose que les modèles déclarés. Le
+lanceur [clients/deepseek-harness/](../../clients/deepseek-harness/) les lit à
+chaque démarrage et écrit le patch lui-même :
+
+```bash
+node clients/deepseek-harness/dsh-albert.mjs          # interface web
+node clients/deepseek-harness/dsh-albert.mjs --profile headless "tâche"
+```
+
+Les modèles Albert arrivent sur une route `Albert (llm-proxy)` à part, servie
+par l'adaptateur `dsh-llm-pi-ai`. La route DeepSeek garde ses modèles, qui
+demandent une vraie clé `DEEPSEEK_API_KEY`. Le lanceur écarte les modèles hors
+conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
+`openweight-ocr` refuse de plus les appels d'outils (400).
+
+## Configurer à la main
+
+`~/.dsh/albert.yml`, à compléter d'une entrée par modèle voulu :
 
 ```yaml
 - id: agent-default-model

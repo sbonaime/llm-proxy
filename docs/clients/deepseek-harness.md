@@ -16,10 +16,6 @@ Le paquet annonce `node >=20`, à tort. En 23.1, `dsh` sort sans rien afficher
 (code 0), faute de `import.meta.main`. Lancé autrement, il plante sur
 `zlib.createZstdCompress` et `module.stripTypeScriptTypes`.
 
-```bash
-nvm install 24
-```
-
 ## Configurer
 
 `albert.yml` :

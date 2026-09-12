@@ -35,8 +35,11 @@ Le paquet annonce `node >=20`, à tort. En 23.1, `dsh` sort sans rien afficher
         contextWindow: 131072
 ```
 
-Sans `--patch` : même contenu dans `~/.dsh/profiles/<profil>/cordis.patch.yml`,
-créé au premier lancement du profil.
+Ce fichier se passe à chaque lancement par `--patch albert.yml`. Pour s'en
+passer, copier son contenu à la place du `[]` de
+`~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée au premier
+lancement du profil. Chaque profil a son fichier : remplir celui de `headless`
+ne règle pas `web`.
 
 `DEEPSEEK_API_KEY` est obligatoire, avec une valeur factice. Si le proxy porte
 `PROXY_API_KEY`, mettre ce jeton.

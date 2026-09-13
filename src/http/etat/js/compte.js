@@ -208,7 +208,7 @@ function afficherCompte(etat) {
           }).join(""))
     + pliPlafonds(plafonds);
 
-  /* Le relevé réécrit la carte toutes les deux secondes : le pli doit survivre.
+  /* Le relevé réécrit la carte dès qu'elle change : le pli doit survivre.
      Au premier rendu, la carte est vide et personne n'a encore choisi : seule
      la minute s'ouvre, c'est ce qui bouge. */
   const cible = document.getElementById("compte");

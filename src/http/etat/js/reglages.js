@@ -50,11 +50,11 @@ function afficherRetry(etat) {
     return;
   }
 
-  cible.innerHTML = html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client.");
-  note.textContent = etat.reprises_coupees === 0
+  ecrire(cible, "innerHTML", html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client."));
+  ecrire(note, "textContent", etat.reprises_coupees === 0
     ? "Le proxy n'a jamais eu à demander au client de ne pas relancer."
     : nombre(etat.reprises_coupees) + " réponse(s) portant x-should-retry: false, soit autant d'échecs "
-      + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.";
+      + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.");
 }
 
 /* La fidélité, l'expansion, les motifs d'arrêt et ce qui s'est perdu. */
@@ -102,19 +102,19 @@ function afficherTraduction(etat) {
     return;
   }
 
-  cible.innerHTML = lignesTraduction(etat);
+  ecrire(cible, "innerHTML", lignesTraduction(etat));
 
   const tronquees = etat.stop_reasons.find(function (arret) {
     return arret.nom === "max_tokens";
   });
   if (tronquees) {
-    note.textContent = nombre(tronquees.total) + " réponse(s) coupée(s) par max_tokens : "
-      + "le modèle n'a pas fini sa phrase, ce qui explique bien des enchaînements erratiques.";
+    ecrire(note, "textContent", nombre(tronquees.total) + " réponse(s) coupée(s) par max_tokens : "
+      + "le modèle n'a pas fini sa phrase, ce qui explique bien des enchaînements erratiques.");
   } else if (etat.pertes_traduction.length === 0) {
-    note.textContent = "Aucun renoncement : tout ce que le client a envoyé est parvenu à Albert, "
-      + "et tout ce qu'Albert a répondu est parvenu au client.";
+    ecrire(note, "textContent", "Aucun renoncement : tout ce que le client a envoyé est parvenu à Albert, "
+      + "et tout ce qu'Albert a répondu est parvenu au client.");
   } else {
-    note.textContent = "Ces renoncements sont assumés, faute d'équivalent dans l'autre format.";
+    ecrire(note, "textContent", "Ces renoncements sont assumés, faute d'équivalent dans l'autre format.");
   }
 }
 
@@ -161,9 +161,9 @@ function detailSpreader(config) {
 
 function afficherConfig(config, backend) {
   /* Le fichier lu situe la carte, il n'est pas un réglage de plus. */
-  document.getElementById("entete-config").innerHTML =
+  ecrire(document.getElementById("entete-config"), "innerHTML",
     "<b>config</b>: "
-    + texte(config.fichier || "environnement, aucun .env chargé");
+    + texte(config.fichier || "environnement, aucun .env chargé"));
 
   /* L'écoute d'abord, puis ce qui change le comportement, du plus lourd au
      plus discret. Ce qui est coupé finit sous un pli. */

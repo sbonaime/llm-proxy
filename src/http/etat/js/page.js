@@ -1,6 +1,5 @@
 /*
-Assemblage de la page : relevé toutes les deux secondes, répartition
-de l'état dans les cartes.
+Assemblage de la page : relevé chaque seconde, répartition de l'état dans les cartes.
 */
 
 /* Pose une infobulle sur les seuls libellés que le CSS a coupés.
@@ -21,6 +20,7 @@ function marquerTronques() {
 }
 
 function afficher(etat) {
+  cartesReecrites = false;
   /*
   Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
   ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
@@ -36,7 +36,7 @@ function afficher(etat) {
   429 est un réglage figé au démarrage, la carte config le porte déjà.
   */
   document.getElementById("meta").textContent =
-    "uptime " + duree(etat.fonctionne_depuis_secs) + " · " + etat.backend.url;
+    "uptime " + duree(etat.fonctionne_depuis_secs, false) + " · " + etat.backend.url;
 
   const pouls = document.getElementById("pouls");
   pouls.className = "pouls";
@@ -65,11 +65,14 @@ function afficher(etat) {
   afficherEmpreinte(etat);
   afficherBilan(etat);
   afficherPartCompte(etat);
-  marquerTronques();
+  /* Une carte non réécrite garde ses infobulles : rien à remesurer. */
+  if (cartesReecrites) {
+    marquerTronques();
+  }
 }
 
 function rafraichir() {
-  fetch("/status")
+  return fetch("/status")
     .then(function (r) { return r.json(); })
     .then(afficher)
     .catch(function () {
@@ -87,11 +90,24 @@ quotaRestaurer(Date.now());
 /* Le seul tracé qui ne suive pas un point neuf : ensuite la courbe n'est
    redessinée qu'aux trente secondes, pour ne pas tuer l'infobulle au survol. */
 afficherCourbeQuota(PLAFOND);
-rafraichir();
-/*
-Deux secondes : assez pour suivre une retenue du régulateur, qui dure
-quelques dizaines de secondes. Le relevé coûte 6 ms, tout en mémoire.
-*/
-setInterval(rafraichir, 2000);
-/* Une fenêtre rétrécie coupe des libellés jusque-là entiers, l'inverse aussi. */
+
+/* Une seconde : la barre de retenue avance sans à-coup, le relevé coûte 0,4 ms
+   côté serveur. Onglet caché, plus de relevé : la courbe du quota se resserre
+   sur la pause, ses points étant rangés par rang et non par heure. */
+let minuteur = 0;
+function boucler() {
+  clearTimeout(minuteur);
+  if (document.hidden) { return; }
+  rafraichir().finally(function () {
+    clearTimeout(minuteur);
+    if (!document.hidden) { minuteur = setTimeout(boucler, 1000); }
+  });
+}
+boucler();
+document.addEventListener("visibilitychange", boucler);
+
+/* Une fenêtre rétrécie coupe des libellés jusque-là entiers, l'inverse aussi.
+   Un pli qui s'ouvre montre des libellés jamais mesurés. Le rouvrir par script
+   déclenche aussi toggle : une mesure de plus par pli ouvert, admise. */
 window.addEventListener("resize", marquerTronques);
+document.addEventListener("toggle", marquerTronques, true);

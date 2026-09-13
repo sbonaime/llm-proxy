@@ -93,16 +93,16 @@ function afficherModeles(modeles) {
   const cible = document.getElementById("modeles");
   const note = document.getElementById("note-modeles");
   if (modeles.length === 0) {
-    cible.innerHTML = vide("Aucun appel depuis le démarrage.");
-    note.textContent = "";
+    ecrire(cible, "innerHTML", vide("Aucun appel depuis le démarrage."));
+    ecrire(note, "textContent", "");
     return;
   }
-  cible.innerHTML = modeles.map(ligneModele).join("");
+  ecrire(cible, "innerHTML", modeles.map(ligneModele).join(""));
 
   const ennuis = modeles.filter(function (modele) {
     return ralenti(modele) || irregulier(modele);
   });
-  note.textContent = ennuis.length === 0 ? "" : noteEnnuis(ennuis);
+  ecrire(note, "textContent", ennuis.length === 0 ? "" : noteEnnuis(ennuis));
 }
 
 /* Part du proxy dans ce que la clé consomme. Le plafond porte sur la clé
@@ -126,7 +126,7 @@ function partCompte(appelsProxy, total) {
     + (part < 50 ? " : le reste du quota part ailleurs." : ".");
 }
 
-/* Un appel réseau par minute et non à chaque relevé de cinq secondes : ce
+/* Un appel réseau par minute et non à chaque relevé : ce
    chiffre bouge à l'échelle de la session et il traverse Albert. */
 function afficherPartCompte(etat) {
   const cible = document.getElementById("part-compte");
@@ -137,15 +137,15 @@ function afficherPartCompte(etat) {
   const appelsProxy = etat.modeles.reduce(function (total, modele) {
     return total + modele.requetes;
   }, 0);
-  if (appelsProxy === 0) { cible.textContent = ""; return; }
+  if (appelsProxy === 0) { ecrire(cible, "textContent", ""); return; }
 
   const depuis = Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
   fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
     .then(function (reponse) { return reponse.json(); })
     .then(function (usage) {
-      cible.textContent = partCompte(appelsProxy, (usage.data || []).length);
+      ecrire(cible, "textContent", partCompte(appelsProxy, (usage.data || []).length));
     })
     /* Compte injoignable ou route absente : la carte garde ses chiffres
        locaux, qui restent justes sans cette ligne. */
-    .catch(function () { cible.textContent = ""; });
+    .catch(function () { ecrire(cible, "textContent", ""); });
 }

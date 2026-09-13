@@ -109,7 +109,7 @@ function afficherQuota(fenetres, modeles) {
 
   /* Avant le tri : une minute sans appel est un point à zéro, pas un trou dans
      la courbe. La courbe n'est redessinée que sur un point neuf, sans quoi le
-     relevé de deux secondes efface l'infobulle sous le curseur. */
+     relevé de chaque seconde efface l'infobulle sous le curseur. */
   if (releverQuota(fenetres, Date.now())) {
     afficherCourbeQuota(PLAFOND);
   }
@@ -128,26 +128,25 @@ function afficherQuota(fenetres, modeles) {
   /* Plus aucune ligne de modèle : le pli "minute" de la carte compte les porte
      toutes. Restent la courbe, le compte à rebours et le verdict, qui disent ce
      qui va se passer. */
-  const liberation = document.getElementById("liberation");
-  liberation.innerHTML = "";
+  const tete = suivis[0];
+  const actif = tete && tete.jetons_minute > 0;
+  ecrire(document.getElementById("liberation"), "innerHTML", actif ? ligneLiberation(tete) : "");
 
   /* L'en-tête décrit la carte, pas un modèle : la courbe couvre trente minutes
      et ses points changent de modèle. Le verdict et la légende les nomment. */
-  entete.innerHTML = "<b>quota</b>: la minute qui vient";
+  ecrire(entete, "innerHTML", "<b>quota</b>: la minute qui vient");
 
-  const tete = suivis[0];
   if (!tete) {
-    verdict.textContent = "Aucun modèle appelé depuis le démarrage.";
+    ecrire(verdict, "textContent", "Aucun modèle appelé depuis le démarrage.");
     return;
   }
 
   /* Le repos se dit dans le verdict, pas par une ligne qui disparaît. */
-  if (tete.jetons_minute === 0) {
-    verdict.textContent =
-      "Quota entièrement reconstitué : aucun appel dans la dernière minute.";
+  if (!actif) {
+    ecrire(verdict, "textContent",
+      "Quota entièrement reconstitué : aucun appel dans la dernière minute.");
     return;
   }
 
-  liberation.innerHTML = ligneLiberation(tete);
-  verdict.innerHTML = verdictQuota(tete);
+  ecrire(verdict, "innerHTML", verdictQuota(tete));
 }

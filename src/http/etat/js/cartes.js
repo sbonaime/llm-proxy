@@ -7,10 +7,10 @@
 function afficherClients(clients) {
   const cible = document.getElementById("clients");
   if (clients.length === 0) {
-    cible.innerHTML = vide("Aucun appel depuis le démarrage.");
+    ecrire(cible, "innerHTML", vide("Aucun appel depuis le démarrage."));
     return;
   }
-  cible.innerHTML = clients.map(function (client) {
+  ecrire(cible, "innerHTML", clients.map(function (client) {
     /* Toujours affiché, même à zéro : zéro est une réponse. Le 🔧 tient lieu
        d'unité, le mot en toutes lettres prenait le tiers de la ligne. */
     const complements = ["🔧 " + nombre(client.corrections)];
@@ -21,7 +21,7 @@ function afficherClients(clients) {
        sans que rien ne dise lequel compte quoi. */
     return ligne("ok", "🔌", client.client, "📥 " + nombre(client.requetes),
                  complements.join(" · ") || null, client.client);
-  }).join("");
+  }).join(""));
 }
 
 /* La phrase sous la carte : ce que le correcteur dominant évite et sous
@@ -46,12 +46,12 @@ function afficherCorrections(etat) {
   const requetes = etat.requetes_traitees;
 
   if (etat.corrections.length === 0) {
-    cible.innerHTML = vide("Aucune correction : Albert répond conforme et les requêtes passent telles quelles.");
-    note.textContent = "";
+    ecrire(cible, "innerHTML", vide("Aucune correction : Albert répond conforme et les requêtes passent telles quelles."));
+    ecrire(note, "textContent", "");
     return;
   }
 
-  cible.innerHTML = etat.corrections.map(function (correction) {
+  ecrire(cible, "innerHTML", etat.corrections.map(function (correction) {
     const taux = requetes > 0
       ? Math.round((correction.total / requetes) * 100) + " %"
       : "";
@@ -59,19 +59,19 @@ function afficherCorrections(etat) {
     return ligne(niveau, ICONE_CORRECTION[correction.nom] || "🔧", correction.nom,
                  nombre(correction.total),
                  [taux, anciennete(correction.derniere_il_y_a_secs)].filter(Boolean).join(" · "));
-  }).join("");
+  }).join(""));
 
   const dominante = etat.corrections[0];
   const part = requetes > 0 ? Math.round((dominante.total / requetes) * 100) : 0;
-  note.textContent = noteCorrections(dominante, part);
+  ecrire(note, "textContent", noteCorrections(dominante, part));
 }
 
 function afficherEndpoints(endpoints) {
   const cible = document.getElementById("endpoints");
-  cible.innerHTML = endpoints.length === 0
+  ecrire(cible, "innerHTML", endpoints.length === 0
     ? vide("Aucune requête reçue.")
     : endpoints.map(function (endpoint) {
         return ligne("info", ICONE_ENDPOINT[endpoint.nom] || "📥", endpoint.nom,
                      nombre(endpoint.total), anciennete(endpoint.derniere_il_y_a_secs));
-      }).join("");
+      }).join(""));
 }

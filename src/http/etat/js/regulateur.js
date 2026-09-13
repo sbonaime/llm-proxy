@@ -156,7 +156,7 @@ function afficherSluicer(etat) {
 
   const groupes = grouperAttentes(sluicer.en_cours);
   if (groupes.length === 0) {
-    /* Valeur vide : la page se rafraîchit toutes les deux secondes. */
+    /* Valeur vide : la page se rafraîchit chaque seconde. */
     html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
     html += groupes.map(ligneAttente).join("");
@@ -166,6 +166,6 @@ function afficherSluicer(etat) {
 
   html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
 
-  document.getElementById("sluicer").innerHTML = html;
-  document.getElementById("note-sluicer").textContent = notePrediction(sluicer.prediction);
+  ecrire(document.getElementById("sluicer"), "innerHTML", html);
+  ecrire(document.getElementById("note-sluicer"), "textContent", notePrediction(sluicer.prediction));
 }

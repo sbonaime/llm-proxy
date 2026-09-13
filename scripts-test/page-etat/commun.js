@@ -65,10 +65,11 @@ ferait le navigateur : c'est la seule mécanique du DOM dont la page dépende
 vraiment, le report des plis ouverts d'un relevé au suivant.
 */
 function carteFactice() {
-  const el = { textContent: "", _html: "", _plis: [] };
+  const el = { textContent: "", _html: "", _plis: [], _ecritures: 0 };
   Object.defineProperty(el, "innerHTML", {
     get: () => el._html,
     set(html) {
+      el._ecritures += 1;
       el._html = html;
       el._plis = [...html.matchAll(/<details[^>]*data-cle="([^"]+)"/g)]
         .map(function (trouve) {
@@ -103,11 +104,15 @@ globalThis.document = {
   getElementById: carte,
   querySelector: () => ({ textContent: "" }),
   querySelectorAll: () => [],
+  addEventListener() {},
 };
 globalThis.window = { addEventListener() {} };
 /* L'historique du quota s'y range pour survivre au passage sur une autre page. */
 globalThis.localStorage = {};
 globalThis.setInterval = () => 0;
+/* Un vrai minuteur relancerait le relevé sans fin et Node ne rendrait pas la main. */
+globalThis.setTimeout = () => 0;
+globalThis.clearTimeout = () => {};
 /*
 Le premier relevé part au chargement du script : il est neutralisé ici, la
 vérification appelant elle-même la fonction d'affichage.
@@ -115,7 +120,8 @@ vérification appelant elle-même la fonction d'affichage.
 function promesseMuette() {
   return {
     then: promesseMuette,
-    catch() {},
+    catch: promesseMuette,
+    finally: promesseMuette,
   };
 }
 globalThis.fetch = promesseMuette;

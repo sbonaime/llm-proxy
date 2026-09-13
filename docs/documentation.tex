@@ -583,7 +583,7 @@ La console n'affiche que les attributs qui aident à relier une ligne à sa requ
 \subsection{La page d'état}
 \label{sec:journal:page}
 
-Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit toutes les deux secondes. Un bandeau commun passe d'une page à l'autre et un bouton bascule le thème clair ou sombre.
+Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit chaque seconde, sauf onglet caché. Un bandeau commun passe d'une page à l'autre et un bouton bascule le thème clair ou sombre.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
@@ -633,7 +633,7 @@ La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine, n
 \subsection{Le journal en direct}
 \label{sec:journal:log}
 
-Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. La page en demande la suite toutes les deux secondes et ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
+Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. La page en demande la suite chaque seconde, sauf onglet caché. Elle ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
 
 Elle sert là où le journal du service n'est pas consultable : la tâche planifiée Windows n'écrit sa sortie nulle part. Sous systemd, \verb|journalctl --user -u llm-proxy| fait mieux.
 

@@ -76,19 +76,22 @@ function ligneAttente(groupe) {
   const cause = groupe.cause && !spreader ? ", plafond " + texte(groupe.cause) : "";
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
                fourchette(groupe.min, groupe.max),
-               compte + objet + texte(groupe.modele) + cause, groupe.nature)
-    + barreRetenue(groupe);
+               compte + objet + texte(groupe.modele) + cause, groupe.nature);
 }
 
-/* Une réponse retenue a une fin connue : la barre part pleine et se vide
-   jusqu'au relâchement. Rien pour les autres natures, ni sans `depuis_secs`. */
-function barreRetenue(groupe) {
-  const total = groupe.depuis + groupe.max;
-  if (groupe.nature !== "spreader" || !(total > 0)) {
-    return "";
+/* La barre des réponses retenues, toujours là : pleine au début d'une retenue,
+   elle se vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
+   retenues : la plus longue. */
+function barreRetenue(groupes) {
+  const retenues = groupes.filter(function (groupe) {
+    return groupe.nature === "spreader" && groupe.depuis + groupe.max > 0;
+  });
+  if (retenues.length === 0) {
+    return rangeeSegments(0, "segments progres", "");
   }
-  const allumes = Math.max(1, Math.min(20, Math.ceil((groupe.max / total) * 20)));
-  return rangeeSegments(allumes, "segments progres", "");
+  const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
+  const part = groupe.max / (groupe.depuis + groupe.max);
+  return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part * 20))), "segments progres", "");
 }
 
 /*
@@ -96,7 +99,7 @@ Les quatre compteurs cumulés et la part de temps passée à retenir. Cette part
 se calcule sur `occupe_ms` et non sur `total_ms`, qui additionne les attentes
 simultanées et dépasserait 100 %.
 */
-function lignesCumulees(compteurs, vie) {
+function lignesCumulees(compteurs, vie, groupes) {
   const cumul = duree(Math.round(compteurs.total_ms / 1000), true);
   /* Le détail par plafond en complément : omis quand rien n'a été retenu. */
   const parPlafond = compteurs.portillon > 0
@@ -109,6 +112,7 @@ function lignesCumulees(compteurs, vie) {
                "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon")
     + ligne("ok", "🔁", "reprises retardées", nombre(compteurs.reprise), "depuis le démarrage", "reprise")
     + ligne("ok", "🪣", "réponses retenues", nombre(compteurs.spreader), "depuis le démarrage", "spreader")
+    + barreRetenue(groupes)
     /* En dernier : c'est le compteur qui reste à zéro le plus souvent. */
     + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), "depuis le démarrage", "panne")
     /* Sa propre ligne : la part couvre les quatre natures. */
@@ -148,14 +152,15 @@ function afficherSluicer(etat) {
                     + pannePartout.tentatives + " tentative(s), reprise en cours");
   }
 
-  if (sluicer.en_cours.length === 0) {
+  const groupes = grouperAttentes(sluicer.en_cours);
+  if (groupes.length === 0) {
     /* Valeur vide : la page se rafraîchit toutes les deux secondes. */
     html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
-    html += grouperAttentes(sluicer.en_cours).map(ligneAttente).join("");
+    html += groupes.map(ligneAttente).join("");
   }
 
-  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
+  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs, groupes);
 
   document.getElementById("sluicer").innerHTML = html;
   document.getElementById("note-sluicer").textContent = notePrediction(sluicer.prediction);

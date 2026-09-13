@@ -62,8 +62,9 @@ effacerait la forme de l'attente.
 assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
-/* Pas de barre avant envoi : seule la réponse retenue en porte une. */
-assert.ok(!cartes.sluicer.innerHTML.includes("segments progres"));
+/* Aucune réponse retenue : la barre reste, toute grise. */
+assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
+assert.ok(!cartes.sluicer.innerHTML.includes(' allume"'));
 
 /*
 13 sexies. Bornes confondues : une seule valeur, c'est le diagnostic. Des

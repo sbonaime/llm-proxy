@@ -74,17 +74,20 @@ function ligneAttente(groupe) {
    retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
    pas de fin connue. */
 const NATURES_BARRE = ["spreader", "portillon"];
+/* Autant de segments que de barres dans l'histogramme du quota : même largeur. */
+const SEGMENTS_RETENUE = QUOTA_POINTS;
 
 function barreRetenue(groupes) {
   const retenues = groupes.filter(function (groupe) {
     return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
   });
   if (retenues.length === 0) {
-    return rangeeSegments(0, "segments progres", "");
+    return rangeeSegments(0, "segments progres", "", SEGMENTS_RETENUE);
   }
   const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
   const part = groupe.max / (groupe.depuis + groupe.max);
-  return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part * 20))), "segments progres", "");
+  const allumes = Math.max(1, Math.min(SEGMENTS_RETENUE, Math.ceil(part * SEGMENTS_RETENUE)));
+  return rangeeSegments(allumes, "segments progres", "", SEGMENTS_RETENUE);
 }
 
 /*

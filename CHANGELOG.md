@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Carte régulateur : une barre sous "retenue réponse" part pleine et se vide jusqu'au relâchement.
+- Carte régulateur : une barre toujours visible part pleine au début d'une retenue (réponse ou requête avant envoi) et se vide jusqu'au relâchement.
 
 ### Corrigé
 - Un index d'appel d'outil aberrant dans le flux d'Albert est ignoré au lieu de faire allouer sans limite.

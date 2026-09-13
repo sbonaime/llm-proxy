@@ -62,7 +62,17 @@ effacerait la forme de l'attente.
 assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
-/* Aucune réponse retenue : la barre reste, toute grise. */
+/* Une requête retenue avant envoi remplit aussi la barre : 63 s sur 64. */
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
+
+/* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "panne", depuis_secs: 5, reste_secs: 30 }],
+  },
+});
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
 assert.ok(!cartes.sluicer.innerHTML.includes(' allume"'));
 

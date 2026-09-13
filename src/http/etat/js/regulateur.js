@@ -79,12 +79,15 @@ function ligneAttente(groupe) {
                compte + objet + texte(groupe.modele) + cause, groupe.nature);
 }
 
-/* La barre des réponses retenues, toujours là : pleine au début d'une retenue,
-   elle se vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
-   retenues : la plus longue. */
+/* La barre des retenues, toujours là : pleine au début d'une retenue, elle se
+   vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
+   retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
+   pas de fin connue. */
+const NATURES_BARRE = ["spreader", "portillon"];
+
 function barreRetenue(groupes) {
   const retenues = groupes.filter(function (groupe) {
-    return groupe.nature === "spreader" && groupe.depuis + groupe.max > 0;
+    return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
   });
   if (retenues.length === 0) {
     return rangeeSegments(0, "segments progres", "");

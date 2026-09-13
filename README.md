@@ -158,8 +158,8 @@ La compilation demande Rust 1.85 ou plus récent. Les paquets `rustc` des
 distributions sont souvent en retard, Ubuntu 22.04 par exemple : installez la
 chaîne d'outils avec [rustup](https://rustup.rs/) si `cargo build` refuse.
 
-Il faut une clé API Albert, à demander sur
-<https://albert.playground.etalab.gouv.fr/>. Posez-la dans un fichier `.env` à
+Il faut une clé API Albert, à créer en vous connectant avec vos identifiants
+d'agent de l'État sur <https://albert.playground.etalab.gouv.fr/>. Posez-la dans un fichier `.env` à
 côté du binaire, sur le modèle du `.env.example` fourni :
 
 ```bash

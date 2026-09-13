@@ -112,7 +112,9 @@ async function chargerModeles() {
   try {
     const reponse = await fetch("/v1/models");
     const { data } = await reponse.json();
-    const conversation = data.filter((m) => !/-ocr$/.test(m.display_name || m.id));
+    // Conversation seule ; une entrée sans model_type vient du repli et converse.
+    const converse = (m) => !m.model_type || ["text-generation", "image-text-to-text"].includes(m.model_type);
+    const conversation = data.filter((m) => converse(m) && !/-ocr$/.test(m.display_name || m.id));
     modele.replaceChildren(...conversation.map((m) => new Option(m.display_name || m.id, m.id)));
   } catch (erreur) {
     modele.replaceChildren(new Option("modèles indisponibles", ""));

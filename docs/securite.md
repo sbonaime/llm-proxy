@@ -23,9 +23,14 @@ porter.
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
   `POST /v1/messages`, `POST /v1/messages/count_tokens`,
   `POST /v1/audio/transcriptions`, `GET /v1/models`, `GET /api/v1/models`,
-  `GET /v1/me/info`, `GET /v1/me/usage`, `GET /proxy/attente`. Ce sont les
-  seules qu'un client branche : les pages locales ci-dessous n'en font pas
-  partie et relèvent d'un autre régime
+  `GET /v1/me/info`, `GET /v1/me/usage`, `GET /proxy/attente`,
+  `POST /v1/embeddings`, `POST /v1/rerank`. Les pages locales ci-dessous n'en
+  font pas partie et relèvent d'un autre régime
+- **Routes du compte :** `/v1/collections`, `/v1/documents`, `/v1/chunks`,
+  `/v1/search`, toutes méthodes. Jeton exigé comme sur l'API, pas de CORS,
+  refus (403) de toute requête portant `Origin`, clé du proxy relayée, 25 Mo
+  au plus. Quiconque atteint le port peut lire et modifier les collections du
+  compte
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
   du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le
@@ -36,8 +41,8 @@ porter.
   elle porte le CORS permissif : une page ouverte dans le navigateur peut donc
   faire transcrire un fichier sur le compte de l'exploitant
 - **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413.
-  `/v1/audio/transcriptions` a son propre plafond, 25 Mo, un enregistrement ne
-  tenant pas dans le premier. Le corps y est mis en mémoire avant d'être relayé
+  `/v1/audio/transcriptions` et les routes du compte ont leur propre plafond,
+  25 Mo. Le corps y est mis en mémoire avant d'être relayé
 - **Délai de lecture du corps :** borné, contre les requêtes lentes de type
   slow loris. La réponse, elle, n'est pas bornée, un flux SSE devant pouvoir
   durer
@@ -101,7 +106,7 @@ protections.
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |
 | Jeton | `PROXY_API_KEY`, 401 sinon | aucun |
-| CORS | permissif | aucun |
+| CORS | permissif, sauf routes du compte | aucun |
 
 `STATUS_ENABLED` vaut `false` par défaut : sur une installation qui n'y touche
 pas, les pages locales ne sont pas montées du tout et répondent 404 comme
@@ -122,6 +127,10 @@ libres), sans credentials : il permet à un widget web local d'appeler le proxy
 quand Albert n'émet aucun en-tête CORS. Les routes des pages locales en sont
 délibérément exclues, pour qu'une page tierce ouverte dans le navigateur ne
 puisse pas lire l'état du proxy.
+
+Les routes du compte (`/v1/collections`, `/v1/documents`, `/v1/chunks`,
+`/v1/search`) n'ont pas de CORS et refusent toute requête portant `Origin` :
+une page tierce ne peut ni lire ni modifier les collections.
 
 ### Stockage
 

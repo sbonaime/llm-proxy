@@ -271,7 +271,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 % une coupure de page pouvait les séparer.
 \begin{minipage}{\textwidth}
 \captionsetup{type=table}
-\caption{Les dix endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
+\caption{Les endpoints du proxy, le protocole attendu sur chacun et les pages locales.}
 \label{tab:endpoints}
 \small
 \begin{tabularx}{\textwidth}{@{}lX@{}}
@@ -297,7 +297,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
-Le proxy n'expose que les modèles de conversation, ceux qu'Albert déclare en \verb|text-generation| ou \verb|image-text-to-text|. Les modèles d'embeddings, de reclassement et de transcription audio sont écartés de la liste.
+\verb|/v1/models| liste les modèles de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous le préfixe \verb|anthropic-albert/|. Transcription, embeddings et reclassement y figurent sans préfixe, hors du sélecteur de Claude Code.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
@@ -657,7 +657,7 @@ Le tampon garde les 300 dernières lignes, coupées à 1000 caractères. Son niv
 Le proxy s'organise en trois couches :
 
 \begin{itemize}
-\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les dix endpoints de l'API vers un cœur commun ;
+\item un serveur HTTP \textbf{Axum} qui reçoit les requêtes et route les endpoints de l'API vers un cœur commun ;
 \item un pipeline d'\textbf{intercepteurs} qui transforme les réponses, selon un patron à base de traits ;
 \item des \textbf{backends} (client HTTP \verb|reqwest|) qui dialoguent avec Albert et, en passthrough, avec l'API Anthropic.
 \end{itemize}
@@ -755,7 +755,7 @@ C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête
 
 La page d'état signale le cas : une écoute hors de la boucle locale sans jeton passe en avertissement, en tête de la carte des réglages. Servie sur l'interface locale, elle est seule à pouvoir le dire.
 
-Le proxy sert deux familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont les seules qu'un client branche : toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}) et le CORS permissif ne les couvre pas.
+Le proxy sert trois familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles du compte, \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| et \verb|/v1/search|, le sont aussi, mais sans CORS et fermées à toute requête venue d'un navigateur : quiconque atteint le port peut lire et modifier les collections du compte. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}) et le CORS permissif ne les couvre pas.
 
 \subsection{Modèle de menaces}
 
@@ -797,7 +797,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item \textbf{Pas de comptage exact des jetons} : \verb|count_tokens| estime et les \verb|stop_sequences| du client ne sont pas transmises (\autoref{sec:traducteur}).
 \item \textbf{Pas d'outils serveur Anthropic} : la recherche web de Claude Code s'exécute chez Anthropic et arrive sans schéma, Albert n'ayant rien d'équivalent. Le proxy les écarte et compte le renoncement (\autoref{sec:traducteur}) ; le modèle répond alors de mémoire.
 \item \textbf{Aucune action sur la latence d'Albert}, qui domine tout le reste : le premier tour d'une session coûte de quelques secondes à plus d'une minute selon la taille du contexte et l'état du cache de préfixe d'Albert, les suivants tombant sous la seconde.
-\item \textbf{Rien que la conversation} : les modèles d'embeddings, de reclassement et de transcription audio d'Albert ne sont ni exposés ni traduits. Seuls passent les types \verb|text-generation| et \verb|image-text-to-text| (\autoref{sec:clients}).
+\item \textbf{Rien d'autre que la conversation, la transcription et le RAG} : l'OCR sur image et les routes hors \verb|/v1| d'Albert ne sont pas relayés (\autoref{sec:endpoints:rag}).
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
 \item \textbf{Un couplage à l'état observé de l'API} : les adaptations de requête répondent à des refus constatés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.

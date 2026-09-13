@@ -57,7 +57,8 @@ vigilance principal :
 - l'écoute par défaut sur la boucle locale limite l'usage aux processus de la
   machine ;
 - `PROXY_HOST=0.0.0.0` ouvre la clé à tout le réseau accessible et demande donc
-  un contrôle d'accès ;
+  un contrôle d'accès. C'est possible, mais ce n'est pas le cas prévu : le
+  proxy est conçu pour un poste, une personne et ses agents ;
 - `PROXY_API_KEY` en pose un dans le proxy : les routes de l'API réclament ce
   jeton, en `Authorization: Bearer` ou en `x-api-key` et répondent 401 sinon.
   Les pairs de la boucle locale passent sans. C'est un secret unique, sans

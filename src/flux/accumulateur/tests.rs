@@ -82,6 +82,18 @@ fn deux_outils_paralleles_ne_se_melangent_pas() {
     assert_eq!(appels[1].function.arguments, "{\"y\":2}");
 }
 
+/// Un index aberrant est ignoré au lieu de faire allouer des milliards d'appels.
+#[test]
+fn un_index_d_outil_aberrant_est_ignore() {
+    let mut acc = Accumulateur::default();
+    acc.absorber(chunk(serde_json::json!({
+        "tool_calls": [{"id": "a", "index": 4000000000_u64, "function": {"name": "un", "arguments": "{}"}}]
+    })));
+
+    let reponse = acc.en_reponse();
+    assert!(reponse.choices[0].message.tool_calls.is_none());
+}
+
 /// Albert envoie deux chunks d'usage aux comptes différents : le dernier
 /// gagne, sauf sur les jetons d'entrée, où le plus grand vu l'emporte.
 #[test]

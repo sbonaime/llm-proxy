@@ -12,6 +12,10 @@ use crate::models::openai::{
     ToolCall, Usage,
 };
 
+/// Nombre maximal d'appels d'outils dans une réponse. Au-delà, l'index vient
+/// d'un flux aberrant : le suivre ferait allouer sans limite.
+const MAX_OUTILS: usize = 64;
+
 /// Ce que le premier chunk fixe pour toute la réponse.
 struct Identite {
     id: String,
@@ -118,6 +122,13 @@ impl Accumulateur {
     /// n'apportent que des morceaux d'arguments, à concaténer dans l'ordre.
     fn absorber_outil(&mut self, appel: crate::models::openai::ToolCallDelta) {
         let index = appel.index as usize;
+        if index >= MAX_OUTILS {
+            tracing::warn!(
+                "Fragment d'appel d'outil ignoré : index {} hors borne",
+                index
+            );
+            return;
+        }
         if self.outils.len() <= index {
             self.outils.resize_with(index + 1, OutilEnCours::default);
         }

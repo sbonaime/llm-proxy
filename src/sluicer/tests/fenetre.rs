@@ -52,32 +52,17 @@ fn un_total_accepte_au_dessus_du_plafond_le_releve() {
     assert_eq!(sluicer.tpm_plafond(), Some(100_000));
 }
 
-/// Albert dit qu'une partie de l'entrée venait du cache : la fenêtre ne
-/// compte que le reste. Le plafond, lui, ne bouge pas.
+/// Albert facture les jetons servis par le cache (429 mesuré le 13 septembre
+/// 2026) : la fenêtre compte l'entrée entière.
 #[test]
-fn les_jetons_en_cache_sortent_de_la_fenetre() {
+fn les_jetons_en_cache_restent_dans_la_fenetre() {
     let sluicer = sluicer_de_test();
-    sluicer.plafonds.poser_tpm(100_000);
 
     let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
     sluicer.confirmer(&place, 120_000, 0, 90_000);
 
     let (charge, _) = sluicer.fenetres.charge("m");
-    assert_eq!(charge, 30_000);
-    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(100_000));
-}
-
-/// Un cache plus grand que l'entrée n'a pas de sens, la fenêtre compte 0
-/// plutôt que de déborder.
-#[test]
-fn un_cache_plus_grand_que_l_entree_compte_zero() {
-    let sluicer = sluicer_de_test();
-
-    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
-    sluicer.confirmer(&place, 100, 0, 500);
-
-    let (charge, _) = sluicer.fenetres.charge("m");
-    assert_eq!(charge, 0);
+    assert_eq!(charge, 120_000);
 }
 
 #[test]

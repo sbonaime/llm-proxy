@@ -259,16 +259,11 @@ impl Sluicer {
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
     /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
     ///
-    /// La fenêtre compte l'entrée moins les jetons servis par le cache.
-    /// Etalab a dit le 9 septembre 2026 que le cache sera retiré du quota
-    /// quand le moteur le rapportera. Tant qu'Albert ne renvoie pas
-    /// `cached_tokens`, `jetons_caches` vaut 0 et la fenêtre compte tout,
-    /// comme Albert aujourd'hui. Voir "Assiette du comptage TPM" dans
+    /// La fenêtre compte l'entrée entière, cache compris. Mesuré le 13
+    /// septembre 2026 : Albert rapporte `cached_tokens` mais refuse en 429 à
+    /// 246 000 jetons d'entrée complète, cache inclus. `jetons_caches` ne sert
+    /// plus qu'au journal. Voir "Assiette du comptage TPM" dans
     /// `docs/notes-techniques.md`.
-    ///
-    /// Le relevé du jour et la prédiction gardent l'entrée complète : le
-    /// premier se compare à la facture d'Albert, la seconde estime ce que le
-    /// moteur lira, cache compris.
     pub fn confirmer(
         &self,
         place: &Reservation,
@@ -277,10 +272,9 @@ impl Sluicer {
         jetons_caches: u32,
     ) {
         signaler_premier_cache(place.modele(), prompt_tokens, jetons_caches);
-        let jetons_fenetre = prompt_tokens.saturating_sub(jetons_caches);
         let total = self
             .fenetres
-            .confirmer(place.modele(), place.id(), jetons_fenetre);
+            .confirmer(place.modele(), place.id(), prompt_tokens);
 
         // Albert a accepté plus que le plafond connu : c'est ce modèle qui est
         // mieux doté, pas tous.
@@ -364,8 +358,7 @@ impl Sluicer {
 static CACHE_DEJA_VU: AtomicBool = AtomicBool::new(false);
 
 /// Écrit une ligne de journal la première fois qu'Albert rapporte des jetons
-/// en cache. C'est le signal que l'assiette du quota a changé côté Etalab :
-/// à partir de là, la fenêtre compte moins que l'entrée complète.
+/// en cache. La fenêtre les compte quand même : Albert les facture encore.
 fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) {
     if jetons_caches == 0 {
         return;
@@ -375,7 +368,7 @@ fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) 
     }
     tracing::info!(
         "📦 Albert rapporte des jetons en cache : {} sur {} pour {}. \
-         La fenêtre TPM les retranche désormais.",
+         La fenêtre TPM les compte, Albert les facturant encore.",
         jetons_caches,
         prompt_tokens,
         modele

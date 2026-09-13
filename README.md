@@ -37,7 +37,7 @@ OpenAI ou le protocole Anthropic.
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes..."]
+    cli["Client OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes, Camille..."]
     web["Client Web OpenAI<br/>(CORS)"]
     claude["Client Anthropic<br/>Claude Code"]
     rag["Client RAG<br/>embeddings, rerank, collections"]
@@ -79,6 +79,8 @@ Un serveur voit des requêtes, le proxy voit une conversation.
   fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse
   pour que le tour suivant trouve la place. Il lisse les demandes d'un agent
   qui "tire en rafale".
+- Il prend en charge tous les modèles d'Albert, conversation, vision, OCR,
+  audio, embeddings et reclassement.
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
@@ -88,6 +90,24 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 - Sur une panne 502 ou 503 d'Albert, le proxy réessaie jusqu'à ce qu'il réponde
   ou que le client raccroche. Une maintenance du service ne coupe pas la
   session en cours.
+
+## Brancher un agent
+
+Oui, n'importe quel agent, à trois conditions.
+
+- Il parle OpenAI, Anthropic ou l'API Responses. C'est le cas de Claude Code,
+  Crush, OpenCode, DBeaver, Camille, albert-atelier, Hermes. Un client au
+  protocole natif d'Ollama ou de Gemini n'est pas servi.
+- Il reçoit la bonne adresse : `http://127.0.0.1:8080/v1` pour un SDK OpenAI,
+  `http://127.0.0.1:8080` pour un SDK Anthropic. Sa clé Albert n'est pas
+  relayée, le proxy met la sienne ; si `PROXY_API_KEY` est posé, l'agent
+  présente ce jeton à la place.
+- Il n'appelle que les routes du tableau ci-dessous. Toute autre route sous
+  `/v1` répond 404.
+
+À savoir : les collections sont celles du compte, donc partagées entre tous les
+agents du poste. Le proxy n'écoute que sur la machine par défaut ; pour un agent
+ailleurs, il faut changer `PROXY_HOST` et poser `PROXY_API_KEY`.
 
 ## Endpoints
 

@@ -64,8 +64,9 @@ function ligneAttente(groupe) {
      "fenêtre pleine" pour la réponse, qui ne sont pas des plafonds. */
   const prefixe = groupe.nature === "spreader" ? "" : "plafond ";
   const cause = groupe.cause ? prefixe + texte(groupe.cause) + ", " : "";
-  return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
-               fourchette(groupe.min, groupe.max),
+  /* Requêtes et réponses ont leur décompte au bout de la barre de retenue. */
+  const decompte = NATURES_BARRE.includes(groupe.nature) ? "" : fourchette(groupe.min, groupe.max);
+  return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle, decompte,
                compte + cause + texte(groupe.modele), groupe.nature);
 }
 
@@ -74,20 +75,26 @@ function ligneAttente(groupe) {
    retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
    pas de fin connue. */
 const NATURES_BARRE = ["spreader", "portillon"];
-/* Autant de segments que de barres dans l'histogramme du quota : même largeur. */
-const SEGMENTS_RETENUE = QUOTA_POINTS;
 
+/* Une ligne comme les autres, la rangée entre le libellé et la valeur : le
+   décompte au bout, 0 quand rien n'est retenu. */
 function barreRetenue(groupes) {
   const retenues = groupes.filter(function (groupe) {
     return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
   });
-  if (retenues.length === 0) {
-    return rangeeSegments(0, "segments progres", "", SEGMENTS_RETENUE);
+  let allumes = 0;
+  let decompte = "0";
+  if (retenues.length > 0) {
+    const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
+    const part = groupe.max / (groupe.depuis + groupe.max);
+    allumes = Math.max(1, Math.min(20, Math.ceil(part * 20)));
+    decompte = duree(groupe.max, true);
   }
-  const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
-  const part = groupe.max / (groupe.depuis + groupe.max);
-  const allumes = Math.max(1, Math.min(SEGMENTS_RETENUE, Math.ceil(part * SEGMENTS_RETENUE)));
-  return rangeeSegments(allumes, "segments progres", "", SEGMENTS_RETENUE);
+  const niveau = allumes > 0 ? "warn" : "ok";
+  return '<div class="ligne retenue"><span class="niv ' + niveau + ' icone moyen">🚦</span>'
+    + '<span class="cle">régulation</span>'
+    + rangeeSegments(allumes, "segments progres", "")
+    + '<span class="val">' + decompte + "</span></div>";
 }
 
 /*
@@ -150,7 +157,7 @@ function afficherSluicer(etat) {
   const groupes = grouperAttentes(sluicer.en_cours);
   if (groupes.length === 0) {
     /* Valeur vide : la page se rafraîchit chaque seconde. */
-    html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
+    html += ligne("ok", "✅", "aucune retenue", "", "");
   } else {
     html += groupes.map(ligneAttente).join("");
   }

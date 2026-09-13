@@ -242,8 +242,8 @@ body {
 
 
 /* Rangée de vingt segments sous un plafond, 5 % chacun. La couleur vient de la
-   position, pas de la consommation : vert à gauche, rouge à droite. Le premier
-   reste allumé même à zéro, sans quoi la rangée passerait inaperçue. */
+   position, pas de la consommation : vert à gauche, rouge à droite. À zéro,
+   la rangée reste grise. */
 /* Une limite du modèle : son sigle à gauche, sa rangée sur le reste. La
    largeur fixe du sigle aligne les quatre rangées d'une même ligne. */
 .limite { display: flex; align-items: center; gap: 0.4rem; }
@@ -260,16 +260,20 @@ body {
   color: var(--attenue); font-size: 0.72rem;
 }
 
-.segments { display: flex; gap: 1px; height: 4px; margin: 0.15rem 0 0.5rem; }
-.segments span { flex: 1 1 0; background: var(--trait); }
+/* Le trait est une bordure, pas une hauteur : le navigateur arrondit une
+   bordure au pixel entier partout, une hauteur selon sa position. À 110 %, deux
+   rangées de 4px sortaient sur 4 et 5 pixels. */
+.segments { display: flex; gap: 1px; margin: 0.15rem 0 0.5rem; }
+.segments span { flex: 1 1 0; border-top: 4px solid var(--trait); }
 
 /* Rangée d'un modèle sans quota : elle tient la colonne sans prétendre
    mesurer quoi que ce soit. */
 .segments.libre { opacity: 0.45; }
 
-/* Barre du régulateur : pleine largeur de carte et même marge que
-   l'histogramme du quota, ses 60 segments ont la largeur de ses 60 barres. */
-.segments.progres { margin-left: -0.75rem; margin-right: -0.75rem; padding: 0 2px; }
+/* La ligne de retenue du régulateur : la rangée prend la place du complément. */
+.ligne.retenue { align-items: center; }
+.ligne.retenue .cle { flex: none; }
+.ligne.retenue .segments { flex: 1 1 auto; margin: 0; }
 
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans
@@ -293,16 +297,24 @@ body {
 /* Un relevé à zéro garde un trait de base : une barre absente se lit comme un
    trou dans la mesure, alors que c'est une minute sans appel. */
 .courbe .barres span { flex: 1 1 0; min-height: 1px; background: var(--quota-a); }
+/* La ligne de base d'une minute sans appel prend le gris des segments éteints :
+   le vert dirait une consommation. */
+.courbe .barres span.zero { background: var(--trait); }
 
 /* Emplacement réservé, pas encore relevé : il tient la largeur des barres. */
 .courbe .barres span.vide { background: none; min-height: 0; }
 /* Les cinq tranches servent aux deux : l'histogramme du quota et les rangées de
-   segments de la carte compte. */
-.courbe .barres span.a, .segments span.allume.a { background: var(--quota-a); }
-.courbe .barres span.b, .segments span.allume.b { background: var(--quota-b); }
-.courbe .barres span.c, .segments span.allume.c { background: var(--quota-c); }
-.courbe .barres span.d, .segments span.allume.d { background: var(--quota-d); }
-.courbe .barres span.e, .segments span.allume.e { background: var(--quota-e); }
+   segments. */
+.courbe .barres span.a { background: var(--quota-a); }
+.courbe .barres span.b { background: var(--quota-b); }
+.courbe .barres span.c { background: var(--quota-c); }
+.courbe .barres span.d { background: var(--quota-d); }
+.courbe .barres span.e { background: var(--quota-e); }
+.segments span.allume.a { border-top-color: var(--quota-a); }
+.segments span.allume.b { border-top-color: var(--quota-b); }
+.segments span.allume.c { border-top-color: var(--quota-c); }
+.segments span.allume.d { border-top-color: var(--quota-d); }
+.segments span.allume.e { border-top-color: var(--quota-e); }
 /* La figure sort du corps de la carte pour que les barres aillent d'un bord à
    l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
    retrait qu'eux. */

@@ -131,7 +131,10 @@ function barresQuota(echelle, plafond) {
     /* La couleur demande un dénominateur réel : celui du point ou, à défaut,
        le plafond commun passé à la courbe. Les cinq tranches de la page servent
        aussi ici, à raison de vingt points chacune. */
-    const tranche = connue || plafond ? TRANCHES[Math.min(19, Math.floor(part / 5))] : "";
+    /* Sous 1 %, la barre a la hauteur du trait de base : même couleur, sinon la
+       ligne se mouchette. L'infobulle garde le compte exact. */
+    const tranche = part < 1 ? "zero"
+      : connue || plafond ? TRANCHES[Math.min(19, Math.floor(part / 5))] : "";
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part)
       + '%" title="' + texte(titreBarre(point, connue)) + '"></span>';
   });

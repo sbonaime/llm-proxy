@@ -15,7 +15,7 @@ const releve = (jetons) => {
 };
 /* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche,
    son titre pour dire quand, qui et combien. */
-const BARRE = /<span class="([a-e]?)" style="height:(\d+)%" title="([^"]*)">/g;
+const BARRE = /<span class="([a-e]?|zero)" style="height:(\d+)%" title="([^"]*)">/g;
 function barres() {
   const trouvees = [...cartes["trace-quota"].innerHTML.matchAll(BARRE)];
   return trouvees.map(function (barre) {
@@ -45,7 +45,7 @@ Un relevé à zéro garde un trait de base : une barre absente se lirait comme
 un trou dans la mesure, alors que c'est une minute sans appel.
 */
 assert.strictEqual(barres()[0].hauteur, 2, "le relevé à zéro ne laisse pas de trace");
-assert.strictEqual(barres()[0].tranche, "a", "le repos devrait être en tranche A");
+assert.strictEqual(barres()[0].tranche, "zero", "le repos devrait être gris, pas en tranche A");
 /*
 Les emplacements vides sont à gauche : le relevé le plus récent reste collé
 au bord droit, au même endroit d'un relevé à l'autre.
@@ -139,3 +139,10 @@ localStorage["quota-historique"] =
   JSON.stringify({ t: horloge, v: [1000, 2000], p: [10, 20] });
 assert.strictEqual(quotaRelevesStockes(horloge), null,
                    "un enregistrement d'un ancien format devrait être ignoré");
+
+/* Une consommation sous 1 % a la hauteur du trait de base : elle en prend la
+   couleur, l'infobulle garde le compte. */
+releve(300);
+const minuscule = barres().slice(-1)[0];
+assert.strictEqual(minuscule.tranche, "zero", "une barre sous 1 % mouchette la ligne de base");
+assert.match(minuscule.titre, /300 jetons/);

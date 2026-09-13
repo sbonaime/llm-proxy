@@ -231,15 +231,15 @@ const TRANCHES = ["a", "a", "a", "a", "b", "b", "b", "b", "c", "c",
                   "c", "c", "d", "d", "d", "d", "e", "e", "e", "e"];
 
 /* Rangée de segments sous une ligne de plafond, pour la carte quota comme pour
-   la carte compte. Rien à rendre sans plafond connu. Le premier segment reste
-   allumé, même à zéro : une rangée éteinte se confondrait avec un filet de
-   séparation. */
+   la carte compte. Rien à rendre sans plafond connu. À zéro, tout reste gris ;
+   la moindre consommation allume le premier segment. */
 function segments(consomme, plafond) {
   if (!plafond) {
     return "";
   }
   const part = (consomme / plafond) * 100;
-  return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part / 5))), "segments", "");
+  const allumes = consomme > 0 ? Math.max(1, Math.min(20, Math.ceil(part / 5))) : 0;
+  return rangeeSegments(allumes, "segments", "");
 }
 
 /* Modèle sans cette limite alors que le compte est rattaché : la rangée reste,
@@ -250,16 +250,12 @@ function segmentsLibres(grandeur) {
                         grandeur + " illimité sur ce modèle");
 }
 
-/* La rangée elle-même : les premiers segments allumés, le reste éteint. Vingt
-   segments par défaut ; au-delà, chaque tranche de couleur couvre le même 5 %. */
-function rangeeSegments(allumes, classes, infobulle, nombre) {
-  const total = nombre || TRANCHES.length;
+/* La rangée elle-même : les premiers segments allumés, le reste éteint. */
+function rangeeSegments(allumes, classes, infobulle) {
   const titre = infobulle ? ' title="' + infobulle + '"' : "";
-  let corps = "";
-  for (let rang = 0; rang < total; rang += 1) {
-    const tranche = TRANCHES[Math.floor(rang * TRANCHES.length / total)];
+  const corps = TRANCHES.map(function (tranche, rang) {
     const etat = rang < allumes ? " allume" : "";
-    corps += '<span class="' + tranche + etat + '"></span>';
-  }
+    return '<span class="' + tranche + etat + '"></span>';
+  }).join("");
   return '<span class="' + classes + '"' + titre + ">" + corps + "</span>";
 }

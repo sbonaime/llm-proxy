@@ -7,6 +7,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Carte régulateur : une barre sous "retenue réponse" montre où en est l'attente.
+
+### Corrigé
+- Un index d'appel d'outil aberrant dans le flux d'Albert est ignoré au lieu de faire allouer sans limite.
+
 ## [0.18.0] - 2026-09-13
 
 ### Ajouté

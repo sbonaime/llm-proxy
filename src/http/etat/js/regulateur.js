@@ -34,9 +34,14 @@ function grouperAttentes(attentes) {
     const cle = attente.nature + " " + attente.modele + " " + (attente.cause || "");
     const groupe = groupes.get(cle)
       || { nature: attente.nature, modele: attente.modele, cause: attente.cause || "",
-           n: 0, min: attente.reste_secs, max: attente.reste_secs };
+           n: 0, min: attente.reste_secs, max: attente.reste_secs,
+           depuis: attente.depuis_secs };
     groupe.n += 1;
     groupe.min = Math.min(groupe.min, attente.reste_secs);
+    /* La barre suit la plus longue attente : c'est elle qui repart la dernière. */
+    if (attente.reste_secs >= groupe.max) {
+      groupe.depuis = attente.depuis_secs;
+    }
     groupe.max = Math.max(groupe.max, attente.reste_secs);
     groupes.set(cle, groupe);
   });
@@ -71,7 +76,19 @@ function ligneAttente(groupe) {
   const cause = groupe.cause && !spreader ? ", plafond " + texte(groupe.cause) : "";
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
                fourchette(groupe.min, groupe.max),
-               compte + objet + texte(groupe.modele) + cause, groupe.nature);
+               compte + objet + texte(groupe.modele) + cause, groupe.nature)
+    + barreRetenue(groupe);
+}
+
+/* Une réponse retenue a une fin connue : la barre montre où en est l'attente.
+   Rien pour les autres natures, ni sans `depuis_secs`. */
+function barreRetenue(groupe) {
+  const total = groupe.depuis + groupe.max;
+  if (groupe.nature !== "spreader" || !(total > 0)) {
+    return "";
+  }
+  const allumes = Math.max(1, Math.min(20, Math.ceil((groupe.depuis / total) * 20)));
+  return rangeeSegments(allumes, "segments progres", "");
 }
 
 /*

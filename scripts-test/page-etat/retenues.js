@@ -28,6 +28,9 @@ assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
+/* La barre de la réponse retenue : 31 s sur 40, seize segments sur vingt. */
+assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 16);
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
@@ -59,6 +62,8 @@ effacerait la forme de l'attente.
 assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
+/* Pas de barre avant envoi : seule la réponse retenue en porte une. */
+assert.ok(!cartes.sluicer.innerHTML.includes("segments progres"));
 
 /*
 13 sexies. Bornes confondues : une seule valeur, c'est le diagnostic. Des

@@ -109,6 +109,10 @@ Les deux portent `set -euo pipefail` : ils s'arrêtent à la première commande 
 échec. Proxy non démarré, le script échoue tout de suite sur le code de retour
 de `curl`, au lieu de comparer une réponse vide.
 
+`./scripts-test/fumee.sh [URL] [VERSION]` contrôle un proxy installé contre
+l'Albert réel, après l'installation du binaire d'une release : version, pages,
+modèles, un chat, un embeddings, un rerank, routes du compte.
+
 La page d'état a son propre test, sans proxy ni navigateur : il charge les onze
 fichiers de `src/http/etat/js/` et vérifie ce que la page juge plutôt que ce
 qu'elle compte.

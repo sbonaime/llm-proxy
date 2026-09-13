@@ -19,7 +19,7 @@
 \newcommand{\sousTitre}{Adapter les harnais agentiques du marché aux modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Adapter les harnais agentiques aux modèles Albert}
-\newcommand{\version}{v0.18.0}
+\newcommand{\version}{v0.19.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -87,7 +87,7 @@ Le proxy vise quatre objectifs. Il reste sous le quota d'Albert sans refus : le 
 
 Une page d'état locale, facultative, montre ce qui transite : consommation du quota par minute, débit et latences par modèle, trafic par client, corrections appliquées et refus essuyés, voir \autoref{sec:journal:page}.
 
-Les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}).
+Les clients Anthropic passent par la traduction, les autres atteignent le correcteur directement, les clients web via la couche CORS (\emph{Cross-Origin Resource Sharing}). Un client RAG passe par le régulateur pour les embeddings et le rerank ; ses collections et documents partent tels quels vers Albert.
 
 \begin{figure}[ht]
 \centering
@@ -107,12 +107,14 @@ Les clients Anthropic passent par la traduction, les autres atteignent le correc
   \node[comp] (trad) at (7.6,2.6) {Traducteur\\Anthropic $\leftrightarrow$ OpenAI};
   \node[comp] (coeur) at (3.5,1.2) {Correcteur\\OpenAI API $\leftrightarrow$ Albert API};
   \node[comp] (reg) at (3.5,-0.4) {Régulateur\\sluicer, spreader};
-  \node[ext] (albert) at (3.5,-2.2) {Albert API (Etalab)\\modèles open-weight};
-  \node[client] (pages) at (-3,1.0) {Supervision\\\texttt{/status}, \texttt{/log}, \texttt{/chat}};
+  \node[ext] (albert) at (3.5,-2.9) {Albert API (Etalab)\\modèles open-weight};
+  \node[client] (pages) at (-2.2,1.2) {Supervision\\\texttt{/status}\\\texttt{/log}, \texttt{/chat}};
+  \node[client] (rag) at (-2.2,-0.4) {Client RAG};
+  \node[comp] (relais) at (1.3,-1.4) {Relais};
 
   \begin{scope}[on background layer]
     \node[draw, dashed, rounded corners=3pt, inner sep=11pt,
-          fit={([xshift=-2cm]coeur.west |- trad.north) (claude.east |- reg.south)}] (proxybox) {};
+          fit={([xshift=-2cm]coeur.west |- trad.north) (claude.east |- reg.south) (relais)}] (proxybox) {};
   \end{scope}
   
   \node[anchor=north west, font=\footnotesize\bfseries] at ([xshift=-60pt,yshift=15pt]proxybox.south east) {LLM PROXY};
@@ -124,6 +126,12 @@ Les clients Anthropic passent par la traduction, les autres atteignent le correc
   \draw[flow] (coeur.south) -- (reg.north);
   \draw[flow] (reg.south) -- (albert.north);
   \draw[flow, thick, mGray, dashed] (coeur.west) -- (pages.east);
+  \draw[flow] (rag.east) -- node[tag, above] {embeddings, rerank} (reg.west);
+  \draw[flow, dashed] (rag.south) |- node[tag, above, pos=0.75] {collections, documents} (relais.west);
+  \draw[flow, dashed] (relais.south) |- (albert.west);
+  % Point invisible symétrique de la boîte la plus à gauche : centre la figure sur le cadre.
+  \path let \p1 = (proxybox.center), \p2 = (rag.west) in (2*\x1-\x2, \y1) coordinate (miroir);
+  \path (miroir) -- (miroir);
 \end{tikzpicture}
 
 \caption{Flux des requêtes.}
@@ -620,7 +628,7 @@ Les cumuls survivent au redémarrage dans \verb|etat.json|, à côté du \verb|.
 \item empreinte : énergie et gaz à effet de serre du trafic servi.
 \end{itemize}
 
-Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et depuis le démarrage. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul. L'attente de quota imposée par le proxy n'entre ni dans le débit ni dans les latences : la carte du régulateur la compte à part.
+Le débit se lit en jetons de sortie par seconde, sur la minute écoulée et sur toute la durée des cumuls. Une tortue signale un débit tombé sous la moitié de l'ordinaire du modèle, une ligne ondulée un appel trois fois plus lent que la moyenne. Les appels d'outils sortent du calcul. L'attente de quota imposée par le proxy n'entre ni dans le débit ni dans les latences : la carte du régulateur la compte à part.
 
 Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé.
 
@@ -630,14 +638,14 @@ Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé con
 
 La carte \emph{bilan} classe ses lignes par certitude de l'échec évité. Certain : les corrections qu'Albert sanctionne d'un 400 (liste d'outils vide, rôles hors séquence, identifiant trop long) et les passes de traduction. Probable : les adaptations au tokenizer Mistral, que \verb|openweight-large| et \verb|-code| acceptent ; les redressements de sortie, qui ne gênent qu'un client à outils. Possible : ce que la régulation a retenu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 
-Les compteurs repartent de zéro à chaque démarrage. Pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}).
+Les cumuls ne gardent que des totaux : pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}).
 
 Ces routes sont réservées à l'interface locale et en lecture seule (\autoref{sec:securite:routes}). Le HTML, le style et le script sont dans le binaire et ne chargent rien d'externe.
 
 \subsection{Le bac à sable}
 \label{sec:journal:chat}
 
-Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installation sans passer par un client : elle liste les modèles de \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie.
+Servi par la même variable, sur \verb|GET /chat|. La page vérifie une installation sans passer par un client : elle liste les modèles de conversation de \verb|/v1/models|, envoie le message à \verb|/v1/chat/completions| et affiche la réponse sortie du pipeline de correction. Un message est déjà écrit dans la zone de saisie.
 
 La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine, n'envoie aucune authentification et hérite des protections de la page d'état. La conversation vit dans l'onglet, sans trace côté serveur ; la corbeille, sous le bouton d'envoi, la vide. Elle repart entière à chaque tour, l'endpoint étant sans état.
 
@@ -668,18 +676,19 @@ Le proxy s'organise en trois couches :
 
 \begin{itemize}
 \item \code{src/main.rs} : l'enchaînement seulement ; \code{src/demarrage.rs} : l'amorçage, télémétrie, configuration, backends, puis service jusqu'à l'arrêt.
-\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{audio.rs}, \code{models/}, \code{me.rs}, \code{attente.rs}). \code{jeton.rs} pose le contrôle de \verb|PROXY_API_KEY| sur les routes de l'API et \code{maj.rs} sert la route \verb|/maj|.
+\item \code{src/http/} : le routeur Axum, l'état partagé, le cœur commun \verb|run_core| et un gestionnaire par endpoint (\code{openai.rs}, \code{responses.rs}, \code{anthropic/}, \code{count_tokens.rs}, \code{audio.rs}, \code{models/}, \code{me.rs}, \code{attente.rs}) et \code{relais.rs}, la table des routes RAG. \code{jeton.rs} pose le contrôle de \verb|PROXY_API_KEY| sur les routes de l'API et \code{maj.rs} sert la route \verb|/maj|.
 \item \code{src/http/etat/} : la page d'état ; \code{js/} porte un fichier par carte (\code{bilan.js}, \code{regulateur.js}, \code{compte.js}, \code{modeles.js}, \code{fenetres.js}, \code{quota.js}, \code{courbe.js}, \code{cartes.js}, \code{reglages.js}, \code{format.js}, \code{page.js}), que \code{assemblage.rs} réunit en un seul script.
 \item \code{src/config/} : \code{lecture.rs} lit les variables d'environnement, \code{mod.rs} porte la configuration assemblée.
 \item \code{src/paliers/} : le modèle Albert et la politique de raisonnement associés à chaque modèle Claude demandé (\autoref{sec:config:paliers}).
 \item \code{src/metriques/} : ce que la page d'état lit. \code{modeles/} tient les appels par modèle et par client, les latences et l'occupation du contexte, \code{compteurs.rs} les tables bornées (corrections, refus, erreurs, endpoints) et \code{instantane.rs} la vue rendue à la page.
+\item \code{src/persistance.rs} : \verb|etat.json|, les cumuls de la page d'état conservés entre deux démarrages.
 \item \code{src/sluicer/} : le régulateur de débit. \code{portillon.rs} retient avant l'envoi, \code{spreader.rs} après la réponse, \code{fenetre/} tient la minute glissante par modèle, \code{attentes.rs} le registre de ce qui attend, \code{prediction.rs} l'estimation des jetons, \code{instantane.rs} ce que la page lit. \code{plafonds/} range les plafonds par origine (\code{compte.rs}, \code{par_modele.rs}, \code{journalier.rs}, \code{refus.rs}, \code{vues.rs}) et \code{journee/} la consommation du jour, \code{releve.rs} interrogeant \code{/v1/me/usage}.
 \item \code{src/models/} : les structures de données OpenAI, Anthropic et Responses.
 \item \code{src/translate/} : la traduction Anthropic vers et depuis OpenAI, un module par sens et \code{responses.rs} pour l'API Responses.
 \item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole) ; \code{etat.rs} tient la retenue de fin de réponse.
 \item \code{src/streaming/openai/} et \code{src/streaming/anthropic/} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.
-\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), l'envoi (\code{envoi.rs}), le catalogue des modèles (\code{chargement.rs}, \code{routes.rs}, \code{vues.rs}) et la journalisation du coût (\code{context_log.rs}). \code{fenetres_contexte/} tient la table des fenêtres, apprise des refus (\code{refus.rs}), bornée par \code{planchers.rs} et tracée par \code{journal.rs} ; \code{src/backend/anthropic_client.rs} : le passthrough.
+\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), l'envoi (\code{envoi.rs}), le catalogue des modèles (\code{chargement.rs}, \code{vues.rs}), les relais hors conversation (\code{routes.rs}) et la journalisation du coût (\code{context_log.rs}). \code{fenetres_contexte/} tient la table des fenêtres, apprise des refus (\code{refus.rs}), bornée par \code{planchers.rs} et tracée par \code{journal.rs} ; \code{src/backend/anthropic_client.rs} : le passthrough.
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify/}, \code{throttle/}, \code{execute/}).
 \item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline et les trois intercepteurs.
 \item \code{src/telemetry/} : les journaux console et l'export OpenTelemetry.
@@ -770,10 +779,12 @@ Le proxy sert trois familles de routes. Celles de l'API, \verb|/v1/chat/completi
 \hline
 Usage de la clé par un tiers & Écoute sur la boucle locale par défaut. Au-delà, le contrôle d'accès relève de l'infrastructure d'accueil. \\
 Lecture de l'état par une page tierce & Pages locales désactivées par défaut, réservées à l'interface locale, exclues du CORS permissif. \\
+Écriture dans les collections par une page tierce & Routes du compte sans CORS, toute requête portant \verb|Origin| refusée. \\
+Chemin qui sort des routes relayées & Tout chemin contenant \verb|..|, en clair ou encodé, refusé. \\
 Fuite d'une conversation par la page de journal & Tampon figé au niveau \verb|info|, quel que soit \verb|RUST_LOG|. Les corps de requête et de réponse ne sont journalisés qu'en \verb|trace|, qui ne l'alimente jamais. \\
 Divulgation à la forge lors d'une vérification de version & Requête anonyme, au clic et après confirmation, jamais au démarrage. Rien n'est transmis que l'adresse IP publique, inhérente à toute requête web. \\
 Interception réseau vers Albert & HTTPS avec vérification des certificats, clé en en-tête et jamais journalisée. \\
-Requête entrante volumineuse & Corps borné à 2~Mo, réponse 413 au-delà. \\
+Requête entrante volumineuse & Corps borné à 2~Mo, 25~Mo pour l'audio et les routes du compte, réponse 413 au-delà. \\
 Connexion lente maintenue ouverte & Délai de lecture du corps, arrêt gracieux avec délai de grâce. \\
 Backend qui ne répond pas & Délai d'attente sur les appels Albert, 300 secondes par défaut (\autoref{sec:quotas}). \\
 Abus de quota et 429 en cascade & Classification par nature, lecture du \verb|Retry-After|, backoff, cooldown par modèle (\autoref{sec:quotas}). \\

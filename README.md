@@ -40,6 +40,7 @@ flowchart TD
     cli["Client OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes..."]
     web["Client Web OpenAI<br/>(CORS)"]
     claude["Client Anthropic<br/>Claude Code"]
+    rag["Client RAG<br/>embeddings, rerank, collections"]
     trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
     coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
     pages["Supervision<br/>/status, /log, /chat"]
@@ -47,16 +48,24 @@ flowchart TD
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
         coeur <--> reg["Régulateur de débit <br/>sluicer, spreader"]
+        relais["Relais"]
     end
 
     subgraph clients["Clients"]
     cli <--> coeur
     web <--> coeur
     claude <--> trad
+    rag
     end
 
+    rag <-->|embeddings, rerank| reg
     reg <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
+    rag <-.->|collections, documents| relais
+
+    subgraph Out["&nbsp;"]
+    relais <-.-> albert
     coeur <-.-> pages
+    end
 
 style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
 style trad fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e

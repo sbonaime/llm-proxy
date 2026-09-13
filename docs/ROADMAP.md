@@ -167,4 +167,5 @@ l'interface sans passer en 2.0. Pas avant :
 
 - [x] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
-- [ ] Dater la section `[Non publié]` du CHANGELOG.
+- [x] Dater la section `[Non publié]` du CHANGELOG.
+- [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.

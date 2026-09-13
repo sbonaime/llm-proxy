@@ -259,11 +259,8 @@ impl Sluicer {
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
     /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
     ///
-    /// La fenêtre compte l'entrée entière, cache compris. Mesuré le 13
-    /// septembre 2026 : Albert rapporte `cached_tokens` mais refuse en 429 à
-    /// 246 000 jetons d'entrée complète, cache inclus. `jetons_caches` ne sert
-    /// plus qu'au journal. Voir "Assiette du comptage TPM" dans
-    /// `docs/notes-techniques.md`.
+    /// La fenêtre compte l'entrée entière, cache compris : Albert le facture
+    /// (429 mesurés le 13 septembre 2026).
     pub fn confirmer(
         &self,
         place: &Reservation,

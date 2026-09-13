@@ -12,7 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Route `GET /proxy/attente?model=X` : attentes de quota en cours sur un modèle (`en_cours`, `reste_max_secs`) et attente prévue pour une requête envoyée maintenant (`prevision_secs`). Albert-Board s'en sert pour afficher un décompte. `reste_max_secs` couvre toutes les requêtes du modèle, y compris celles d'autres clients. Le modèle s'écrit avec ou sans le préfixe `anthropic-albert/`, comme sur les routes de conversation. 404 si Albert ne le connaît pas.
 
 ### Corrigé
-- La fenêtre TPM compte de nouveau l'entrée entière, cache compris. Albert renvoie `cached_tokens` depuis le 13 septembre 2026 mais facture toujours ces jetons : une session DeepSeek Harness à 55 000 jetons de contexte a pris 8 refus TPM pendant que la fenêtre, qui retranchait le cache depuis la 0.17.0, n'en comptait que 2 %.
+- La fenêtre TPM compte de nouveau le cache : Albert le facture toujours (429 mesurés le 13 septembre 2026).
 
 ### Modifié
 - La durée et le débit du journal et de la page d'état ne comptent plus l'attente de quota du portillon. Le journal l'affiche à part, en fin de ligne.

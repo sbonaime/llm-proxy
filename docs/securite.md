@@ -26,11 +26,11 @@ porter.
   `GET /v1/me/info`, `GET /v1/me/usage`, `GET /proxy/attente`,
   `POST /v1/embeddings`, `POST /v1/rerank`. Les pages locales ci-dessous n'en
   font pas partie et relèvent d'un autre régime
-- **Routes du compte :** `/v1/collections`, `/v1/documents`, `/v1/chunks`,
-  `/v1/search`, toutes méthodes. Jeton exigé comme sur l'API, pas de CORS,
-  refus (403) de toute requête portant `Origin`, clé du proxy relayée, 25 Mo
-  au plus. Quiconque atteint le port peut lire et modifier les collections du
-  compte
+- **Routes du compte :** `/v1/collections`, `/v1/documents` et `/v1/chunks`
+  en toutes méthodes, `POST /v1/search`. Jeton exigé comme sur l'API, pas de
+  CORS, refus (403) de toute requête portant `Origin`, clé du proxy relayée,
+  25 Mo au plus. Quiconque atteint le port peut lire et modifier les
+  collections du compte
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
   du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le

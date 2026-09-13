@@ -10,6 +10,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Cache disque des embeddings et du rerank dans `cache-relais/`, à côté du `.env` : un corps identique repart sans appel à Albert ni place dans la fenêtre. 5 000 entrées au plus, les plus anciennes effacées. La carte gain compte les appels servis et les jetons épargnés. Remise à zéro : supprimer le dossier.
 
+### Modifié
+- `POST /v1/search` passe par le régulateur, sur la fenêtre d'`openweight-embeddings` : Albert facture la question en embeddings. Toujours sans CORS ni navigateur, sans cache. Une erreur d'Albert revient avec son statut sous le message texte du proxy, comme pour les embeddings. Les autres méthodes sur `/v1/search` répondent 405.
+
 ## [0.19.0] - 2026-09-13
 
 Le proxy couvre désormais toute l'API Albert et prend en charge tous ses modèles.

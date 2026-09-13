@@ -152,7 +152,7 @@ pas ce journal.
 ## Indispensable à tout utilisateur d'Albert
 
 Objectif posé le 2026-09-13 : que le proxy vaille pour tout client de l'API
-Albert, pas seulement pour les contournements, qui disparaîtront. Neuf pistes,
+Albert, pas seulement pour les contournements, qui disparaîtront. Dix pistes,
 dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
 
 - [x] Couvrir toute l'API Albert : embeddings et rerank par le régulateur,
@@ -166,9 +166,12 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   redémarrage dans `etat.json` (PR 66).
 - [x] Cache local des embeddings et du rerank : un corps identique repart du
   disque, sans appel ni jeton facturé.
-- [ ] Compter `/v1/search` dans le régulateur : la recherche consomme des jetons
-  d'embeddings sur une route nue, hors fenêtre et hors compteurs. Route régulée
-  à modèle implicite openweight-embeddings.
+- [x] Compter `/v1/search` dans le régulateur : route régulée à modèle
+  implicite openweight-embeddings, qu'Albert facture en embeddings (mesuré
+  dans `/v1/me/usage` le 2026-09-13).
+- [ ] Le dépôt d'un document (`POST /v1/documents`) vectorise aussi en
+  embeddings, 46 jetons pour trois lignes, hors fenêtre. À réguler si les dépôts
+  en masse font tomber des 429.
 - [ ] Jetons par client avec budget : Albert donne une clé par compte, sans
   sous-comptes. Des jetons nommés, avec plafond par jour et priorité dans le
   régulateur, pour donner l'accès sans donner sa clé. Impose de traiter

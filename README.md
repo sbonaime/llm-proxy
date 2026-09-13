@@ -128,7 +128,8 @@ endpoints suivants.
 | `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
 | `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
 | `/v1/embeddings`, `/v1/rerank` | OpenAI, Albert | relayés par le régulateur, comme la conversation |
-| `/v1/collections`, `/v1/documents`, `/v1/chunks`, `/v1/search` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
+| `/v1/search` | RAG | relayé par le régulateur, sur la fenêtre d'`openweight-embeddings`, sans CORS |
+| `/v1/collections`, `/v1/documents`, `/v1/chunks` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
 | `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` avec ou sans le préfixe `anthropic-albert/` |
 
 ## Supervision

@@ -1,7 +1,8 @@
 //! Relais du reste de l'API Albert : un client RAG n'a qu'une base_url.
 //!
-//! Embeddings et rerank passent par le régulateur comme le chat. Collections,
-//! documents, chunks et recherche repartent tels quels, sans CORS.
+//! Embeddings et rerank passent par le régulateur comme le chat. La recherche
+//! aussi, mais sans CORS. Collections, documents et chunks repartent tels
+//! quels, sans CORS.
 
 use super::anthropic::passthrough::relayer_reponse;
 use super::audio::TAILLE_MAX_AUDIO;
@@ -26,14 +27,19 @@ enum Famille {
 }
 
 /// Les routes relayées. Tout autre chemin reste 404.
-const RELAIS: [(&str, Famille); 6] = [
+const RELAIS: [(&str, Famille); 5] = [
     ("/v1/embeddings", Famille::Regule),
     ("/v1/rerank", Famille::Regule),
     ("/v1/collections", Famille::Nu),
     ("/v1/documents", Famille::Nu),
     ("/v1/chunks", Famille::Nu),
-    ("/v1/search", Famille::Nu),
 ];
+
+/// La recherche lit les collections, comme les routes nues, mais facture des
+/// jetons d'embeddings : Albert la compte en `/v1/embeddings` sur ce modèle
+/// (mesuré le 2026-09-13 dans `/v1/me/usage`).
+const ROUTE_RECHERCHE: &str = "/v1/search";
+const MODELE_RECHERCHE: &str = "openweight-embeddings";
 
 /// Embeddings et rerank, montés avec les routes du chat et leur CORS.
 pub(super) fn routes_regulees() -> Router<AppState> {
@@ -47,8 +53,8 @@ pub(super) fn routes_regulees() -> Router<AppState> {
         })
 }
 
-/// L'état du compte, monté sans CORS : une page web ne doit pas pouvoir
-/// effacer une collection.
+/// L'état du compte et la recherche, montés sans CORS : une page web ne doit
+/// pouvoir ni effacer une collection ni la lire.
 pub(super) fn routes_nues() -> Router<AppState> {
     RELAIS
         .iter()
@@ -63,6 +69,7 @@ pub(super) fn routes_nues() -> Router<AppState> {
                 .route(route, methodes.clone())
                 .route(&format!("{route}/{{*reste}}"), methodes)
         })
+        .route(ROUTE_RECHERCHE, post(relayer_recherche))
 }
 
 async fn relayer_regule(
@@ -82,15 +89,51 @@ async fn relayer_regule(
 
     let resultat = state
         .backend
-        .poster_regule(chemin, &modele, &client, corps)
+        .poster_regule(chemin, &modele, &client, corps, true)
         .await;
+    repondre(&state, resultat)
+}
+
+/// Sans cache : un document ajouté à la collection change la réponse.
+async fn relayer_recherche(
+    State(state): State<AppState>,
+    entetes: HeaderMap,
+    corps: Bytes,
+) -> Result<Response, AppError> {
+    state
+        .backend
+        .metriques()
+        .enregistrer_endpoint(ROUTE_RECHERCHE);
+    if let Some(refus) = refus_page_web(&entetes, &Method::POST, ROUTE_RECHERCHE) {
+        return Ok(refus);
+    }
+    let client = super::client_appelant(&entetes);
+    let resultat = state
+        .backend
+        .poster_regule("search", MODELE_RECHERCHE, &client, corps, false)
+        .await;
+    repondre(&state, resultat)
+}
+
+fn repondre(state: &AppState, resultat: anyhow::Result<Bytes>) -> Result<Response, AppError> {
     match resultat {
         Ok(octets) => Ok(([(header::CONTENT_TYPE, "application/json")], octets).into_response()),
         Err(erreur) => {
-            super::compter_erreur(&state, &erreur);
+            super::compter_erreur(state, &erreur);
             Err(AppError(erreur))
         }
     }
+}
+
+/// Un navigateur envoie toujours Origin : sans ce refus, un formulaire d'une
+/// page tierce pourrait lire ou écrire dans le compte.
+fn refus_page_web(entetes: &HeaderMap, methode: &Method, chemin: &str) -> Option<Response> {
+    if !entetes.contains_key(header::ORIGIN) {
+        return None;
+    }
+    warn!("🗂️ {} {} refusé : requête d'une page web", methode, chemin);
+    let message = "Route du compte Albert fermée aux pages web.";
+    Some((StatusCode::FORBIDDEN, message).into_response())
 }
 
 async fn relayer_nu(
@@ -103,13 +146,9 @@ async fn relayer_nu(
 ) -> Result<Response, AppError> {
     state.backend.metriques().enregistrer_endpoint(route);
 
-    // Un navigateur envoie toujours Origin : sans ce refus, un formulaire
-    // d'une page tierce pourrait écrire dans le compte.
     let chemin = uri.path();
-    if entetes.contains_key(header::ORIGIN) {
-        warn!("🗂️ {} {} refusé : requête d'une page web", methode, chemin);
-        let message = "Route du compte Albert fermée aux pages web.";
-        return Ok((StatusCode::FORBIDDEN, message).into_response());
+    if let Some(refus) = refus_page_web(&entetes, &methode, chemin) {
+        return Ok(refus);
     }
     if !chemin_sur(chemin) {
         warn!("🗂️ {} {} refusé : chemin avec ..", methode, chemin);

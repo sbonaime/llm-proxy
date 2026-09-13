@@ -104,13 +104,14 @@ impl AlbertBackend {
 
     /// Relaie un POST JSON régulé (embeddings, rerank) par le chemin du chat :
     /// place dans la fenêtre, reprise 429, jetons confirmés sur l'usage rendu.
-    /// Une requête déjà vue est servie du cache, sans place ni appel.
+    /// Avec `avec_cache`, une requête déjà vue est servie du disque, sans place ni appel.
     pub async fn poster_regule(
         &self,
         chemin: &str,
         modele: &str,
         client: &str,
         corps: Bytes,
+        avec_cache: bool,
     ) -> Result<Bytes> {
         #[derive(serde::Deserialize)]
         struct AvecUsage {
@@ -119,7 +120,7 @@ impl AlbertBackend {
 
         let canonique = self.fenetres.nom_canonique(modele);
         let nom = canonique.as_deref().unwrap_or(modele);
-        let dossier = self.cache.get();
+        let dossier = self.cache.get().filter(|_| avec_cache);
         if let Some(dossier) = dossier {
             if let Some(entree) = cache::lire(dossier, chemin, &corps).await {
                 self.metriques.enregistrer_cache(entree.jetons);

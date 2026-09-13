@@ -232,9 +232,14 @@ pub(crate) fn est_modele_transcription(type_modele: &str) -> bool {
 
 /// Indique si le proxy sert ce type de modèle, sur une route ou une autre.
 ///
-/// Pas les embeddings ni le reclassement : aucun endpoint ne les sert ici.
+/// Embeddings et reclassement : types mesurés sur Albert le 13 septembre 2026.
 fn est_modele_servi(type_modele: &str) -> bool {
-    est_modele_conversationnel(type_modele) || est_modele_transcription(type_modele)
+    est_modele_conversationnel(type_modele)
+        || est_modele_transcription(type_modele)
+        || matches!(
+            type_modele,
+            "text-embeddings-inference" | "text-classification"
+        )
 }
 
 /// Le préfixe à poser devant ce modèle : aucun s'il ne converse pas.

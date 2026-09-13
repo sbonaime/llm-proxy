@@ -96,13 +96,19 @@ fn un_modele_de_conversation_garde_le_prefixe() {
     );
 }
 
-/// La transcription n'est servie que par sa propre route : la liste LM Studio
-/// remplit des sélecteurs de chat.
+/// Transcription, embeddings et reclassement ont leur route : listés sur
+/// `/v1/models`, jamais dans la liste LM Studio qui remplit des sélecteurs de chat.
 #[test]
 fn seuls_les_modeles_de_conversation_vont_dans_la_liste_lmstudio() {
-    assert!(est_modele_servi("automatic-speech-recognition"));
-    assert!(!est_modele_conversationnel("automatic-speech-recognition"));
-    assert!(!est_modele_servi("text-embeddings-inference"));
+    for type_modele in [
+        "automatic-speech-recognition",
+        "text-embeddings-inference",
+        "text-classification",
+    ] {
+        assert!(est_modele_servi(type_modele), "{type_modele}");
+        assert!(!est_modele_conversationnel(type_modele), "{type_modele}");
+    }
+    assert!(!est_modele_servi("image-to-text"));
 }
 
 /// La clé doit porter le préfixe, sinon l'enrichisseur de Crush n'apparie

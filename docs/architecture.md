@@ -14,7 +14,8 @@ le proxy.
 Chaque protocole est traduit vers OpenAI à l'entrée. Le portillon du sluicer est
 le dernier arrêt avant Albert : la requête y attend que la fenêtre d'une minute
 rouvre. L'audio ne passe ni par la traduction ni par le portillon, son multipart
-part tel quel.
+part tel quel. Embeddings et rerank vont droit au portillon ; collections et
+documents partent tels quels, comme l'audio.
 
 ```mermaid
 flowchart LR
@@ -22,6 +23,7 @@ flowchart LR
     dbeaver["<strong>Client API Responses</strong><br/>DBeaver<br/>POST /v1/responses"]
     claude["<strong>Client Anthropic</strong><br/>Claude Code<br/>POST /v1/messages"]
     audio["<strong>Client de transcription</strong><br/>POST /v1/audio/transcriptions"]
+    rag["<strong>Client RAG</strong><br/>/v1/embeddings, /v1/rerank<br/>/v1/collections, /v1/documents..."]
 
     trad_resp["translate/responses/<br/>Responses vers OpenAI"]
     trad_anth["translate/<br/>Anthropic vers OpenAI"]
@@ -37,6 +39,8 @@ flowchart LR
     claude --> trad_anth --> http
     http -->|ChatCompletionRequest| backend
     audio -->|multipart relayé tel quel| backend
+    rag -->|embeddings, rerank| sluicer
+    rag -->|collections, documents : tels quels| backend
     backend --> sluicer --> retry --> albert
     sluicer -->|RETRY_ENABLED=false : un seul essai| albert
     backend -->|transcription : ni portillon ni reprise| albert
@@ -45,6 +49,7 @@ style dbeaver fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style claude fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style cli fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style audio fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
+style rag fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
 style albert fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 ```
 

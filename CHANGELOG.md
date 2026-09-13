@@ -7,6 +7,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.18.0] - 2026-09-13
+
 ### Ajouté
 - Lanceur `clients/deepseek-harness/dsh-albert.mjs` : lit les modèles de conversation sur `/v1/models`, écrit le patch de DeepSeek Harness et lance `dsh`. dsh ne découvre pas les modèles seul. Albert a sa propre route, les modèles DeepSeek restent proposés.
 - Route `GET /proxy/attente?model=X` : attentes de quota en cours sur un modèle (`en_cours`, `reste_max_secs`) et attente prévue pour une requête envoyée maintenant (`prevision_secs`). Albert-Board s'en sert pour afficher un décompte. `reste_max_secs` couvre toutes les requêtes du modèle, y compris celles d'autres clients. Le modèle s'écrit avec ou sans le préfixe `anthropic-albert/`, comme sur les routes de conversation. 404 si Albert ne le connaît pas.

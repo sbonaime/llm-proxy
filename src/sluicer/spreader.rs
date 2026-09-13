@@ -20,7 +20,8 @@ use super::{Reservation, Sluicer};
 use std::time::Duration;
 
 /// Ce qui commande la retenue, pour la ligne de journal qui l'ouvre.
-pub(crate) const CAUSE_FENETRE: &str = "fenêtre pleine";
+pub(crate) const CAUSE_FENETRE_RPM: &str = "fenêtre RPM pleine";
+pub(crate) const CAUSE_FENETRE_TPM: &str = "fenêtre TPM pleine";
 pub(crate) const CAUSE_LISSAGE: &str = "lissage";
 
 /// Cadence des pings pendant une retenue.
@@ -87,13 +88,19 @@ impl Sluicer {
 
         let (requetes, jetons) = self.attentes(place.modele(), predit, None);
         let fenetre = requetes.max(jetons);
+        // Même règle que le portillon : à égalité, le RPM.
+        let cause_fenetre = if requetes >= jetons {
+            CAUSE_FENETRE_RPM
+        } else {
+            CAUSE_FENETRE_TPM
+        };
         let lissage = self.lissage(place.modele(), predit);
 
         // La fenêtre l'emporte à égalité : elle évite un refus, le lissage
         // ne fait qu'étaler.
         match (fenetre, lissage) {
             (Some(f), Some(l)) if l > f => Some((l, CAUSE_LISSAGE)),
-            (Some(f), _) => Some((f, CAUSE_FENETRE)),
+            (Some(f), _) => Some((f, cause_fenetre)),
             (None, Some(l)) => Some((l, CAUSE_LISSAGE)),
             (None, None) => None,
         }

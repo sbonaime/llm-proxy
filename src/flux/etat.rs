@@ -3,7 +3,7 @@
 
 use super::contrat::{Contexte, Emetteur, Evenement};
 use super::{accumulateur::Accumulateur, amont::DecodeurSse, portillon};
-use crate::sluicer::{annonce_visible, GardeAttente, CAUSE_FENETRE, CAUSE_LISSAGE};
+use crate::sluicer::{annonce_visible, GardeAttente, CAUSE_LISSAGE};
 use axum::http::StatusCode;
 use bytes::Bytes;
 use std::pin::Pin;
@@ -45,7 +45,8 @@ pub(super) fn reste_retenue(
     demande: Option<(std::time::Duration, &'static str)>,
 ) -> Option<(std::time::Duration, &'static str)> {
     if let Some((reste, cause)) = demande {
-        if cause == CAUSE_FENETRE {
+        // Fenêtre RPM ou TPM : tout ce qui n'est pas le lissage.
+        if cause != CAUSE_LISSAGE {
             return Some((reste, cause));
         }
     }

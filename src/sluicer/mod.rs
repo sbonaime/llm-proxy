@@ -33,9 +33,9 @@ pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;
 pub use instantane::{InstantaneSluicer, VueAttenteModele};
 pub use prediction::empreinte_conversation;
-pub(crate) use spreader::{
-    annonce_visible, retenue_bornee, CAUSE_FENETRE, CAUSE_LISSAGE, TICK_PING,
-};
+pub(crate) use spreader::{annonce_visible, retenue_bornee, CAUSE_LISSAGE, TICK_PING};
+#[cfg(test)]
+pub(crate) use spreader::{CAUSE_FENETRE_RPM, CAUSE_FENETRE_TPM};
 
 use crate::config::Config;
 use attentes::{Attentes, Nature};
@@ -326,8 +326,8 @@ impl Sluicer {
 
     /// Inscrit au registre la retenue d'une fin de réponse.
     ///
-    /// `cause` vaut "fenêtre pleine" ou "lissage" : la page les distingue,
-    /// ce ne sont pas les mêmes nouvelles.
+    /// `cause` vaut "fenêtre RPM pleine", "fenêtre TPM pleine" ou "lissage" :
+    /// la page les distingue, ce ne sont pas les mêmes nouvelles.
     pub fn retenir_spreader(
         &self,
         nom: &str,

@@ -1,8 +1,9 @@
 //! Ce que la retenue après réponse étale et sur quel budget elle le calcule.
 
-use super::super::spreader::{CAUSE_FENETRE, CAUSE_LISSAGE};
+use super::super::spreader::{CAUSE_FENETRE_RPM, CAUSE_FENETRE_TPM, CAUSE_LISSAGE};
 use super::super::*;
-use super::{sluicer_avec_lissage, sluicer_avec_spreader, sluicer_de_test, CLE};
+use super::{sluicer_avec_lissage, sluicer_avec_rpm, sluicer_avec_spreader, sluicer_de_test, CLE};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 /// Conversation de `tours` tours confirmés, dont le dernier a coûté ce qui est
@@ -185,12 +186,28 @@ fn le_lissage_a_zero_ne_change_rien() {
 
     let place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
     let (_, cause) = sluicer.retenue(&place).expect("fenêtre pleine");
-    assert_eq!(cause, CAUSE_FENETRE);
+    assert_eq!(cause, CAUSE_FENETRE_TPM);
 
     let libre = sluicer_avec_lissage(true, 0);
     libre.plafonds.poser_tpm(10_000_000);
     let place = conversation(&libre, 2, 400_000, 100_000, 5_000);
     assert_eq!(libre.retenue(&place), None);
+}
+
+/// Le journal nomme la fenêtre qui commande la retenue.
+#[test]
+fn la_cause_nomme_la_fenetre_qui_commande() {
+    let rpm = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 2)]));
+    rpm.plafonds.poser_tpm(10_000_000);
+    let place = conversation(&rpm, 2, 1_000, 100, 50);
+    let (_, cause) = rpm.retenue(&place).expect("fenêtre RPM pleine");
+    assert_eq!(cause, CAUSE_FENETRE_RPM);
+
+    let tpm = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 1_000)]));
+    tpm.plafonds.poser_tpm(100_000);
+    let place = conversation(&tpm, 2, 400_000, 100_000, 5_000);
+    let (_, cause) = tpm.retenue(&place).expect("fenêtre TPM pleine");
+    assert_eq!(cause, CAUSE_FENETRE_TPM);
 }
 
 /// Sans plafond connu, aucune fenêtre ne peut être pleine.

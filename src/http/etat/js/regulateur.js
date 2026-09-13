@@ -61,7 +61,7 @@ function ligneAttente(groupe) {
 
   /* La cause avant le modèle : coupé par la fin, le complément perd le modèle,
      pas ce qui freine. "plafond RPM" pour le portillon ; "lissage" ou
-     "fenêtre pleine" pour la réponse, qui ne sont pas des plafonds. */
+     "fenêtre RPM (ou TPM) pleine" pour la réponse, qui ne sont pas des plafonds. */
   const prefixe = groupe.nature === "spreader" ? "" : "plafond ";
   const cause = groupe.cause ? prefixe + texte(groupe.cause) + ", " : "";
   /* Requêtes et réponses ont leur décompte au bout de la barre de retenue. */

@@ -10,6 +10,8 @@
 etat.json
 etat.json.tmp
 etat.json.corrompu
+# Cache des embeddings et du rerank, au même endroit.
+cache-relais/
 
 # Fichiers intermédiaires de LuaLaTeX, régénérés à chaque compilation du PDF.
 docs/*.aux

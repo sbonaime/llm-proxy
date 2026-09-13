@@ -3,11 +3,12 @@
 //! Compte, transcription, collections et documents : relayés tels quels.
 //! Embeddings et rerank : régulés comme le chat.
 
-use super::{AlbertBackend, TRANSCRIPTION_TIMEOUT_SECS};
+use super::{cache, AlbertBackend, TRANSCRIPTION_TIMEOUT_SECS};
 use crate::models::openai::{ModelEntry, ModelList, Usage};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
+use std::path::PathBuf;
 use std::time::Duration;
 
 impl AlbertBackend {
@@ -96,8 +97,14 @@ impl AlbertBackend {
         .await
     }
 
+    /// Active le cache disque des embeddings et du rerank. Posé une fois.
+    pub fn activer_cache(&self, dossier: PathBuf) {
+        let _ = self.cache.set(dossier);
+    }
+
     /// Relaie un POST JSON régulé (embeddings, rerank) par le chemin du chat :
     /// place dans la fenêtre, reprise 429, jetons confirmés sur l'usage rendu.
+    /// Une requête déjà vue est servie du cache, sans place ni appel.
     pub async fn poster_regule(
         &self,
         chemin: &str,
@@ -110,11 +117,27 @@ impl AlbertBackend {
             usage: Option<Usage>,
         }
 
+        let canonique = self.fenetres.nom_canonique(modele);
+        let nom = canonique.as_deref().unwrap_or(modele);
+        let dossier = self.cache.get();
+        if let Some(dossier) = dossier {
+            if let Some(entree) = cache::lire(dossier, chemin, &corps).await {
+                self.metriques.enregistrer_cache(entree.jetons);
+                tracing::info!(
+                    "🧭 POST /v1/{} : {}, servi du cache, {} jeton(s) épargné(s)",
+                    chemin,
+                    nom,
+                    entree.jetons
+                );
+                return Ok(Bytes::from(entree.reponse));
+            }
+        }
+
         let url = crate::utils::joindre_url(&self.config.albert_api_url, chemin);
         let debut = std::time::Instant::now();
         // Pas de conversation : la clé est celle d'une requête sans historique.
         let (reponse, place) = self
-            .appeler_albert(&self.client, &url, corps, modele, client, &[])
+            .appeler_albert(&self.client, &url, corps.clone(), modele, client, &[])
             .await?;
         let octets = reponse
             .bytes()
@@ -129,14 +152,24 @@ impl AlbertBackend {
             self.sluicer.confirmer(&place, jetons, 0, 0);
         }
 
-        let canonique = self.fenetres.nom_canonique(modele);
         tracing::info!(
             "🧭 POST /v1/{} : {}, {} jeton(s) en {:.1} s",
             chemin,
-            canonique.as_deref().unwrap_or(modele),
+            nom,
             jetons.unwrap_or(0),
             debut.elapsed().as_secs_f32()
         );
+
+        // Écriture en tâche de fond : le client n'attend ni le disque ni l'élagage.
+        if let Some(dossier) = dossier.cloned() {
+            let (route, reponse) = (chemin.to_string(), octets.clone());
+            let jetons = jetons.unwrap_or(0);
+            tokio::task::spawn_blocking(move || {
+                if let Err(erreur) = cache::ecrire(&dossier, &route, &corps, &reponse, jetons) {
+                    tracing::warn!("🧭 Cache : écriture impossible : {}", erreur);
+                }
+            });
+        }
         Ok(octets)
     }
 

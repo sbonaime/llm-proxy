@@ -120,7 +120,9 @@ function afficherBilan(etat) {
   const requetes = etat.requetes_traitees;
 
   if (requetes === 0) {
-    ecrire(cible, "innerHTML", vide("Aucune requête traitée : rien à comparer au branchement direct."));
+    /* Un client RAG seul ne passe pas par les corrections : son cache se montre quand même. */
+    ecrire(cible, "innerHTML", vide("Aucune requête traitée : rien à comparer au branchement direct.")
+      + ligneCache(etat));
     ecrire(note, "textContent", "");
     return;
   }
@@ -181,7 +183,18 @@ function lignesBilan(etat, comptes) {
             nombre(comptes.redresses), "sorties inexploitables")
     /* Ce que la régulation du débit a retenu, sur ses propres compteurs. */
     + ligneRetenues(comptes.compteurs)
-    + ligneAttenteMoyenne(comptes.compteurs);
+    + ligneAttenteMoyenne(comptes.compteurs)
+    + ligneCache(etat);
+}
+
+/* Embeddings et rerank rendus sans rappeler Albert. Masquée à zéro. */
+function ligneCache(etat) {
+  if (!etat.cache_appels) {
+    return "";
+  }
+  return ligne("ok", "🧭", "cache", nombre(etat.cache_appels),
+               "appels d'embeddings et de rerank servis du cache, "
+               + nombre(etat.cache_jetons) + " jetons épargnés");
 }
 
 /* La phrase que l'on lit une fois par mois, quand la question devient "faut-il

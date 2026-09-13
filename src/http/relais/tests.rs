@@ -98,6 +98,55 @@ async fn une_route_regulee_confirme_ses_jetons() {
     assert_eq!(jetons, Some(42));
 }
 
+/// Le même corps deux fois : Albert n'est appelé qu'une fois. Un octet de plus
+/// le rappelle.
+#[tokio::test]
+async fn un_embeddings_repete_est_servi_du_cache() {
+    let serveur = MockServer::start().await;
+    let reponse = serde_json::json!({
+        "object": "list", "data": [], "model": "openweight-embeddings",
+        "usage": { "prompt_tokens": 42, "completion_tokens": 0, "total_tokens": 42 }
+    });
+    Mock::given(method("POST"))
+        .and(path("/v1/embeddings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&reponse))
+        .expect(2)
+        .mount(&serveur)
+        .await;
+    let (adresse, backend) = proxy(&serveur).await;
+    let dossier = std::env::temp_dir().join(format!("llm-proxy-cache-{}", uuid::Uuid::new_v4()));
+    backend.activer_cache(dossier.clone());
+
+    let corps = r#"{"model":"openweight-embeddings","input":"bonjour"}"#;
+    let espace = r#"{"model":"openweight-embeddings", "input":"bonjour"}"#;
+    for (n, envoye) in [corps, corps, espace].into_iter().enumerate() {
+        // L'écriture part en tâche de fond : le second envoi attend l'entrée.
+        if n == 1 {
+            for _ in 0..100 {
+                // Le .json seul : le .tmp existe avant le renommage.
+                let mut entrees = std::fs::read_dir(&dossier).into_iter().flatten().flatten();
+                if entrees.any(|e| e.path().extension().is_some_and(|x| x == "json")) {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        }
+        let recu = reqwest::Client::new()
+            .post(format!("{adresse}/v1/embeddings"))
+            .header("content-type", "application/json")
+            .body(envoye)
+            .send()
+            .await
+            .expect("réponse du proxy");
+        assert_eq!(recu.status(), 200);
+        let rendu: serde_json::Value = recu.json().await.expect("corps JSON");
+        assert_eq!(rendu, reponse);
+    }
+
+    let vue = backend.metriques().instantane();
+    assert_eq!((vue.cache_appels, vue.cache_jetons), (1, 42));
+}
+
 /// Méthode, sous-chemin, requête et Content-Type arrivent tels quels chez Albert.
 #[tokio::test]
 async fn une_route_nue_repasse_la_requete() {

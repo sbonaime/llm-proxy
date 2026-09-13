@@ -125,6 +125,13 @@ pub(crate) struct Etat {
     empreinte_kwh: f64,
     empreinte_kgco2: f64,
     appels_avec_empreinte: u64,
+
+    /// Embeddings et rerank servis du cache et les jetons qu'ils auraient
+    /// coûtés. `default` : un `etat.json` d'avant le cache se relit.
+    #[serde(default)]
+    cache_appels: u64,
+    #[serde(default)]
+    cache_jetons: u64,
 }
 
 impl Metriques {
@@ -301,6 +308,14 @@ impl Metriques {
     /// explique bien des comportements erratiques en session agentique.
     pub fn enregistrer_stop_reason(&self, motif: &str) {
         self.modifier(|etat, _| etat.stop_reasons.incrementer(motif));
+    }
+
+    /// Note un appel servi du cache, avec les jetons de l'appel d'origine.
+    pub fn enregistrer_cache(&self, jetons: u32) {
+        self.modifier(|etat, _| {
+            etat.cache_appels += 1;
+            etat.cache_jetons += u64::from(jetons);
+        });
     }
 
     /// Note une requête reçue sur un endpoint.

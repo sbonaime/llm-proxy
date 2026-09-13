@@ -13,6 +13,7 @@
 //! Le débit vers Albert, lui, est réglé par [`crate::sluicer`] : plafonds,
 //! fenêtre glissante et attente avant l'envoi.
 
+mod cache;
 mod chargement;
 mod context_log;
 mod envoi;
@@ -36,6 +37,8 @@ use anyhow::{Context, Result};
 use context_log::journaliser_cout;
 use fenetres_contexte::TableFenetres;
 use reqwest::Client;
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 /// Délai de connexion des deux clients HTTP.
@@ -75,6 +78,8 @@ pub struct AlbertBackend {
     /// Quels modèles d'Albert sont tombés. La reprise sur panne absorbant les
     /// 502 et 503, c'est le seul endroit qui garde trace d'une panne en cours.
     sante: crate::backend::sante::SanteBackend,
+    /// Dossier du cache des embeddings et du rerank, posé au démarrage s'il y a un `.env`.
+    cache: Arc<OnceLock<PathBuf>>,
 }
 
 impl AlbertBackend {
@@ -119,6 +124,7 @@ impl AlbertBackend {
             metriques,
             sluicer,
             sante: crate::backend::sante::SanteBackend::new(),
+            cache: Arc::default(),
         })
     }
 

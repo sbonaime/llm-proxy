@@ -152,21 +152,23 @@ pas ce journal.
 ## Indispensable à tout utilisateur d'Albert
 
 Objectif posé le 2026-09-13 : que le proxy vaille pour tout client de l'API
-Albert, pas seulement pour les contournements, qui disparaîtront. Huit pistes,
+Albert, pas seulement pour les contournements, qui disparaîtront. Neuf pistes,
 dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
 
 - [x] Couvrir toute l'API Albert : embeddings et rerank par le régulateur,
   collections, documents, chunks et search relayés tels quels (PR 64, 65).
   Vérifié avec Camille pour le chat et le rerank, avec `scripts-test/fumee.sh`
-  pour les embeddings et `GET /v1/collections`. Le dépôt de documents
-  (`POST /v1/documents`, multipart) n'a pas été essayé sur l'Albert réel.
-- [ ] Essayer le dépôt d'un document et une recherche via le proxy, avec
-  albert-atelier ou à la main.
+  pour les embeddings et `GET /v1/collections`.
+- [x] Essayer le dépôt d'un document et une recherche via le proxy : fait à la
+  main le 2026-09-13. Création de collection, dépôt multipart, liste, recherche,
+  chunks et suppression passent tous.
 - [x] Compteurs persistants : les cumuls de la page d'état survivent au
   redémarrage dans `etat.json` (PR 66).
-- [ ] Cache local des embeddings : même texte, même modèle, même vecteur,
-  facturé à chaque fois. Un cache disque clé sur le hash rend une réindexation
-  gratuite. Mesure : jetons épargnés sur une réindexation.
+- [x] Cache local des embeddings et du rerank : un corps identique repart du
+  disque, sans appel ni jeton facturé.
+- [ ] Compter `/v1/search` dans le régulateur : la recherche consomme des jetons
+  d'embeddings sur une route nue, hors fenêtre et hors compteurs. Route régulée
+  à modèle implicite openweight-embeddings.
 - [ ] Jetons par client avec budget : Albert donne une clé par compte, sans
   sous-comptes. Des jetons nommés, avec plafond par jour et priorité dans le
   régulateur, pour donner l'accès sans donner sa clé. Impose de traiter

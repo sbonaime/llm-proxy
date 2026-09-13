@@ -136,10 +136,15 @@ une page tierce ne peut ni lire ni modifier les collections.
 
 - **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service
-- **Un seul fichier écrit, `etat.json`**, à côté du `.env` : les compteurs de
-  la page d'état. Aucune conversation ni clé, seulement les noms de clients
-  (`User-Agent` abrégé) déjà présents dans le journal. Ni historique ni cache
-  ni journal sur disque : les traces partent sur la sortie standard
+- **`etat.json`**, à côté du `.env` : les compteurs de la page d'état. Aucune
+  conversation ni clé, seulement les noms de clients (`User-Agent` abrégé) déjà
+  présents dans le journal
+- **`cache-relais/`**, à côté du `.env` : les embeddings et rerank déjà servis,
+  corps de requête et réponse d'Albert, 5 000 entrées au plus. Il contient les
+  textes envoyés aux embeddings : à protéger comme le journal. Le supprimer le
+  vide
+- Ni historique de conversation ni journal sur disque : les traces partent sur
+  la sortie standard
 - **Aucune conversation n'est conservée** : les messages transitent en mémoire
   le temps de la requête
 - **Les 300 dernières lignes de journal restent en mémoire**, pour la page
@@ -196,8 +201,9 @@ une page tierce ne peut ni lire ni modifier les collections.
   seul : la question annonce ce qui sera visible et n'est jamais mémorisée, une
   installation qui n'accepte jamais ne contacte jamais la forge, et
   `STATUS_ENABLED=false` retire la route entièrement
-- Aucune conservation des échanges : ni en mémoire au-delà de la requête ni sur
-  disque. Le tampon de journal en mémoire ne porte pas de contenu de message :
+- Aucune conservation des conversations : ni en mémoire au-delà de la requête ni
+  sur disque. Seuls les textes des embeddings et du rerank restent, dans le
+  cache. Le tampon de journal en mémoire ne porte pas de contenu de message :
   il est figé au niveau `info`, où le proxy ne journalise que des compteurs, des
   noms de modèles et des tailles
 
@@ -214,7 +220,7 @@ vers quelqu'un d'autre.
 |------|--------|-----------------|
 | R3 Confiance dans les bibliothèques externes | Partielle | Dix-neuf dépendances directes, toutes courantes, versions figées par `Cargo.lock` versionné. Aucun audit automatisé de vulnérabilités, faute d'intégration continue. |
 | R5 Principes DevSecOps | Partielle | Suite de tests exécutée à chaque étape, revue par paires sur un dépôt partagé. Pas de chaîne d'intégration continue, donc pas de contrôle automatique avant fusion. |
-| R7 Confidentialité des données dès la conception | Couverte | Rien n'est conservé : ni fichier ni cache ni journal sur disque. Les échanges vivent en mémoire le temps de la requête. |
+| R7 Confidentialité des données dès la conception | Couverte | Aucune conversation conservée : les échanges vivent en mémoire le temps de la requête. Sur disque, les compteurs et le cache des embeddings, qui garde les textes vectorisés. |
 | R8 Besoin d'en connaître | Couverte | Le proxy ne lit pas le contenu des échanges, il adapte des enveloppes. La clé reste chez lui et n'est jamais renvoyée au client. |
 | R9 Pas d'usage automatisé pour des actions critiques | Côté client | Le proxy sert des agents qui exécutent des commandes. La décision d'exécuter appartient au client et à son mode d'approbation, pas au proxy. |
 | R10 Accès à privilèges maîtrisés | Partielle | Clé unique dans un `.env` ou dans les variables du service. Aucun rôle, aucune distinction d'appelant : le proxy n'authentifie pas ses clients. |

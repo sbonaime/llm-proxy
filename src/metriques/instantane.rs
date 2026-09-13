@@ -53,6 +53,10 @@ pub struct Instantane {
     pub empreinte_kwh: f64,
     pub empreinte_kgco2: f64,
     pub appels_avec_empreinte: u64,
+
+    /// Embeddings et rerank servis du cache, jetons épargnés.
+    pub cache_appels: u64,
+    pub cache_jetons: u64,
 }
 
 impl Metriques {
@@ -102,6 +106,8 @@ impl Metriques {
             empreinte_kwh: etat.empreinte_kwh,
             empreinte_kgco2: etat.empreinte_kgco2,
             appels_avec_empreinte: etat.appels_avec_empreinte,
+            cache_appels: etat.cache_appels,
+            cache_jetons: etat.cache_jetons,
         }
     }
 }

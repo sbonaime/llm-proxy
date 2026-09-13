@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Cache disque des embeddings et du rerank dans `cache-relais/`, à côté du `.env` : un corps identique repart sans appel à Albert ni place dans la fenêtre. 5 000 entrées au plus, les plus anciennes effacées. La carte gain compte les appels servis et les jetons épargnés. Remise à zéro : supprimer le dossier.
+
 ## [0.19.0] - 2026-09-13
 
 Le proxy couvre désormais toute l'API Albert et prend en charge tous ses modèles.

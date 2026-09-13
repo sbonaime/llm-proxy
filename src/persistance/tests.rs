@@ -27,6 +27,7 @@ fn les_cumuls_font_l_aller_retour() {
     avant.enregistrer_endpoint("/v1/messages");
     avant.enregistrer_endpoint("/v1/messages");
     avant.enregistrer_empreinte(0.5, 0.1);
+    avant.enregistrer_cache(7);
     let retenues: CompteursRetenues = serde_json::from_value(serde_json::json!({
         "portillon": 3, "portillon_rpm": 0, "portillon_tpm": 0, "reprise": 0, "panne": 0,
         "spreader": 0, "total_ms": 0, "ms_retenue": 0, "ms_reprise": 0,
@@ -52,8 +53,23 @@ fn les_cumuls_font_l_aller_retour() {
     let vue = apres.instantane();
     assert_eq!(vue.endpoints.first().map(|e| e.total), Some(2));
     assert_eq!(vue.appels_avec_empreinte, 1);
+    assert_eq!((vue.cache_appels, vue.cache_jetons), (1, 7));
     assert_eq!(vue.compte_depuis.as_deref(), Some("2026-09-13T10:00:00Z"));
     assert!(vue.fonctionnement_cumule_secs >= 120);
+}
+
+/// Un `etat.json` écrit avant le cache se relit, cumuls du cache à zéro.
+#[test]
+fn un_fichier_sans_cumuls_du_cache_se_relit() {
+    let chemin = dossier().join(NOM_FICHIER);
+    let persistant = charger(&chemin);
+    let mut texte = serde_json::to_value(&persistant).expect("JSON");
+    let metriques = texte["metriques"].as_object_mut().expect("metriques");
+    assert!(metriques.remove("cache_appels").is_some());
+    assert!(metriques.remove("cache_jetons").is_some());
+    std::fs::write(&chemin, texte.to_string()).expect("écriture");
+
+    assert!(matches!(lire(&chemin), Lecture::Lu(_)));
 }
 
 /// Le compte neuf est écrit tout de suite : sa date survit à un arrêt brutal.

@@ -8,12 +8,10 @@ Clés courtes : dans une colonne de trois cartes, un libellé de plus de vingt
 caractères se coupe. Le portillon porte la fenêtre qui l'a bloqué ; "panne"
 dit qu'Albert est tombé, pas qu'on attend un quota.
 */
-const LIBELLE_ATTENTE = { portillon: "retenue avant envoi", spreader: "retenue réponse", reprise: "reprise en cours", panne: "Albert injoignable" };
-const OBJET_ATTENTE = { portillon: "requête, ", spreader: "réponse, ", reprise: "", panne: "" };
+const LIBELLE_ATTENTE = { portillon: "requête en attente", spreader: "réponse différée", reprise: "reprise en cours", panne: "Albert injoignable" };
 
 /* Le pluriel des lignes regroupées. "Albert injoignable" n'en a pas. */
-const LIBELLE_ATTENTE_N = { portillon: "retenues avant envoi", spreader: "retenues réponse", reprise: "reprises" };
-const OBJET_ATTENTE_N = { portillon: "requêtes, ", spreader: "réponses, ", reprise: "", panne: "" };
+const LIBELLE_ATTENTE_N = { portillon: "requêtes en attente", spreader: "réponses différées", reprise: "reprises" };
 
 /* Les deux bornes du décompte d'un groupe d'attentes. Bornes confondues, une
    seule valeur : c'est le signe que les requêtes repartiront toutes ensemble. */
@@ -55,28 +53,20 @@ c'est de savoir quand la requête repart, pas depuis quand elle patiente.
 function ligneAttente(groupe) {
   const seul = groupe.n === 1;
 
-  /* `??` et non `||` : les compléments de reprise et de panne sont vides, et
-     un `||` les remplaçait par celui du portillon. */
-  const objets = seul ? OBJET_ATTENTE : OBJET_ATTENTE_N;
-
-  /* Le spreader dit sa cause là où il disait "réponse", que la clé porte déjà :
-     "lissage" étale la cadence, "fenêtre pleine" évite un refus. */
-  const spreader = groupe.nature === "spreader" && groupe.cause;
-  const objet = spreader
-    ? texte(groupe.cause) + ", "
-    : (objets[groupe.nature] ?? objets.portillon);
-
   const pluriel = LIBELLE_ATTENTE_N[groupe.nature];
   const cle = !seul && pluriel
     ? groupe.n + " " + pluriel
     : (LIBELLE_ATTENTE[groupe.nature] || LIBELLE_ATTENTE.portillon);
   const compte = !seul && !pluriel ? groupe.n + " reprises, " : "";
 
-  /* "plafond RPM" et non "RPM" seul : le mot dit ce qui freine. */
-  const cause = groupe.cause && !spreader ? ", plafond " + texte(groupe.cause) : "";
+  /* La cause avant le modèle : coupé par la fin, le complément perd le modèle,
+     pas ce qui freine. "plafond RPM" pour le portillon ; "lissage" ou
+     "fenêtre pleine" pour la réponse, qui ne sont pas des plafonds. */
+  const prefixe = groupe.nature === "spreader" ? "" : "plafond ";
+  const cause = groupe.cause ? prefixe + texte(groupe.cause) + ", " : "";
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
                fourchette(groupe.min, groupe.max),
-               compte + objet + texte(groupe.modele) + cause, groupe.nature);
+               compte + cause + texte(groupe.modele), groupe.nature);
 }
 
 /* La barre des retenues, toujours là : pleine au début d'une retenue, elle se
@@ -98,28 +88,28 @@ function barreRetenue(groupes) {
 }
 
 /*
-Les quatre compteurs cumulés et la part de temps passée à retenir. Cette part
-se calcule sur `occupe_ms` et non sur `total_ms`, qui additionne les attentes
-simultanées et dépasserait 100 %.
+Les quatre compteurs cumulés et la part de temps passée en retenue, sous un
+seul intertitre. Cette part se calcule sur `occupe_ms` et non sur `total_ms`,
+qui additionne les attentes simultanées et dépasserait 100 %.
 */
 function lignesCumulees(compteurs, vie) {
-  const cumul = duree(Math.round(compteurs.total_ms / 1000), true);
+  const cumul = duree(Math.round(compteurs.total_ms / 1000), true) + " au total";
   /* Le détail par plafond en complément : omis quand rien n'a été retenu. */
   const parPlafond = compteurs.portillon > 0
-    ? ", dont " + nombre(compteurs.portillon_rpm) + " RPM et "
+    ? ", " + nombre(compteurs.portillon_rpm) + " RPM, "
       + nombre(compteurs.portillon_tpm) + " TPM"
     : "";
   const part = vie > 0 ? Math.round((compteurs.occupe_ms / 1000 / vie) * 100) : 0;
 
-  return ligne("ok", "⏳", "requêtes retenues", nombre(compteurs.portillon),
-               "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon")
-    + ligne("ok", "🔁", "reprises retardées", nombre(compteurs.reprise), "depuis le démarrage", "reprise")
-    + ligne("ok", "🪣", "réponses retenues", nombre(compteurs.spreader), "depuis le démarrage", "spreader")
+  return vide("depuis le démarrage")
+    + ligne("ok", "⏳", "requêtes retenues", nombre(compteurs.portillon),
+            cumul + parPlafond, "portillon")
+    + ligne("ok", "🪣", "réponses différées", nombre(compteurs.spreader), null, "spreader")
+    + ligne("ok", "🔁", "reprises après 429", nombre(compteurs.reprise), null, "reprise")
     /* En dernier : c'est le compteur qui reste à zéro le plus souvent. */
-    + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), "depuis le démarrage", "panne")
+    + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), null, "panne")
     /* Sa propre ligne : la part couvre les quatre natures. */
-    + ligne("ok", "🕰", "temps à retenir", part + " %",
-            "du temps de fonctionnement, toutes retenues confondues");
+    + ligne("ok", "🕰", "temps en retenue", part + " %", "du temps de fonctionnement");
 }
 
 /*
@@ -135,8 +125,8 @@ function notePrediction(prediction) {
     return suivies + "aucune prédiction encore comparée.";
   }
   const signe = prediction.derniere_ecart_pct >= 0 ? "+" : "";
-  return suivies + "dernier écart de prédiction " + signe
-    + prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " %.";
+  return suivies + "dernière requête : coût prédit à " + signe
+    + prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " % du coût réel.";
 }
 
 function afficherSluicer(etat) {

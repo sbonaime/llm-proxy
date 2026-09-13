@@ -87,12 +87,12 @@ assert.match(cartes.sluicer.innerHTML, /les requêtes partent sans délai/);
 /* La valeur reste vide : le rafraîchissement dit déjà que c'est l'instant. */
 assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
-/* Les compteurs cumulent depuis le démarrage, ce que leur complément dit. */
-for (const libelle of ["requêtes retenues", "reprises retardées", "reprises sur panne", "réponses retenues"]) {
+/* Les compteurs cumulent depuis le démarrage, ce qu'un seul intertitre dit. */
+for (const libelle of ["requêtes retenues", "reprises après 429", "reprises sur panne", "réponses différées"]) {
   assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
 }
-assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 4);
-assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 1);
+assert.match(cartes.sluicer.innerHTML, /requêtes retenues<\/span><span class="val">0<\/span><span class="suffixe">[^<]+ au total</);
 
 /*
 13 sexies. Une attente de panne ne se lit pas comme une attente de quota :

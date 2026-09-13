@@ -146,8 +146,9 @@ function ligne(niveau, marque, cle, valeur, suffixe, titre) {
   const mot = /^[A-Z]+$/.test(marque);
   const classe = mot ? "" : " icone " + (POIDS[marque] || "moyen");
   const bulle = titre ? ' data-fixe title="' + texte(titre) + '"' : "";
+  /* Sans marque, pas de case : une colonne vide décalait les noms. */
   return '<div class="ligne">'
-    + '<span class="niv ' + niveau + classe + '">' + marque + "</span>"
+    + (marque ? '<span class="niv ' + niveau + classe + '">' + marque + "</span>" : "")
     + '<span class="cle"' + bulle + ">" + texte(cle) + "</span>"
     + '<span class="val">' + valeur + "</span>"
     + (suffixe ? '<span class="suffixe">' + suffixe + "</span>" : "")

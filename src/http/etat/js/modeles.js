@@ -26,7 +26,8 @@ function debitPhrase(jetonsParSeconde) {
   return jetonsParSeconde === 0 ? "moins de 1 jeton/s" : jetonsParSeconde + " jetons/s";
 }
 
-/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord. */
+/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord, rien quand
+   tout va bien, pour que l'alerte se voie. */
 function iconeDebit(modele) {
   if (ralenti(modele)) {
     return "🐢";
@@ -34,7 +35,7 @@ function iconeDebit(modele) {
   if (irregulier(modele)) {
     return "〰️";
   }
-  return "📊";
+  return "";
 }
 
 /*

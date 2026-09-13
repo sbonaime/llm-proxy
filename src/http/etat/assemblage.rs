@@ -75,7 +75,7 @@ pub(super) const ICONE: &str = "<link rel=\"icon\" href=\"data:image/svg+xml,%3C
 /// Les pages locales, dans l'ordre du bandeau. Une seule source pour les
 /// trois : un onglet ajouté ici paraît sur toutes.
 pub(super) const PAGES: [(&str, &str); 3] =
-    [("/", "status"), ("/log", "log"), ("/chat", "bac à sable")];
+    [("/", "état"), ("/log", "journal"), ("/chat", "bac à sable")];
 
 /// Bandeau de navigation. La page ouverte est marquée et n'est pas un lien
 /// vers elle-même.

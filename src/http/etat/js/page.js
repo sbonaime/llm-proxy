@@ -37,7 +37,7 @@ function afficher(etat) {
   429 est un réglage figé au démarrage, la carte config le porte déjà.
   */
   document.getElementById("meta").textContent =
-    "uptime " + duree(etat.fonctionne_depuis_secs, false) + " · " + etat.backend.url;
+    "en marche depuis " + duree(etat.fonctionne_depuis_secs, false) + " · " + etat.backend.url;
 
   const pouls = document.getElementById("pouls");
   pouls.className = "pouls";

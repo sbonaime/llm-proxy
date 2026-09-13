@@ -146,7 +146,8 @@ pub fn annoncer_routes(config: &Config) {
     info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
     info!("     GET  /proxy/attente         (attentes de quota sur un modèle)");
     info!("     POST /v1/embeddings, /v1/rerank  (relais Albert, régulés)");
-    info!("     *    /v1/collections, /v1/documents, /v1/chunks, /v1/search  (relais Albert, sans CORS)");
+    info!("     POST /v1/search             (relais Albert, régulé, sans CORS)");
+    info!("     *    /v1/collections, /v1/documents, /v1/chunks  (relais Albert, sans CORS)");
 
     if !config.status_enabled {
         return;

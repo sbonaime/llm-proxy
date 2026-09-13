@@ -295,7 +295,8 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
 \verb|/v1/me/info| et \verb|/v1/me/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy (\autoref{sec:endpoints:compte}). \\
 \verb|/v1/embeddings|, \verb|/v1/rerank| & Relayés par le régulateur, comme la conversation (\autoref{sec:endpoints:rag}). \\
-\verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks|, \verb|/v1/search| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
+\verb|/v1/search| & Relayé par le régulateur, sans CORS (\autoref{sec:endpoints:rag}). \\
+\verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
 \verb|/proxy/attente?model=X| & Attentes de quota en cours sur un modèle, toutes requêtes confondues, et prévision pour une requête envoyée maintenant, pour qu'un client affiche un décompte. Le modèle s'écrit avec ou sans le préfixe \verb|anthropic-albert/| ; 404 si Albert ne le connaît pas. \\
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
@@ -447,7 +448,9 @@ L'appel part avec la clé du proxy et non celle que le client présente : un en-
 
 Albert facture chaque appel, même pour un texte déjà vectorisé. Le proxy garde donc les réponses réussies dans \verb|cache-relais/|, à côté du \verb|.env| : un embeddings ou un rerank au corps identique octet pour octet repart du disque, sans place dans la fenêtre ni appel. Le journal le signale par une ligne "servi du cache" et la carte gain compte les appels et les jetons épargnés. Le dossier garde 5\,000 entrées au plus et efface les plus anciennes au-delà. Pour le vider, le supprimer. Sans \verb|.env|, pas de cache.
 
-Collections, documents, chunks et recherche repartent tels quels avec la clé du proxy : méthode, chemin, requête et corps, 25~Mo au plus. Ces routes n'ont pas de CORS et refusent toute requête venue d'un navigateur. Les collections appartiennent au compte : tous les clients du proxy les voient et peuvent les modifier.
+\verb|POST /v1/search| vectorise la question : Albert la facture en embeddings sur \verb|openweight-embeddings|. Le proxy lui prend donc sa place dans la fenêtre de ce modèle et confirme les jetons de l'usage rendu, sans cache, car un document ajouté change la réponse. Comme les collections, la recherche n'a pas de CORS et refuse les navigateurs.
+
+Collections, documents et chunks repartent tels quels avec la clé du proxy : méthode, chemin, requête et corps, 25~Mo au plus. Ces routes n'ont pas de CORS et refusent toute requête venue d'un navigateur. Les collections appartiennent au compte : tous les clients du proxy les voient et peuvent les modifier.
 
 \section{Le transport}
 \label{sec:transport}

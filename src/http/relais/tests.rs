@@ -147,6 +147,47 @@ async fn un_embeddings_repete_est_servi_du_cache() {
     assert_eq!((vue.cache_appels, vue.cache_jetons), (1, 42));
 }
 
+/// La recherche prend sa place sur openweight-embeddings, jetons confirmés sur
+/// l'usage. Pas de cache : la même question rappelle Albert.
+#[tokio::test]
+async fn une_recherche_compte_dans_la_fenetre_des_embeddings() {
+    let serveur = MockServer::start().await;
+    let reponse = serde_json::json!({
+        "object": "list", "data": [],
+        "usage": { "prompt_tokens": 8, "completion_tokens": 0, "total_tokens": 8 }
+    });
+    Mock::given(method("POST"))
+        .and(path("/v1/search"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&reponse))
+        .expect(2)
+        .mount(&serveur)
+        .await;
+    let (adresse, backend) = proxy(&serveur).await;
+    let dossier = std::env::temp_dir().join(format!("llm-proxy-cache-{}", uuid::Uuid::new_v4()));
+    backend.activer_cache(dossier.clone());
+
+    let corps = r#"{"collection_ids":[7],"query":"capitale de la Bretagne"}"#;
+    for _ in 0..2 {
+        let recu = reqwest::Client::new()
+            .post(format!("{adresse}/v1/search"))
+            .header("content-type", "application/json")
+            .body(corps)
+            .send()
+            .await
+            .expect("réponse du proxy");
+        assert_eq!(recu.status(), 200);
+    }
+
+    let jetons = backend
+        .instantane_sluicer()
+        .fenetres
+        .iter()
+        .find(|fenetre| fenetre.charge.modele == "openweight-embeddings")
+        .map(|fenetre| fenetre.charge.jetons);
+    assert_eq!(jetons, Some(16));
+    assert!(!dossier.exists());
+}
+
 /// Méthode, sous-chemin, requête et Content-Type arrivent tels quels chez Albert.
 #[tokio::test]
 async fn une_route_nue_repasse_la_requete() {
@@ -203,6 +244,8 @@ async fn une_page_web_n_atteint_pas_les_collections() {
     let acao = "access-control-allow-origin";
     let collections = preflight("/v1/collections").await.expect("réponse");
     assert!(collections.headers().get(acao).is_none());
+    let recherche = preflight("/v1/search").await.expect("réponse");
+    assert!(recherche.headers().get(acao).is_none());
     let embeddings = preflight("/v1/embeddings").await.expect("réponse");
     assert!(embeddings.headers().get(acao).is_some());
 
@@ -213,6 +256,14 @@ async fn une_page_web_n_atteint_pas_les_collections() {
         .await
         .expect("réponse");
     assert_eq!(lecture.status(), 403);
+    let question = client
+        .post(format!("{adresse}/v1/search"))
+        .header("origin", "https://site.example")
+        .body(r#"{"query":"x"}"#)
+        .send()
+        .await
+        .expect("réponse");
+    assert_eq!(question.status(), 403);
 }
 
 #[test]

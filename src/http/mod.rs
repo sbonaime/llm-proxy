@@ -10,7 +10,7 @@
 //! - `responses` : `/v1/responses` (API Responses d'OpenAI) ;
 //! - `models` : `/v1/models` (découverte des modèles Albert) ;
 //! - `audio` : `/v1/audio/transcriptions` (relais de la transcription) ;
-//! - `relais` : embeddings, rerank, collections, documents, chunks, search.
+//! - `relais` : embeddings, rerank, search, collections, documents, chunks.
 
 pub mod anthropic;
 mod attente;

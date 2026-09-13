@@ -4,7 +4,7 @@
 use super::super::responses::EmetteurResponses;
 use super::super::reste_retenue;
 use super::{Emetteur, EmetteurAnthropic, EmetteurOpenAi, Evenement};
-use crate::sluicer::{CAUSE_FENETRE, CAUSE_LISSAGE};
+use crate::sluicer::{CAUSE_FENETRE_RPM, CAUSE_FENETRE_TPM, CAUSE_LISSAGE};
 use std::time::Duration;
 
 /// Le ping tient la connexion ouverte pendant que le spreader retient la fin de
@@ -81,8 +81,10 @@ async fn la_fenetre_pleine_prime_sur_l_echeance_du_lissage() {
     let mut echeance = None;
     reste_retenue(&mut echeance, Some((Duration::from_secs(7), CAUSE_LISSAGE)));
 
-    let pleine = Some((Duration::from_secs(40), CAUSE_FENETRE));
-    assert_eq!(reste_retenue(&mut echeance, pleine), pleine);
+    for cause in [CAUSE_FENETRE_RPM, CAUSE_FENETRE_TPM] {
+        let pleine = Some((Duration::from_secs(40), cause));
+        assert_eq!(reste_retenue(&mut echeance, pleine), pleine);
+    }
 
     // Échéance dépassée : la fenêtre libérée relâche sans attendre.
     tokio::time::sleep(Duration::from_secs(10)).await;

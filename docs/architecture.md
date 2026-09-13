@@ -2,7 +2,12 @@
 
 Le trajet d'une requête, de son entrée dans le proxy à sa sortie, en deux
 schémas : envoyer puis recevoir. La carte des modules et le pipeline
-d'intercepteurs sont dans `documentation.pdf`, section "Architecture".
+d'intercepteurs sont dans `documentation.pdf`, section "L'architecture".
+
+Les autres routes ne suivent pas ces trajets : `/v1/messages/count_tokens` est
+estimée sans appel à Albert, `/v1/me/info` et `/v1/me/usage` sont relayées
+telles quelles, `/v1/models`, `/status` et `/proxy/attente` sont servies par
+le proxy.
 
 ## Envoyer
 
@@ -24,7 +29,7 @@ flowchart LR
     http["Cœur commun<br/>http + endpoints + routeur"]
     backend["<strong>Client Albert API Backend</strong><br/>client reqwest, authentification Bearer<br/>sanitize_message -> identifiants raccourcis<br/>bridge_tool_to_user -> ordre des rôles"]
     sluicer["<strong>sluicer/ : le portillon</strong><br/>fenêtre glissante d'une minute par modèle<br/>coût prédit du tour précédent<br/>retient tant que la place n'est pas libre"]
-    retry["retry::execute_with_retry<br/>classify : RPM / RPD / TPD<br/>throttle : cooldown par modèle<br/>backoff<br/>pannes 502 / 503 : reprise sans plafond"]
+    retry["retry::execute_with_retry<br/>classify : RPM, TPM, RPD, TPD<br/>throttle : cooldown par modèle<br/>backoff<br/>pannes 502 / 503 : reprise sans plafond"]
     albert(["Albert API"])
 
     cli --> http
@@ -32,7 +37,8 @@ flowchart LR
     claude --> trad_anth --> http
     http -->|ChatCompletionRequest| backend
     audio -->|multipart relayé tel quel| backend
-    backend --> sluicer -->|sauf RETRY_ENABLED=false| retry --> albert
+    backend --> sluicer --> retry --> albert
+    sluicer -->|RETRY_ENABLED=false : un seul essai| albert
     backend -->|transcription : ni portillon ni reprise| albert
 
 style dbeaver fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#065f46
@@ -51,7 +57,9 @@ d'objet JSON, à la place que la spécification OpenAI lui donne. Le spreader
 intervient lui aussi des deux côtés, mais pas au même moment.
 
 En flux, `flux/` formate lui-même les octets avec l'émetteur du protocole
-demandé. Le texte part aussitôt, les appels d'outils sont retenus : le pipeline
+demandé. Le texte part aussitôt, sauf les quelques octets qui pourraient ouvrir
+un appel d'outil écrit en texte (`flux/portillon.rs`). Les appels d'outils sont
+retenus : le pipeline
 travaille sur une réponse entière, il ne voit donc la fin qu'à la clôture et la
 rend par ce même émetteur.
 
@@ -62,7 +70,7 @@ convertisseur SSE de son protocole si un flux a été demandé.
 ```mermaid
 flowchart LR
     flux_src(["Albert : flux SSE"])
-    flux["flux/<br/>accumule et retient<br/>les appels d'outils"]
+    flux["flux/<br/>accumule et retient<br/>les appels d'outils<br/>portillon.rs : retient un marqueur naissant"]
     pipe_f["<strong>InterceptorPipeline</strong><br/>l'appel d'outil écrit en texte<br/>devient du JSON"]
     emetteur["flux/openai/, flux/anthropic/,<br/>flux/responses/<br/>un émetteur par protocole"]
     client_f(["Client<br/>SSE au fil de l'eau"])

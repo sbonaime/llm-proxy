@@ -59,7 +59,7 @@ flowchart TD
     end
 
     rag <-->|embeddings, rerank| reg
-    reg <--> albert["Albert API (Etalab)<br/>modèles open-weight"]
+    reg <--> albert["Albert API (Etalab)<br/>modèles IA"]
     rag <-.->|collections, documents| relais
 
     subgraph Out["&nbsp;"]

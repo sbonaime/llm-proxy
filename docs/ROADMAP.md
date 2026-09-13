@@ -139,15 +139,47 @@ modèles non couverts par la mesure est donc invisible, et un « zéro » y est 
 artefact de la source.
 
 Les étiquettes de correction n'entrent jamais dans le journal. Elles vont de
-`preparation.rs:96` aux compteurs de `src/metriques/`, qui n'écrivent pas sur
-disque : la page d'état les remet à zéro à chaque redémarrage. Seuls les
-`WARN` de `tool_call_args_repair.rs` laissent une trace durable.
+`preparation.rs:96` aux compteurs de `src/metriques/`, que `etat.json`
+conserve entre deux démarrages depuis la v0.19.0. Dans le journal, seuls les
+`WARN` de `tool_call_args_repair.rs` en laissent une trace.
 
 Sur 60 jours, le service du pi4 compte 402 requêtes dont 398 sur
 `openweight-large`, celui du poste 35 dont 31 : 98 % d'un seul modèle, et
 quatre arguments irréparables, tous des cas où le modèle avait émis autre
 chose que du JSON. Un client, un modèle : la preuve est la mesure directe,
 pas ce journal.
+
+## Indispensable à tout utilisateur d'Albert
+
+Objectif posé le 2026-09-13 : que le proxy vaille pour tout client de l'API
+Albert, pas seulement pour les contournements, qui disparaîtront. Huit pistes,
+dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
+
+- [x] Couvrir toute l'API Albert : embeddings et rerank par le régulateur,
+  collections, documents, chunks et search relayés tels quels (PR 64, 65).
+  Vérifié avec Camille pour le chat et le rerank, avec `scripts-test/fumee.sh`
+  pour les embeddings et `GET /v1/collections`. Le dépôt de documents
+  (`POST /v1/documents`, multipart) n'a pas été essayé sur l'Albert réel.
+- [ ] Essayer le dépôt d'un document et une recherche via le proxy, avec
+  albert-atelier ou à la main.
+- [x] Compteurs persistants : les cumuls de la page d'état survivent au
+  redémarrage dans `etat.json` (PR 66).
+- [ ] Cache local des embeddings : même texte, même modèle, même vecteur,
+  facturé à chaque fois. Un cache disque clé sur le hash rend une réindexation
+  gratuite. Mesure : jetons épargnés sur une réindexation.
+- [ ] Jetons par client avec budget : Albert donne une clé par compte, sans
+  sous-comptes. Des jetons nommés, avec plafond par jour et priorité dans le
+  régulateur, pour donner l'accès sans donner sa clé. Impose de traiter
+  l'exposition réseau et TLS : une version à part.
+- [ ] Équité entre clients : le régulateur sert dans l'ordre d'arrivée, une
+  rafale d'un agent bloque l'autre. Un tour de rôle par client. Mesure au banc
+  avec deux clients.
+- [ ] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
+  PDF joint, router une image vers un modèle vision d'Albert, remettre le
+  résultat dans le prompt. Mesure préalable faite le 2026-09-13 : vision et OCR
+  passent par le chat, `/v1/ocr` n'a pas besoin d'être relayé.
+- [ ] albert-atelier entièrement derrière le proxy : son `api_base` pointe
+  encore sur Albert en direct.
 
 ## Version 1.0.0
 

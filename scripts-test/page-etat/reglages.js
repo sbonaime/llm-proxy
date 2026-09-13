@@ -87,3 +87,8 @@ afficherConfig(
   { retry_actif: true },
 );
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
+
+/* 23. Le hash choisit la vue : bilan sur #vue-bilan, direct pour tout le reste. */
+assert.strictEqual(vueDepuisHash(""), "direct");
+assert.strictEqual(vueDepuisHash("#vue-bilan"), "bilan");
+assert.strictEqual(vueDepuisHash("#autre"), "direct");

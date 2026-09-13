@@ -103,6 +103,8 @@ body {
 .bandeau .onglet.actif {
   color: var(--info); border-color: var(--info); font-weight: 700;
 }
+/* Les vues de la page d'état, écartées des onglets de page. */
+.vues { display: flex; gap: 0.35rem; margin-left: 0.75rem; }
 
 .bascule {
   padding: 0 0.4rem; font: inherit; line-height: 1.4; cursor: pointer;
@@ -119,6 +121,8 @@ body {
   display: grid; gap: 0.75rem; align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
 }
+/* Sans ça, `display: grid` l'emporte sur `hidden`. */
+.grille[hidden] { display: none; }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
 .flux > header {
   padding: 0.45rem 0.75rem;

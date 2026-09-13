@@ -591,7 +591,7 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 \caption{Page d'état, par défaut sur \url{http://localhost:8080}.}
 \end{center}
 
-Les cartes vont du direct au constant : ce qui se passe à la seconde vient en premier, les réglages fixes en dernier.
+Deux onglets choisissent la vue. \emph{direct}, par défaut : régulateur, quota, compte, agents, modèles, refus d'Albert, appels aboutis. \emph{bilan} (\verb|#vue-bilan|) : gain, correcteur, traduction, routes, réglages, empreinte.
 
 \begin{itemize}
 \item régulateur de débit : les requêtes en attente et les réponses différées à l'instant, le temps qu'il reste et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, sous l'intertitre "depuis le démarrage", les requêtes retenues avec le cumul par plafond, les réponses différées, les reprises après 429, les reprises sur panne et le temps en retenue. La note compare le coût prédit de la dernière requête à son coût réel. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;

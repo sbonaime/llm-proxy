@@ -71,6 +71,24 @@ function afficher(etat) {
   }
 }
 
+/* La vue que désigne le hash : "bilan" pour #vue-bilan, "direct" sinon. */
+function vueDepuisHash(hash) {
+  return hash === "#vue-bilan" ? "bilan" : "direct";
+}
+
+/* La vue cachée reste rendue : la garde d'écriture en évite le coût. */
+function appliquerVue() {
+  const vue = vueDepuisHash(location.hash);
+  document.getElementById("vue-direct").hidden = vue !== "direct";
+  document.getElementById("vue-bilan").hidden = vue !== "bilan";
+  document.querySelectorAll(".vues .onglet").forEach(function (onglet) {
+    const actif = onglet.getAttribute("href") === "#vue-" + vue;
+    onglet.classList.toggle("actif", actif);
+    if (actif) { onglet.setAttribute("aria-current", "page"); } else { onglet.removeAttribute("aria-current"); }
+  });
+  marquerTronques();
+}
+
 function rafraichir() {
   return fetch("/status")
     .then(function (r) { return r.json(); })
@@ -90,6 +108,8 @@ quotaRestaurer(Date.now());
 /* Le seul tracé qui ne suive pas un point neuf : ensuite la courbe n'est
    redessinée qu'aux trente secondes, pour ne pas tuer l'infobulle au survol. */
 afficherCourbeQuota(PLAFOND);
+appliquerVue();
+window.addEventListener("hashchange", appliquerVue);
 
 /* Une seconde : la barre de retenue avance sans à-coup, le relevé coûte 0,4 ms
    côté serveur. Onglet caché, plus de relevé : la courbe du quota se resserre

@@ -767,7 +767,7 @@ Une seule chose survit à la requête, en mémoire : les 300 dernières lignes d
 \subsection{L'accès des clients}
 \label{sec:securite:routes}
 
-C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête qui atteint le port est servie avec la clé Albert de l'exploitant. L'écoute par défaut sur la boucle locale réserve l'usage aux processus de la machine. \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau joignable.
+C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête qui atteint le port est servie avec la clé Albert de l'exploitant. L'écoute par défaut sur la boucle locale réserve l'usage aux processus de la machine. \verb|PROXY_HOST=0.0.0.0| ouvre la clé à tout le réseau joignable. C'est possible, mais ce n'est pas le cas prévu : le proxy est conçu pour un poste, une personne et ses agents.
 
 \verb|PROXY_API_KEY| pose un jeton partagé sur les routes de l'API. Le client le présente en \code{Authorization: Bearer} ou en \verb|x-api-key| et tout le reste reçoit un 401. Les pairs de la boucle locale passent sans, les pages locales appelant ces routes depuis le navigateur. C'est un secret unique, sans identité par poste : distinguer les appelants demande toujours un reverse proxy authentifiant.
 

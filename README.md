@@ -110,7 +110,9 @@ Oui, n'importe quel agent, à trois conditions.
 
 À savoir : les collections sont celles du compte, donc partagées entre tous les
 agents du poste. Le proxy n'écoute que sur la machine par défaut ; pour un agent
-ailleurs, il faut changer `PROXY_HOST` et poser `PROXY_API_KEY`.
+ailleurs, il faut changer `PROXY_HOST` et poser `PROXY_API_KEY`. C'est possible,
+mais ce n'est pas le cas prévu : le proxy est conçu pour un poste, une personne
+et ses agents.
 
 ## Endpoints
 

@@ -39,9 +39,15 @@ function suffixeFenetre(fenetre, ecart) {
    le nombre débordait du cadre. */
 function colonnesPastilles(fenetres, outils) {
   return {
-    sante: fenetres.some(function (f) { return f.panne || f.online; }),
-    outils: fenetres.some(function (f) { return outils.has(f.modele); }),
-    vision: fenetres.some(function (f) { return f.vision; }),
+    sante: fenetres.some(function (fenetre) {
+      return fenetre.panne || fenetre.online;
+    }),
+    outils: fenetres.some(function (fenetre) {
+      return outils.has(fenetre.modele);
+    }),
+    vision: fenetres.some(function (fenetre) {
+      return fenetre.vision;
+    }),
   };
 }
 
@@ -99,8 +105,12 @@ function ligneFenetre(fenetre, outils, colonnes) {
 
 function afficherFenetres(fenetres, modeles, cleRefusee) {
   const outils = new Set((modeles || [])
-    .filter(function (modele) { return modele.reponses_outils > 0; })
-    .map(function (modele) { return modele.modele; }));
+    .filter(function (modele) {
+      return modele.reponses_outils > 0;
+    })
+    .map(function (modele) {
+      return modele.modele;
+    }));
 
   const cible = document.getElementById("fenetres");
   /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour

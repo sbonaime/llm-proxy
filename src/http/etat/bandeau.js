@@ -19,12 +19,21 @@ const THEMES = [
 ];
 
 function appliquerTheme(valeur) {
-  const etat = THEMES.find(function (t) { return t[0] === valeur; }) || THEMES[0];
+  const choisi = THEMES.find(function (theme) {
+    return theme[0] === valeur;
+  });
+  const etat = choisi || THEMES[0];
   document.documentElement.style.colorScheme = etat[0];
-  if (etat[0]) { localStorage.theme = etat[0]; } else { delete localStorage.theme; }
+  if (etat[0]) {
+    localStorage.theme = etat[0];
+  } else {
+    delete localStorage.theme;
+  }
 
   const bouton = document.getElementById("bascule");
-  if (!bouton) return;
+  if (!bouton) {
+    return;
+  }
   bouton.textContent = etat[1];
   bouton.title = etat[2];
   bouton.setAttribute("aria-label", etat[2] + ", cliquer pour changer");
@@ -37,10 +46,12 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 document.addEventListener("click", function (evenement) {
-  if (evenement.target.id !== "bascule") return;
+  if (evenement.target.id !== "bascule") {
+    return;
+  }
 
-  const rang = THEMES.findIndex(function (t) {
-    return t[0] === (localStorage.theme || "");
+  const rang = THEMES.findIndex(function (theme) {
+    return theme[0] === (localStorage.theme || "");
   });
   appliquerTheme(THEMES[(rang + 1) % THEMES.length][0]);
 });
@@ -86,21 +97,25 @@ function verifier(bloc) {
   bloc.replaceWith(bouton);
 
   fetch("/maj")
-    .then(function (r) { return r.json(); })
-    .then(function (d) {
-      if (d.erreur) { throw new Error(d.erreur); }
-      if (d.a_jour) {
-        bouton.textContent = "à jour (v" + d.locale + ")";
-        bouton.title = "Dernière version publiée : " + d.publiee;
+    .then(function (reponse) {
+      return reponse.json();
+    })
+    .then(function (versions) {
+      if (versions.erreur) {
+        throw new Error(versions.erreur);
+      }
+      if (versions.a_jour) {
+        bouton.textContent = "à jour (v" + versions.locale + ")";
+        bouton.title = "Dernière version publiée : " + versions.publiee;
         return;
       }
       const lien = document.createElement("a");
       lien.className = "onglet maj";
-      lien.href = d.url;
+      lien.href = versions.url;
       lien.target = "_blank";
       lien.rel = "noopener";
-      lien.textContent = d.publiee + " disponible";
-      lien.title = "Version installée : v" + d.locale;
+      lien.textContent = versions.publiee + " disponible";
+      lien.title = "Version installée : v" + versions.locale;
       bouton.replaceWith(lien);
     })
     .catch(function () {
@@ -111,7 +126,13 @@ function verifier(bloc) {
 
 document.addEventListener("click", function (evenement) {
   const cible = evenement.target;
-  if (cible.id === "maj") { demanderAccord(cible); }
-  if (cible.id === "maj-oui") { verifier(cible.parentNode); }
-  if (cible.id === "maj-non") { cible.parentNode.replaceWith(boutonMaj()); }
+  if (cible.id === "maj") {
+    demanderAccord(cible);
+  }
+  if (cible.id === "maj-oui") {
+    verifier(cible.parentNode);
+  }
+  if (cible.id === "maj-non") {
+    cible.parentNode.replaceWith(boutonMaj());
+  }
 });

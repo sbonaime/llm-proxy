@@ -133,8 +133,12 @@ function ligneJournee(conso, releve, aligne) {
    modèle entre au premier appel et sa ligne redescend à zéro ; c'est
    `fenetresActives` qui décide quand elle s'en va. */
 function fenetresSuivies(fenetres, modeles) {
-  const noms = new Set(fenetres.map(function (f) { return f.modele; }));
-  modeles.forEach(function (modele) { noms.add(modele.modele); });
+  const noms = new Set(fenetres.map(function (fenetre) {
+    return fenetre.modele;
+  }));
+  modeles.forEach(function (modele) {
+    noms.add(modele.modele);
+  });
 
   return Array.from(noms).map(function (nom) {
     return fenetreDe(fenetres, nom);
@@ -192,7 +196,9 @@ function afficherCompte(etat) {
   const consommes = sluicer.journee.filter(function (conso) {
     return conso.requetes > 0 || conso.jetons > 0;
   });
-  consommes.sort(function (a, b) { return partJour(b) - partJour(a); });
+  consommes.sort(function (premier, second) {
+    return partJour(second) - partJour(premier);
+  });
 
   const html =
     alertesCompte(plafonds)

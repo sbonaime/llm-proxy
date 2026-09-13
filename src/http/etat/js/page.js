@@ -85,14 +85,20 @@ function appliquerVue() {
   document.querySelectorAll(".vues .onglet").forEach(function (onglet) {
     const actif = onglet.getAttribute("href") === "#vue-" + vue;
     onglet.classList.toggle("actif", actif);
-    if (actif) { onglet.setAttribute("aria-current", "page"); } else { onglet.removeAttribute("aria-current"); }
+    if (actif) {
+      onglet.setAttribute("aria-current", "page");
+    } else {
+      onglet.removeAttribute("aria-current");
+    }
   });
   marquerTronques();
 }
 
 function rafraichir() {
   return fetch("/status")
-    .then(function (r) { return r.json(); })
+    .then(function (reponse) {
+      return reponse.json();
+    })
     .then(afficher)
     .catch(function () {
       const pouls = document.getElementById("pouls");
@@ -118,10 +124,14 @@ window.addEventListener("hashchange", appliquerVue);
 let minuteur = 0;
 function boucler() {
   clearTimeout(minuteur);
-  if (document.hidden) { return; }
+  if (document.hidden) {
+    return;
+  }
   rafraichir().finally(function () {
     clearTimeout(minuteur);
-    if (!document.hidden) { minuteur = setTimeout(boucler, 1000); }
+    if (!document.hidden) {
+      minuteur = setTimeout(boucler, 1000);
+    }
   });
 }
 boucler();

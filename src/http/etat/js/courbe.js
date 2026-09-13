@@ -28,7 +28,9 @@ function heureCourte(maintenant) {
    Rend vrai quand un point a été ajouté : l'appelant sait alors qu'il y a
    quelque chose de neuf à dessiner. */
 function releverQuota(modeles, maintenant) {
-  if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) { return false; }
+  if (maintenant - quotaDernierPoint < QUOTA_PAS_MS) {
+    return false;
+  }
   quotaDernierPoint = maintenant;
 
   let pic = { jetons: 0, part: null, modele: "" };
@@ -49,7 +51,9 @@ function releverQuota(modeles, maintenant) {
   quotaPoints.push({
     v: pic.jetons, p: pic.part, m: pic.modele, h: heureCourte(maintenant),
   });
-  if (quotaPoints.length > QUOTA_POINTS) { quotaPoints.shift(); }
+  if (quotaPoints.length > QUOTA_POINTS) {
+    quotaPoints.shift();
+  }
   quotaSauver();
   return true;
 }
@@ -64,7 +68,9 @@ function quotaSauver() {
     localStorage[QUOTA_CLE] = JSON.stringify({
       t: quotaDernierPoint, points: quotaPoints,
     });
-  } catch (e) { /* stockage indisponible */ }
+  } catch (erreur) {
+    /* Stockage indisponible : l'historique ne survivra pas au rechargement. */
+  }
 }
 
 /* Ce que le stockage rend pour cette session, sinon null. Séparé de la
@@ -74,16 +80,25 @@ function quotaRelevesStockes(maintenant) {
     const brut = JSON.parse(localStorage[QUOTA_CLE] || "null");
     /* Un enregistrement d'avant les points est abandonné : il périme en trente
        minutes de toute façon. */
-    if (!brut || !Array.isArray(brut.points)) { return null; }
+    if (!brut || !Array.isArray(brut.points)) {
+      return null;
+    }
     /* Passé la fenêtre affichée, ces relevés décrivent une autre session. */
-    if (maintenant - brut.t > QUOTA_PAS_MS * QUOTA_POINTS) { return null; }
+    if (maintenant - brut.t > QUOTA_PAS_MS * QUOTA_POINTS) {
+      return null;
+    }
     return { t: brut.t, points: brut.points.slice(-QUOTA_POINTS) };
-  } catch (e) { return null; /* entrée illisible */ }
+  } catch (erreur) {
+    /* Entrée illisible : on repart d'un historique vide. */
+    return null;
+  }
 }
 
 function quotaRestaurer(maintenant) {
   const repris = quotaRelevesStockes(maintenant);
-  if (!repris) { return; }
+  if (!repris) {
+    return;
+  }
   quotaPoints.push.apply(quotaPoints, repris.points);
   quotaDernierPoint = repris.t;
 }
@@ -92,8 +107,12 @@ function quotaRestaurer(maintenant) {
    l'enregistrement des noms se contente des jetons. */
 function titreBarre(point, partConnue) {
   const morceaux = [];
-  if (point.h) { morceaux.push(point.h); }
-  if (point.m) { morceaux.push(point.m); }
+  if (point.h) {
+    morceaux.push(point.h);
+  }
+  if (point.m) {
+    morceaux.push(point.m);
+  }
   morceaux.push(nombre(point.v) + " jetons"
                 + (partConnue ? " (" + point.p + " %)" : ""));
   return morceaux.join(" · ");
@@ -104,16 +123,20 @@ function titreBarre(point, partConnue) {
 function modelesDeLaCourbe() {
   const comptes = new Map();
   quotaPoints.forEach(function (point) {
-    if (point.m) { comptes.set(point.m, (comptes.get(point.m) || 0) + 1); }
+    if (point.m) {
+      comptes.set(point.m, (comptes.get(point.m) || 0) + 1);
+    }
   });
 
-  const classes = Array.from(comptes.entries()).sort(function (a, b) {
-    return b[1] - a[1] || a[0].localeCompare(b[0]);
+  const classes = Array.from(comptes.entries()).sort(function (premier, second) {
+    return second[1] - premier[1] || premier[0].localeCompare(second[0]);
   });
   const tete = classes.slice(0, 3).map(function (entree) {
     return entree[0] + " " + entree[1] + " point(s)";
   });
-  if (classes.length > 3) { tete.push("+ " + (classes.length - 3) + " autres"); }
+  if (classes.length > 3) {
+    tete.push("+ " + (classes.length - 3) + " autres");
+  }
   return tete.join(", ");
 }
 
@@ -149,7 +172,10 @@ function afficherCourbeQuota(plafond) {
   const legende = document.getElementById("legende-quota");
 
   /* Deux points sont le minimum pour une ligne : en dessous, rien à montrer. */
-  if (quotaPoints.length < 2) { figure.hidden = true; return; }
+  if (quotaPoints.length < 2) {
+    figure.hidden = true;
+    return;
+  }
   figure.hidden = false;
 
   const pic = picQuota();

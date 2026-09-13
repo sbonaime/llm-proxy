@@ -59,8 +59,8 @@ const pouls = document.getElementById("pouls");
 const filtre = document.getElementById("filtre-sluicer");
 let dernierRang = null;
 
-// Le choix survit au rechargement, comme les plis de la carte des modèles :
-// on ne coche pas une case à chaque fois qu'on revient voir.
+/* Le choix survit au rechargement, comme les plis de la carte des modèles :
+   on ne coche pas une case à chaque fois qu'on revient voir. */
 filtre.checked = localStorage.getItem("filtre-sluicer") === "1";
 filtre.addEventListener("change", function () {
   localStorage.setItem("filtre-sluicer", filtre.checked ? "1" : "0");
@@ -76,48 +76,70 @@ filtre.addEventListener("change", function () {
 const MARQUES_SLUICER = ["⏳", "🪣", "🔁", "🚦", "📉", "🔮", "🗓"];
 
 function estSluicer(texte) {
-  return MARQUES_SLUICER.some(function (m) { return texte.includes(m); });
+  return MARQUES_SLUICER.some(function (marque) {
+    return texte.includes(marque);
+  });
 }
 
 function classe(texte) {
-  // Avant les niveaux : un plafond appris part en WARN, une prédiction en
-  // DEBUG : ces lignes-là disent le travail du proxy, pas un incident.
-  if (estSluicer(texte)) return "log attente";
-  if (/\bERROR\b/.test(texte)) return "log err";
-  if (/\bWARN\b/.test(texte)) return "log warn";
-  if (/\bTRACE\b|\bDEBUG\b/.test(texte)) return "log debut";
+  /* Avant les niveaux : un plafond appris part en WARN, une prédiction en
+     DEBUG : ces lignes-là disent le travail du proxy, pas un incident. */
+  if (estSluicer(texte)) {
+    return "log attente";
+  }
+  if (/\bERROR\b/.test(texte)) {
+    return "log err";
+  }
+  if (/\bWARN\b/.test(texte)) {
+    return "log warn";
+  }
+  if (/\bTRACE\b|\bDEBUG\b/.test(texte)) {
+    return "log debut";
+  }
   return "log";
 }
 
 function ajouter(lignes) {
-  // On ne suit le flux que si on est déjà en bas.
+  /* On ne suit le flux que si on est déjà en bas. */
   const colle = cible.scrollTop + cible.clientHeight >= cible.scrollHeight - 20;
 
   const fragment = document.createDocumentFragment();
-  lignes.forEach(function (l) {
+  lignes.forEach(function (ligne) {
     const div = document.createElement("div");
-    div.className = classe(l.texte);
-    div.textContent = l.texte;
-    div.hidden = filtre.checked && !estSluicer(l.texte);
+    div.className = classe(ligne.texte);
+    div.textContent = ligne.texte;
+    div.hidden = filtre.checked && !estSluicer(ligne.texte);
     fragment.appendChild(div);
   });
   cible.appendChild(fragment);
 
-  // Borné comme celui du proxy : un onglet ouvert la journée garderait tout.
-  while (cible.children.length > 1000) { cible.removeChild(cible.firstChild); }
-  if (colle) { cible.scrollTop = cible.scrollHeight; }
+  /* Borné comme celui du proxy : un onglet ouvert la journée garderait tout. */
+  while (cible.children.length > 1000) {
+    cible.removeChild(cible.firstChild);
+  }
+  if (colle) {
+    cible.scrollTop = cible.scrollHeight;
+  }
+}
+
+function lireJson(reponse) {
+  return reponse.json();
 }
 
 function relever() {
   const suite = dernierRang === null ? "" : "?apres=" + dernierRang;
   return fetch("/journal" + suite)
-    .then(function (r) { return r.json(); })
+    .then(lireJson)
     .then(function (donnees) {
       pouls.className = "pouls";
       pouls.textContent = "● relevé à l'instant";
-      if (donnees.lignes.length === 0) { return; }
-      // Premier relevé : le message d'attente s'en va.
-      if (dernierRang === null) { cible.textContent = ""; }
+      if (donnees.lignes.length === 0) {
+        return;
+      }
+      /* Premier relevé : le message d'attente s'en va. */
+      if (dernierRang === null) {
+        cible.textContent = "";
+      }
       dernierRang = donnees.lignes[donnees.lignes.length - 1].rang;
       ajouter(donnees.lignes);
     })
@@ -127,14 +149,18 @@ function relever() {
     });
 }
 
-// Relevé suivant une seconde après la réponse ; onglet caché, plus de relevé.
+/* Relevé suivant une seconde après la réponse ; onglet caché, plus de relevé. */
 let minuteur = 0;
 function boucler() {
   clearTimeout(minuteur);
-  if (document.hidden) { return; }
+  if (document.hidden) {
+    return;
+  }
   relever().finally(function () {
     clearTimeout(minuteur);
-    if (!document.hidden) { minuteur = setTimeout(boucler, 1000); }
+    if (!document.hidden) {
+      minuteur = setTimeout(boucler, 1000);
+    }
   });
 }
 boucler();

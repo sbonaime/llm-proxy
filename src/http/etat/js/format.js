@@ -86,18 +86,20 @@ const POIDS = {
 };
 
 function texte(valeur) {
-  return String(valeur).replace(/[&<>"]/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  return String(valeur).replace(/[&<>"]/g, function (caractere) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[caractere];
   });
 }
 
-function nombre(n) { return n.toLocaleString("fr-FR"); }
+function nombre(valeur) {
+  return valeur.toLocaleString("fr-FR");
+}
 
 /* Le même nombre en écriture courte, pour les colonnes étroites : 246000 devient
    246K. L'espace et la minuscule que pose le français sont repris, "246 k" au
    bout d'une barre se lisant comme deux valeurs. */
-function nombreCourt(n) {
-  return n.toLocaleString("fr-FR", { notation: "compact", maximumFractionDigits: 1 })
+function nombreCourt(valeur) {
+  return valeur.toLocaleString("fr-FR", { notation: "compact", maximumFractionDigits: 1 })
     .replace(/\s/g, "").replace("k", "K");
 }
 
@@ -105,14 +107,23 @@ function nombreCourt(n) {
    les garde, c'est ce qu'on y regarde ; une ancienneté les perd, elles n'y
    changent aucune lecture et font clignoter la ligne à chaque relevé. */
 function duree(secondes, avecSecondes) {
-  const j = Math.floor(secondes / 86400);
-  const h = Math.floor((secondes % 86400) / 3600);
-  const m = Math.floor((secondes % 3600) / 60);
-  const s = secondes % 60;
-  if (j > 0) { return j + " j " + h + " h"; }
-  if (h > 0) { return h + " h " + m + " min"; }
-  if (m > 0) { return m + " min" + (avecSecondes === false ? "" : " " + s + " s"); }
-  return s + " s";
+  const jours = Math.floor(secondes / 86400);
+  const heures = Math.floor((secondes % 86400) / 3600);
+  const minutes = Math.floor((secondes % 3600) / 60);
+  const reste = secondes % 60;
+  if (jours > 0) {
+    return jours + " j " + heures + " h";
+  }
+  if (heures > 0) {
+    return heures + " h " + minutes + " min";
+  }
+  if (minutes > 0 && avecSecondes === false) {
+    return minutes + " min";
+  }
+  if (minutes > 0) {
+    return minutes + " min " + reste + " s";
+  }
+  return reste + " s";
 }
 
 function secondes(ms) {
@@ -124,18 +135,30 @@ function secondes(ms) {
 let libelleDepuis = "depuis le démarrage";
 
 /* Point final, sans le doubler après "sept.". */
-function phrase(texte) { return texte.endsWith(".") ? texte : texte + "."; }
+function phrase(texte) {
+  if (texte.endsWith(".")) {
+    return texte;
+  }
+  return texte + ".";
+}
 
 function depuisLibelle(etat) {
-  if (!etat.compte_depuis) { return "depuis le démarrage"; }
+  if (!etat.compte_depuis) {
+    return "depuis le démarrage";
+  }
   const date = new Date(etat.compte_depuis);
   return "depuis le " + date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
 /* Rien sous la minute : des secondes qui défilent réécriraient la carte à chaque relevé. */
-function anciennete(s) {
-  if (s === null) { return "jamais"; }
-  return s < 60 ? "il y a moins d'une minute" : "il y a " + duree(s, false);
+function anciennete(secondesEcoulees) {
+  if (secondesEcoulees === null) {
+    return "jamais";
+  }
+  if (secondesEcoulees < 60) {
+    return "il y a moins d'une minute";
+  }
+  return "il y a " + duree(secondesEcoulees, false);
 }
 
 /* Une ligne de journal : niveau ou icône, clé, valeur, complément. Un mot de
@@ -172,7 +195,9 @@ let cartesReecrites = false;
    elle a changé : une carte inchangée garde son infobulle, sa sélection et ses plis. */
 function ecrire(cible, propriete, valeur) {
   const cle = propriete + ":" + valeur;
-  if (ECRITS.get(cible) === cle) { return false; }
+  if (ECRITS.get(cible) === cle) {
+    return false;
+  }
   ECRITS.set(cible, cle);
   cible[propriete] = valeur;
   cartesReecrites = true;
@@ -182,7 +207,9 @@ function ecrire(cible, propriete, valeur) {
 /* Écrit le contenu d'une carte sans refermer ce qui est déplié. Les plis sont
    repérés par `data-cle` et non par leur position, qui suit le tri des lignes. */
 function rendreEnGardantLesPlis(cible, html) {
-  if (ECRITS.get(cible) === "innerHTML:" + html) { return; }
+  if (ECRITS.get(cible) === "innerHTML:" + html) {
+    return;
+  }
   const ouverts = new Set();
   cible.querySelectorAll("details[open]").forEach(function (pli) {
     ouverts.add(pli.dataset.cle);
@@ -197,32 +224,48 @@ function rendreEnGardantLesPlis(cible, html) {
    une précision inutile pour comparer deux agents, "52 683" rongeant la ligne :
    on passe au kilojeton. Le quota, lui, garde ses chiffres exacts, une marge
    restante s'y comptant à l'appel près. */
-function jetonsMinute(n) {
-  return n >= 10000
-    ? Math.round(n / 1000) + " kj/min"
-    : nombre(n) + " j/min";
+function jetonsMinute(jetons) {
+  if (jetons >= 10000) {
+    return Math.round(jetons / 1000) + " kj/min";
+  }
+  return nombre(jetons) + " j/min";
 }
 
 /* Grandeur physique dans l'unité qui la rend lisible : "0,003 kWh" ne se lit
    pas. Sous le dixième, le seuil s'affiche plutôt qu'un "0,0" qui se lirait
    comme une absence. En toutes lettres : `ligne` n'échappe pas la valeur, un
    "<" y ouvrirait une balise. */
+function decimale(valeur, chiffres) {
+  return valeur.toFixed(chiffres).replace(".", ",");
+}
+
 function petiteUnite(valeur, grande, petite) {
-  const decimale = function (n, chiffres) { return n.toFixed(chiffres).replace(".", ","); };
-  if (valeur >= 1) { return decimale(valeur, 2) + " " + grande; }
+  if (valeur >= 1) {
+    return decimale(valeur, 2) + " " + grande;
+  }
   const mille = valeur * 1000;
-  if (mille >= 10) { return Math.round(mille) + " " + petite; }
-  if (mille >= 0.1) { return decimale(mille, 1) + " " + petite; }
+  if (mille >= 10) {
+    return Math.round(mille) + " " + petite;
+  }
+  if (mille >= 0.1) {
+    return decimale(mille, 1) + " " + petite;
+  }
   return "sous 0,1 " + petite;
 }
 
 function somme(compteurs) {
-  return compteurs.reduce(function (total, c) { return total + c.total; }, 0);
+  return compteurs.reduce(function (total, compteur) {
+    return total + compteur.total;
+  }, 0);
 }
 
 function chaleur(part) {
-  if (part >= 85) { return "chaud"; }
-  if (part >= 60) { return "tiede"; }
+  if (part >= 85) {
+    return "chaud";
+  }
+  if (part >= 60) {
+    return "tiede";
+  }
   return "";
 }
 

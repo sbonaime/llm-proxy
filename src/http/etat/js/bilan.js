@@ -207,10 +207,16 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   client Anthropic ne trouve aucun endpoint en face.
   */
   const certains = [];
-  if (rejets > 0) { certains.push(nombre(rejets) + " requêtes refusées en 400"); }
-  if (encaisses > 0) { certains.push(nombre(encaisses) + " refus 429 pour le client"); }
+  if (rejets > 0) {
+    certains.push(nombre(rejets) + " requêtes refusées en 400");
+  }
+  if (encaisses > 0) {
+    certains.push(nombre(encaisses) + " refus 429 pour le client");
+  }
   /* Des passes, pas des échanges : une requête aboutie en produit deux. */
-  if (passes > 0) { certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)"); }
+  if (passes > 0) {
+    certains.push("aucun échange /v1/messages (" + nombre(passes) + " passes)");
+  }
 
   /* La régulation se raconte à part et se dément elle-même quand un 429 tombe
      derrière une retenue. */
@@ -222,7 +228,9 @@ function verdict(rejets, redresses, encaisses, passes, requetes, secondes, reten
   }
 
   const phrases = [];
-  if (certains.length > 0) { phrases.push(certains.join(", ") + "."); }
+  if (certains.length > 0) {
+    phrases.push(certains.join(", ") + ".");
+  }
   /*
   Celles-là seraient reparties sans erreur HTTP : l'échec dépend de l'usage
   que le client fait des outils, ce que la page ne sait pas.
@@ -264,7 +272,9 @@ function afficherEmpreinte(etat) {
   Le total des appels aboutis est le seul dénominateur honnête : les appels
   sans empreinte ont bien eu lieu, ils manquent seulement à la mesure.
   */
-  const aboutis = etat.modeles.reduce(function (t, m) { return t + m.requetes; }, 0);
+  const aboutis = etat.modeles.reduce(function (total, modele) {
+    return total + modele.requetes;
+  }, 0);
   ecrire(note, "textContent", aboutis > appels
     ? "Empreinte rendue par Albert, cumulée " + libelleDepuis + ", sur " + nombre(appels)
       + " des " + nombre(aboutis) + " appels aboutis. Le reste n'en portait pas."

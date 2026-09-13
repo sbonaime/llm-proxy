@@ -79,8 +79,8 @@ button[disabled] { opacity: 0.5; cursor: progress; }
 </div>
 
 <script>
-// Le proxy détient la clé Albert : la page n'envoie aucune authentification et
-// s'adresse à sa propre origine, donc le CORS ne la concerne pas.
+/* Le proxy détient la clé Albert : la page n'envoie aucune authentification et
+   s'adresse à sa propre origine, donc le CORS ne la concerne pas. */
 const echange = document.getElementById("echange");
 const vide = document.getElementById("vide");
 const question = document.getElementById("question");
@@ -88,8 +88,8 @@ const envoyer = document.getElementById("envoyer");
 const modele = document.getElementById("modele");
 const historique = [];
 
-// Ajoute un tour de parole. Le contenu passe par textContent : une réponse de
-// modèle est du texte, jamais du balisage à interpréter.
+/* Ajoute un tour de parole. Le contenu passe par textContent : une réponse de
+   modèle est du texte, jamais du balisage à interpréter. */
 function afficher(qui, texte, classe) {
   vide.hidden = true;
   const bloc = document.createElement("div");
@@ -102,30 +102,52 @@ function afficher(qui, texte, classe) {
   bloc.scrollIntoView({ block: "nearest" });
 }
 
-// Remplit le sélecteur avec les modèles que le proxy expose vraiment.
-//
-// Sauf ceux d'OCR : ils transcrivent une image et, sur du texte seul, recopient
-// la question au lieu d'y répondre. Le filtre porte sur le nom, seul indice
-// disponible ici, /v1/models ne distinguant pas l'OCR d'un modèle multimodal
-// de conversation.
+/*
+Remplit le sélecteur avec les modèles que le proxy expose vraiment.
+
+Sauf ceux d'OCR : ils transcrivent une image et, sur du texte seul, recopient
+la question au lieu d'y répondre. Le filtre porte sur le nom, seul indice
+disponible ici, /v1/models ne distinguant pas l'OCR d'un modèle multimodal
+de conversation.
+*/
+function nomAffiche(entree) {
+  return entree.display_name || entree.id;
+}
+
+/* Une entrée sans model_type vient du repli et converse. */
+function converse(entree) {
+  if (!entree.model_type) {
+    return true;
+  }
+  return ["text-generation", "image-text-to-text"].includes(entree.model_type);
+}
+
+function estModeleDeConversation(entree) {
+  return converse(entree) && !/-ocr$/.test(nomAffiche(entree));
+}
+
+function optionDuModele(entree) {
+  return new Option(nomAffiche(entree), entree.id);
+}
+
 async function chargerModeles() {
   try {
     const reponse = await fetch("/v1/models");
     const { data } = await reponse.json();
-    // Conversation seule ; une entrée sans model_type vient du repli et converse.
-    const converse = (m) => !m.model_type || ["text-generation", "image-text-to-text"].includes(m.model_type);
-    const conversation = data.filter((m) => converse(m) && !/-ocr$/.test(m.display_name || m.id));
-    modele.replaceChildren(...conversation.map((m) => new Option(m.display_name || m.id, m.id)));
+    const conversation = data.filter(estModeleDeConversation);
+    modele.replaceChildren(...conversation.map(optionDuModele));
   } catch (erreur) {
     modele.replaceChildren(new Option("modèles indisponibles", ""));
     afficher("proxy", "Impossible de lister les modèles : " + erreur.message, "echec");
   }
 }
 
-// Un aller-retour complet, sans streaming : le proxy renvoie la réponse entière.
+/* Un aller-retour complet, sans streaming : le proxy renvoie la réponse entière. */
 async function demander() {
   const texte = question.value.trim();
-  if (!texte || envoyer.disabled) return;
+  if (!texte || envoyer.disabled) {
+    return;
+  }
 
   historique.push({ role: "user", content: texte });
   afficher("vous", texte, "moi");
@@ -139,12 +161,14 @@ async function demander() {
       body: JSON.stringify({ model: modele.value, messages: historique }),
     });
     const brut = await reponse.text();
-    if (!reponse.ok) throw new Error(reponse.status + " " + brut);
+    if (!reponse.ok) {
+      throw new Error(reponse.status + " " + brut);
+    }
 
     const message = JSON.parse(brut).choices[0].message;
     historique.push(message);
-    // Un tool call corrigé par le pipeline n'a pas de texte : on montre alors
-    // l'appel lui-même, c'est justement ce que le proxy sert à réparer.
+    /* Un tool call corrigé par le pipeline n'a pas de texte : on montre alors
+       l'appel lui-même, c'est justement ce que le proxy sert à réparer. */
     afficher(
       modele.value,
       message.content || JSON.stringify(message.tool_calls, null, 2),
@@ -160,9 +184,9 @@ async function demander() {
 }
 
 envoyer.addEventListener("click", demander);
-question.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
+question.addEventListener("keydown", (evenement) => {
+  if (evenement.key === "Enter" && !evenement.shiftKey) {
+    evenement.preventDefault();
     demander();
   }
 });
@@ -170,8 +194,8 @@ document.getElementById("vider").addEventListener("click", () => {
   historique.length = 0;
   echange.replaceChildren();
   vide.hidden = false;
-  // `defaultValue` : le texte écrit dans le HTML. Vider rend la page à son
-  // état d'arrivée, message d'exemple compris.
+  /* `defaultValue` : le texte écrit dans le HTML. Vider rend la page à son
+     état d'arrivée, message d'exemple compris. */
   question.value = question.defaultValue;
   question.focus();
 });

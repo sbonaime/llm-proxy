@@ -9,7 +9,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [0.19.0] - 2026-09-13
 
-Le proxy couvre désormais toute l'API Albert.
+Le proxy couvre désormais toute l'API Albert et prend en charge tous ses modèles.
 
 ### Ajouté
 - Carte régulateur : une barre toujours visible part pleine au début d'une retenue (réponse ou requête avant envoi) et se vide jusqu'au relâchement.

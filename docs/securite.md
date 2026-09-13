@@ -101,7 +101,7 @@ protections.
 
 | | Routes de l'API | Pages locales |
 |---|---|---|
-| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage`, `/proxy/attente` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
+| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage`, `/proxy/attente`, `/v1/embeddings`, `/v1/rerank` ; routes du compte `/v1/collections`, `/v1/documents`, `/v1/chunks`, `/v1/search` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
 | Public | les clients CLI et les agents | un navigateur, sur la machine elle-même |
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |
@@ -155,10 +155,12 @@ une page tierce ne peut ni lire ni modifier les collections.
 |--------|--------|
 | Usage de la clé Albert par un tiers | Écoute sur la boucle locale par défaut. Au-delà, le contrôle d'accès relève de l'infrastructure d'accueil, le proxy n'en offre pas. |
 | Lecture de l'état du proxy par une page web tierce | Pages locales désactivées par défaut, réservées à l'interface locale et exclues du CORS permissif. |
+| Écriture dans les collections par une page web tierce | Routes du compte sans CORS, toute requête portant `Origin` refusée (403). |
+| Chemin qui sort des routes relayées | Tout chemin contenant `..`, en clair ou encodé, refusé (400). |
 | Fuite d'une conversation par la page de journal | Le tampon servi sur `/journal` est figé au niveau `info`, quel que soit `RUST_LOG`. Les corps de requête et de réponse ne sont journalisés qu'en `trace`, qui ne l'alimente jamais et reste dans le terminal. |
 | Divulgation à un tiers lors d'une vérification de version | Requête anonyme vers la forge, au clic puis confirmation explicite, jamais au démarrage ni sur minuterie. Rien n'est transmis hormis l'adresse IP publique, inhérente à toute requête web. Route absente si `STATUS_ENABLED=false`. |
 | Interception réseau vers Albert | HTTPS avec vérification des certificats. Clé en en-tête, jamais dans l'URL ni dans les journaux. |
-| Requête entrante volumineuse | Corps borné à 2 Mo, réponse 413 au-delà. |
+| Requête entrante volumineuse | Corps borné à 2 Mo, 25 Mo pour l'audio et les routes du compte, réponse 413 au-delà. |
 | Connexion lente maintenue ouverte (slow loris) | Délai de lecture du corps de la requête, arrêt gracieux avec délai de grâce. |
 | Backend qui ne répond pas | Délai d'attente sur les appels Albert (`ALBERT_TIMEOUT_SECS`, 300 s par défaut). |
 | Abus de quota et 429 en cascade | Classification des 429 par nature (RPM, TPM, RPD, TPD), lecture du `Retry-After`, temporisation exponentielle, cooldown par modèle, abandon plutôt que réessai quand la limite est journalière. |

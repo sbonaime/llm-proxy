@@ -226,7 +226,7 @@ mod tests {
     /// énumérer les routes d'un `Router` axum.
     #[test]
     fn le_demarrage_annonce_toutes_les_routes_de_l_api() {
-        const ROUTEUR: &str = include_str!("http/mod.rs");
+        const ROUTEUR: &str = include_str!("http/routeur.rs");
         const DEMARRAGE: &str = include_str!("demarrage.rs");
 
         // Seules les routes de l'API : celles des pages locales sont annoncées

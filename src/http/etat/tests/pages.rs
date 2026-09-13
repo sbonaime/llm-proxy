@@ -179,7 +179,7 @@ fn la_page_d_etat_porte_ses_deux_vues() {
 /// pouvoir énumérer les routes d'un `Router` axum.
 #[test]
 fn le_bac_a_sable_n_appelle_que_des_routes_montees() {
-    const ROUTES_DECLAREES: &str = include_str!("../../mod.rs");
+    const ROUTES_DECLAREES: &str = include_str!("../../routeur.rs");
 
     for route in ["/v1/models", "/v1/chat/completions"] {
         let cite = format!("\"{}\"", route);
@@ -200,7 +200,7 @@ fn le_bac_a_sable_n_appelle_que_des_routes_montees() {
 /// chemin cité par le bandeau ou par le script doit être monté.
 #[test]
 fn les_pages_locales_ne_citent_que_des_routes_montees() {
-    const ROUTES_DECLAREES: &str = include_str!("../../mod.rs");
+    const ROUTES_DECLAREES: &str = include_str!("../../routeur.rs");
 
     assert!(
         LOG.contains("\"/journal\""),

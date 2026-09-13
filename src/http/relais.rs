@@ -155,13 +155,23 @@ async fn relayer_nu(
         return Ok((StatusCode::BAD_REQUEST, "Chemin refusé.").into_response());
     }
 
-    let type_contenu = entetes
-        .get(header::CONTENT_TYPE)
-        .and_then(|valeur| valeur.to_str().ok());
+    let amont = appeler_albert_nu(&state, methode, &uri, &entetes, corps).await?;
+    relayer_reponse(amont)
+}
+
+/// La requête repart telle quelle vers Albert, avec la clé du proxy.
+async fn appeler_albert_nu(
+    state: &AppState,
+    methode: Method,
+    uri: &axum::http::Uri,
+    entetes: &HeaderMap,
+    corps: Bytes,
+) -> Result<reqwest::Response, AppError> {
+    let chemin = uri.path();
+    let type_contenu = type_de_contenu(entetes);
     let multipart = type_contenu.is_some_and(|valeur| valeur.starts_with("multipart/"));
     let delai = state.backend.delai_relais(multipart);
 
-    // Ni corps ni requête au journal : ils portent des noms de documents.
     let libelle = format!("{} {}", methode, chemin);
     let debut = Instant::now();
     let amont = state
@@ -175,13 +185,24 @@ async fn relayer_nu(
             delai,
         )
         .await?;
+    journaliser_relais(&libelle, &amont, debut);
+    Ok(amont)
+}
+
+fn type_de_contenu(entetes: &HeaderMap) -> Option<&str> {
+    entetes
+        .get(header::CONTENT_TYPE)
+        .and_then(|valeur| valeur.to_str().ok())
+}
+
+/// Ni corps ni requête au journal : ils portent des noms de documents.
+fn journaliser_relais(libelle: &str, amont: &reqwest::Response, debut: Instant) {
     info!(
         "🗂️ {} : {} en {:.1} s",
         libelle,
         amont.status().as_u16(),
         debut.elapsed().as_secs_f32()
     );
-    relayer_reponse(amont)
 }
 
 /// Faux si le chemin contient `..`, en clair ou encodé : une fois l'URL

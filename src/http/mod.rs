@@ -1,6 +1,7 @@
 //! # Couche HTTP du proxy
 //!
-//! Assemble les routes et fournit les éléments partagés par les endpoints :
+//! Fournit les éléments partagés par les endpoints (les routes sont montées
+//! dans `routeur`) :
 //! l'état applicatif (`AppState`), le coeur commun aux deux protocoles
 //! (`run_core`), la construction des réponses SSE et le type d'erreur
 //! (`AppError`). Chaque endpoint vit dans son propre sous-module :
@@ -25,6 +26,9 @@ pub mod models;
 pub mod openai;
 mod relais;
 pub mod responses;
+mod routeur;
+
+pub(crate) use routeur::build_router;
 
 use crate::backend::albert_client::AlbertBackend;
 use crate::backend::anthropic_client::AnthropicBackend;
@@ -33,15 +37,10 @@ use crate::interceptors::traits::InterceptorPipeline;
 use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse};
 use crate::paliers::PaliersRepli;
 use axum::{
-    extract::DefaultBodyLimit,
     http::{header, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, post},
-    Router,
 };
 use std::sync::Arc;
-use tower_http::cors::{Any, CorsLayer};
-use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 
 /// Préfixe d'alias des modèles Albert exposés par `GET /v1/models`.
@@ -53,15 +52,6 @@ use tracing::{error, info};
 /// `anthropic` (et non `claude`) pour ne pas être capté par le routeur de
 /// passthrough, dont le préfixe par défaut est `claude`.
 const ALIAS_MODELE_ALBERT: &str = "anthropic-albert/";
-
-/// Délai maximal de lecture du corps d'une requête entrante (en secondes).
-///
-/// Borne le temps qu'un client peut mettre à transmettre sa requête, sans
-/// toucher à la durée des réponses en streaming (qui peuvent, elles, être
-/// longues). Protège contre un client qui immobiliserait une connexion en
-/// envoyant son corps au compte-gouttes (slow loris). Généreux pour ne jamais
-/// couper une requête légitime, même volumineuse sur un lien lent.
-const LECTURE_CORPS_TIMEOUT_SECS: u64 = 60;
 
 /// État partagé de l'application : backend Albert, pipeline d'intercepteurs et,
 /// optionnellement, backend de passthrough vers l'API Anthropic.
@@ -89,134 +79,6 @@ pub(crate) struct AppState {
     pub(crate) proxy_nom: String,
     /// Jeton exigé sur les routes de l'API (`PROXY_API_KEY`).
     pub(crate) proxy_api_key: Option<String>,
-}
-
-/// Assemble le routeur axum avec ses quatre routes et l'état partagé.
-///
-/// `TraceLayer` ouvre un span par requête, auquel se rattachent tous les
-/// événements du traitement : une requête se lit comme une seule trace à
-/// l'export et le préfixe console distingue les requêtes concurrentes.
-///
-/// Les attributs suivent les conventions OpenTelemetry pour que les dashboards
-/// standards les reconnaissent. `otel.name` porte le nom d'opération
-/// (`POST /v1/messages`) à la place du nom statique que les macros imposent.
-pub(crate) fn build_router(state: AppState) -> Router {
-    // Les routes de l'API portent le CORS permissif ; celles de la page d'état
-    // sont montées à part, sans lui, pour qu'une page web tierce ouverte dans
-    // le navigateur ne puisse pas lire l'état du proxy (voir `etat`).
-    // Le jeton sous le CORS, sinon le préflight OPTIONS se prend le 401.
-    // `route_layer` et non `layer`, pour ne pas répondre 401 sur un 404.
-    let api = routes_api()
-        .route_layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-            jeton::verifier_jeton,
-        ))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(Any)
-                .allow_methods(Any)
-                // `Any` émet `*`, que Fetch n'étend pas à `Authorization` :
-                // un client web ne pourrait pas présenter son jeton. Non
-                // vérifié en navigateur.
-                .allow_headers(tower_http::cors::AllowHeaders::mirror_request()),
-        );
-
-    // L'état du compte Albert : jeton exigé, pas de CORS.
-    let relais_nus = relais::routes_nues().route_layer(axum::middleware::from_fn_with_state(
-        state.clone(),
-        jeton::verifier_jeton,
-    ));
-
-    let mut routeur = Router::new().merge(api).merge(relais_nus);
-
-    if state.status_enabled {
-        // Pas de journalisation ici : `main` annonce ces deux routes avec leur
-        // URL complète, au moment où le port est connu.
-        routeur = routeur.merge(routes_etat());
-    }
-
-    routeur
-        .layer(
-            // Span compact plutôt que le span par défaut de TraceLayer, trop
-            // verbeux pour les logs console (version HTTP, en-têtes...).
-            TraceLayer::new_for_http()
-                .make_span_with(|requete: &axum::http::Request<_>| {
-                    tracing::info_span!(
-                        "http",
-                        "otel.name" =
-                            %format!("{} {}", requete.method(), requete.uri().path()),
-                        "http.request.method" = %requete.method(),
-                        "url.path" = %requete.uri().path(),
-                        // Renseigné par on_response, une fois le statut connu.
-                        "http.response.status_code" = tracing::field::Empty,
-                    )
-                })
-                .on_response(
-                    |reponse: &axum::http::Response<_>,
-                     _duree: std::time::Duration,
-                     span: &tracing::Span| {
-                        span.record("http.response.status_code", reponse.status().as_u16());
-                    },
-                )
-                // En DEBUG : le handler d'erreur du proxy journalise déjà
-                // chaque échec en ERROR, la ligne "response failed" de
-                // TraceLayer ferait doublon au niveau par défaut.
-                .on_failure(
-                    tower_http::trace::DefaultOnFailure::new().level(tracing::Level::DEBUG),
-                ),
-        )
-        // Timeout de lecture du corps de la requête (protection slow loris).
-        // Ne borne que la réception de la requête, pas la réponse : le
-        // streaming SSE reste libre de durer.
-        .layer(tower_http::timeout::RequestBodyTimeoutLayer::new(
-            std::time::Duration::from_secs(LECTURE_CORPS_TIMEOUT_SECS),
-        ))
-        .with_state(state)
-}
-
-/// Les routes de l'API, celles qui reçoivent le CORS permissif.
-///
-/// Ce CORS autorise les widgets web (origine `file://` ou autre) à appeler le
-/// proxy en repli quand l'API Albert, elle, n'émet aucun en-tête CORS. Pas de
-/// credentials (cookies) : l'authentification passe par la clé du `.env`, côté
-/// proxy.
-fn routes_api() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/v1/chat/completions",
-            post(openai::chat_completions_handler),
-        )
-        .route("/v1/responses", post(responses::responses_handler))
-        .route("/v1/messages", post(anthropic::messages_handler))
-        .route(
-            "/v1/messages/count_tokens",
-            post(count_tokens::count_tokens_handler),
-        )
-        .route(
-            "/v1/audio/transcriptions",
-            // Plafond propre à cette route : le défaut d'axum (2 Mo) refuserait
-            // le moindre enregistrement.
-            post(audio::transcriptions_handler)
-                .layer(DefaultBodyLimit::max(audio::TAILLE_MAX_AUDIO)),
-        )
-        .route("/v1/models", get(models::models_handler))
-        .route("/api/v1/models", get(models::api_models_handler))
-        .route("/v1/me/info", get(me::info_handler))
-        .route("/v1/me/usage", get(me::usage_handler))
-        .route("/proxy/attente", get(attente::attente_handler))
-        .merge(relais::routes_regulees())
-}
-
-/// Les routes des pages locales, état et bac à sable, montées sans CORS et
-/// gardées par une vérification d'adresse locale dans leurs handlers.
-fn routes_etat() -> Router<AppState> {
-    Router::new()
-        .route("/", get(etat::page_handler))
-        .route("/status", get(etat::status_handler))
-        .route("/chat", get(etat::chat_handler))
-        .route("/log", get(etat::log_handler))
-        .route("/journal", get(etat::journal_handler))
-        .route("/maj", get(maj::maj_handler))
 }
 
 /// Coeur commun aux trois endpoints de conversation : envoi de la requête au backend puis

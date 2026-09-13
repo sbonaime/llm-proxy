@@ -102,38 +102,45 @@ struct ModeleExpose {
 async fn modeles_exposes(state: &AppState) -> Vec<ModeleExpose> {
     let modeles = match state.backend.list_models().await {
         Ok(modeles) => modeles,
-        Err(e) => {
-            // Repli sur le dernier chargement réussi : de vrais modèles, avec
-            // leurs fenêtres. Couvre le hoquet réseau passager.
-            let connus = state.backend.instantane_fenetres();
-            if !connus.is_empty() {
-                tracing::warn!(
-                    "Impossible de lister les modèles Albert ({:#}). \
-                     Dernier état connu servi ({} modèle(s)).",
-                    e,
-                    connus.len()
-                );
-                return repli_depuis_table(connus);
-            }
-
-            // Rien en cache : ne rien annoncer. Une liste inventée ferait
-            // démarrer une session qui échouera au premier message, alors
-            // qu'Albert est le seul backend. Mieux vaut que le client refuse
-            // tout de suite.
-            tracing::warn!(
-                "Impossible de lister les modèles Albert ({:#}), \
-                 et aucun chargement n'a abouti. Aucun modèle annoncé.",
-                e
-            );
-            return Vec::new();
-        }
+        Err(erreur) => return repli_sur_echec(state, &erreur),
     };
 
     // La table peut tenir une fenêtre plus étroite que celle qu'Albert déclare
     // ici, apprise d'un refus. Annoncer la valeur déclarée laisserait le client
     // se configurer sur une limite qui le refusera.
     let corrigees = fenetres_connues(state.backend.instantane_fenetres());
+    exposer(modeles, &corrigees)
+}
 
+/// Ce que `/v1/models` annonce quand Albert ne répond pas.
+fn repli_sur_echec(state: &AppState, erreur: &anyhow::Error) -> Vec<ModeleExpose> {
+    // Repli sur le dernier chargement réussi : de vrais modèles, avec
+    // leurs fenêtres. Couvre le hoquet réseau passager.
+    let connus = state.backend.instantane_fenetres();
+    if !connus.is_empty() {
+        tracing::warn!(
+            "Impossible de lister les modèles Albert ({:#}). \
+             Dernier état connu servi ({} modèle(s)).",
+            erreur,
+            connus.len()
+        );
+        return repli_depuis_table(connus);
+    }
+
+    // Rien en cache : ne rien annoncer. Une liste inventée ferait
+    // démarrer une session qui échouera au premier message, alors
+    // qu'Albert est le seul backend. Mieux vaut que le client refuse
+    // tout de suite.
+    tracing::warn!(
+        "Impossible de lister les modèles Albert ({:#}), \
+         et aucun chargement n'a abouti. Aucun modèle annoncé.",
+        erreur
+    );
+    Vec::new()
+}
+
+/// Les modèles servis, sous leur alias court, fenêtre corrigée par la table.
+fn exposer(modeles: Vec<ModelEntry>, corrigees: &HashMap<String, u32>) -> Vec<ModeleExpose> {
     let mut vus = HashSet::new();
     let mut liste = Vec::new();
     for modele in modeles {
@@ -272,21 +279,11 @@ fn prefixe_du_modele<'a>(prefixe: &'a str, modele: &ModeleExpose) -> &'a str {
 /// sans elle, il ne peut pas gérer le remplissage du contexte. C'est le cas du
 /// plugin de découverte d'OpenCode (voir `docs/clients/opencode.md`).
 fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
-    // L'alias d'abord, puis les noms d'Albert que la liste n'a pas déjà. Un
-    // client qui apparie `/v1/me/usage`, dont les événements portent
-    // l'identifiant amont, ne trouve le modèle que par ce champ.
-    let mut noms = vec![modele.alias.clone()];
-    for nom in &modele.noms_amont {
-        if !noms.iter().any(|connu| connu.eq_ignore_ascii_case(nom)) {
-            noms.push(nom.clone());
-        }
-    }
-
     let mut entree = json!({
         "type": "model",
         "id": format!("{}{}", prefixe, modele.alias),
         "display_name": modele.alias,
-        "aliases": noms,
+        "aliases": noms_annonces(modele),
     });
 
     // Champ omis plutôt que nul quand Albert ne déclare pas de fenêtre : un
@@ -301,6 +298,20 @@ fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     }
 
     entree
+}
+
+/// L'alias d'abord, puis les noms d'Albert que la liste n'a pas déjà.
+///
+/// Un client qui apparie `/v1/me/usage`, dont les événements portent
+/// l'identifiant amont, ne trouve le modèle que par ce champ.
+fn noms_annonces(modele: &ModeleExpose) -> Vec<String> {
+    let mut noms = vec![modele.alias.clone()];
+    for nom in &modele.noms_amont {
+        if !noms.iter().any(|connu| connu.eq_ignore_ascii_case(nom)) {
+            noms.push(nom.clone());
+        }
+    }
+    noms
 }
 
 /// Construit une entrée au format LM Studio.

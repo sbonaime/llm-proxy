@@ -19,6 +19,8 @@
 mod assemblage;
 
 use super::AppState;
+use crate::backend::albert_client::ModeleDeclare;
+use crate::backend::sante::{VueReponse, VueSante};
 use assemblage::{chat_assemblee, log_assemblee, page_assemblee};
 use axum::{
     extract::{ConnectInfo, Query, State},
@@ -69,38 +71,8 @@ pub(super) async fn status_handler(
             "compile_le": env!("BUILD_DATE"),
             "nom": state.proxy_nom,
         }),
-        backend: json!({
-            "url": state.backend.url_backend(),
-            "retry_actif": state.backend.retry_actif(),
-            // Une panne du frontal touche tout Albert, pas seulement le modèle
-            // sur lequel elle a été vue : elle mérite sa ligne à part.
-            "panne": state
-                .backend
-                .instantane_sante()
-                .iter()
-                .find(|p| p.touche_tout_albert())
-                .map(panne_en_json),
-        }),
-        // Réglages en vigueur, tels que la configuration les a fixés au
-        // démarrage. Aucune clé ici ni entière ni tronquée : la route est
-        // locale, mais une capture d'écran voyage.
-        config: json!({
-            "flux": state.stream_enabled,
-            "prefixe_modeles": state.anthropic_modeles_prefixe,
-            "passthrough": state.passthrough.is_some(),
-            "jeton_api": state.proxy_api_key.is_some(),
-            "repli_defaut": state.paliers.defaut().modele,
-            "raisonnement": state.paliers.defaut().raisonnement.to_string(),
-            "timeout_secs": state.backend.timeout_secs(),
-            "lissage": state.backend.spreader_lissage(),
-            "spreader": state.backend.spreader_actif(),
-            "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
-            // Réglage à portée de sécurité : hors de la boucle locale, le proxy
-            // sert la clé Albert à qui atteint le port.
-            "ecoute": state.backend.ecoute(),
-            // Nul si aucun `.env` n'a été trouvé.
-            "fichier": crate::config::fichier_config_affiche(),
-        }),
+        backend: backend_en_json(&state),
+        config: config_en_json(&state),
         // Dénominateur des jauges de quota. Nul, la page n'en affiche aucune.
         tpm_plafond: json!(state.backend.tpm_plafond()),
         sluicer: state.backend.instantane_sluicer(),
@@ -110,6 +82,46 @@ pub(super) async fn status_handler(
     };
 
     Json(corps).into_response()
+}
+
+/// L'adresse d'Albert, la reprise 429 et une éventuelle panne générale.
+fn backend_en_json(state: &AppState) -> serde_json::Value {
+    json!({
+        "url": state.backend.url_backend(),
+        "retry_actif": state.backend.retry_actif(),
+        // Une panne du frontal touche tout Albert, pas seulement le modèle
+        // sur lequel elle a été vue : elle mérite sa ligne à part.
+        "panne": state
+            .backend
+            .instantane_sante()
+            .iter()
+            .find(|panne| panne.touche_tout_albert())
+            .map(panne_en_json),
+    })
+}
+
+/// Réglages en vigueur, tels que la configuration les a fixés au démarrage.
+///
+/// Aucune clé ici ni entière ni tronquée : la route est locale, mais une
+/// capture d'écran voyage.
+fn config_en_json(state: &AppState) -> serde_json::Value {
+    json!({
+        "flux": state.stream_enabled,
+        "prefixe_modeles": state.anthropic_modeles_prefixe,
+        "passthrough": state.passthrough.is_some(),
+        "jeton_api": state.proxy_api_key.is_some(),
+        "repli_defaut": state.paliers.defaut().modele,
+        "raisonnement": state.paliers.defaut().raisonnement.to_string(),
+        "timeout_secs": state.backend.timeout_secs(),
+        "lissage": state.backend.spreader_lissage(),
+        "spreader": state.backend.spreader_actif(),
+        "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
+        // Réglage à portée de sécurité : hors de la boucle locale, le proxy
+        // sert la clé Albert à qui atteint le port.
+        "ecoute": state.backend.ecoute(),
+        // Nul si aucun `.env` n'a été trouvé.
+        "fichier": crate::config::fichier_config_affiche(),
+    })
 }
 
 /// Corps de `GET /status`.
@@ -209,32 +221,42 @@ fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
         .backend
         .instantane_fenetres()
         .into_iter()
-        .map(|m| {
-            // La santé retient le nom demandé, la table des fenêtres le nom
-            // canonique : un alias doit quand même allumer la pastille.
-            let porte_ce_nom = |nom: &str| nom == m.nom || m.autres_noms.iter().any(|a| a == nom);
-
-            let panne = pannes.iter().find(|p| porte_ce_nom(&p.modele));
-            let reponse = reponses.iter().find(|r| porte_ce_nom(&r.modele));
-
-            json!({
-                "modele": m.nom,
-                "autres_noms": m.autres_noms,
-                "fenetre": m.fenetre,
-                "declaree": m.declaree,
-                "conversation": m.conversation,
-                "vision": m.vision,
-                "panne": panne.map(panne_en_json),
-                // Nul tant que le modèle n'a jamais été appelé : le proxy ne
-                // sonde pas Albert et "inconnu" n'est pas "sain".
-                "online": reponse.map(|r| json!({ "depuis_secs": r.depuis.as_secs() })),
-            })
-        })
+        .map(|modele| fenetre_en_json(modele, &pannes, &reponses))
         .collect()
 }
 
+/// Un modèle de la table, avec sa panne et sa dernière réponse s'il en a.
+fn fenetre_en_json(
+    modele: ModeleDeclare,
+    pannes: &[VueSante],
+    reponses: &[VueReponse],
+) -> serde_json::Value {
+    // La santé retient le nom demandé, la table des fenêtres le nom
+    // canonique : un alias doit quand même allumer la pastille.
+    let porte_ce_nom =
+        |nom: &str| nom == modele.nom || modele.autres_noms.iter().any(|autre| autre == nom);
+
+    let panne = pannes.iter().find(|panne| porte_ce_nom(&panne.modele));
+    let reponse = reponses
+        .iter()
+        .find(|reponse| porte_ce_nom(&reponse.modele));
+
+    json!({
+        "modele": modele.nom,
+        "autres_noms": modele.autres_noms,
+        "fenetre": modele.fenetre,
+        "declaree": modele.declaree,
+        "conversation": modele.conversation,
+        "vision": modele.vision,
+        "panne": panne.map(panne_en_json),
+        // Nul tant que le modèle n'a jamais été appelé : le proxy ne
+        // sonde pas Albert et "inconnu" n'est pas "sain".
+        "online": reponse.map(|vue| json!({ "depuis_secs": vue.depuis.as_secs() })),
+    })
+}
+
 /// Une panne, telle que la page la lira.
-fn panne_en_json(panne: &crate::backend::sante::VueSante) -> serde_json::Value {
+fn panne_en_json(panne: &VueSante) -> serde_json::Value {
     json!({
         "statut": panne.statut,
         "motif": panne.motif,

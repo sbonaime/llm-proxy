@@ -60,8 +60,11 @@ pub(super) async fn verifier_jeton(
     if accepte {
         return next.run(requete).await;
     }
+    refus_jeton(&requete, pair)
+}
 
-    // Absent ou faux : même réponse et la valeur reçue n'est pas journalisée.
+/// Absent ou faux : même réponse et la valeur reçue n'est pas journalisée.
+fn refus_jeton(requete: &Request, pair: SocketAddr) -> Response {
     let agent = requete
         .headers()
         .get(header::USER_AGENT)

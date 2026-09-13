@@ -5,6 +5,7 @@
 //! parle plus que ce protocole depuis sa version 26.
 
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
+use crate::models::openai::ChatCompletionRequest;
 use crate::models::responses::ResponsesRequest;
 use crate::translate::responses::{openai_to_responses, responses_to_openai};
 use crate::{flux, flux::responses::EmetteurResponses};
@@ -59,17 +60,35 @@ async fn traiter_responses(
     }
 
     if is_streaming && state.stream_enabled {
-        let modele_demande = request.model.clone();
-        let debut = Instant::now();
-        let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
-        info!("🌊 Relais du flux SSE Responses");
-        return Ok(flux::relayer(
-            reponse_amont,
-            EmetteurResponses::default(),
-            super::contexte_flux(state, modele_demande, client.to_string(), place, debut),
-        ));
+        return relayer_flux(state, request, client).await;
     }
+    repondre_d_un_bloc(state, request, client, is_streaming).await
+}
 
+/// Albert interrogé en flux, sa réponse relayée au fil de l'eau.
+async fn relayer_flux(
+    state: &AppState,
+    request: ChatCompletionRequest,
+    client: &str,
+) -> Result<Response, AppError> {
+    let modele_demande = request.model.clone();
+    let debut = Instant::now();
+    let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
+    info!("🌊 Relais du flux SSE Responses");
+    Ok(flux::relayer(
+        reponse_amont,
+        EmetteurResponses::default(),
+        super::contexte_flux(state, modele_demande, client.to_string(), place, debut),
+    ))
+}
+
+/// Réponse entière d'Albert, rendue en JSON ou convertie en SSE.
+async fn repondre_d_un_bloc(
+    state: &AppState,
+    request: ChatCompletionRequest,
+    client: &str,
+    is_streaming: bool,
+) -> Result<Response, AppError> {
     let corrected_response = run_core(state, request, client).await?;
 
     if is_streaming {

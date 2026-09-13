@@ -9,11 +9,11 @@
   /* Clair : gris bleuté plutôt que blanc, les cartes doivent se détacher du
      fond sans éblouir. */
   --fond: light-dark(#c8cfd9, #10131a);
-  --surface: light-dark(#e3e7ed, #171b24);
+  --surface: light-dark(#e3e7ed, #1d222d);
   --creux: light-dark(#d5dbe4, #0b0e13);
   --texte: light-dark(#171d27, #d7dce5);
   --attenue: light-dark(#4f5967, #79839a);
-  --trait: light-dark(#adb7c3, #262c38);
+  --trait: light-dark(#a3adba, #313848);
   --info: light-dark(#1c5fd6, #6ea8fe);
   --ok: light-dark(#1c7c43, #5ec27a);
   --warn: light-dark(#8a5c00, #e6b450);
@@ -66,52 +66,7 @@ body {
 .filtre { float: right; cursor: pointer; user-select: none; }
 .prefixe b { color: var(--texte); font-weight: 700; }
 
-.bandeau {
-  display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline;
-  padding: 0.5rem 0.75rem; margin-bottom: 1rem;
-  background: var(--creux); border-left: 3px solid var(--info);
-}
-.bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
-
-/* À gauche l'identité et les commandes, à droite l'état : c'est cette marge
-   automatique qui sépare les deux groupes. */
-.bandeau .meta { margin-left: auto; color: var(--attenue); font-size: 0.85em; }
-.pouls { color: var(--ok); font-size: 0.85em; white-space: nowrap; }
-.pouls.perdu { color: var(--erreur); }
-
-/* Les trois pages locales, même forme que le bouton de bascule : ce sont des
-   commandes, pas des liens de texte. */
-.nav { display: flex; gap: 0.35rem; }
-.bandeau .onglet {
-  padding: 0 0.5rem; line-height: 1.6; font-size: 0.85em;
-  color: var(--attenue); text-decoration: none;
-  border: 1px solid var(--trait); border-radius: 3px;
-}
-.bandeau .onglet:hover { color: var(--texte); }
-
-/* Onglet à l'oeil, bouton pour le navigateur : sans ça il hériterait de sa
-   police et de son fond. */
-.bandeau button.onglet { font: inherit; font-size: 0.85em; background: none; cursor: pointer; }
-.bandeau button.onglet[disabled] { cursor: progress; }
-
-/* Une version plus récente appelle une action, elle se signale. */
-.bandeau a.onglet.maj { color: var(--warn); border-color: var(--warn); }
-
-/* La question posée avant de contacter la forge, à la place du bouton. */
-.demande-maj { display: flex; gap: 0.35rem; align-items: baseline; }
-.demande-maj .avertissement { color: var(--warn); font-size: 0.85em; }
-.bandeau .onglet.actif {
-  color: var(--info); border-color: var(--info); font-weight: 700;
-}
-/* Les vues de la page d'état, écartées des onglets de page. */
-.vues { display: flex; gap: 0.35rem; margin-left: 0.75rem; }
-
-.bascule {
-  padding: 0 0.4rem; font: inherit; line-height: 1.4; cursor: pointer;
-  background: none; color: var(--attenue);
-  border: 1px solid var(--trait); border-radius: 3px;
-}
-.bascule:hover { color: var(--texte); }
+/* Le bandeau a sa propre feuille, `bandeau.css`, ajoutée à la suite de celle-ci. */
 
 /* 390 px de plancher : donne quatre colonnes de 450 px,
    et un portable de 1280 px garde ses trois colonnes. */
@@ -123,6 +78,9 @@ body {
 }
 /* Sans ça, `display: grid` l'emporte sur `hidden`. */
 .grille[hidden] { display: none; }
+/* Vue direct : les cartes s'empilent dans leur colonne, sans le trou que
+   laissait une rangée calée sur sa carte la plus haute. */
+.colonne { display: flex; flex-direction: column; gap: 0.75rem; }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
 .flux > header {
   padding: 0.45rem 0.75rem;
@@ -174,6 +132,8 @@ body {
 }
 
 .flux > .corps { padding: 0.6rem 0.75rem; overflow-x: auto; }
+/* Un corps vide laissait une bande blanche sous l'en-tête. */
+.flux > .corps:empty { display: none; }
 
 .ligne { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.18rem 0; white-space: nowrap; }
 
@@ -217,7 +177,7 @@ body {
    refusait de rétrécir et c'est le nombre qui sortait du cadre. Elle se coupe
    proprement, son infobulle garde le nom entier. */
 .ligne .cle { flex: 1 1 11em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ligne .val { flex: none; font-weight: 700; }
+.ligne .val { flex: none; font-weight: 700; font-size: 1.1em; }
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
 
 /* Capacité du modèle en pastille :

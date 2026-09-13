@@ -26,7 +26,8 @@ function debitPhrase(jetonsParSeconde) {
   return jetonsParSeconde === 0 ? "moins de 1 jeton/s" : jetonsParSeconde + " jetons/s";
 }
 
-/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord. */
+/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord, rien quand
+   tout va bien, pour que l'alerte se voie. */
 function iconeDebit(modele) {
   if (ralenti(modele)) {
     return "🐢";
@@ -34,7 +35,7 @@ function iconeDebit(modele) {
   if (irregulier(modele)) {
     return "〰️";
   }
-  return "📊";
+  return "";
 }
 
 /*
@@ -119,11 +120,21 @@ function partCompte(appelsProxy, total) {
   }
   /* Albert enregistre en retard : le proxy peut compter un appel que la clé
      ne montre pas encore. Le rapport est borné plutôt que de dépasser 100 %. */
-  if (total === 0) { return ""; }
+  if (total === 0) {
+    return "";
+  }
   const part = Math.min(100, Math.round((appelsProxy / total) * 100));
   const texte = "Le proxy pèse " + part + " % des " + nombre(total)
     + " appel(s) passés par la clé " + libelleDepuis;
   return part < 50 ? texte + " : le reste du quota part ailleurs." : phrase(texte);
+}
+
+/* Même début que les cumuls, en secondes, sinon la part dépasse 100 %. */
+function debutDesCumuls(etat, maintenant) {
+  if (etat.compte_depuis) {
+    return Math.floor(Date.parse(etat.compte_depuis) / 1000);
+  }
+  return Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
 }
 
 /* Un appel réseau par minute et non à chaque relevé : ce
@@ -131,24 +142,30 @@ function partCompte(appelsProxy, total) {
 function afficherPartCompte(etat) {
   const cible = document.getElementById("part-compte");
   const maintenant = Date.now();
-  if (maintenant - partDernier < PART_PERIODE_MS) { return; }
+  if (maintenant - partDernier < PART_PERIODE_MS) {
+    return;
+  }
   partDernier = maintenant;
 
   const appelsProxy = etat.modeles.reduce(function (total, modele) {
     return total + modele.requetes;
   }, 0);
-  if (appelsProxy === 0) { ecrire(cible, "textContent", ""); return; }
+  if (appelsProxy === 0) {
+    ecrire(cible, "textContent", "");
+    return;
+  }
 
-  /* Même début que les cumuls, sinon la part dépasse 100 %. */
-  const depuis = etat.compte_depuis
-    ? Math.floor(Date.parse(etat.compte_depuis) / 1000)
-    : Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
+  const depuis = debutDesCumuls(etat, maintenant);
   fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
-    .then(function (reponse) { return reponse.json(); })
+    .then(function (reponse) {
+      return reponse.json();
+    })
     .then(function (usage) {
       ecrire(cible, "textContent", partCompte(appelsProxy, (usage.data || []).length));
     })
     /* Compte injoignable ou route absente : la carte garde ses chiffres
        locaux, qui restent justes sans cette ligne. */
-    .catch(function () { ecrire(cible, "textContent", ""); });
+    .catch(function () {
+      ecrire(cible, "textContent", "");
+    });
 }

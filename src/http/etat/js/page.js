@@ -19,9 +19,7 @@ function marquerTronques() {
   }
 }
 
-function afficher(etat) {
-  cartesReecrites = false;
-  libelleDepuis = depuisLibelle(etat);
+function afficherBandeau(etat) {
   /*
   Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
   ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts
@@ -37,18 +35,31 @@ function afficher(etat) {
   429 est un réglage figé au démarrage, la carte config le porte déjà.
   */
   document.getElementById("meta").textContent =
-    "uptime " + duree(etat.fonctionne_depuis_secs, false) + " · " + etat.backend.url;
+    "en marche depuis " + duree(etat.fonctionne_depuis_secs, false) + " · " + etat.backend.url;
 
   const pouls = document.getElementById("pouls");
   pouls.className = "pouls";
   pouls.textContent = "● relevé à l'instant";
+}
 
-  /* Le repli commun ne sert que si les plafonds ne sont pas rattachés. Sur un
-     compte rattaché, un modèle sans TPM sur son routeur n'en a pas du tout et
-     le sluicer ne le retient pas : lui prêter le repli inventerait une part. */
-  const plafonds = etat.sluicer ? etat.sluicer.plafonds : null;
-  poserPlafonds(plafonds && plafonds.compte_aligne ? null : etat.tpm_plafond,
-                plafonds ? plafonds.tpm_modeles : []);
+/* Le repli commun ne sert que si les plafonds ne sont pas rattachés. Sur un
+   compte rattaché, un modèle sans TPM sur son routeur n'en a pas du tout et
+   le sluicer ne le retient pas : lui prêter le repli inventerait une part. */
+function poserPlafondsDuReleve(etat) {
+  if (!etat.sluicer) {
+    poserPlafonds(etat.tpm_plafond, []);
+    return;
+  }
+  const plafonds = etat.sluicer.plafonds;
+  const repli = plafonds.compte_aligne ? null : etat.tpm_plafond;
+  poserPlafonds(repli, plafonds.tpm_modeles);
+}
+
+function afficher(etat) {
+  cartesReecrites = false;
+  libelleDepuis = depuisLibelle(etat);
+  afficherBandeau(etat);
+  poserPlafondsDuReleve(etat);
   afficherSluicer(etat);
   afficherCompte(etat);
   /* La fenêtre du régulateur, pas les métriques : c'est sur elle que le proxy
@@ -85,14 +96,20 @@ function appliquerVue() {
   document.querySelectorAll(".vues .onglet").forEach(function (onglet) {
     const actif = onglet.getAttribute("href") === "#vue-" + vue;
     onglet.classList.toggle("actif", actif);
-    if (actif) { onglet.setAttribute("aria-current", "page"); } else { onglet.removeAttribute("aria-current"); }
+    if (actif) {
+      onglet.setAttribute("aria-current", "page");
+    } else {
+      onglet.removeAttribute("aria-current");
+    }
   });
   marquerTronques();
 }
 
 function rafraichir() {
   return fetch("/status")
-    .then(function (r) { return r.json(); })
+    .then(function (reponse) {
+      return reponse.json();
+    })
     .then(afficher)
     .catch(function () {
       const pouls = document.getElementById("pouls");
@@ -118,10 +135,14 @@ window.addEventListener("hashchange", appliquerVue);
 let minuteur = 0;
 function boucler() {
   clearTimeout(minuteur);
-  if (document.hidden) { return; }
+  if (document.hidden) {
+    return;
+  }
   rafraichir().finally(function () {
     clearTimeout(minuteur);
-    if (!document.hidden) { minuteur = setTimeout(boucler, 1000); }
+    if (!document.hidden) {
+      minuteur = setTimeout(boucler, 1000);
+    }
   });
 }
 boucler();

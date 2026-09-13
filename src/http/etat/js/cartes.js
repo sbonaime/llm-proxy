@@ -19,7 +19,7 @@ function afficherClients(clients) {
     }
     /* Chaque nombre porte son glyphe, faute de quoi trois entiers se suivent
        sans que rien ne dise lequel compte quoi. */
-    return ligne("ok", "🔌", client.client, "📥 " + nombre(client.requetes),
+    return ligne("ok", "", client.client, "📥 " + nombre(client.requetes),
                  complements.join(" · ") || null, client.client);
   }).join(""));
 }

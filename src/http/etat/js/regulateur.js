@@ -85,7 +85,12 @@ function barreRetenue(groupes) {
   let allumes = 0;
   let decompte = "0";
   if (retenues.length > 0) {
-    const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
+    const groupe = retenues.reduce(function (plusLongue, autre) {
+      if (autre.max > plusLongue.max) {
+        return autre;
+      }
+      return plusLongue;
+    });
     const part = groupe.max / (groupe.depuis + groupe.max);
     allumes = Math.max(1, Math.min(20, Math.ceil(part * 20)));
     decompte = duree(groupe.max, true);

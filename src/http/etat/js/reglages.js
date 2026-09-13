@@ -22,10 +22,7 @@ function ligneThrottle(bride) {
                anciennete(bride.dernier_abandon_il_y_a_secs), "dernier abandon");
 }
 
-function afficherRetry(etat) {
-  const cible = document.getElementById("retry");
-  const note = document.getElementById("note-retry");
-
+function lignesRetry(etat) {
   let html = etat.refus_429.map(function (refus) {
     return ligne("warn", "⚠️", "429 [" + refus.nom + "]", nombre(refus.total),
                  anciennete(refus.derniere_il_y_a_secs));
@@ -41,6 +38,19 @@ function afficherRetry(etat) {
     return ligne("err", "❌", erreur.nom + " renvoyé au client", nombre(erreur.total),
                  anciennete(erreur.derniere_il_y_a_secs));
   }).join("");
+  return html;
+}
+
+function noteRetry(reprisesCoupees) {
+  if (reprisesCoupees === 0) {
+    return "Le proxy n'a jamais eu à demander au client de ne pas relancer.";
+  }
+  return nombre(reprisesCoupees) + " réponse(s) portant x-should-retry: false, soit autant d'échecs "
+    + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.";
+}
+
+function afficherRetry(etat) {
+  const html = lignesRetry(etat);
 
   /* Rien à signaler, pas de carte. Un 429, un cooldown ou une erreur rendue la
      font revenir d'elle-même. */
@@ -50,32 +60,41 @@ function afficherRetry(etat) {
     return;
   }
 
-  ecrire(cible, "innerHTML", html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client."));
-  ecrire(note, "textContent", etat.reprises_coupees === 0
-    ? "Le proxy n'a jamais eu à demander au client de ne pas relancer."
-    : nombre(etat.reprises_coupees) + " réponse(s) portant x-should-retry: false, soit autant d'échecs "
-      + "que le proxy a tranchés lui-même pour éviter une seconde boucle de reprise.");
+  ecrire(document.getElementById("retry"), "innerHTML",
+         html || vide("Aucun refus d'Albert, aucune erreur renvoyée au client."));
+  ecrire(document.getElementById("note-retry"), "textContent", noteRetry(etat.reprises_coupees));
+}
+
+/* Messages transmis pour 100 reçus. Pas de " %" sur la valeur : le libellé
+   dit déjà "pour 100". */
+function ligneExpansion(expansion) {
+  if (expansion === null) {
+    return "";
+  }
+  if (expansion > 100) {
+    return ligne("warn", "INFO", "messages transmis pour 100 reçus", String(expansion),
+                 "tours ajoutés par la traduction");
+  }
+  return ligne("info", "INFO", "messages transmis pour 100 reçus", String(expansion), null);
 }
 
 /* La fidélité, l'expansion, les motifs d'arrêt et ce qui s'est perdu. */
 function lignesTraduction(etat) {
   const fidele = etat.fidelite_pct === 100;
-  let html = ligne(fidele ? "ok" : "warn", fidele ? "INFO" : "WARN",
+  const niveau = fidele ? "ok" : "warn";
+  const marque = fidele ? "INFO" : "WARN";
+  let html = ligne(niveau, marque,
                    "passes sans aucune perte",
                    etat.fidelite_pct + " %",
                    nombre(etat.passes_traduction) + " passe(s)");
 
-  if (etat.expansion_messages_pct !== null) {
-    const gonfle = etat.expansion_messages_pct > 100;
-    /* Pas de " %" sur la valeur : le libellé dit déjà "pour 100". */
-    html += ligne(gonfle ? "warn" : "info", "INFO", "messages transmis pour 100 reçus",
-                  String(etat.expansion_messages_pct),
-                  gonfle ? "tours ajoutés par la traduction" : null);
-  }
+  html += ligneExpansion(etat.expansion_messages_pct);
 
   html += etat.stop_reasons.map(function (arret) {
     const tronque = arret.nom === "max_tokens";
-    return ligne(tronque ? "err" : "ok", tronque ? "✂️" : "🏁",
+    const niveau = tronque ? "err" : "ok";
+    const marque = tronque ? "✂️" : "🏁";
+    return ligne(niveau, marque,
                  "stop_reason · " + arret.nom, nombre(arret.total),
                  anciennete(arret.derniere_il_y_a_secs));
   }).join("");
@@ -179,18 +198,31 @@ function afficherConfig(config, backend) {
   if (ecoute) {
     actifs.unshift(ecoute);
   }
-
-  (backend.retry_actif ? actifs : plus).push(
-    ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif),
-          backend.retry_actif ? "puis toutes les " + config.reprise_panne_secs + " s sur panne" : null));
-  (config.spreader ? actifs : plus).push(
-    ligne("info", "🪣", "spreader", oui(config.spreader), detailSpreader(config)));
-  (config.flux ? actifs : plus).push(ligne("info", "🌊", "relais du flux", oui(config.flux)));
-  (config.passthrough ? actifs : plus).push(
-    ligne("info", "↪️", "passthrough", oui(config.passthrough)));
-  (config.prefixe_modeles ? actifs : plus).push(
-    ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)));
+  rangerInterrupteurs(config, backend, actifs, plus);
 
   rendreEnGardantLesPlis(document.getElementById("config"),
     actifs.join("") + pliReglagesCoupes(plus));
+}
+
+/* Chaque interrupteur va dans les réglages actifs ou sous le pli des coupés. */
+function rangerInterrupteurs(config, backend, actifs, coupes) {
+  function ranger(allume, ligneReglage) {
+    if (allume) {
+      actifs.push(ligneReglage);
+    } else {
+      coupes.push(ligneReglage);
+    }
+  }
+
+  const detailReprise = backend.retry_actif
+    ? "puis toutes les " + config.reprise_panne_secs + " s sur panne"
+    : null;
+  ranger(backend.retry_actif,
+         ligne("info", "🛡️", "reprise 429", oui(backend.retry_actif), detailReprise));
+  ranger(config.spreader,
+         ligne("info", "🪣", "spreader", oui(config.spreader), detailSpreader(config)));
+  ranger(config.flux, ligne("info", "🌊", "relais du flux", oui(config.flux)));
+  ranger(config.passthrough, ligne("info", "↪️", "passthrough", oui(config.passthrough)));
+  ranger(config.prefixe_modeles,
+         ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)));
 }

@@ -23,13 +23,22 @@
 </div>
 
 <!-- "vue-" dans les ids : #bilan est déjà la carte gain. -->
+<!-- Trois colonnes : régulateur, quota et compte en tête, le reste dessous. -->
 <div class="grille" id="vue-direct">
+ <div class="colonne">
   <section class="flux">
     <header class="prefixe" title="sluicer, spreader"><b>régulateur de débit</b>: ce qu'il retient pour rester sous le quota</header>
     <div class="corps" id="sluicer"></div>
     <p class="commentaire" id="note-sluicer"></p>
   </section>
 
+  <section class="flux">
+    <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
+    <div class="corps" id="clients"></div>
+  </section>
+ </div>
+
+ <div class="colonne">
   <section class="flux">
     <header class="prefixe" id="entete-quota"><b>quota</b>: la minute qui vient</header>
     <figure class="courbe" id="courbe-quota" hidden>
@@ -42,13 +51,22 @@
   </section>
 
   <section class="flux">
-    <header class="prefixe"><b>compte</b>: limites et consommation</header>
-    <div class="corps" id="compte"></div>
+    <header class="prefixe" title="albert_send"><b>appels aboutis</b>: par modèle</header>
+    <div class="corps" id="modeles"></div>
+    <p class="commentaire" id="note-modeles"></p>
   </section>
 
+  <section class="flux" id="carte-retry" hidden>
+    <header class="prefixe" title="retry"><b>refus d'Albert</b>: attentes, abandons et cooldowns</header>
+    <div class="corps" id="retry"></div>
+    <p class="commentaire" id="note-retry"></p>
+  </section>
+ </div>
+
+ <div class="colonne">
   <section class="flux">
-    <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
-    <div class="corps" id="clients"></div>
+    <header class="prefixe"><b>compte</b>: limites et consommation</header>
+    <div class="corps" id="compte"></div>
   </section>
 
   <section class="flux">
@@ -58,18 +76,7 @@
     traduction, régulés sauf la transcription. La pastille <i>tools</i> apparaît
     dès qu'un modèle a appelé un outil.</p>
   </section>
-
-  <section class="flux" id="carte-retry" hidden>
-    <header class="prefixe" title="retry"><b>refus d'Albert</b>: attentes, abandons et cooldowns</header>
-    <div class="corps" id="retry"></div>
-    <p class="commentaire" id="note-retry"></p>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe" title="albert_send"><b>appels aboutis</b>: par modèle</header>
-    <div class="corps" id="modeles"></div>
-    <p class="commentaire" id="note-modeles"></p>
-  </section>
+ </div>
 </div>
 
 <div class="grille" id="vue-bilan" hidden>

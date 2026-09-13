@@ -10,6 +10,7 @@ pub(super) mod passthrough;
 use super::erreurs::{self, VerdictErreur};
 use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::anthropic::MessagesRequest;
+use crate::models::openai::ChatCompletionRequest;
 use crate::paliers::Raisonnement;
 use crate::{flux, streaming::anthropic as sse_anthropic, translate};
 use axum::{
@@ -92,7 +93,15 @@ async fn traiter_messages(
         }
     }
 
-    // Chemin par défaut : traduction vers Albert.
+    traiter_vers_albert(state, body, client).await
+}
+
+/// Chemin par défaut : traduction vers Albert.
+async fn traiter_vers_albert(
+    state: &AppState,
+    body: Bytes,
+    client: String,
+) -> Result<Response, AppError> {
     let anthropic_request: MessagesRequest = match lire_json(&body, "corps") {
         Ok(requete) => requete,
         Err(refus) => return Ok(*refus),
@@ -107,9 +116,19 @@ async fn traiter_messages(
     if is_streaming && state.stream_enabled {
         return relayer_flux(state, traduite.requete, client).await;
     }
+    repondre_d_un_bloc(state, traduite.requete, &client, is_streaming).await
+}
 
+/// Réponse entière d'Albert, rendue en JSON ou convertie en SSE si le client
+/// a demandé un flux que le proxy ne relaie pas.
+async fn repondre_d_un_bloc(
+    state: &AppState,
+    requete: ChatCompletionRequest,
+    client: &str,
+    is_streaming: bool,
+) -> Result<Response, AppError> {
     // Coeur commun (identique à l'endpoint OpenAI)
-    let corrected_response = run_core(state, traduite.requete, &client).await?;
+    let corrected_response = run_core(state, requete, client).await?;
     let anthropic_response = retraduire(state, corrected_response)?;
 
     if is_streaming {

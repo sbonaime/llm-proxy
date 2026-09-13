@@ -133,8 +133,12 @@ function ligneJournee(conso, releve, aligne) {
    modèle entre au premier appel et sa ligne redescend à zéro ; c'est
    `fenetresActives` qui décide quand elle s'en va. */
 function fenetresSuivies(fenetres, modeles) {
-  const noms = new Set(fenetres.map(function (f) { return f.modele; }));
-  modeles.forEach(function (modele) { noms.add(modele.modele); });
+  const noms = new Set(fenetres.map(function (fenetre) {
+    return fenetre.modele;
+  }));
+  modeles.forEach(function (modele) {
+    noms.add(modele.modele);
+  });
 
   return Array.from(noms).map(function (nom) {
     return fenetreDe(fenetres, nom);
@@ -171,31 +175,41 @@ function resumeCharge(titre, lignes) {
   return titre + " : " + lignes.length + " modèle(s)";
 }
 
-function afficherCompte(etat) {
+/* La minute : tout modèle qui a travaillé récemment, le plus chargé en
+   tête. Les jetons départagent avant le nom, deux parts arrondies pareil
+   pouvant couvrir une fenêtre vide et une fenêtre chargée. */
+function minutesTriees(etat, plafonds) {
+  const minutes = fenetresActives(
+    fenetresSuivies(etat.sluicer.fenetres || [], etat.modeles || []), Date.now());
+  minutes.sort(function (premiere, seconde) {
+    return partMinute(seconde, plafonds) - partMinute(premiere, plafonds)
+      || seconde.jetons_minute - premiere.jetons_minute
+      || premiere.modele.localeCompare(seconde.modele);
+  });
+  return minutes;
+}
+
+/* Le jour : tout modèle qui a consommé depuis minuit UTC, celui qui menace
+   son quota en tête. */
+function consommationsTriees(journee) {
+  const consommes = journee.filter(function (conso) {
+    return conso.requetes > 0 || conso.jetons > 0;
+  });
+  consommes.sort(function (premier, second) {
+    return partJour(second) - partJour(premier);
+  });
+  return consommes;
+}
+
+/* Les alertes, puis les trois plis : la minute, le jour, les plafonds. */
+function contenuCompte(etat) {
   const sluicer = etat.sluicer;
   const plafonds = sluicer.plafonds;
   const aligne = plafonds.compte_aligne;
+  const minutes = minutesTriees(etat, plafonds);
+  const consommes = consommationsTriees(sluicer.journee);
 
-  /* La minute : tout modèle qui a travaillé récemment, le plus chargé en
-     tête. Les jetons départagent avant le nom, deux parts arrondies pareil
-     pouvant couvrir une fenêtre vide et une fenêtre chargée. */
-  const minutes = fenetresActives(
-    fenetresSuivies(sluicer.fenetres || [], etat.modeles || []), Date.now());
-  minutes.sort(function (a, b) {
-    return partMinute(b, plafonds) - partMinute(a, plafonds)
-      || b.jetons_minute - a.jetons_minute
-      || a.modele.localeCompare(b.modele);
-  });
-
-  /* Le jour : tout modèle qui a consommé depuis minuit UTC, celui qui menace
-     son quota en tête. */
-  const consommes = sluicer.journee.filter(function (conso) {
-    return conso.requetes > 0 || conso.jetons > 0;
-  });
-  consommes.sort(function (a, b) { return partJour(b) - partJour(a); });
-
-  const html =
-    alertesCompte(plafonds)
+  return alertesCompte(plafonds)
     + pli("minute",
           resumeCharge("minute", minutes),
           minutes.map(function (fenetre) {
@@ -207,6 +221,10 @@ function afficherCompte(etat) {
             return ligneJournee(conso, sluicer.journee_relevee_il_y_a_secs, aligne);
           }).join(""))
     + pliPlafonds(plafonds);
+}
+
+function afficherCompte(etat) {
+  const html = contenuCompte(etat);
 
   /* Le relevé réécrit la carte dès qu'elle change : le pli doit survivre.
      Au premier rendu, la carte est vide et personne n'a encore choisi : seule

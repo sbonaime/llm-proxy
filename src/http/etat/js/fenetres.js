@@ -39,9 +39,15 @@ function suffixeFenetre(fenetre, ecart) {
    le nombre débordait du cadre. */
 function colonnesPastilles(fenetres, outils) {
   return {
-    sante: fenetres.some(function (f) { return f.panne || f.online; }),
-    outils: fenetres.some(function (f) { return outils.has(f.modele); }),
-    vision: fenetres.some(function (f) { return f.vision; }),
+    sante: fenetres.some(function (fenetre) {
+      return fenetre.panne || fenetre.online;
+    }),
+    outils: fenetres.some(function (fenetre) {
+      return outils.has(fenetre.modele);
+    }),
+    vision: fenetres.some(function (fenetre) {
+      return fenetre.vision;
+    }),
   };
 }
 
@@ -77,7 +83,7 @@ function ligneFenetre(fenetre, outils, colonnes) {
   }
 
   const niveau = fenetre.panne || ecart ? "err" : "ok";
-  const entete = ligne(niveau, "📊", fenetre.modele, valeur,
+  const entete = ligne(niveau, "", fenetre.modele, valeur,
                        suffixeFenetre(fenetre, ecart));
 
   let corps = entete;
@@ -97,22 +103,35 @@ function ligneFenetre(fenetre, outils, colonnes) {
   return corps;
 }
 
-function afficherFenetres(fenetres, modeles, cleRefusee) {
-  const outils = new Set((modeles || [])
-    .filter(function (modele) { return modele.reponses_outils > 0; })
-    .map(function (modele) { return modele.modele; }));
+/* Les modèles qui ont déjà servi un appel d'outil. */
+function modelesAOutils(modeles) {
+  return new Set((modeles || [])
+    .filter(function (modele) {
+      return modele.reponses_outils > 0;
+    })
+    .map(function (modele) {
+      return modele.modele;
+    }));
+}
 
+/* Une table vide a deux causes très différentes : Albert muet, ou la clé
+   refusée. La seconde se corrige, encore faut-il la nommer. */
+function tableVide(cleRefusee) {
+  if (cleRefusee) {
+    return vide("Table non chargée : clé Albert refusée, HTTP " + cleRefusee.code + ".");
+  }
+  return vide("Table non chargée : Albert était injoignable au démarrage.");
+}
+
+function afficherFenetres(fenetres, modeles, cleRefusee) {
+  const outils = modelesAOutils(modeles);
   const cible = document.getElementById("fenetres");
   /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
      l'essentiel et c'est le chiffre qu'on vient y chercher. */
   ecrire(document.getElementById("entete-fenetres"), "innerHTML",
-    "<b>" + fenetres.length + " models</b>: fenêtres de contexte connues");
+    "<b>" + fenetres.length + " modèles</b>: fenêtres de contexte connues");
   if (fenetres.length === 0) {
-    /* Une table vide a deux causes très différentes : Albert muet, ou la clé
-       refusée. La seconde se corrige, encore faut-il la nommer. */
-    ecrire(cible, "innerHTML", cleRefusee
-      ? vide("Table non chargée : clé Albert refusée, HTTP " + cleRefusee.code + ".")
-      : vide("Table non chargée : Albert était injoignable au démarrage."));
+    ecrire(cible, "innerHTML", tableVide(cleRefusee));
     return;
   }
 

@@ -57,7 +57,9 @@ function listesPlafonds(plafonds) {
 function modelesPlafonnes(plafonds) {
   const noms = new Set();
   listesPlafonds(plafonds).forEach(function (entree) {
-    entree[1].forEach(function (plafond) { noms.add(plafond.modele); });
+    entree[1].forEach(function (plafond) {
+      noms.add(plafond.modele);
+    });
   });
   return Array.from(noms).sort();
 }
@@ -84,8 +86,12 @@ function suffixePlafonds(plafonds, modele) {
    l'une de ses grandeurs. */
 function provenanceDuModele(plafonds, modele) {
   const cite = listesPlafonds(plafonds)
-    .map(function (entree) { return plafondDuModele(entree[1], modele); })
-    .find(function (pose) { return pose && pose.source !== "relevé sur le compte"; });
+    .map(function (entree) {
+      return plafondDuModele(entree[1], modele);
+    })
+    .find(function (pose) {
+      return pose && pose.source !== "relevé sur le compte";
+    });
   return cite ? texte(cite.source) : "relevé sur le compte";
 }
 

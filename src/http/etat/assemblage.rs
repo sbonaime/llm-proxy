@@ -7,7 +7,8 @@
 //! ressources et la page ne fait ainsi qu'une requête au lieu de quatre.
 
 pub(super) const SQUELETTE: &str = include_str!("index.html");
-pub(super) const STYLE: &str = include_str!("index.css");
+/// Feuille commune aux trois pages, le bandeau à la suite.
+pub(super) const STYLE: &str = concat!(include_str!("index.css"), include_str!("bandeau.css"));
 
 /// Script de la page d'état, un fichier par carte, réunis dans cet ordre.
 ///
@@ -25,6 +26,7 @@ pub(super) const SCRIPT: &str = concat!(
     include_str!("js/reglages.js"),
     include_str!("js/fenetres.js"),
     include_str!("js/bilan.js"),
+    include_str!("js/empreinte.js"),
     include_str!("js/page.js"),
 );
 
@@ -75,7 +77,7 @@ pub(super) const ICONE: &str = "<link rel=\"icon\" href=\"data:image/svg+xml,%3C
 /// Les pages locales, dans l'ordre du bandeau. Une seule source pour les
 /// trois : un onglet ajouté ici paraît sur toutes.
 pub(super) const PAGES: [(&str, &str); 3] =
-    [("/", "status"), ("/log", "log"), ("/chat", "bac à sable")];
+    [("/", "état"), ("/log", "journal"), ("/chat", "bac à sable")];
 
 /// Bandeau de navigation. La page ouverte est marquée et n'est pas un lien
 /// vers elle-même.

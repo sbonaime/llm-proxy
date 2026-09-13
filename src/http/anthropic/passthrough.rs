@@ -47,20 +47,7 @@ pub(in crate::http) fn relayer_reponse(
         builder = builder.header(header::CONTENT_TYPE, type_contenu);
     }
     builder = builder.header(header::CACHE_CONTROL, "no-cache");
-
-    // Relaie les en-têtes utiles au client : Retry-After et les quotas
-    // anthropic-ratelimit-* lui permettent de calculer son backoff sur un 429,
-    // x-request-id sert au diagnostic. Sans eux, une réponse 429 relayée serait
-    // inexploitable côté client.
-    for (nom, valeur) in reponse_amont.headers() {
-        let nom_minuscule = nom.as_str().to_ascii_lowercase();
-        let a_relayer = nom_minuscule == "retry-after"
-            || nom_minuscule == "x-request-id"
-            || nom_minuscule.starts_with("anthropic-ratelimit");
-        if a_relayer {
-            builder = builder.header(nom.as_str(), valeur.clone());
-        }
-    }
+    builder = recopier_entetes_utiles(builder, reponse_amont.headers());
 
     // Body::from_stream relaie le corps morceau par morceau : le streaming de
     // Claude est ainsi préservé de bout en bout.
@@ -69,6 +56,26 @@ pub(in crate::http) fn relayer_reponse(
         .body(corps)
         .map_err(|e| anyhow::anyhow!("Erreur de relais de la réponse Anthropic : {}", e))?;
     Ok(reponse)
+}
+
+/// Relaie les en-têtes utiles au client : Retry-After et les quotas
+/// anthropic-ratelimit-* lui permettent de calculer son backoff sur un 429,
+/// x-request-id sert au diagnostic. Sans eux, une réponse 429 relayée serait
+/// inexploitable côté client.
+fn recopier_entetes_utiles(
+    mut builder: axum::http::response::Builder,
+    entetes_amont: &reqwest::header::HeaderMap,
+) -> axum::http::response::Builder {
+    for (nom, valeur) in entetes_amont {
+        let nom_minuscule = nom.as_str().to_ascii_lowercase();
+        let a_relayer = nom_minuscule == "retry-after"
+            || nom_minuscule == "x-request-id"
+            || nom_minuscule.starts_with("anthropic-ratelimit");
+        if a_relayer {
+            builder = builder.header(nom.as_str(), valeur.clone());
+        }
+    }
+    builder
 }
 
 /// Lit un en-tête HTTP sous forme de chaîne, s'il est présent et lisible.

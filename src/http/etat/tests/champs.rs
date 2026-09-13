@@ -52,27 +52,36 @@ const METHODES_JS: [&str; 8] = [
     "map", "reduce", "filter", "find", "forEach", "some", "join", "length",
 ];
 
+/// Le chemin qui ouvre ce morceau de script, arrêté à la première méthode JS.
+fn chemin_en_tete(morceau: &str) -> Option<String> {
+    let brut: String = morceau
+        .chars()
+        .take_while(|caractere| {
+            caractere.is_ascii_alphanumeric() || *caractere == '_' || *caractere == '.'
+        })
+        .collect();
+
+    let segments: Vec<&str> = brut
+        .split('.')
+        .filter(|segment| !segment.is_empty())
+        .take_while(|segment| !METHODES_JS.contains(segment))
+        .collect();
+
+    if segments.is_empty() {
+        return None;
+    }
+    Some(segments.join("."))
+}
+
 /// Relève les chemins `etat.<a>.<b>` du script, sans dépendre d'un moteur
 /// d'expressions régulières que le projet n'embarque pas.
 fn chemins_lus_par_le_script() -> Vec<String> {
     let mut chemins: Vec<String> = Vec::new();
 
     for morceau in SCRIPT.split("etat.").skip(1) {
-        let brut: String = morceau
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '.')
-            .collect();
-
-        let segments: Vec<&str> = brut
-            .split('.')
-            .filter(|s| !s.is_empty())
-            .take_while(|s| !METHODES_JS.contains(s))
-            .collect();
-
-        if segments.is_empty() {
+        let Some(chemin) = chemin_en_tete(morceau) else {
             continue;
-        }
-        let chemin = segments.join(".");
+        };
         if !chemins.contains(&chemin) {
             chemins.push(chemin);
         }

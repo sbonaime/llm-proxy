@@ -3,6 +3,24 @@
 use super::super::assemblage::{nav, page_assemblee, CHAT, LOG, PAGES, SQUELETTE};
 use super::super::*;
 
+fn toutes_les_pages() -> [String; 3] {
+    [page_assemblee(), chat_assemblee(), log_assemblee()]
+}
+
+/// Les `<link>` ne sont pas proscrits en bloc : la favicon en est un et son
+/// image est dans son propre attribut. Seul celui qui irait chercher un
+/// fichier ailleurs est refusé.
+fn verifier_les_link(page: &str) {
+    for balise in page.split("<link").skip(1) {
+        let balise = balise.split('>').next().unwrap_or_default();
+        assert!(
+            balise.contains("href=\"data:"),
+            "link vers une ressource externe : <link{}>",
+            balise
+        );
+    }
+}
+
 /// Les pages sont embarquées : elles ne doivent charger aucune ressource
 /// externe, qu'un proxy sur une machine sans accès réseau n'obtiendrait
 /// pas et qui exposerait au passage la consultation à un tiers.
@@ -20,7 +38,7 @@ fn la_page_est_autonome() {
         "fetch(\"http",
     ];
 
-    for page in [page_assemblee(), chat_assemblee(), log_assemblee()] {
+    for page in toutes_les_pages() {
         assert!(page.contains("<html"));
         for motif in CHARGEMENTS_EXTERNES {
             assert!(
@@ -29,17 +47,7 @@ fn la_page_est_autonome() {
                 motif
             );
         }
-        // Les `<link>` ne sont pas proscrits en bloc : la favicon en est un
-        // et son image est dans son propre attribut. Ce qui est proscrit,
-        // c'est celui qui irait chercher un fichier ailleurs.
-        for balise in page.split("<link").skip(1) {
-            let balise = balise.split('>').next().unwrap_or_default();
-            assert!(
-                balise.contains("href=\"data:"),
-                "link vers une ressource externe : <link{}>",
-                balise
-            );
-        }
+        verifier_les_link(&page);
     }
 }
 
@@ -68,37 +76,42 @@ fn l_assemblage_reunit_les_trois_fichiers() {
         "le script n'a pas été inséré"
     );
     assert!(page.len() > SQUELETTE.len());
+}
 
-    // Le bouton de bascule et son écouteur voyagent ensemble : l'un sans
-    // l'autre laisse un bouton mort, servi avec un 200 comme le reste.
-    for page in [page_assemblee(), chat_assemblee(), log_assemblee()] {
-        assert!(
-            !page.contains("/*STYLE*/"),
-            "marqueur de style non remplacé"
-        );
-        assert!(
-            !page.contains("/*BANDEAU*/"),
-            "marqueur des commandes du bandeau non remplacé"
-        );
+/// Les trois pages remplacent tous leurs marqueurs.
+#[test]
+fn chaque_page_remplace_ses_marqueurs() {
+    for page in toutes_les_pages() {
+        for marqueur in [
+            "/*STYLE*/",
+            "/*BANDEAU*/",
+            "<!--PIED-->",
+            "<!--ICONE-->",
+            "<!--NAV-->",
+        ] {
+            assert!(
+                !page.contains(marqueur),
+                "marqueur {} non remplacé",
+                marqueur
+            );
+        }
         assert!(page.contains("--fond:"), "le style n'a pas été inséré");
-        assert!(
-            !page.contains("<!--PIED-->"),
-            "marqueur de pied non remplacé"
-        );
-        // Sans favicon déclarée, le navigateur demande /favicon.ico de
-        // lui-même et récolte un 404 dans la console.
-        assert!(
-            !page.contains("<!--ICONE-->"),
-            "marqueur de favicon non remplacé"
-        );
+        assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
+    }
+}
+
+/// Sans favicon déclarée, le navigateur demande /favicon.ico et récolte un 404.
+///
+/// Le dessin est celui de la branche `pages` : deux points bleus et la
+/// pastille verte du pouls. Une branche ne se vérifie pas depuis l'autre, ce
+/// contrôle fige donc le dessin.
+#[test]
+fn chaque_page_porte_la_favicon_commune() {
+    for page in toutes_les_pages() {
         assert!(
             page.contains("rel=\"icon\""),
             "la favicon n'a pas été insérée"
         );
-        // Le même signe que la page de présentation, branche `pages` : deux
-        // points bleus et la pastille verte du pouls. Une branche n'est pas
-        // vérifiable depuis l'autre, ce contrôle fige donc le dessin pour que
-        // le remplacer soit un geste délibéré et visible au diff.
         for forme in ["fill='%2310131a'", "fill='%236ea8fe'", "fill='%235ec27a'"] {
             assert!(
                 page.contains(forme),
@@ -106,7 +119,14 @@ fn l_assemblage_reunit_les_trois_fichiers() {
                 forme
             );
         }
-        assert!(page.contains("Booklage"), "le pied n'a pas été inséré");
+    }
+}
+
+/// Le bouton de bascule et son écouteur voyagent ensemble : l'un sans l'autre
+/// laisse un bouton mort, servi avec un 200 comme le reste.
+#[test]
+fn chaque_page_porte_ses_boutons_et_leur_script() {
+    for page in toutes_les_pages() {
         assert!(page.contains("id=\"bascule\""), "bouton de bascule absent");
         assert!(
             page.contains("id=\"maj\""),
@@ -115,10 +135,6 @@ fn l_assemblage_reunit_les_trois_fichiers() {
         assert!(
             page.contains("colorScheme"),
             "la bascule n'a pas été insérée"
-        );
-        assert!(
-            !page.contains("<!--NAV-->"),
-            "marqueur de navigation non remplacé"
         );
     }
 }

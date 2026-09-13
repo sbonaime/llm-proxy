@@ -83,6 +83,8 @@ Un serveur voit des requêtes, le proxy voit une conversation.
   audio, embeddings et reclassement.
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
+- Il garde sur le disque les embeddings et rerank déjà calculés : une
+  réindexation des mêmes textes ne rappelle pas Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
   de contexte réellement servies, consommation par client.
 - Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille

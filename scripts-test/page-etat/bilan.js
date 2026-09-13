@@ -97,6 +97,15 @@ assert.match(cartes.bilan.innerHTML, /retenues<\/span><span class="val">0<\/span
 assert.match(cartes.bilan.innerHTML, /aucune requête retenue/);
 assert.ok(!cartes.bilan.innerHTML.includes("attente par requête"));
 assert.doesNotMatch(cartes["note-bilan"].textContent, /Le régulateur/);
+assert.ok(!cartes.bilan.innerHTML.includes("servis du cache"));
+
+/* 3 quinquies. Le cache se montre, même sans requête de conversation. */
+afficherBilan({ ...base, requetes_traitees: 100, cache_appels: 3, cache_jetons: 1200 });
+assert.match(cartes.bilan.innerHTML, /cache<\/span><span class="val">3<\/span>/);
+assert.match(cartes.bilan.innerHTML, /appels d'embeddings et de rerank servis du cache, 1.200 jetons épargnés/);
+afficherBilan({ ...base, cache_appels: 1, cache_jetons: 5 });
+assert.match(cartes.bilan.innerHTML, /rien à comparer/);
+assert.match(cartes.bilan.innerHTML, /servis du cache, 5 jetons épargnés/);
 
 /*
 3 sexies. Les adaptations au tokenizer Mistral ne sont pas des rejets

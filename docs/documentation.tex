@@ -445,6 +445,8 @@ L'appel part avec la clé du proxy et non celle que le client présente : un en-
 
 \verb|POST /v1/embeddings| et \verb|POST /v1/rerank| prennent leur place dans la fenêtre du modèle comme la conversation, avec la même reprise sur 429 ; leurs jetons s'ajoutent à la minute et à la journée. Albert ne leur déclare qu'un RPM, aucun TPM. Une erreur d'Albert revient avec son statut, mais sous le message texte du proxy, comme pour la conversation.
 
+Albert facture chaque appel, même pour un texte déjà vectorisé. Le proxy garde donc les réponses réussies dans \verb|cache-relais/|, à côté du \verb|.env| : un embeddings ou un rerank au corps identique octet pour octet repart du disque, sans place dans la fenêtre ni appel. Le journal le signale par une ligne "servi du cache" et la carte gain compte les appels et les jetons épargnés. Le dossier garde 5\,000 entrées au plus et efface les plus anciennes au-delà. Pour le vider, le supprimer. Sans \verb|.env|, pas de cache.
+
 Collections, documents, chunks et recherche repartent tels quels avec la clé du proxy : méthode, chemin, requête et corps, 25~Mo au plus. Ces routes n'ont pas de CORS et refusent toute requête venue d'un navigateur. Les collections appartiennent au compte : tous les clients du proxy les voient et peuvent les modifier.
 
 \section{Le transport}
@@ -688,7 +690,7 @@ Le proxy s'organise en trois couches :
 \item \code{src/flux/} : le relais du flux d'Albert au fil de l'eau (décodage SSE amont, accumulation, portillon, un émetteur par protocole) ; \code{etat.rs} tient la retenue de fin de réponse.
 \item \code{src/streaming/openai/} et \code{src/streaming/anthropic/} : la conversion d'une réponse complète en flux SSE, au format OpenAI ou Anthropic.
 \item \code{src/utils/xml_tool_call/} et \code{src/utils/bracket_tool_call.rs} : les parseurs des tool calls mal formés ; \code{src/utils/json_repair.rs} : la réparation de leurs arguments JSON.
-\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), l'envoi (\code{envoi.rs}), le catalogue des modèles (\code{chargement.rs}, \code{vues.rs}), les relais hors conversation (\code{routes.rs}) et la journalisation du coût (\code{context_log.rs}). \code{fenetres_contexte/} tient la table des fenêtres, apprise des refus (\code{refus.rs}), bornée par \code{planchers.rs} et tracée par \code{journal.rs} ; \code{src/backend/anthropic_client.rs} : le passthrough.
+\item \code{src/backend/albert_client/} : le client Albert, avec la préparation de la requête (\code{preparation.rs}, \code{message_sanitize.rs}), l'envoi (\code{envoi.rs}), le catalogue des modèles (\code{chargement.rs}, \code{vues.rs}), les relais hors conversation (\code{routes.rs}), le cache des embeddings (\code{cache.rs}) et la journalisation du coût (\code{context_log.rs}). \code{fenetres_contexte/} tient la table des fenêtres, apprise des refus (\code{refus.rs}), bornée par \code{planchers.rs} et tracée par \code{journal.rs} ; \code{src/backend/anthropic_client.rs} : le passthrough.
 \item \code{src/backend/retry/} : la résilience aux 429 (\code{classify/}, \code{throttle/}, \code{execute/}).
 \item \code{src/interceptors/} : le trait \verb|ResponseInterceptor|, le pipeline et les trois intercepteurs.
 \item \code{src/telemetry/} : les journaux console et l'export OpenTelemetry.
@@ -755,7 +757,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 
 Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique : le proxy signale qu'une version existe, l'installer reste manuel.
 
-Le proxy n'écrit qu'un fichier, \verb|etat.json|, les compteurs de la page d'état, sans conversation ni clé : ni historique ni cache ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
+Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Ni conversation ni clé ni journal sur disque : les échanges de conversation transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 
@@ -800,7 +802,7 @@ Compromission par une dépendance & Dix-neuf dépendances directes, toutes large
 
 Aucun bloc \verb|unsafe|, aucune évaluation de chaîne, côté serveur comme dans les pages locales, où les réponses de modèle passent par \verb|textContent| et ne sont jamais interprétées comme du balisage.
 
-Côté données personnelles : aucun appel réseau en dehors des destinations ci-dessus, une API souveraine hébergée en France, pas de compte, pas de cookie, pas de collecte et aucune conservation des échanges.
+Côté données personnelles : aucun appel réseau en dehors des destinations ci-dessus, une API souveraine hébergée en France, pas de compte, pas de cookie, pas de collecte et aucune conservation des conversations. Seuls les textes passés aux embeddings et au rerank restent sur le poste, dans le cache.
 
 La vérification de version appelle un tiers, la forge Codeberg : requête \verb|GET| anonyme, sans jeton, sans identifiant, sans paramètre, \verb|User-Agent| réduit au nom du projet, comparaison faite dans le proxy.
 
@@ -813,6 +815,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item \textbf{Pas d'outils serveur Anthropic} : la recherche web de Claude Code s'exécute chez Anthropic et arrive sans schéma, Albert n'ayant rien d'équivalent. Le proxy les écarte et compte le renoncement (\autoref{sec:traducteur}) ; le modèle répond alors de mémoire.
 \item \textbf{Aucune action sur la latence d'Albert}, qui domine tout le reste : le premier tour d'une session coûte de quelques secondes à plus d'une minute selon la taille du contexte et l'état du cache de préfixe d'Albert, les suivants tombant sous la seconde.
 \item \textbf{Rien hors de \texttt{/v1}} : le proxy prend en charge tous les modèles d'Albert, conversation, vision, OCR, audio, embeddings et reclassement. L'OCR passe par le chat, image en data URL : \verb|/v1/ocr| n'a pas de raison d'être relayé. Les routes d'Albert hors \verb|/v1| ne le sont pas (\autoref{sec:endpoints:rag}).
+\item \textbf{Un cache au corps exact} : deux clients qui écrivent le même JSON autrement, ordre des champs ou espaces, font deux entrées et deux appels à Albert (\autoref{sec:endpoints:rag}).
 \item \textbf{Pas de jetons comptés sur l'OCR} : sur \verb|openweight-ocr|, Albert rend \verb|prompt_tokens| à zéro. La fenêtre TPM ne garde que la prédiction du départ, ramenée à zéro à la réponse : le RPM est la seule limite qui retienne ce modèle.
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.

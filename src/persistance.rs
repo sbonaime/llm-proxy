@@ -1,5 +1,6 @@
 //! Les cumuls de la page d'état survivent au redémarrage : `etat.json`, à côté
 //! du `.env` chargé. Remise à zéro : supprimer le fichier, proxy arrêté.
+//! Le cache des embeddings et du rerank vit au même endroit, dans `cache-relais/`.
 
 use crate::backend::albert_client::AlbertBackend;
 use crate::metriques;
@@ -10,6 +11,7 @@ use tracing::{info, warn};
 
 const VERSION: u32 = 1;
 const NOM_FICHIER: &str = "etat.json";
+const DOSSIER_CACHE: &str = "cache-relais";
 const PERIODE_ECRITURE: Duration = Duration::from_secs(60);
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -31,13 +33,16 @@ enum Lecture {
 /// Reprend les cumuls, puis les écrit toutes les minutes s'ils ont changé.
 /// Rend le chemin du fichier, à écrire une dernière fois à l'arrêt.
 pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
-    let Some(chemin) = crate::config::fichier_config()
-        .and_then(Path::parent)
-        .map(|dossier| dossier.join(NOM_FICHIER))
-    else {
-        info!("💾 Aucun .env chargé : les compteurs repartiront de zéro au redémarrage");
+    let Some(dossier) = crate::config::fichier_config().and_then(Path::parent) else {
+        info!(
+            "💾 Aucun .env chargé : compteurs remis à zéro au redémarrage, embeddings sans cache"
+        );
         return None;
     };
+    let chemin = dossier.join(NOM_FICHIER);
+    let cache = dossier.join(DOSSIER_CACHE);
+    info!("🧭 Cache des embeddings et du rerank : {}", cache.display());
+    backend.activer_cache(cache);
 
     let lu = charger(&chemin);
     backend.reprendre_retenues(lu.retenues);

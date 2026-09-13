@@ -34,7 +34,7 @@ mod tests;
 pub(crate) use contrat::{ChampRaisonnement, Contexte, Emetteur, Evenement};
 
 use crate::sluicer::TICK_PING;
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderValue};
 use axum::response::Response;
 use bytes::Bytes;
 use etat::{reste_retenue, EtatFlux};
@@ -108,12 +108,14 @@ where
         }
     });
 
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "text/event-stream")
-        .header(header::CACHE_CONTROL, "no-cache")
-        .header(header::CONNECTION, "keep-alive")
-        .body(axum::body::Body::from_stream(flux))
-        // Les en-têtes sont tous constants : la construction ne peut échouer.
-        .expect("réponse SSE toujours constructible")
+    // Response::new répond 200 ; les en-têtes se posent sans expect.
+    let mut reponse = Response::new(axum::body::Body::from_stream(flux));
+    let entetes = reponse.headers_mut();
+    entetes.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/event-stream"),
+    );
+    entetes.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    entetes.insert(header::CONNECTION, HeaderValue::from_static("keep-alive"));
+    reponse
 }

@@ -294,10 +294,7 @@ body {
 .courbe .barres span.b, .segments span.allume.b { background: var(--quota-b); }
 .courbe .barres span.c, .segments span.allume.c { background: var(--quota-c); }
 .courbe .barres span.d, .segments span.allume.d { background: var(--quota-d); }
-.courbe .barres span.e, .segments span.allume.e { background: var(--quota-e); }
-/* Barre d'une réponse retenue : une seule teinte, sa fin n'est pas un danger. */
-.segments.progres span.allume { background: var(--quota-a); }
-/* La figure sort du corps de la carte pour que les barres aillent d'un bord à
+.courbe .barres span.e, .segments span.allume.e { background: var(--quota-e); }/* La figure sort du corps de la carte pour que les barres aillent d'un bord à
    l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
    retrait qu'eux. */
 .courbe figcaption {

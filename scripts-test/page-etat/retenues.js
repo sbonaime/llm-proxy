@@ -28,9 +28,9 @@ assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
-/* La barre de la réponse retenue : 31 s sur 40, seize segments sur vingt. */
+/* La barre de la réponse retenue se vide : il reste 9 s sur 40, cinq segments. */
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 16);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 5);
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.

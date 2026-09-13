@@ -80,14 +80,14 @@ function ligneAttente(groupe) {
     + barreRetenue(groupe);
 }
 
-/* Une réponse retenue a une fin connue : la barre montre où en est l'attente.
-   Rien pour les autres natures, ni sans `depuis_secs`. */
+/* Une réponse retenue a une fin connue : la barre part pleine et se vide
+   jusqu'au relâchement. Rien pour les autres natures, ni sans `depuis_secs`. */
 function barreRetenue(groupe) {
   const total = groupe.depuis + groupe.max;
   if (groupe.nature !== "spreader" || !(total > 0)) {
     return "";
   }
-  const allumes = Math.max(1, Math.min(20, Math.ceil((groupe.depuis / total) * 20)));
+  const allumes = Math.max(1, Math.min(20, Math.ceil((groupe.max / total) * 20)));
   return rangeeSegments(allumes, "segments progres", "");
 }
 

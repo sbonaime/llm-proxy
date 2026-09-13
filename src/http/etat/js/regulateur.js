@@ -99,7 +99,7 @@ Les quatre compteurs cumulés et la part de temps passée à retenir. Cette part
 se calcule sur `occupe_ms` et non sur `total_ms`, qui additionne les attentes
 simultanées et dépasserait 100 %.
 */
-function lignesCumulees(compteurs, vie, groupes) {
+function lignesCumulees(compteurs, vie) {
   const cumul = duree(Math.round(compteurs.total_ms / 1000), true);
   /* Le détail par plafond en complément : omis quand rien n'a été retenu. */
   const parPlafond = compteurs.portillon > 0
@@ -116,9 +116,7 @@ function lignesCumulees(compteurs, vie, groupes) {
     + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), "depuis le démarrage", "panne")
     /* Sa propre ligne : la part couvre les quatre natures. */
     + ligne("ok", "🕰", "temps à retenir", part + " %",
-            "du temps de fonctionnement, toutes retenues confondues")
-    /* Après les compteurs, pour ne pas couper leur liste. */
-    + barreRetenue(groupes);
+            "du temps de fonctionnement, toutes retenues confondues");
 }
 
 /*
@@ -160,8 +158,10 @@ function afficherSluicer(etat) {
   } else {
     html += groupes.map(ligneAttente).join("");
   }
+  /* Sous l'état de l'instant, qu'elle illustre, avant les compteurs. */
+  html += barreRetenue(groupes);
 
-  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs, groupes);
+  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
 
   document.getElementById("sluicer").innerHTML = html;
   document.getElementById("note-sluicer").textContent = notePrediction(sluicer.prediction);

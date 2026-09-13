@@ -25,11 +25,11 @@ OpenAI ou le protocole Anthropic.
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 ```mermaid
-%%{init: {"theme": "theme-redux-dark-color", "themeVariables": {
+%%{init: {"theme": "base", "themeVariables": {
   "primaryColor": "#ffffff",
   "primaryTextColor": "#1a1a2e",
   "primaryBorderColor": "#0400f5",
-  "lineColor": "#ff0505",
+  "lineColor": "#0015ff",
   "textColor": "#1a1a2e",
   "clusterBkg": "#e1e1e1",
   "clusterBorder": "#5b5b5b",

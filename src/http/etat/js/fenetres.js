@@ -90,8 +90,7 @@ function ligneFenetre(fenetre, outils, colonnes) {
       + "</details>";
   }
 
-  /* Les modèles qui ne conversent pas restent listés, mais atténués : le
-     proxy les connaît sans les servir. */
+  /* Les modèles qui ne conversent pas restent listés, atténués. */
   if (fenetre.conversation === false) {
     return '<div class="attenue">' + corps + "</div>";
   }

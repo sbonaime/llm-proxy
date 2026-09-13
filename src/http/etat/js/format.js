@@ -119,6 +119,19 @@ function secondes(ms) {
   return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms";
 }
 
+/* Début des cumuls, posé à chaque relevé : "depuis le 13 sept." quand le
+   proxy les conserve d'un démarrage à l'autre. */
+let libelleDepuis = "depuis le démarrage";
+
+/* Point final, sans le doubler après "sept.". */
+function phrase(texte) { return texte.endsWith(".") ? texte : texte + "."; }
+
+function depuisLibelle(etat) {
+  if (!etat.compte_depuis) { return "depuis le démarrage"; }
+  const date = new Date(etat.compte_depuis);
+  return "depuis le " + date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+
 /* Rien sous la minute : des secondes qui défilent réécriraient la carte à chaque relevé. */
 function anciennete(s) {
   if (s === null) { return "jamais"; }

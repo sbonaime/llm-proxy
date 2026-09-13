@@ -14,6 +14,10 @@ use std::time::Instant;
 #[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct Instantane {
     pub fonctionne_depuis_secs: u64,
+    /// Temps sur lequel portent les cumuls, redémarrages compris.
+    pub fonctionnement_cumule_secs: u64,
+    /// Date de début des cumuls en RFC 3339, nulle sans `etat.json`.
+    pub compte_depuis: Option<String>,
     pub modeles: Vec<InstantaneModele>,
     /// Mêmes appels, vus par client : qui consomme le quota par minute.
     pub clients: Vec<InstantaneClient>,
@@ -79,6 +83,8 @@ impl Metriques {
 
         Instantane {
             fonctionne_depuis_secs: self.duree_fonctionnement().as_secs(),
+            fonctionnement_cumule_secs: self.fonctionnement_cumule().as_secs(),
+            compte_depuis: self.compte_depuis().map(str::to_string),
             modeles,
             clients,
             corrections: etat.corrections.instantane(),

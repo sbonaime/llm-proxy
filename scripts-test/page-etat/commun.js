@@ -137,6 +137,8 @@ const base = {
   erreurs_client: [],
   passes_traduction: 0,
   fonctionne_depuis_secs: 3600,
+  fonctionnement_cumule_secs: 3600,
+  compte_depuis: null,
   sluicer: {
     plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [],
                 cle_refusee: null },

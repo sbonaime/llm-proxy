@@ -167,6 +167,16 @@ impl Sluicer {
         }
     }
 
+    /// Les compteurs de retenue, pour `etat.json`.
+    pub(crate) fn compteurs_retenues(&self) -> super::CompteursRetenues {
+        self.registre.instantane().1
+    }
+
+    /// Reprend les compteurs de retenue lus au démarrage.
+    pub(crate) fn reprendre_retenues(&self, lu: super::CompteursRetenues) {
+        self.registre.reprendre(lu);
+    }
+
     /// L'état du portillon, pour la page d'état.
     pub fn instantane(&self) -> InstantaneSluicer {
         let tpm = self.plafonds.tpm_pose();

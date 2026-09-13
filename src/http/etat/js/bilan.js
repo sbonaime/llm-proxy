@@ -155,7 +155,7 @@ function afficherBilan(etat) {
   }));
 
   ecrire(note, "textContent", verdict(rejets, redresses, encaisses, etat.passes_traduction,
-                                      requetes, etat.fonctionne_depuis_secs, retenues, refus,
+                                      requetes, etat.fonctionnement_cumule_secs, retenues, refus,
                                       compteurs));
 }
 
@@ -253,7 +253,7 @@ function afficherEmpreinte(etat) {
   */
   const aboutis = etat.modeles.reduce(function (t, m) { return t + m.requetes; }, 0);
   ecrire(note, "textContent", aboutis > appels
-    ? "Empreinte rendue par Albert, cumulée depuis le démarrage, sur " + nombre(appels)
+    ? "Empreinte rendue par Albert, cumulée " + libelleDepuis + ", sur " + nombre(appels)
       + " des " + nombre(aboutis) + " appels aboutis. Le reste n'en portait pas."
-    : "Empreinte rendue par Albert, cumulée depuis le démarrage. Le proxy ne la recalcule pas.");
+    : phrase("Empreinte rendue par Albert, cumulée " + libelleDepuis) + " Le proxy ne la recalcule pas.");
 }

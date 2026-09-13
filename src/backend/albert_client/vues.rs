@@ -51,6 +51,16 @@ impl AlbertBackend {
         self.sluicer.instantane()
     }
 
+    /// Les compteurs de retenue, pour `etat.json`.
+    pub(crate) fn compteurs_retenues(&self) -> crate::sluicer::CompteursRetenues {
+        self.sluicer.compteurs_retenues()
+    }
+
+    /// Reprend les compteurs de retenue lus au démarrage.
+    pub(crate) fn reprendre_retenues(&self, lu: crate::sluicer::CompteursRetenues) {
+        self.sluicer.reprendre_retenues(lu);
+    }
+
     /// Les attentes d'un modèle, pour `GET /proxy/attente`. `None` si Albert ne
     /// connaît pas ce modèle.
     pub fn attente_modele(&self, modele: &str) -> Option<crate::sluicer::VueAttenteModele> {

@@ -7,7 +7,7 @@
 function afficherClients(clients) {
   const cible = document.getElementById("clients");
   if (clients.length === 0) {
-    ecrire(cible, "innerHTML", vide("Aucun appel depuis le démarrage."));
+    ecrire(cible, "innerHTML", vide(phrase("Aucun appel " + libelleDepuis)));
     return;
   }
   ecrire(cible, "innerHTML", clients.map(function (client) {

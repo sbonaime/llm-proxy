@@ -92,3 +92,7 @@ assert.ok(!cartes.config.innerHTML.includes("écoute"));
 assert.strictEqual(vueDepuisHash(""), "direct");
 assert.strictEqual(vueDepuisHash("#vue-bilan"), "bilan");
 assert.strictEqual(vueDepuisHash("#autre"), "direct");
+
+/* 24. Début des cumuls : la date quand le proxy les conserve. */
+assert.strictEqual(depuisLibelle({ compte_depuis: null }), "depuis le démarrage");
+assert.strictEqual(depuisLibelle({ compte_depuis: "2026-09-13T10:00:00Z" }), "depuis le 13 sept.");

@@ -112,12 +112,13 @@ function lignesCumulees(compteurs, vie, groupes) {
                "depuis le démarrage" + parPlafond + ", " + cumul + " au total", "portillon")
     + ligne("ok", "🔁", "reprises retardées", nombre(compteurs.reprise), "depuis le démarrage", "reprise")
     + ligne("ok", "🪣", "réponses retenues", nombre(compteurs.spreader), "depuis le démarrage", "spreader")
-    + barreRetenue(groupes)
     /* En dernier : c'est le compteur qui reste à zéro le plus souvent. */
     + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), "depuis le démarrage", "panne")
     /* Sa propre ligne : la part couvre les quatre natures. */
     + ligne("ok", "🕰", "temps à retenir", part + " %",
-            "du temps de fonctionnement, toutes retenues confondues");
+            "du temps de fonctionnement, toutes retenues confondues")
+    /* Après les compteurs, pour ne pas couper leur liste. */
+    + barreRetenue(groupes);
 }
 
 /*

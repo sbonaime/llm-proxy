@@ -148,7 +148,7 @@ impl AlbertBackend {
     /// Le client HTTP est passé en paramètre parce que les deux modes n'ont pas
     /// le même réglage de délai : le mode complet borne l'appel entier, le mode
     /// flux ne borne que les silences (voir [`AlbertBackend::new`]).
-    async fn appeler_albert(
+    pub(super) async fn appeler_albert(
         &self,
         http: &reqwest::Client,
         url: &str,

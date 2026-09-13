@@ -82,8 +82,8 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 
 ## Endpoints
 
-Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose dix
-endpoints.
+Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose les
+endpoints suivants.
 
 | endpoint | protocole | fonction |
 |---|---|---|
@@ -96,6 +96,8 @@ endpoints.
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 | `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
 | `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
+| `/v1/embeddings`, `/v1/rerank` | OpenAI, Albert | relayés par le régulateur, comme la conversation |
+| `/v1/collections`, `/v1/documents`, `/v1/chunks`, `/v1/search` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
 | `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` avec ou sans le préfixe `anthropic-albert/` |
 
 ## Supervision

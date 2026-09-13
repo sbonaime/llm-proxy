@@ -1,23 +1,27 @@
 //! Les appels à Albert qui ne sont pas de la conversation.
 //!
-//! Compte, transcription audio et liste des modèles : relayés tels quels,
-//! sans régulateur ni reprise.
+//! Compte, transcription, collections et documents : relayés tels quels.
+//! Embeddings et rerank : régulés comme le chat.
 
 use super::{AlbertBackend, TRANSCRIPTION_TIMEOUT_SECS};
-use crate::models::openai::{ModelEntry, ModelList};
+use crate::models::openai::{ModelEntry, ModelList, Usage};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
+use bytes::Bytes;
 use std::time::Duration;
 
 impl AlbertBackend {
-    /// Appel `GET` brut sur une route du compte, avec la clé du proxy.
+    /// Relaie une requête telle quelle, avec la clé du proxy.
     ///
-    /// La réponse n'est pas lue : l'appelant la relaie telle quelle, pour que
-    /// le proxy réponde comme Albert.
-    pub async fn get_compte(
+    /// La réponse n'est pas lue : l'appelant la rend au client comme Albert l'a envoyée.
+    pub async fn relayer_brut(
         &self,
+        methode: reqwest::Method,
         chemin: &str,
         requete: Option<&str>,
+        type_contenu: Option<&str>,
+        corps: Bytes,
+        timeout: Duration,
     ) -> Result<reqwest::Response> {
         let mut url = crate::utils::joindre_url(&self.config.albert_api_url, chemin);
         if let Some(parametres) = requete {
@@ -25,41 +29,115 @@ impl AlbertBackend {
             url.push_str(parametres);
         }
 
-        self.client
-            .get(&url)
+        let mut envoi = self
+            .client
+            .request(methode, &url)
             .header(
                 "Authorization",
                 format!("Bearer {}", self.config.albert_api_key),
             )
-            .timeout(Duration::from_secs(10))
+            .timeout(timeout);
+        if let Some(type_contenu) = type_contenu {
+            envoi = envoi.header(reqwest::header::CONTENT_TYPE, type_contenu);
+        }
+        if !corps.is_empty() {
+            envoi = envoi.body(corps);
+        }
+        envoi
             .send()
             .await
             .with_context(|| format!("Appel de /{}", chemin))
     }
 
+    /// Délai d'un relais : celui de la transcription pour un envoi multipart,
+    /// celui du chat sinon.
+    pub fn delai_relais(&self, multipart: bool) -> Duration {
+        Duration::from_secs(if multipart {
+            TRANSCRIPTION_TIMEOUT_SECS
+        } else {
+            self.config.albert_timeout_secs
+        })
+    }
+
+    /// Appel `GET` brut sur une route du compte.
+    pub async fn get_compte(
+        &self,
+        chemin: &str,
+        requete: Option<&str>,
+    ) -> Result<reqwest::Response> {
+        let delai = Duration::from_secs(10);
+        self.relayer_brut(
+            reqwest::Method::GET,
+            chemin,
+            requete,
+            None,
+            Bytes::new(),
+            delai,
+        )
+        .await
+    }
+
     /// Relaie un formulaire multipart vers `POST /v1/audio/transcriptions`.
-    ///
-    /// Le corps repart intact, seule la clé est posée. Ni régulateur ni
-    /// reprise : cet endpoint a son propre routeur chez Albert.
     pub async fn poster_transcription(
         &self,
         type_contenu: &str,
-        corps: bytes::Bytes,
+        corps: Bytes,
     ) -> Result<reqwest::Response> {
-        let url = crate::utils::joindre_url(&self.config.albert_api_url, "audio/transcriptions");
+        let chemin = "audio/transcriptions";
+        let delai = self.delai_relais(true);
+        self.relayer_brut(
+            reqwest::Method::POST,
+            chemin,
+            None,
+            Some(type_contenu),
+            corps,
+            delai,
+        )
+        .await
+    }
 
-        self.client
-            .post(&url)
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.config.albert_api_key),
-            )
-            .header(reqwest::header::CONTENT_TYPE, type_contenu)
-            .timeout(Duration::from_secs(TRANSCRIPTION_TIMEOUT_SECS))
-            .body(corps)
-            .send()
+    /// Relaie un POST JSON régulé (embeddings, rerank) par le chemin du chat :
+    /// place dans la fenêtre, reprise 429, jetons confirmés sur l'usage rendu.
+    pub async fn poster_regule(
+        &self,
+        chemin: &str,
+        modele: &str,
+        client: &str,
+        corps: Bytes,
+    ) -> Result<Bytes> {
+        #[derive(serde::Deserialize)]
+        struct AvecUsage {
+            usage: Option<Usage>,
+        }
+
+        let url = crate::utils::joindre_url(&self.config.albert_api_url, chemin);
+        let debut = std::time::Instant::now();
+        // Pas de conversation : la clé est celle d'une requête sans historique.
+        let (reponse, place) = self
+            .appeler_albert(&self.client, &url, corps, modele, client, &[])
+            .await?;
+        let octets = reponse
+            .bytes()
             .await
-            .context("Appel de /audio/transcriptions")
+            .with_context(|| format!("Lecture de /{}", chemin))?;
+
+        let jetons = serde_json::from_slice::<AvecUsage>(&octets)
+            .ok()
+            .and_then(|corps| corps.usage)
+            .map(|usage| usage.prompt_tokens);
+        if let Some(jetons) = jetons {
+            self.sluicer.confirmer(&place, jetons, 0, 0);
+        }
+
+        let canonique = self.fenetres.nom_canonique(modele);
+        tracing::info!(
+            "🧭 POST /v1/{} : {}, {} jeton(s) en {:.1} s",
+            chemin,
+            canonique.as_deref().unwrap_or(modele),
+            jetons.unwrap_or(0),
+            debut.elapsed().as_secs_f32()
+        );
+        Ok(octets)
     }
 
     /// Récupère la liste des modèles (`GET /v1/models`).

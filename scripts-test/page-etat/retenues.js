@@ -163,7 +163,7 @@ assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large<\
 */
 afficherSluicer({
   ...base,
-  fonctionne_depuis_secs: 600,
+  fonctionnement_cumule_secs: 600,
   sluicer: {
     ...base.sluicer,
     compteurs: { ...base.sluicer.compteurs, spreader: 20,

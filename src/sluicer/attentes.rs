@@ -182,6 +182,23 @@ impl Attentes {
         }
     }
 
+    /// Reprend les compteurs lus dans `etat.json`.
+    pub(super) fn reprendre(&self, lu: Compteurs) {
+        if let Ok(mut etat) = self.etat.lock() {
+            etat.portillon = lu.portillon;
+            etat.portillon_rpm = lu.portillon_rpm;
+            etat.portillon_tpm = lu.portillon_tpm;
+            etat.reprise = lu.reprise;
+            etat.panne = lu.panne;
+            etat.spreader = lu.spreader;
+            etat.total_ms = lu.total_ms;
+            etat.ms_retenue = lu.ms_retenue;
+            etat.ms_reprise = lu.ms_reprise;
+            etat.refus_apres_retenue = lu.refus_apres_retenue;
+            etat.occupe_ms = lu.occupe_ms;
+        }
+    }
+
     /// Les attentes en cours, la plus ancienne d'abord, avec les compteurs.
     pub(super) fn instantane(&self) -> (Vec<EnCours>, Compteurs) {
         let Ok(etat) = self.etat.lock() else {
@@ -235,8 +252,8 @@ pub(super) struct EnCours {
 }
 
 /// Ce qui a été retenu depuis le démarrage, par nature.
-#[derive(Default)]
-pub(super) struct Compteurs {
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Compteurs {
     pub(super) portillon: u64,
     pub(super) portillon_rpm: u64,
     pub(super) portillon_tpm: u64,

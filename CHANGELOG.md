@@ -11,6 +11,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Carte régulateur : une barre toujours visible part pleine au début d'une retenue (réponse ou requête avant envoi) et se vide jusqu'au relâchement.
 - Page d'état : deux onglets, "direct" et "bilan" (`#vue-bilan`), partagent les cartes.
 - Relais RAG : `/v1/embeddings` et `/v1/rerank` passent par le régulateur ; `/v1/collections`, `/v1/documents`, `/v1/chunks` et `/v1/search` sont relayés tels quels, sans CORS. Les collections sont partagées par tous les clients du proxy.
+- Page d'état : les cumuls survivent au redémarrage dans `etat.json`, à côté du `.env`. La page les date ("depuis le 13 sept."). Remise à zéro : supprimer le fichier, proxy arrêté.
 
 ### Modifié
 - Page d'état : relevé chaque seconde, suspendu quand l'onglet est caché. Une carte inchangée n'est plus réécrite : son infobulle, sa sélection et ses plis tiennent. Sous la minute, une ancienneté s'affiche "il y a moins d'une minute". La page du journal suit la même cadence.

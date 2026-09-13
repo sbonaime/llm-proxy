@@ -93,7 +93,7 @@ function afficherModeles(modeles) {
   const cible = document.getElementById("modeles");
   const note = document.getElementById("note-modeles");
   if (modeles.length === 0) {
-    ecrire(cible, "innerHTML", vide("Aucun appel depuis le démarrage."));
+    ecrire(cible, "innerHTML", vide(phrase("Aucun appel " + libelleDepuis)));
     ecrire(note, "textContent", "");
     return;
   }
@@ -114,16 +114,16 @@ let partDernier = 0;
 
 function partCompte(appelsProxy, total) {
   if (total >= PART_PAGE) {
-    return "Plus de " + PART_PAGE + " appels sur la clé depuis le démarrage : part du proxy"
+    return "Plus de " + PART_PAGE + " appels sur la clé " + libelleDepuis + " : part du proxy"
       + " non calculable en une page.";
   }
   /* Albert enregistre en retard : le proxy peut compter un appel que la clé
      ne montre pas encore. Le rapport est borné plutôt que de dépasser 100 %. */
   if (total === 0) { return ""; }
   const part = Math.min(100, Math.round((appelsProxy / total) * 100));
-  return "Le proxy pèse " + part + " % des " + nombre(total)
-    + " appel(s) passés par la clé depuis le démarrage"
-    + (part < 50 ? " : le reste du quota part ailleurs." : ".");
+  const texte = "Le proxy pèse " + part + " % des " + nombre(total)
+    + " appel(s) passés par la clé " + libelleDepuis;
+  return part < 50 ? texte + " : le reste du quota part ailleurs." : phrase(texte);
 }
 
 /* Un appel réseau par minute et non à chaque relevé : ce
@@ -139,7 +139,10 @@ function afficherPartCompte(etat) {
   }, 0);
   if (appelsProxy === 0) { ecrire(cible, "textContent", ""); return; }
 
-  const depuis = Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
+  /* Même début que les cumuls, sinon la part dépasse 100 %. */
+  const depuis = etat.compte_depuis
+    ? Math.floor(Date.parse(etat.compte_depuis) / 1000)
+    : Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
   fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
     .then(function (reponse) { return reponse.json(); })
     .then(function (usage) {

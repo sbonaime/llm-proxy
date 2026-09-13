@@ -27,6 +27,7 @@ mod tests;
 /// création. Voir [`Sluicer::declarer_modeles`].
 pub type NomsModeles = Vec<(String, Vec<String>)>;
 
+pub(crate) use attentes::Compteurs as CompteursRetenues;
 pub use attentes::GardeAttente;
 pub use fenetre::Reservation;
 pub(crate) use fenetre::FENETRE_QUOTA;

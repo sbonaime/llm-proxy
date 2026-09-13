@@ -21,6 +21,7 @@ function marquerTronques() {
 
 function afficher(etat) {
   cartesReecrites = false;
+  libelleDepuis = depuisLibelle(etat);
   /*
   Nom de l'instance (PROXY_NOM) : il titre la page plutôt que de s'y
   ajouter, un onglet tronquant par la droite. Sans lui, deux proxys ouverts

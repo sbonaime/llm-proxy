@@ -137,7 +137,7 @@ function afficherQuota(fenetres, modeles) {
   ecrire(entete, "innerHTML", "<b>quota</b>: la minute qui vient");
 
   if (!tete) {
-    ecrire(verdict, "textContent", "Aucun modèle appelé depuis le démarrage.");
+    ecrire(verdict, "textContent", phrase("Aucun modèle appelé " + libelleDepuis));
     return;
   }
 

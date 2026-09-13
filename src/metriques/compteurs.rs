@@ -11,17 +11,19 @@
 //! exemple, qui viendrait du client et n'aurait aucune borne.
 
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::SystemTime;
 
 /// Une famille de compteurs.
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Compteurs {
     table: HashMap<String, Compteur>,
 }
 
+/// Heure système et non `Instant` : la date survit au redémarrage.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Compteur {
     total: u64,
-    derniere: Instant,
+    derniere: SystemTime,
 }
 
 /// Une ligne de compteur, telle que la page d'état la montre.
@@ -36,7 +38,7 @@ pub struct InstantaneCompteur {
 impl Compteurs {
     /// Note une occurrence de `nom`.
     pub fn incrementer(&mut self, nom: &str) {
-        let maintenant = Instant::now();
+        let maintenant = SystemTime::now();
         self.table
             .entry(nom.to_string())
             .and_modify(|compteur| {
@@ -56,14 +58,17 @@ impl Compteurs {
 
     /// Instantané trié du plus fréquent au moins fréquent.
     pub fn instantane(&self) -> Vec<InstantaneCompteur> {
-        let maintenant = Instant::now();
+        let maintenant = SystemTime::now();
         let mut lignes: Vec<InstantaneCompteur> = self
             .table
             .iter()
             .map(|(nom, compteur)| InstantaneCompteur {
                 nom: nom.clone(),
                 total: compteur.total,
-                derniere_il_y_a_secs: maintenant.duration_since(compteur.derniere).as_secs(),
+                // Horloge reculée : zéro plutôt qu'une erreur.
+                derniere_il_y_a_secs: maintenant
+                    .duration_since(compteur.derniere)
+                    .map_or(0, |ecart| ecart.as_secs()),
             })
             .collect();
 

@@ -6,6 +6,11 @@
 /dist
 /dist-arm64
 
+# Compteurs de la page d'état, écrits à côté du .env chargé.
+etat.json
+etat.json.tmp
+etat.json.corrompu
+
 # Fichiers intermédiaires de LuaLaTeX, régénérés à chaque compilation du PDF.
 docs/*.aux
 docs/*.log

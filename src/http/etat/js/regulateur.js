@@ -101,7 +101,7 @@ function lignesCumulees(compteurs, vie) {
     : "";
   const part = vie > 0 ? Math.round((compteurs.occupe_ms / 1000 / vie) * 100) : 0;
 
-  return vide("depuis le démarrage")
+  return vide(libelleDepuis)
     + ligne("ok", "⏳", "requêtes retenues", nombre(compteurs.portillon),
             cumul + parPlafond, "portillon")
     + ligne("ok", "🪣", "réponses différées", nombre(compteurs.spreader), null, "spreader")
@@ -154,7 +154,7 @@ function afficherSluicer(etat) {
   /* Sous l'état de l'instant, qu'elle illustre, avant les compteurs. */
   html += barreRetenue(groupes);
 
-  html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
+  html += lignesCumulees(sluicer.compteurs, etat.fonctionnement_cumule_secs);
 
   ecrire(document.getElementById("sluicer"), "innerHTML", html);
   ecrire(document.getElementById("note-sluicer"), "textContent", notePrediction(sluicer.prediction));

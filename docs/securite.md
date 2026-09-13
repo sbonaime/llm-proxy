@@ -136,9 +136,10 @@ une page tierce ne peut ni lire ni modifier les collections.
 
 - **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service
-- **Le proxy n'écrit aucun fichier** : ni historique ni cache ni journal sur
-  disque. Les traces partent sur la sortie standard, que systemd ou le terminal
-  recueille
+- **Un seul fichier écrit, `etat.json`**, à côté du `.env` : les compteurs de
+  la page d'état. Aucune conversation ni clé, seulement les noms de clients
+  (`User-Agent` abrégé) déjà présents dans le journal. Ni historique ni cache
+  ni journal sur disque : les traces partent sur la sortie standard
 - **Aucune conversation n'est conservée** : les messages transitent en mémoire
   le temps de la requête
 - **Les 300 dernières lignes de journal restent en mémoire**, pour la page

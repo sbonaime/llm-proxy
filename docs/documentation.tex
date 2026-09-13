@@ -532,7 +532,7 @@ Un refus l'emporte sur la déduction pendant une heure, puis la déduction repre
 
 \subsubsection{Durée de validité}
 
-Aucune de ces valeurs n'est définitive, Albert peut changer les quotas. Rien n'est écrit sur disque : un redémarrage du proxy les remet toutes en jeu.
+Aucune de ces valeurs n'est définitive, Albert peut changer les quotas. Les plafonds ne sont pas écrits sur disque : un redémarrage du proxy les remet tous en jeu.
 
 \begin{center}
 % Le titre et le tableau tiennent dans une boîte insécable : hors flottant,
@@ -602,8 +602,10 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 
 Deux onglets choisissent la vue. \emph{direct}, par défaut : régulateur, quota, compte, agents, modèles, refus d'Albert, appels aboutis. \emph{bilan} (\verb|#vue-bilan|) : gain, correcteur, traduction, routes, réglages, empreinte.
 
+Les cumuls survivent au redémarrage dans \verb|etat.json|, à côté du \verb|.env| chargé, écrit chaque minute s'ils ont changé et à l'arrêt. La page les date : "depuis le 13 sept.". Sans \verb|.env|, rien n'est conservé et la page dit "depuis le démarrage". Pour remettre à zéro, supprimer le fichier, proxy arrêté. Un fichier illisible est gardé en \verb|etat.json.corrompu| et le compte repart de zéro.
+
 \begin{itemize}
-\item régulateur de débit : les requêtes en attente et les réponses différées à l'instant, le temps qu'il reste et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, sous l'intertitre "depuis le démarrage", les requêtes retenues avec le cumul par plafond, les réponses différées, les reprises après 429, les reprises sur panne et le temps en retenue. La note compare le coût prédit de la dernière requête à son coût réel. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;
+\item régulateur de débit : les requêtes en attente et les réponses différées à l'instant, le temps qu'il reste et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, sous l'intertitre qui date les cumuls, les requêtes retenues avec le cumul par plafond, les réponses différées, les reprises après 429, les reprises sur panne et le temps en retenue. La note compare le coût prédit de la dernière requête à son coût réel. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;
 \item quota : la minute qui vient. Un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche ; sous lui, le moment où la fenêtre se desserre et les jetons qu'elle rend, puis un verdict qui nomme le modèle le plus près de son plafond. Les lignes par modèle sont dans la carte du compte. L'histogramme est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé. L'historique relève de l'export OTLP dès qu'on veut plus que cela ;
 \item compte : limites et consommation, en trois plis. La minute, le jour, puis les plafonds du compte avec leur origine datée. Chaque limite porte une rangée de segments et le mot \emph{illimité} quand le compte n'en déclare pas. Les quotas RPD et TPD sont lus sur le compte comme ceux par minute, rattachés aux modèles par leur rang ;
 \item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Une ligne vient du régulateur : le nombre de retenues, leur coût et les 429 tombés derrière. Des retenues, non des refus évités : la page ne sait pas ce qu'Albert aurait répondu sans elles. Une seconde ligne compare l'attente d'une retenue à celle d'une reprise, mais seulement si des reprises ont eu lieu ; un 429 derrière une retenue passe la ligne en avertissement ;
@@ -742,7 +744,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 
 Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique : le proxy signale qu'une version existe, l'installer reste manuel.
 
-Le proxy n'écrit aucun fichier : ni historique ni cache ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
+Le proxy n'écrit qu'un fichier, \verb|etat.json|, les compteurs de la page d'état, sans conversation ni clé : ni historique ni cache ni journal sur disque. Les échanges transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 

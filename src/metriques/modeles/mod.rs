@@ -36,7 +36,7 @@ pub struct AppelAlbert<'a> {
 }
 
 /// Ce que le proxy a mesuré pour un modèle donné.
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct StatsModele {
     requetes: u64,
     jetons_entree: u64,
@@ -45,7 +45,8 @@ pub(super) struct StatsModele {
     /// Plus forte occupation de la fenêtre de contexte observée.
     pic_contexte_pct: Option<u32>,
     /// Appels de la dernière minute : instant, jetons d'entrée, durée, jetons
-    /// de sortie.
+    /// de sortie. Non conservés au redémarrage.
+    #[serde(skip)]
     recents: VecDeque<(Instant, u32, u64, u32)>,
     /// Jetons de sortie et durée cumulés, sur les seuls appels qui en ont
     /// produit. Servent de référence au débit du moment : un modèle qui ralentit

@@ -12,8 +12,8 @@
 //! - les requêtes, par endpoint ;
 //! - ce que la traduction renonce à transmettre.
 //!
-//! Tout repart de zéro au démarrage : ces compteurs décrivent le processus
-//! courant, pas un historique, qui relève de l'export OTLP.
+//! Les cumuls survivent au redémarrage quand `etat.json` est tenu
+//! (voir `crate::persistance`) ; les fenêtres d'une minute repartent de zéro.
 //!
 //! Verrou comme dans `ThrottleState` : `std::sync::Mutex`, jamais tenu à
 //! travers un `await`, empoisonnement traité comme une absence de mesure.
@@ -27,7 +27,7 @@ pub use instantane::Instantane;
 use compteurs::Compteurs;
 use modeles::{AppelAlbert, StatsModele};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Longueur maximale retenue d'un `User-Agent`, en caractères.
@@ -76,10 +76,21 @@ fn cle_client(clients: &HashMap<String, StatsModele>, client: &str) -> String {
 pub struct Metriques {
     demarrage: Instant,
     etat: Arc<Mutex<Etat>>,
+    /// Posé une fois au démarrage si les cumuls sont conservés.
+    historique: Arc<OnceLock<Historique>>,
 }
 
-#[derive(Default)]
-struct Etat {
+/// D'où partent les cumuls quand ils survivent au redémarrage.
+struct Historique {
+    /// Date de création de `etat.json`, en RFC 3339.
+    compte_depuis: String,
+    /// Temps de fonctionnement cumulé par les processus précédents.
+    anterieur: Duration,
+}
+
+/// Les cumuls, tels que `etat.json` les conserve.
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Etat {
     modeles: HashMap<String, StatsModele>,
     /// Mêmes appels, rangés par client plutôt que par modèle.
     clients: HashMap<String, StatsModele>,
@@ -121,12 +132,44 @@ impl Metriques {
         Metriques {
             demarrage: Instant::now(),
             etat: Arc::new(Mutex::new(Etat::default())),
+            historique: Arc::new(OnceLock::new()),
         }
     }
 
     /// Durée écoulée depuis le démarrage du proxy.
     pub fn duree_fonctionnement(&self) -> Duration {
         self.demarrage.elapsed()
+    }
+
+    /// Temps de fonctionnement sur lequel portent les cumuls, processus
+    /// précédents compris.
+    pub fn fonctionnement_cumule(&self) -> Duration {
+        let anterieur = self
+            .historique
+            .get()
+            .map_or(Duration::ZERO, |h| h.anterieur);
+        anterieur + self.duree_fonctionnement()
+    }
+
+    /// Date de début des cumuls, absente sans `etat.json`.
+    pub fn compte_depuis(&self) -> Option<&str> {
+        self.historique.get().map(|h| h.compte_depuis.as_str())
+    }
+
+    /// Copie des cumuls, pour `etat.json`.
+    pub(crate) fn sauvegarde(&self) -> Option<Etat> {
+        self.etat.lock().ok().map(|etat| etat.clone())
+    }
+
+    /// Reprend les cumuls lus au démarrage et date leur début.
+    pub(crate) fn reprendre(&self, lu: Etat, compte_depuis: String, anterieur: Duration) {
+        if let Ok(mut etat) = self.etat.lock() {
+            *etat = lu;
+        }
+        let _ = self.historique.set(Historique {
+            compte_depuis,
+            anterieur,
+        });
     }
 
     /// Enregistre un appel abouti à Albert.

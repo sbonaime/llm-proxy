@@ -13,6 +13,7 @@ mod interceptors;
 mod metriques;
 mod models;
 mod paliers;
+mod persistance;
 mod sluicer;
 mod streaming;
 mod telemetry;
@@ -52,6 +53,9 @@ async fn main() -> anyhow::Result<()> {
     info!("   Backend: {}", config.albert_api_url);
 
     let state = demarrage::construire_etat(&config).await?;
+    // Avant l'ouverture du port : la page ne montre jamais un compte à zéro.
+    let backend = state.backend.clone();
+    let etat_json = persistance::demarrer(&backend);
     let app = http::build_router(state);
 
     let addr = format!("{}:{}", config.proxy_host, config.proxy_port);
@@ -61,6 +65,9 @@ async fn main() -> anyhow::Result<()> {
 
     demarrage::servir(app, listener).await?;
 
+    if let Some(chemin) = &etat_json {
+        persistance::ecrire_ou_signaler(&backend, chemin);
+    }
     info!("🛑 Serveur arrêté, export des derniers spans OTLP...");
     telemetry::arreter(provider_otlp);
 

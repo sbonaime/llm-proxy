@@ -90,6 +90,18 @@ function demanderAccord(bouton) {
   bouton.replaceWith(bloc);
 }
 
+/* Le lien vers la page de la version publiée, à la place du bouton. */
+function lienNouvelleVersion(versions) {
+  const lien = document.createElement("a");
+  lien.className = "onglet maj";
+  lien.href = versions.url;
+  lien.target = "_blank";
+  lien.rel = "noopener";
+  lien.textContent = versions.publiee + " disponible";
+  lien.title = "Version installée : v" + versions.locale;
+  return lien;
+}
+
 function verifier(bloc) {
   const bouton = boutonMaj();
   bouton.disabled = true;
@@ -109,14 +121,7 @@ function verifier(bloc) {
         bouton.title = "Dernière version publiée : " + versions.publiee;
         return;
       }
-      const lien = document.createElement("a");
-      lien.className = "onglet maj";
-      lien.href = versions.url;
-      lien.target = "_blank";
-      lien.rel = "noopener";
-      lien.textContent = versions.publiee + " disponible";
-      lien.title = "Version installée : v" + versions.locale;
-      bouton.replaceWith(lien);
+      bouton.replaceWith(lienNouvelleVersion(versions));
     })
     .catch(function () {
       bouton.textContent = "forge injoignable";

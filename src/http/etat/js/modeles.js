@@ -129,6 +129,14 @@ function partCompte(appelsProxy, total) {
   return part < 50 ? texte + " : le reste du quota part ailleurs." : phrase(texte);
 }
 
+/* Même début que les cumuls, en secondes, sinon la part dépasse 100 %. */
+function debutDesCumuls(etat, maintenant) {
+  if (etat.compte_depuis) {
+    return Math.floor(Date.parse(etat.compte_depuis) / 1000);
+  }
+  return Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
+}
+
 /* Un appel réseau par minute et non à chaque relevé : ce
    chiffre bouge à l'échelle de la session et il traverse Albert. */
 function afficherPartCompte(etat) {
@@ -147,10 +155,7 @@ function afficherPartCompte(etat) {
     return;
   }
 
-  /* Même début que les cumuls, sinon la part dépasse 100 %. */
-  const depuis = etat.compte_depuis
-    ? Math.floor(Date.parse(etat.compte_depuis) / 1000)
-    : Math.floor(maintenant / 1000) - etat.fonctionne_depuis_secs;
+  const depuis = debutDesCumuls(etat, maintenant);
   fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
     .then(function (reponse) {
       return reponse.json();

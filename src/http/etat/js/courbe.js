@@ -156,8 +156,12 @@ function barresQuota(echelle, plafond) {
        aussi ici, à raison de vingt points chacune. */
     /* Sous 1 %, la barre a la hauteur du trait de base : même couleur, sinon la
        ligne se mouchette. L'infobulle garde le compte exact. */
-    const tranche = part < 1 ? "zero"
-      : connue || plafond ? TRANCHES[Math.min(19, Math.floor(part / 5))] : "";
+    let tranche = "";
+    if (part < 1) {
+      tranche = "zero";
+    } else if (connue || plafond) {
+      tranche = TRANCHES[Math.min(19, Math.floor(part / 5))];
+    }
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part)
       + '%" title="' + texte(titreBarre(point, connue)) + '"></span>';
   });
@@ -193,17 +197,30 @@ function afficherCourbeQuota(plafond) {
   const vides = new Array(QUOTA_POINTS - remplies.length)
     .fill('<span class="vide"></span>').join("");
   trace.innerHTML = vides + remplies.join("");
+  legende.textContent = legendeCourbe(pic, echelle, plafond);
+}
 
-  const partPic = pic.part === null && plafond
-    ? Math.round((pic.jetons / echelle) * 100)
-    : pic.part;
+/* La légende sous la courbe : durée couverte, pic et modèles qui l'ont tenu. */
+function legendeCourbe(pic, echelle, plafond) {
+  let partPic = pic.part;
+  if (pic.part === null && plafond) {
+    partPic = Math.round((pic.jetons / echelle) * 100);
+  }
   const minutes = Math.round((quotaPoints.length - 1) * QUOTA_PAS_MS / 60000);
-  const quand = pic.heure ? " à " + pic.heure : "";
+
+  let legende = minutes < 1 ? "moins d'une minute" : minutes + " min";
+  legende += " · pic " + nombre(pic.jetons) + " jetons/min";
+  if (pic.heure) {
+    legende += " à " + pic.heure;
+  }
+  if (partPic !== null) {
+    legende += " (" + partPic + " % du plafond)";
+  }
   const qui = modelesDeLaCourbe();
-  legende.textContent = (minutes < 1 ? "moins d'une minute" : minutes + " min")
-    + " · pic " + nombre(pic.jetons) + " jetons/min" + quand
-    + (partPic === null ? "" : " (" + partPic + " % du plafond)")
-    + (qui ? " · " + qui : "");
+  if (qui) {
+    legende += " · " + qui;
+  }
+  return legende;
 }
 
 /* Les jetons du plus gros relevé : l'échelle de secours quand aucun plafond

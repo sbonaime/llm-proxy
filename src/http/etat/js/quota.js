@@ -101,11 +101,24 @@ function verdictQuota(plusCharge) {
   return situation;
 }
 
+/* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
+   près de sa limite qui la touchera en premier, pas le plus bavard. Les
+   jetons départagent avant le nom, deux parts arrondies pareil pouvant
+   couvrir une fenêtre vide et une fenêtre chargée. */
+function suivisParPartDuQuota(fenetres, modeles) {
+  const suivis = fenetresSuivies(fenetres, modeles);
+  suivis.sort(function (gauche, droite) {
+    return partQuota(droite) - partQuota(gauche)
+      || droite.jetons_minute - gauche.jetons_minute
+      || gauche.modele.localeCompare(droite.modele);
+  });
+  return suivis;
+}
+
 /* Carte de tête : le modèle le plus sollicité de la dernière minute, celui
    qui décide si la session va au mur. */
 function afficherQuota(fenetres, modeles) {
   const entete = document.getElementById("entete-quota");
-  const verdict = document.getElementById("verdict");
 
   /* Avant le tri : une minute sans appel est un point à zéro, pas un trou dans
      la courbe. La courbe n'est redessinée que sur un point neuf, sans quoi le
@@ -114,16 +127,7 @@ function afficherQuota(fenetres, modeles) {
     afficherCourbeQuota(PLAFOND);
   }
 
-  /* Le tri porte sur la part du plafond, pas sur les jetons : c'est le plus
-     près de sa limite qui la touchera en premier, pas le plus bavard. Les
-     jetons départagent avant le nom, deux parts arrondies pareil pouvant
-     couvrir une fenêtre vide et une fenêtre chargée. */
-  const suivis = fenetresSuivies(fenetres, modeles);
-  suivis.sort(function (gauche, droite) {
-    return partQuota(droite) - partQuota(gauche)
-      || droite.jetons_minute - gauche.jetons_minute
-      || gauche.modele.localeCompare(droite.modele);
-  });
+  const suivis = suivisParPartDuQuota(fenetres, modeles);
 
   /* Plus aucune ligne de modèle : le pli "minute" de la carte compte les porte
      toutes. Restent la courbe, le compte à rebours et le verdict, qui disent ce
@@ -135,7 +139,11 @@ function afficherQuota(fenetres, modeles) {
   /* L'en-tête décrit la carte, pas un modèle : la courbe couvre trente minutes
      et ses points changent de modèle. Le verdict et la légende les nomment. */
   ecrire(entete, "innerHTML", "<b>quota</b>: la minute qui vient");
+  ecrireVerdictQuota(tete, actif);
+}
 
+function ecrireVerdictQuota(tete, actif) {
+  const verdict = document.getElementById("verdict");
   if (!tete) {
     ecrire(verdict, "textContent", phrase("Aucun modèle appelé " + libelleDepuis));
     return;

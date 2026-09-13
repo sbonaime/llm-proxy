@@ -1,0 +1,51 @@
+/*
+   Styles du bandeau commun aux trois pages : identité, onglets, vérification
+   de version et bascule de thème. Réunis à `index.css` au moment de servir.
+*/
+
+.bandeau {
+  display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline;
+  padding: 0.5rem 0.75rem; margin-bottom: 1rem;
+  background: var(--creux); border-left: 3px solid var(--info);
+}
+.bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
+
+/* À gauche l'identité et les commandes, à droite l'état : c'est cette marge
+   automatique qui sépare les deux groupes. */
+.bandeau .meta { margin-left: auto; color: var(--attenue); font-size: 0.85em; }
+.pouls { color: var(--ok); font-size: 0.85em; white-space: nowrap; }
+.pouls.perdu { color: var(--erreur); }
+
+/* Les trois pages locales, même forme que le bouton de bascule : ce sont des
+   commandes, pas des liens de texte. */
+.nav { display: flex; gap: 0.35rem; }
+.bandeau .onglet {
+  padding: 0 0.5rem; line-height: 1.6; font-size: 0.85em;
+  color: var(--attenue); text-decoration: none;
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+.bandeau .onglet:hover { color: var(--texte); }
+
+/* Onglet à l'oeil, bouton pour le navigateur : sans ça il hériterait de sa
+   police et de son fond. */
+.bandeau button.onglet { font: inherit; font-size: 0.85em; background: none; cursor: pointer; }
+.bandeau button.onglet[disabled] { cursor: progress; }
+
+/* Une version plus récente appelle une action, elle se signale. */
+.bandeau a.onglet.maj { color: var(--warn); border-color: var(--warn); }
+
+/* La question posée avant de contacter la forge, à la place du bouton. */
+.demande-maj { display: flex; gap: 0.35rem; align-items: baseline; }
+.demande-maj .avertissement { color: var(--warn); font-size: 0.85em; }
+.bandeau .onglet.actif {
+  color: var(--info); border-color: var(--info); font-weight: 700;
+}
+/* Les vues de la page d'état, écartées des onglets de page. */
+.vues { display: flex; gap: 0.35rem; margin-left: 0.75rem; }
+
+.bascule {
+  padding: 0 0.4rem; font: inherit; line-height: 1.4; cursor: pointer;
+  background: none; color: var(--attenue);
+  border: 1px solid var(--trait); border-radius: 3px;
+}
+.bascule:hover { color: var(--texte); }

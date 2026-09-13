@@ -26,9 +26,10 @@ assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
-/* La barre de la réponse retenue se vide : il reste 9 s sur 40, cinq segments. */
+/* La barre de la réponse retenue se vide : il reste 9 s sur 40, 14 segments sur 60. */
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 5);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 14);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/<span class="[a-e]( allume)?"><\/span>/g) || []).length, 60);
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
@@ -62,7 +63,7 @@ assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 /* Une requête retenue avant envoi remplit aussi la barre : 63 s sur 64. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 60);
 
 /* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */
 afficherSluicer({

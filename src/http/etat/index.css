@@ -267,6 +267,10 @@ body {
    mesurer quoi que ce soit. */
 .segments.libre { opacity: 0.45; }
 
+/* Barre du régulateur : pleine largeur de carte et même marge que
+   l'histogramme du quota, ses 60 segments ont la largeur de ses 60 barres. */
+.segments.progres { margin-left: -0.75rem; margin-right: -0.75rem; padding: 0 2px; }
+
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans
    distinguer les teintes.

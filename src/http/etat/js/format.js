@@ -250,12 +250,16 @@ function segmentsLibres(grandeur) {
                         grandeur + " illimité sur ce modèle");
 }
 
-/* La rangée elle-même : les premiers segments allumés, le reste éteint. */
-function rangeeSegments(allumes, classes, infobulle) {
+/* La rangée elle-même : les premiers segments allumés, le reste éteint. Vingt
+   segments par défaut ; au-delà, chaque tranche de couleur couvre le même 5 %. */
+function rangeeSegments(allumes, classes, infobulle, nombre) {
+  const total = nombre || TRANCHES.length;
   const titre = infobulle ? ' title="' + infobulle + '"' : "";
-  const corps = TRANCHES.map(function (tranche, rang) {
+  let corps = "";
+  for (let rang = 0; rang < total; rang += 1) {
+    const tranche = TRANCHES[Math.floor(rang * TRANCHES.length / total)];
     const etat = rang < allumes ? " allume" : "";
-    return '<span class="' + tranche + etat + '"></span>';
-  }).join("");
+    corps += '<span class="' + tranche + etat + '"></span>';
+  }
   return '<span class="' + classes + '"' + titre + ">" + corps + "</span>";
 }

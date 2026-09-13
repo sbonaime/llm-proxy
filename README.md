@@ -25,11 +25,11 @@ OpenAI ou le protocole Anthropic.
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 ```mermaid
-%%{init: {"theme": "forest", "themeVariables": {
+%%{init: {"theme": "theme-redux-dark-color", "themeVariables": {
   "primaryColor": "#ffffff",
   "primaryTextColor": "#1a1a2e",
   "primaryBorderColor": "#0400f5",
-  "lineColor": "#e07bdf",
+  "lineColor": "#ff0505",
   "textColor": "#1a1a2e",
   "clusterBkg": "#e1e1e1",
   "clusterBorder": "#5b5b5b",
@@ -67,9 +67,10 @@ flowchart TD
     coeur <-.-> pages
     end
 
-style coeur fill:#fca5a5,stroke:#dc2626,stroke-width:2px,color:#000000
-style trad fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
-style reg fill:#aaaaff,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style proxy fill:#eeeeee,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+
+style clients fill:#aaaaaa,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style Out fill:#aaaaaa,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
 ## Ce que le proxy fait de plus
 

@@ -336,12 +336,19 @@ requête ne suffisait pas : une session lourde met bien plus longtemps à finir
 d'être facturée, d'où le faux positif signalé le 9 septembre 2026 après une
 session de 1,8 million de jetons.
 
-Depuis le 9 septembre 2026, le proxy lit `usage.prompt_tokens_details.cached_tokens`,
-format OpenAI ; `Sluicer::confirmer` retranche ce nombre de la fenêtre TPM.
-Champ absent, cache à 0, fenêtre inchangée. En flux, le détail du chunk de
-vLLM survit au chunk d'Albert qui ne le porte pas. Le relevé du jour et la
-prédiction gardent l'entrée complète. Une ligne "Albert rapporte des jetons en
-cache" sort dans le journal la première fois que le champ arrive non nul.
+Le proxy lit `usage.prompt_tokens_details.cached_tokens`, format OpenAI. En
+flux, le détail du chunk de vLLM survit au chunk d'Albert qui ne le porte pas.
+Une ligne "Albert rapporte des jetons en cache" sort dans le journal la
+première fois que le champ arrive non nul.
+
+La v0.17.0 retranchait ce nombre de la fenêtre TPM. Mesuré le 13 septembre
+2026, le champ arrive mais Albert facture toujours le cache : une session
+DeepSeek Harness à 55 000 jetons de contexte par tour a pris 8 refus
+`246000 input tokens per minute exceeded`. Au même moment, la fenêtre du
+proxy comptait 6 043 jetons pour 175 557 d'entrée réelle, et le portillon
+n'a rien retenu. La fenêtre compte donc de nouveau l'entrée entière.
+Retrancher le cache ne se refera qu'après une mesure montrant qu'Albert ne le
+facture plus : moins de 429 à entrée complète égale, ou témoin d'assiette.
 
 ### Plafonds RPM du compte, mesurés le 2 septembre 2026
 

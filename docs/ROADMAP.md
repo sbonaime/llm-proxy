@@ -43,13 +43,13 @@ les plafonds sans nom de modèle ne sort plus que si le rattachement échoue.
 Assiette du comptage TPM. Etalab veut ne plus compter que les jetons
 recalculés par vLLM, sans date. Confirmé sur Tchap le 2026-09-09 : l'historique
 est décompté en entier aujourd'hui, la prise en compte du cache est en cours,
-sur les jetons réellement en cache dans le moteur. Le proxy lit
-`usage.prompt_tokens_details.cached_tokens` et retranche ce nombre de la
-fenêtre TPM ; Albert ne l'envoie pas encore. Voir `docs/notes-techniques.md`.
-- [ ] Le jour où le journal montre "Albert rapporte des jetons en cache",
-  comparer le témoin d'assiette de `src/sluicer/journee/releve.rs` et le
-  compteur de 429 sur une session d'agent. Si les 429 montent, Albert envoie
-  le champ sans encore le retrancher du quota : ajouter un interrupteur.
+sur les jetons réellement en cache dans le moteur. Albert envoie
+`usage.prompt_tokens_details.cached_tokens` depuis le 2026-09-13 mais facture
+toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
+`docs/notes-techniques.md`.
+- [ ] Retrancher le cache de la fenêtre TPM le jour où une mesure montre
+  qu'Albert ne le facture plus (témoin d'assiette de
+  `src/sluicer/journee/releve.rs`, compteur de 429 sur une session d'agent).
 - [ ] Deux questions posées à Etalab restent sans réponse : comment le nombre
   de jetons est évalué (usage du moteur ou ratio de mots) et comment le cache
   pèsera sur le TPM. La prédiction au départ en dépend, pas seulement la

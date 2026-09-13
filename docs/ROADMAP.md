@@ -149,6 +149,20 @@ quatre arguments irréparables, tous des cas où le modèle avait émis autre
 chose que du JSON. Un client, un modèle : la preuve est la mesure directe,
 pas ce journal.
 
+## Version 1.0.0
+
+Demandée par Jérôme le 2026-09-13. Une 1.0.0 promet de ne plus casser
+l'interface sans passer en 2.0. Pas avant :
+
+- [ ] Écrire le contrat d'interface dans le manuel : variables d'environnement,
+  routes, JSON de `/status` et de `/proxy/attente`.
+- [ ] Découpler le JSON de `/status` des structures internes : renommer un
+  champ interne le change aujourd'hui.
+- [ ] Tenir un mois sans changement cassant de configuration ni de `/status`
+  (trois versions mineures en huit jours, de la 0.16 à la 0.18).
+- [ ] Attendre qu'Albert se stabilise : comptage du cache et plafonds du compte
+  changent encore sans prévenir.
+
 ## Prochaine publication
 
 - [x] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la

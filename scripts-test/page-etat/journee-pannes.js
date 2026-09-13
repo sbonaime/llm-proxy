@@ -83,7 +83,7 @@ assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inco
 /* 13 quater. Rien en attente : la carte le dit au lieu de rester vide. */
 afficherSluicer(base);
 assert.match(cartes.sluicer.innerHTML, /aucune retenue/);
-assert.match(cartes.sluicer.innerHTML, /les requêtes partent sans délai/);
+assert.ok(!cartes.sluicer.innerHTML.includes("partent sans délai"));
 /* La valeur reste vide : le rafraîchissement dit déjà que c'est l'instant. */
 assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
@@ -182,7 +182,7 @@ assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(
 
 /*
 Les segments sous une ligne de plafond : la part consommée allume les rangs,
-le premier reste allumé même à zéro pour que la rangée se voie.
+à zéro, la rangée reste grise.
 */
 function allumes(html) {
   const rangee = html.match(/<span class="segments">.*?<\/span><\/span>/);
@@ -199,7 +199,7 @@ afficherCompte({
     journee: [{ modele: "m", requetes: 0, jetons: 5, rpd: 1000, tpd: null }],
   },
 });
-assert.strictEqual(allumes(cartes.compte.innerHTML), 1, "zéro doit garder un segment");
+assert.strictEqual(allumes(cartes.compte.innerHTML), 0, "zéro ne doit allumer aucun segment");
 
 afficherCompte({
   ...base,

@@ -17,7 +17,9 @@ afficherSluicer({
     }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /<span class="val">9 s<\/span>/);
+/* Le décompte n'est qu'au bout de la barre, pas sur la ligne de l'attente. */
+assert.match(cartes.sluicer.innerHTML, /réponse différée<\/span><span class="val"><\/span>/);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/9 s/g) || []).length, 1);
 assert.match(cartes.sluicer.innerHTML, /réponse différée</);
 /* La cause précède le modèle : sans elle on ne sait pas si le proxy étale la
    cadence ou évite un refus. */
@@ -28,8 +30,10 @@ assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 /* La barre de la réponse retenue se vide : il reste 9 s sur 40, 14 segments sur 60. */
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 14);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/<span class="[a-e]( allume)?"><\/span>/g) || []).length, 60);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 5);
+/* Une ligne comme les autres : icône, libellé, rangée, décompte au bout. */
+assert.match(cartes.sluicer.innerHTML,
+             /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="segments progres">.*<\/span><span class="val">9 s<\/span><\/div>/);
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
@@ -55,15 +59,13 @@ afficherSluicer({
 assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente/);
 /* La clé dit déjà "requêtes" : le complément ne le répète pas. */
 assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">deepseek-v4-flash<\/span>/);
-/*
-Les deux bornes : le plus long seul dirait quand la dernière repart, mais
-effacerait la forme de l'attente.
-*/
-assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
+/* Un seul décompte, celui de la plus longue, au bout de la barre. */
+assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente<\/span><span class="val"><\/span>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/div>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 /* Une requête retenue avant envoi remplit aussi la barre : 63 s sur 64. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 60);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
 
 /* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */
 afficherSluicer({
@@ -75,17 +77,7 @@ afficherSluicer({
 });
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
 assert.ok(!cartes.sluicer.innerHTML.includes(' allume"'));
-
-/*
-13 sexies. Bornes confondues : une seule valeur, c'est le diagnostic. Des
-    attentes qui affichent toutes le même décompte repartiront ensemble.
-*/
-afficherSluicer({
-  ...base,
-  sluicer: { ...base.sluicer, en_cours: rafale(7, 21) },
-});
-assert.match(cartes.sluicer.innerHTML, /7 requêtes en attente<\/span><span class="val">21 s<\/span>/);
-assert.ok(!cartes.sluicer.innerHTML.includes("21 s - "));
+assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle">régulation<\/span>.*<span class="val">0<\/span><\/div>/);
 
 /*
 13 sexies bis. Le portillon dit quel plafond freine et deux causes ne se
@@ -154,7 +146,7 @@ afficherSluicer({
 });
 assert.match(cartes.sluicer.innerHTML, /3 requêtes en attente/);
 /* Le groupe d'une seule attente garde le libellé au singulier. */
-assert.match(cartes.sluicer.innerHTML, /requête en attente<\/span><span class="val">12 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /requête en attente<\/span><span class="val"><\/span>/);
 assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large<\/span>/);
 
 /*

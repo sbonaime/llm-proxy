@@ -107,6 +107,7 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = { addEventListener() {} };
+globalThis.location = { hash: "" };
 /* L'historique du quota s'y range pour survivre au passage sur une autre page. */
 globalThis.localStorage = {};
 globalThis.setInterval = () => 0;

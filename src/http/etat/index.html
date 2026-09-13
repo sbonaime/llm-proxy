@@ -13,12 +13,17 @@
 <div class="bandeau">
   <span class="titre">llm-proxy</span>
   <!--NAV-->
+  <span class="vues">
+    <a class="onglet" href="#vue-direct">direct</a>
+    <a class="onglet" href="#vue-bilan">bilan</a>
+  </span>
   <span class="meta" id="meta">connexion...</span>
   <span class="pouls" id="pouls">●</span>
   <button class="bascule" id="bascule" type="button" title="Thème : réglage du système" aria-label="Thème : réglage du système, cliquer pour changer">◐</button>
 </div>
 
-<div class="grille">
+<!-- "vue-" dans les ids : #bilan est déjà la carte gain. -->
+<div class="grille" id="vue-direct">
   <section class="flux">
     <header class="prefixe" title="sluicer, spreader"><b>régulateur de débit</b>: ce qu'il retient pour rester sous le quota</header>
     <div class="corps" id="sluicer"></div>
@@ -42,12 +47,6 @@
   </section>
 
   <section class="flux">
-    <header class="prefixe" title="bilan"><b>gain</b>: ce que le proxy a évité</header>
-    <div class="corps" id="bilan"></div>
-    <p class="commentaire" id="note-bilan"></p>
-  </section>
-
-  <section class="flux">
     <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
     <div class="corps" id="clients"></div>
   </section>
@@ -57,12 +56,6 @@
     <div class="corps" id="fenetres"></div>
     <p class="commentaire">Les lignes atténuées sont des modèles que le proxy ne
     sert pas. La pastille <i>tools</i> apparaît dès un appel sur un modèle.</p>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe" title="pipeline"><b>correcteur</b>: corrections appliquées</header>
-    <div class="corps" id="corrections"></div>
-    <p class="commentaire" id="note-corrections"></p>
   </section>
 
   <section class="flux" id="carte-retry" hidden>
@@ -75,6 +68,20 @@
     <header class="prefixe" title="albert_send"><b>appels aboutis</b>: par modèle</header>
     <div class="corps" id="modeles"></div>
     <p class="commentaire" id="note-modeles"></p>
+  </section>
+</div>
+
+<div class="grille" id="vue-bilan" hidden>
+  <section class="flux">
+    <header class="prefixe" title="bilan"><b>gain</b>: ce que le proxy a évité</header>
+    <div class="corps" id="bilan"></div>
+    <p class="commentaire" id="note-bilan"></p>
+  </section>
+
+  <section class="flux">
+    <header class="prefixe" title="pipeline"><b>correcteur</b>: corrections appliquées</header>
+    <div class="corps" id="corrections"></div>
+    <p class="commentaire" id="note-corrections"></p>
   </section>
 
   <section class="flux" id="carte-traduction" hidden>

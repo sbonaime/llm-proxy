@@ -157,6 +157,22 @@ fn chaque_page_porte_les_trois_onglets_et_se_marque() {
     }
 }
 
+/// La page d'état se partage en deux vues, désignées par le hash de l'URL.
+#[test]
+fn la_page_d_etat_porte_ses_deux_vues() {
+    let page = page_assemblee();
+    for vue in ["vue-direct", "vue-bilan"] {
+        assert!(
+            page.contains(&format!("id=\"{vue}\"")),
+            "grille {vue} absente"
+        );
+        assert!(
+            page.contains(&format!("href=\"#{vue}\"")),
+            "onglet {vue} absent"
+        );
+    }
+}
+
 /// Le bac à sable n'appelle que des endpoints réellement montés : une route
 /// renommée d'un côté casserait la page en silence, avec un 404 visible
 /// seulement à l'usage. Les deux côtés sont donc lus à la source, faute de

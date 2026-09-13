@@ -34,9 +34,14 @@ function grouperAttentes(attentes) {
     const cle = attente.nature + " " + attente.modele + " " + (attente.cause || "");
     const groupe = groupes.get(cle)
       || { nature: attente.nature, modele: attente.modele, cause: attente.cause || "",
-           n: 0, min: attente.reste_secs, max: attente.reste_secs };
+           n: 0, min: attente.reste_secs, max: attente.reste_secs,
+           depuis: attente.depuis_secs };
     groupe.n += 1;
     groupe.min = Math.min(groupe.min, attente.reste_secs);
+    /* La barre suit la plus longue attente : c'est elle qui repart la dernière. */
+    if (attente.reste_secs >= groupe.max) {
+      groupe.depuis = attente.depuis_secs;
+    }
     groupe.max = Math.max(groupe.max, attente.reste_secs);
     groupes.set(cle, groupe);
   });
@@ -72,6 +77,24 @@ function ligneAttente(groupe) {
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle,
                fourchette(groupe.min, groupe.max),
                compte + objet + texte(groupe.modele) + cause, groupe.nature);
+}
+
+/* La barre des retenues, toujours là : pleine au début d'une retenue, elle se
+   vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
+   retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
+   pas de fin connue. */
+const NATURES_BARRE = ["spreader", "portillon"];
+
+function barreRetenue(groupes) {
+  const retenues = groupes.filter(function (groupe) {
+    return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
+  });
+  if (retenues.length === 0) {
+    return rangeeSegments(0, "segments progres", "");
+  }
+  const groupe = retenues.reduce(function (a, b) { return b.max > a.max ? b : a; });
+  const part = groupe.max / (groupe.depuis + groupe.max);
+  return rangeeSegments(Math.max(1, Math.min(20, Math.ceil(part * 20))), "segments progres", "");
 }
 
 /*
@@ -131,12 +154,15 @@ function afficherSluicer(etat) {
                     + pannePartout.tentatives + " tentative(s), reprise en cours");
   }
 
-  if (sluicer.en_cours.length === 0) {
+  const groupes = grouperAttentes(sluicer.en_cours);
+  if (groupes.length === 0) {
     /* Valeur vide : la page se rafraîchit toutes les deux secondes. */
     html += ligne("ok", "✅", "aucune retenue", "", "les requêtes partent sans délai");
   } else {
-    html += grouperAttentes(sluicer.en_cours).map(ligneAttente).join("");
+    html += groupes.map(ligneAttente).join("");
   }
+  /* Sous l'état de l'instant, qu'elle illustre, avant les compteurs. */
+  html += barreRetenue(groupes);
 
   html += lignesCumulees(sluicer.compteurs, etat.fonctionne_depuis_secs);
 

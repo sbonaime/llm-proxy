@@ -286,6 +286,8 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
 \verb|/v1/me/info| et \verb|/v1/me/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy (\autoref{sec:endpoints:compte}). \\
+\verb|/v1/embeddings|, \verb|/v1/rerank| & Relayés par le régulateur, comme la conversation (\autoref{sec:endpoints:rag}). \\
+\verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks|, \verb|/v1/search| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
 \verb|/proxy/attente?model=X| & Attentes de quota en cours sur un modèle, toutes requêtes confondues, et prévision pour une requête envoyée maintenant, pour qu'un client affiche un décompte. Le modèle s'écrit avec ou sans le préfixe \verb|anthropic-albert/| ; 404 si Albert ne le connaît pas. \\
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
@@ -429,6 +431,13 @@ Le corps est plafonné à 25~Mo, la limite d'usage des API Whisper : il est mis 
 \verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|offset|.
 
 L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant sert au contrôle d'accès s'il y en a un, il n'est jamais relayé. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
+
+\section{Les routes RAG}
+\label{sec:endpoints:rag}
+
+\verb|POST /v1/embeddings| et \verb|POST /v1/rerank| prennent leur place dans la fenêtre du modèle comme la conversation, avec la même reprise sur 429 ; leurs jetons s'ajoutent à la minute et à la journée. Albert ne leur déclare qu'un RPM, aucun TPM. Une erreur d'Albert revient avec son statut, mais sous le message texte du proxy, comme pour la conversation.
+
+Collections, documents, chunks et recherche repartent tels quels avec la clé du proxy : méthode, chemin, requête et corps, 25~Mo au plus. Ces routes n'ont pas de CORS et refusent toute requête venue d'un navigateur. Les collections appartiennent au compte : tous les clients du proxy les voient et peuvent les modifier.
 
 \section{Le transport}
 \label{sec:transport}

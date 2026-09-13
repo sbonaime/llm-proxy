@@ -9,7 +9,8 @@
 //! - `count_tokens` : `/v1/messages/count_tokens` ;
 //! - `responses` : `/v1/responses` (API Responses d'OpenAI) ;
 //! - `models` : `/v1/models` (découverte des modèles Albert) ;
-//! - `audio` : `/v1/audio/transcriptions` (relais de la transcription).
+//! - `audio` : `/v1/audio/transcriptions` (relais de la transcription) ;
+//! - `relais` : embeddings, rerank, collections, documents, chunks, search.
 
 pub mod anthropic;
 mod attente;
@@ -22,6 +23,7 @@ mod maj;
 mod me;
 pub mod models;
 pub mod openai;
+mod relais;
 pub mod responses;
 
 use crate::backend::albert_client::AlbertBackend;
@@ -119,7 +121,13 @@ pub(crate) fn build_router(state: AppState) -> Router {
                 .allow_headers(tower_http::cors::AllowHeaders::mirror_request()),
         );
 
-    let mut routeur = Router::new().merge(api);
+    // L'état du compte Albert : jeton exigé, pas de CORS.
+    let relais_nus = relais::routes_nues().route_layer(axum::middleware::from_fn_with_state(
+        state.clone(),
+        jeton::verifier_jeton,
+    ));
+
+    let mut routeur = Router::new().merge(api).merge(relais_nus);
 
     if state.status_enabled {
         // Pas de journalisation ici : `main` annonce ces deux routes avec leur
@@ -196,6 +204,7 @@ fn routes_api() -> Router<AppState> {
         .route("/v1/me/info", get(me::info_handler))
         .route("/v1/me/usage", get(me::usage_handler))
         .route("/proxy/attente", get(attente::attente_handler))
+        .merge(relais::routes_regulees())
 }
 
 /// Les routes des pages locales, état et bac à sable, montées sans CORS et

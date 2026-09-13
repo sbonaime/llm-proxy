@@ -56,7 +56,7 @@ assert.match(cartes.fenetres.innerHTML, /class="badge down"[^>]*>down</);
 assert.match(cartes.fenetres.innerHTML, /class="badge online"[^>]*>online</);
 assert.match(cartes.fenetres.innerHTML, /title="Model is temporarily unavailable"/);
 assert.match(cartes.fenetres.innerHTML, /indisponible depuis 1 min 30 s/);
-assert.match(cartes.fenetres.innerHTML, /a répondu il y a 12 s/);
+assert.match(cartes.fenetres.innerHTML, /a répondu il y a moins d'une minute/);
 /* Une seule de chaque : le modèle jamais appelé n'en porte aucune. */
 for (const [classe, attendu] of [["badge down", 1], ["badge online", 1]]) {
   assert.strictEqual(

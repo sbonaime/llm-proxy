@@ -117,7 +117,11 @@ function secondes(ms) {
   return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms + " ms";
 }
 
-function anciennete(s) { return s === null ? "jamais" : "il y a " + duree(s, false); }
+/* Rien sous la minute : des secondes qui défilent réécriraient la carte à chaque relevé. */
+function anciennete(s) {
+  if (s === null) { return "jamais"; }
+  return s < 60 ? "il y a moins d'une minute" : "il y a " + duree(s, false);
+}
 
 /* Une ligne de journal : niveau ou icône, clé, valeur, complément. Un mot de
    niveau est en capitales latines, tout le reste est une icône. `titre` pose
@@ -143,15 +147,31 @@ function pli(cle, resume, contenu) {
     + contenu + "</details>";
 }
 
-/* Écrit le contenu d'une carte sans refermer ce qui est déplié : le relevé
-   réécrit la carte entière toutes les deux secondes. Les plis sont repérés par
-   `data-cle` et non par leur position, qui suit le tri des lignes. */
+/* Dernier contenu écrit par élément. Toute écriture de carte passe par
+   `ecrire`, sinon ce cache ment. */
+const ECRITS = new WeakMap();
+let cartesReecrites = false;
+
+/* Écrit `valeur` dans `propriete` ("innerHTML" ou "textContent") seulement si
+   elle a changé : une carte inchangée garde son infobulle, sa sélection et ses plis. */
+function ecrire(cible, propriete, valeur) {
+  const cle = propriete + ":" + valeur;
+  if (ECRITS.get(cible) === cle) { return false; }
+  ECRITS.set(cible, cle);
+  cible[propriete] = valeur;
+  cartesReecrites = true;
+  return true;
+}
+
+/* Écrit le contenu d'une carte sans refermer ce qui est déplié. Les plis sont
+   repérés par `data-cle` et non par leur position, qui suit le tri des lignes. */
 function rendreEnGardantLesPlis(cible, html) {
+  if (ECRITS.get(cible) === "innerHTML:" + html) { return; }
   const ouverts = new Set();
   cible.querySelectorAll("details[open]").forEach(function (pli) {
     ouverts.add(pli.dataset.cle);
   });
-  cible.innerHTML = html;
+  ecrire(cible, "innerHTML", html);
   cible.querySelectorAll("details").forEach(function (pli) {
     pli.open = ouverts.has(pli.dataset.cle);
   });

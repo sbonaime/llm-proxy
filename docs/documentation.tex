@@ -583,7 +583,7 @@ La console n'affiche que les attributs qui aident à relier une ligne à sa requ
 \subsection{La page d'état}
 \label{sec:journal:page}
 
-Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit toutes les deux secondes. Un bandeau commun passe d'une page à l'autre et un bouton bascule le thème clair ou sombre.
+Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'état du proxy en JSON, \verb|GET /| sert une page HTML qui le relit chaque seconde, sauf onglet caché. Un bandeau commun passe d'une page à l'autre et un bouton bascule le thème clair ou sombre.
 
 \begin{center}
 \includegraphics[width=\linewidth]{images/page-etat.png}
@@ -594,7 +594,7 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 Les cartes vont du direct au constant : ce qui se passe à la seconde vient en premier, les réglages fixes en dernier.
 
 \begin{itemize}
-\item régulateur de débit : ce qui est retenu à l'instant, le temps qu'il reste à attendre et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, depuis le démarrage, les requêtes et les réponses retenues, le cumul par plafond, les reprises retardées, les reprises sur panne et l'écart de la dernière prédiction. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;
+\item régulateur de débit : les requêtes en attente et les réponses différées à l'instant, le temps qu'il reste et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre pleine après la réponse. Puis, sous l'intertitre "depuis le démarrage", les requêtes retenues avec le cumul par plafond, les réponses différées, les reprises après 429, les reprises sur panne et le temps en retenue. La note compare le coût prédit de la dernière requête à son coût réel. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;
 \item quota : la minute qui vient. Un histogramme du modèle le plus chargé sur la dernière demi-heure, une barre par relevé, colorée par tranche ; sous lui, le moment où la fenêtre se desserre et les jetons qu'elle rend, puis un verdict qui nomme le modèle le plus près de son plafond. Les lignes par modèle sont dans la carte du compte. L'histogramme est tenu par le navigateur et non par le proxy, qui ne garde qu'un instantané : il survit à la navigation entre les trois pages et au rechargement de l'onglet, mais il est abandonné après une demi-heure sans relevé. L'historique relève de l'export OTLP dès qu'on veut plus que cela ;
 \item compte : limites et consommation, en trois plis. La minute, le jour, puis les plafonds du compte avec leur origine datée. Chaque limite porte une rangée de segments et le mot \emph{illimité} quand le compte n'en déclare pas. Les quotas RPD et TPD sont lus sur le compte comme ceux par minute, rattachés aux modèles par leur rang ;
 \item gain : ce qu'un branchement direct sur Albert aurait coûté sur le trafic écoulé. Une ligne vient du régulateur : le nombre de retenues, leur coût et les 429 tombés derrière. Des retenues, non des refus évités : la page ne sait pas ce qu'Albert aurait répondu sans elles. Une seconde ligne compare l'attente d'une retenue à celle d'une reprise, mais seulement si des reprises ont eu lieu ; un 429 derrière une retenue passe la ligne en avertissement ;
@@ -633,7 +633,7 @@ La clé d'API ne quitte pas le proxy : la page s'adresse à sa propre origine, n
 \subsection{Le journal en direct}
 \label{sec:journal:log}
 
-Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. La page en demande la suite toutes les deux secondes et ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
+Servi par la même variable, sur \verb|GET /log|, ses lignes venant de \verb|GET /journal|. La page en demande la suite chaque seconde, sauf onglet caché. Elle ajoute au lieu de se réécrire, sans perdre la position de lecture ni la sélection.
 
 Elle sert là où le journal du service n'est pas consultable : la tâche planifiée Windows n'écrit sa sortie nulle part. Sous systemd, \verb|journalctl --user -u llm-proxy| fait mieux.
 

@@ -4,7 +4,7 @@
    garde qu'un instantané, l'historique relevant de l'export OTLP.
 
    Un point toutes les 30 s, 60 points, soit une demi-heure. Le relevé arrive
-   toutes les 2 s mais la mesure porte sur une fenêtre glissante de 60 s. */
+   chaque seconde mais la mesure porte sur une fenêtre glissante de 60 s. */
 const QUOTA_PAS_MS = 30000;
 const QUOTA_POINTS = 60;
 /* Un point par relevé : les jetons `v`, la part du plafond `p`, le modèle `m`

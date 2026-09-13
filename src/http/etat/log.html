@@ -110,7 +110,7 @@ function ajouter(lignes) {
 
 function relever() {
   const suite = dernierRang === null ? "" : "?apres=" + dernierRang;
-  fetch("/journal" + suite)
+  return fetch("/journal" + suite)
     .then(function (r) { return r.json(); })
     .then(function (donnees) {
       pouls.className = "pouls";
@@ -127,8 +127,18 @@ function relever() {
     });
 }
 
-relever();
-setInterval(relever, 2000);
+// Relevé suivant une seconde après la réponse ; onglet caché, plus de relevé.
+let minuteur = 0;
+function boucler() {
+  clearTimeout(minuteur);
+  if (document.hidden) { return; }
+  relever().finally(function () {
+    clearTimeout(minuteur);
+    if (!document.hidden) { minuteur = setTimeout(boucler, 1000); }
+  });
+}
+boucler();
+document.addEventListener("visibilitychange", boucler);
 </script>
 </body>
 </html>

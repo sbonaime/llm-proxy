@@ -87,12 +87,12 @@ assert.match(cartes.sluicer.innerHTML, /les requêtes partent sans délai/);
 /* La valeur reste vide : le rafraîchissement dit déjà que c'est l'instant. */
 assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
-/* Les compteurs cumulent depuis le démarrage, ce que leur complément dit. */
-for (const libelle of ["requêtes retenues", "reprises retardées", "reprises sur panne", "réponses retenues"]) {
+/* Les compteurs cumulent depuis le démarrage, ce qu'un seul intertitre dit. */
+for (const libelle of ["requêtes retenues", "reprises après 429", "reprises sur panne", "réponses différées"]) {
   assert.ok(cartes.sluicer.innerHTML.includes(libelle), "compteur absent : " + libelle);
 }
-assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 4);
-assert.match(cartes.sluicer.innerHTML, /depuis le démarrage, [^<]+ au total/);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/depuis le démarrage/g) || []).length, 1);
+assert.match(cartes.sluicer.innerHTML, /requêtes retenues<\/span><span class="val">0<\/span><span class="suffixe">[^<]+ au total</);
 
 /*
 13 sexies. Une attente de panne ne se lit pas comme une attente de quota :
@@ -178,7 +178,7 @@ assert.match(cartes.compte.innerHTML,
              /openweight-large<\/span><span class="val"><\/span><span class="suffixe">RPM illimité · TPM illimité · RPD 5\s000 · TPD illimité</);
 /* La provenance en abrégé, comme sur chaque ligne de plafond : elle n'est pas
    toujours le compte, un refus ou ALBERT_RPM peuvent l'avoir posée. */
-assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), compte il y a 30 s/);
+assert.match(cartes.compte.innerHTML, /<summary>plafonds du compte : 1 modèle\(s\), compte il y a moins d'une minute/);
 
 /*
 Les segments sous une ligne de plafond : la part consommée allume les rangs,

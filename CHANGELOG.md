@@ -10,6 +10,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Carte régulateur : une barre toujours visible part pleine au début d'une retenue (réponse ou requête avant envoi) et se vide jusqu'au relâchement.
 
+### Modifié
+- Page d'état : relevé chaque seconde, suspendu quand l'onglet est caché. Une carte inchangée n'est plus réécrite : son infobulle, sa sélection et ses plis tiennent. Sous la minute, une ancienneté s'affiche "il y a moins d'une minute". La page du journal suit la même cadence.
+- Carte régulateur : libellés revus. À l'instant, "requête en attente" et "réponse différée" ; les compteurs passent sous un seul intertitre "depuis le démarrage", avec "reprises après 429" et "temps en retenue". La note dit "coût prédit à +4,8 % du coût réel".
+
 ### Corrigé
 - Un index d'appel d'outil aberrant dans le flux d'Albert est ignoré au lieu de faire allouer sans limite.
 

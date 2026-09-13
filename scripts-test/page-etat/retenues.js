@@ -18,12 +18,10 @@ afficherSluicer({
   },
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="val">9 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /retenue réponse/);
-/* La cause prend la place de "réponse", que la clé dit déjà : sans elle on ne
-   sait pas si le proxy étale la cadence ou évite un refus. */
+assert.match(cartes.sluicer.innerHTML, /réponse différée</);
+/* La cause précède le modèle : sans elle on ne sait pas si le proxy étale la
+   cadence ou évite un refus. */
 assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
-/* La ligne d'attente ne porte pas les mots du compteur cumulé. */
-assert.ok(!cartes.sluicer.innerHTML.includes("réponse retenue<"));
 /* Le temps déjà écoulé n'est plus affiché : seul le décompte compte. */
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
@@ -53,15 +51,16 @@ afficherSluicer({
     en_cours: [...rafale(20, 4), ...rafale(4, 63)],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /24 retenues/);
-assert.match(cartes.sluicer.innerHTML, /requêtes, deepseek-v4-flash/);
+assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente/);
+/* La clé dit déjà "requêtes" : le complément ne le répète pas. */
+assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">deepseek-v4-flash<\/span>/);
 /*
 Les deux bornes : le plus long seul dirait quand la dernière repart, mais
 effacerait la forme de l'attente.
 */
 assert.match(cartes.sluicer.innerHTML, /<span class="val">4 s - 1 min 3 s<\/span>/);
 /* Une seule ligne, pas vingt-quatre. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/24 retenues/g) || []).length, 1);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 /* Une requête retenue avant envoi remplit aussi la barre : 63 s sur 64. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
 
@@ -84,7 +83,7 @@ afficherSluicer({
   ...base,
   sluicer: { ...base.sluicer, en_cours: rafale(7, 21) },
 });
-assert.match(cartes.sluicer.innerHTML, /7 retenues avant envoi<\/span><span class="val">21 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /7 requêtes en attente<\/span><span class="val">21 s<\/span>/);
 assert.ok(!cartes.sluicer.innerHTML.includes("21 s - "));
 
 /*
@@ -101,10 +100,10 @@ afficherSluicer({
     ],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond RPM/);
-assert.match(cartes.sluicer.innerHTML, /openweight-large, plafond TPM/);
+assert.match(cartes.sluicer.innerHTML, /plafond RPM, openweight-large/);
+assert.match(cartes.sluicer.innerHTML, /plafond TPM, openweight-large/);
 /* Deux lignes, pas une : les deux plafonds ne se rejoignent pas. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/retenue avant envoi/g) || []).length, 2);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/requête en attente/g) || []).length, 2);
 /* La retenue de réponse ne dit jamais "plafond" : sa cause n'en est pas un. */
 afficherSluicer({
   ...base,
@@ -116,7 +115,7 @@ afficherSluicer({
 });
 assert.ok(!cartes.sluicer.innerHTML.includes("plafond"));
 assert.match(cartes.sluicer.innerHTML, /fenêtre pleine, m/);
-/* Sans cause, la ligne retombe sur "réponse" plutôt que de laisser un vide. */
+/* Sans cause, le complément se réduit au modèle. */
 afficherSluicer({
   ...base,
   sluicer: {
@@ -124,7 +123,7 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "spreader", cause: "", depuis_secs: 1, reste_secs: 3 }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /réponse, m/);
+assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">m<\/span>/);
 
 /*
 13 sexies ter. Le cumul dit lequel des deux plafonds freine, en complément
@@ -137,9 +136,9 @@ afficherSluicer({
     compteurs: { ...base.sluicer.compteurs, portillon: 30, portillon_rpm: 28, portillon_tpm: 2 },
   },
 });
-assert.match(cartes.sluicer.innerHTML, /dont 28 RPM et 2 TPM/);
+assert.match(cartes.sluicer.innerHTML, /au total, 28 RPM, 2 TPM/);
 afficherSluicer(base);
-assert.ok(!cartes.sluicer.innerHTML.includes("RPM et"));
+assert.ok(!cartes.sluicer.innerHTML.includes(" RPM,"));
 
 /* 13 septies. Deux modèles ne se mélangent pas : un groupe chacun. */
 afficherSluicer({
@@ -152,13 +151,13 @@ afficherSluicer({
     ],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /3 retenues/);
+assert.match(cartes.sluicer.innerHTML, /3 requêtes en attente/);
 /* Le groupe d'une seule attente garde le libellé au singulier. */
-assert.match(cartes.sluicer.innerHTML, /retenue avant envoi<\/span><span class="val">12 s<\/span>/);
-assert.match(cartes.sluicer.innerHTML, /requête, openweight-large/);
+assert.match(cartes.sluicer.innerHTML, /requête en attente<\/span><span class="val">12 s<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">openweight-large<\/span>/);
 
 /*
-13 decies. La part de temps à retenir se calcule sur le temps réel, pas sur
+13 decies. La part de temps en retenue se calcule sur le temps réel, pas sur
     le cumul : vingt requêtes retenues une minute ensemble font vingt minutes
     cumulées pour une minute d'horloge, la part dépassant alors 100 %.
 */
@@ -171,7 +170,7 @@ afficherSluicer({
                  total_ms: 1200000, occupe_ms: 60000 },
   },
 });
-assert.match(cartes.sluicer.innerHTML, /temps à retenir<\/span><span class="val">10 %<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /temps en retenue<\/span><span class="val">10 %<\/span>/);
 /* Le cumul reste affiché, il dit autre chose : 20 minutes d'attente subies. */
 assert.match(cartes.sluicer.innerHTML, /20 min 0 s au total/);
 /* Sa propre ligne : ici le portillon n'a rien retenu, c'est le spreader. */

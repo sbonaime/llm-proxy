@@ -14,8 +14,8 @@ function pastilleSante(fenetre) {
     return '<span class="badge down" title="' + texte(fenetre.panne.motif) + '">down</span>';
   }
   if (fenetre.online) {
-    return '<span class="badge online" title="a répondu il y a '
-      + duree(fenetre.online.depuis_secs, true) + '">online</span>';
+    return '<span class="badge online" title="a répondu '
+      + anciennete(fenetre.online.depuis_secs) + '">online</span>';
   }
   return "";
 }
@@ -106,14 +106,14 @@ function afficherFenetres(fenetres, modeles, cleRefusee) {
   const cible = document.getElementById("fenetres");
   /* Le nombre de modèles connus dans l'en-tête : la carte est repliée pour
      l'essentiel et c'est le chiffre qu'on vient y chercher. */
-  document.getElementById("entete-fenetres").innerHTML =
-    "<b>" + fenetres.length + " models</b>: fenêtres de contexte connues";
+  ecrire(document.getElementById("entete-fenetres"), "innerHTML",
+    "<b>" + fenetres.length + " models</b>: fenêtres de contexte connues");
   if (fenetres.length === 0) {
     /* Une table vide a deux causes très différentes : Albert muet, ou la clé
        refusée. La seconde se corrige, encore faut-il la nommer. */
-    cible.innerHTML = cleRefusee
+    ecrire(cible, "innerHTML", cleRefusee
       ? vide("Table non chargée : clé Albert refusée, HTTP " + cleRefusee.code + ".")
-      : vide("Table non chargée : Albert était injoignable au démarrage.");
+      : vide("Table non chargée : Albert était injoignable au démarrage."));
     return;
   }
 

@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.20.0] - 2026-09-14
 
 ### Ajouté
 - Cache disque des embeddings et du rerank dans `cache-relais/`, à côté du `.env` : un corps identique repart sans appel à Albert ni place dans la fenêtre. 5 000 entrées au plus, les plus anciennes effacées. La carte gain compte les appels servis et les jetons épargnés. Remise à zéro : supprimer le dossier.
@@ -14,6 +14,15 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `POST /v1/search` passe par le régulateur, sur la fenêtre d'`openweight-embeddings` : Albert facture la question en embeddings. Toujours sans CORS ni navigateur, sans cache. Une erreur d'Albert revient avec son statut sous le message texte du proxy, comme pour les embeddings. Les autres méthodes sur `/v1/search` répondent 405.
 - Page d'état : la barre du régulateur devient une ligne "🚦 régulation", avec la barre puis le décompte au bout ; les lignes d'attente n'ont plus de décompte en double. Les barres gardent la même épaisseur quel que soit le zoom et restent grises à zéro. La ligne de base de l'histogramme du quota passe au gris.
 - Page d'état : la barre de régulation monte puis se vide en douceur. La montée prend le premier quart de la retenue, 3 s au plus. Elle ne saute plus au maximum.
+- Page d'état : le bandeau dit "online" au lieu de "relevé à l'instant", la carte quota s'intitule "fenêtre d'une minute" et son verdict dit "Quota reconstitué".
+- Journal et page d'état : une réponse retenue dit quelle fenêtre est pleine, "fenêtre RPM pleine" ou "fenêtre TPM pleine".
+
+### Corrigé
+- Un outil sans `description` ni `parameters` n'est plus refusé en 422 par le proxy. VSCode Copilot en envoie pour les fonctions sans argument.
+
+### Documentation
+- Feuille de route : une variable pour conserver ou non les statistiques au redémarrage.
+- Architecture : `/v1/search` régulé et cache disque des embeddings et du rerank.
 
 ## [0.19.0] - 2026-09-13
 

@@ -28,9 +28,9 @@ assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
-/* La barre de la réponse retenue se vide : il reste 9 s sur 40, 14 segments sur 60. */
+/* La barre de la réponse retenue se remplit : 31 s écoulées sur 40, 16 segments sur 20. */
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 5);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 16);
 /* Une ligne comme les autres : icône, libellé, rangée, décompte au bout. */
 assert.match(cartes.sluicer.innerHTML,
              /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="segments progres">.*<\/span><span class="val">9 s<\/span><\/div>/);
@@ -64,19 +64,19 @@ assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente<\/span><span cla
 assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/div>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
-/* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
-   1 s sur 3 de montée, 7 segments sur 20. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 7);
+/* Une requête retenue avant envoi remplit aussi la barre : 1 s sur 64, un
+   seul segment, jamais de saut au maximum. */
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 1);
 
-/* Au bout des 3 s de montée, la barre est pleine. */
+/* Près du relâchement, la barre est presque pleine : 60 s sur 64. */
 afficherSluicer({
   ...base,
   sluicer: {
     ...base.sluicer,
-    en_cours: [{ modele: "m", nature: "portillon", depuis_secs: 3, reste_secs: 61 }],
+    en_cours: [{ modele: "m", nature: "portillon", depuis_secs: 60, reste_secs: 4 }],
   },
 });
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 19);
 
 /* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */
 afficherSluicer({

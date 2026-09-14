@@ -72,7 +72,7 @@ const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requete
 afficherQuota([fenetre], [metrique]);
 /* L'en-tête décrit la carte, le verdict nomme le modèle le plus chargé : la
    courbe couvre trente minutes et ses points changent de modèle. */
-assert.match(cartes["entete-quota"].innerHTML, /<b>quota<\/b>: la minute qui vient/);
+assert.match(cartes["entete-quota"].innerHTML, /<b>quota<\/b>: fenêtre d'une minute/);
 assert.match(cartes.verdict.innerHTML, /deepseek-v4-flash à 44 % du plafond/);
 assert.match(cartes.verdict.innerHTML, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
 
@@ -86,7 +86,7 @@ assert.match(cartes.verdict.innerHTML, /openweight-medium à 94 % du plafond/);
 
 /* Au repos, le verdict dit le silence et la carte garde sa courbe. */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
-assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);
+assert.match(cartes.verdict.textContent, /Quota reconstitué : aucun appel/);
 
 /*
 Le compte à rebours de la fenêtre : la plus ancienne requête sort des 60 s et

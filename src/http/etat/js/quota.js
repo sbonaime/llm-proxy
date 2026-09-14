@@ -138,7 +138,7 @@ function afficherQuota(fenetres, modeles) {
 
   /* L'en-tête décrit la carte, pas un modèle : la courbe couvre trente minutes
      et ses points changent de modèle. Le verdict et la légende les nomment. */
-  ecrire(entete, "innerHTML", "<b>quota</b>: la minute qui vient");
+  ecrire(entete, "innerHTML", "<b>quota</b>: fenêtre d'une minute");
   ecrireVerdictQuota(tete, actif);
 }
 
@@ -152,7 +152,7 @@ function ecrireVerdictQuota(tete, actif) {
   /* Le repos se dit dans le verdict, pas par une ligne qui disparaît. */
   if (!actif) {
     ecrire(verdict, "textContent",
-      "Quota entièrement reconstitué : aucun appel dans la dernière minute.");
+      "Quota reconstitué : aucun appel dans la dernière minute.");
     return;
   }
 

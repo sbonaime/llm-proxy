@@ -132,7 +132,7 @@ function relever() {
     .then(lireJson)
     .then(function (donnees) {
       pouls.className = "pouls";
-      pouls.textContent = "● relevé à l'instant";
+      pouls.textContent = "● online";
       if (donnees.lignes.length === 0) {
         return;
       }

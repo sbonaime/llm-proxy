@@ -275,6 +275,8 @@ body {
 .segments span.allume.c { border-top-color: var(--quota-c); }
 .segments span.allume.d { border-top-color: var(--quota-d); }
 .segments span.allume.e { border-top-color: var(--quota-e); }
+/* Les jetons qui sortent au prochain relâchement : la barre ne descend que par blocs. */
+.segments span.allume.sort { border-top-style: dotted; }
 /* La figure sort du corps de la carte pour que les barres aillent d'un bord à
    l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
    retrait qu'eux. */

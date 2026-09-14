@@ -58,9 +58,9 @@ function partDuJour(occupee, aligne, grandeur) {
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
    et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
    montrer. */
-function segmentsDuJour(consomme, quota, aligne, grandeur) {
+function segmentsDuJour(consomme, quota, aligne, grandeur, liberes, infobulle) {
   if (quota) {
-    return segments(consomme, quota);
+    return segments(consomme, quota, liberes, infobulle);
   }
   return aligne ? segmentsLibres(grandeur) : "";
 }
@@ -70,7 +70,7 @@ function segmentsDuJour(consomme, quota, aligne, grandeur) {
    rangée porte le plafond : le remplissage dit déjà la part occupée. */
 function rangeesLimites(limites, aligne) {
   return limites.map(function (limite) {
-    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
+    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0], limite[3], limite[4]);
     if (!rangee) {
       return "";
     }
@@ -88,6 +88,14 @@ function ligneMinute(fenetre, plafonds, aligne) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
+  /* La fenêtre ne descend que par blocs : la rangée TPM marque ce qui sort au
+     prochain relâchement. */
+  const sortie = fenetre.jetons_liberes > 0 && fenetre.liberation_secs != null;
+  const liberes = sortie ? fenetre.jetons_liberes : 0;
+  const infobulle = sortie
+    ? nombre(liberes) + " jetons sortent dans " + duree(fenetre.liberation_secs, true)
+    : "";
+
   /* Aucun pourcentage : les deux barres le disent. Le niveau, lui, suit la
      plus chargée des deux limites, c'est ce qui attire l'oeil sur le modèle
      en danger. */
@@ -96,7 +104,7 @@ function ligneMinute(fenetre, plafonds, aligne) {
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
     + rangeesLimites([
-      ["TPM", fenetre.jetons_minute, tpm],
+      ["TPM", fenetre.jetons_minute, tpm, liberes, infobulle],
       ["RPM", fenetre.requetes_minute, rpm],
     ], aligne);
 }

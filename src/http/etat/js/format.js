@@ -276,14 +276,16 @@ const TRANCHES = ["a", "a", "a", "a", "b", "b", "b", "b", "c", "c",
 
 /* Rangée de segments sous une ligne de plafond, pour la carte quota comme pour
    la carte compte. Rien à rendre sans plafond connu. À zéro, tout reste gris ;
-   la moindre consommation allume le premier segment. */
-function segments(consomme, plafond) {
+   la moindre consommation allume le premier segment. `liberes` : les jetons
+   qui sortent au prochain relâchement, marqués au bout des segments allumés. */
+function segments(consomme, plafond, liberes, infobulle) {
   if (!plafond) {
     return "";
   }
   const part = (consomme / plafond) * 100;
   const allumes = consomme > 0 ? Math.max(1, Math.min(20, Math.ceil(part / 5))) : 0;
-  return rangeeSegments(allumes, "segments", "");
+  const sortants = liberes > 0 ? Math.min(allumes, Math.ceil((liberes / plafond) * 20)) : 0;
+  return rangeeSegments(allumes, "segments", infobulle || "", sortants);
 }
 
 /* Modèle sans cette limite alors que le compte est rattaché : la rangée reste,
@@ -294,11 +296,16 @@ function segmentsLibres(grandeur) {
                         grandeur + " illimité sur ce modèle");
 }
 
-/* La rangée elle-même : les premiers segments allumés, le reste éteint. */
-function rangeeSegments(allumes, classes, infobulle) {
+/* La rangée elle-même : les premiers segments allumés, le reste éteint. Les
+   `sortants` derniers allumés portent en plus la classe "sort". */
+function rangeeSegments(allumes, classes, infobulle, sortants) {
   const titre = infobulle ? ' title="' + infobulle + '"' : "";
+  const debutSortie = allumes - (sortants || 0);
   const corps = TRANCHES.map(function (tranche, rang) {
-    const etat = rang < allumes ? " allume" : "";
+    let etat = "";
+    if (rang < allumes) {
+      etat = rang >= debutSortie ? " sort allume" : " allume";
+    }
     return '<span class="' + tranche + etat + '"></span>';
   }).join("");
   return '<span class="' + classes + '"' + titre + ">" + corps + "</span>";

@@ -14,7 +14,7 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
 
 /* ---- fenêtre de terminal, le cadre de toute la page ---- */
 .term{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);box-shadow:0 30px 60px -30px rgba(0,0,0,.6);}
-.term-bar{display:flex;align-items:center;gap:.6rem;padding:.65rem 1rem;background:var(--titlebar);border-bottom:1px solid var(--line);font:12px/1 var(--mono);color:var(--faint);}
+.term-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;padding:.65rem 1rem;background:var(--titlebar);border-bottom:1px solid var(--line);font:12px/1 var(--mono);color:var(--faint);}
 .term-bar .dots{display:flex;gap:.4rem;}
 .term-bar .dots span{width:9px;height:9px;border-radius:50%;background:var(--line);}
 .term-bar .path{margin-left:.3rem;color:var(--muted);}

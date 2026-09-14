@@ -5,8 +5,8 @@
 //! produit une fois et ne la relit jamais.
 
 use crate::models::openai::{
-    ChatCompletionRequest, ChatCompletionResponse, FunctionCall, FunctionDefinition, Message,
-    MessageContent, Tool, ToolCall, Usage,
+    schema_objet_vide, ChatCompletionRequest, ChatCompletionResponse, FunctionCall,
+    FunctionDefinition, Message, MessageContent, Tool, ToolCall, Usage,
 };
 use crate::models::responses::{Entree, ItemEntree, OutilResponses, ResponsesRequest};
 use serde_json::{json, Map, Value};
@@ -110,9 +110,7 @@ fn en_outil_openai(outil: OutilResponses) -> Option<Tool> {
         function: FunctionDefinition {
             name: nom,
             description: outil.description.unwrap_or_default(),
-            parameters: outil
-                .parameters
-                .unwrap_or_else(|| json!({"type": "object", "properties": {}})),
+            parameters: outil.parameters.unwrap_or_else(schema_objet_vide),
         },
     })
 }

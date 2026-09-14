@@ -119,8 +119,17 @@ pub struct Tool {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionDefinition {
     pub name: String,
+    /// Absent quand la fonction n'a pas d'arguments (spec OpenAI, cas VSCode/Copilot).
+    #[serde(default)]
     pub description: String,
+    /// Absent quand la fonction n'a pas d'arguments (spec OpenAI, cas VSCode/Copilot).
+    #[serde(default = "schema_objet_vide")]
     pub parameters: serde_json::Value,
+}
+
+/// Schéma vide substitué à un `parameters` absent.
+pub(crate) fn schema_objet_vide() -> serde_json::Value {
+    serde_json::json!({"type": "object", "properties": {}})
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

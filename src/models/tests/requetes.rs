@@ -51,6 +51,24 @@ fn les_champs_nommes_ne_vont_pas_dans_le_fourre_tout() {
     );
 }
 
+/// Un outil sans arguments peut omettre `parameters` et `description` (spec
+/// OpenAI, cas VSCode/Copilot) : la désérialisation ne doit pas échouer.
+#[test]
+fn un_outil_sans_parametres_ni_description_se_deserialise() {
+    let corps = corps_requete(
+        r#", "tools": [{"type": "function", "function": {"name": "sans_arguments"}}]"#,
+    );
+
+    let requete: ChatCompletionRequest =
+        serde_json::from_str(&corps).expect("désérialisation de la requête");
+    let outil = &requete.tools.expect("outils présents")[0];
+    assert_eq!(outil.function.description, "");
+    assert_eq!(
+        outil.function.parameters,
+        serde_json::json!({"type": "object", "properties": {}})
+    );
+}
+
 /// Une requête sans champ inconnu doit partir exactement comme avant l'ajout
 /// du fourre-tout : une carte vide ne sérialise rien.
 #[test]

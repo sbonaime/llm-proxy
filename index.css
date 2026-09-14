@@ -43,7 +43,7 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
 .feat .tag.o{color:var(--ok);background:rgba(69,201,165,.12);}
 .feat .tag.w{color:var(--warn);background:rgba(232,172,76,.12);}
 .feat h2{font-size:1.15rem;margin:0 0 .5rem;color:var(--ink);}
-.feat p{color:var(--muted);margin:0 0 .8rem;max-width:60ch;}
+.feat p{color:var(--muted);margin:0 0 .8rem;}
 .feat pre{margin:.8rem 0 0;font:12px/1.6 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.75rem .9rem;overflow-x:auto;}
 .gris{color:var(--faint);} .bon{color:var(--ok);} .mauvais{color:var(--err);}
 

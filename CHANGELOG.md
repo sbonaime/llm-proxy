@@ -13,7 +13,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - `POST /v1/search` passe par le régulateur, sur la fenêtre d'`openweight-embeddings` : Albert facture la question en embeddings. Toujours sans CORS ni navigateur, sans cache. Une erreur d'Albert revient avec son statut sous le message texte du proxy, comme pour les embeddings. Les autres méthodes sur `/v1/search` répondent 405.
 - Page d'état : la barre du régulateur devient une ligne "🚦 régulation", avec la barre puis le décompte au bout ; les lignes d'attente n'ont plus de décompte en double. Les barres gardent la même épaisseur quel que soit le zoom et restent grises à zéro. La ligne de base de l'histogramme du quota passe au gris.
-- Page d'état : la barre de régulation se remplit jusqu'au relâchement au lieu de partir pleine.
+- Page d'état : la barre de régulation monte pendant le premier quart de la retenue, 3 s au plus, puis se vide. Elle ne saute plus au maximum.
 
 ## [0.19.0] - 2026-09-13
 

@@ -138,7 +138,7 @@ function afficherQuota(fenetres, modeles) {
 
   /* L'en-tête décrit la carte, pas un modèle : la courbe couvre trente minutes
      et ses points changent de modèle. Le verdict et la légende les nomment. */
-  ecrire(entete, "innerHTML", "<b>quota</b>: fenêtre d'une minute");
+  ecrire(entete, "innerHTML", "<b>quota</b>: fenêtres d'une minute");
   ecrireVerdictQuota(tete, actif);
 }
 

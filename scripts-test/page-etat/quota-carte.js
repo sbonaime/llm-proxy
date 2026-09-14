@@ -86,7 +86,7 @@ assert.match(cartes.verdict.innerHTML, /openweight-medium à 94 % du plafond/);
 
 /* Au repos, le verdict dit le silence et la carte garde sa courbe. */
 afficherQuota([], [metrique, { modele: "openweight-medium" }]);
-assert.match(cartes.verdict.textContent, /Quota entièrement reconstitué/);
+assert.match(cartes.verdict.textContent, /Quota reconstitué/);
 
 /*
 Le compte à rebours de la fenêtre : la plus ancienne requête sort des 60 s et

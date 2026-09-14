@@ -152,7 +152,7 @@ function ecrireVerdictQuota(tete, actif) {
   /* Le repos se dit dans le verdict, pas par une ligne qui disparaît. */
   if (!actif) {
     ecrire(verdict, "textContent",
-      "Quota entièrement reconstitué : aucun appel dans la dernière minute.");
+      "Quota reconstitué :aucun appel dans la dernière minute.");
     return;
   }
 

@@ -39,7 +39,7 @@ function afficherBandeau(etat) {
 
   const pouls = document.getElementById("pouls");
   pouls.className = "pouls";
-  pouls.textContent = "● relevé à l'instant";
+  pouls.textContent = "● online";
 }
 
 /* Le repli commun ne sert que si les plafonds ne sont pas rattachés. Sur un

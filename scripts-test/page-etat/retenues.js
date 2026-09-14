@@ -28,9 +28,10 @@ assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
-/* La barre de la réponse retenue se vide : il reste 9 s sur 40, 14 segments sur 60. */
+/* La barre de la réponse retenue se vide en ralentissant : il reste 9 s sur 40,
+   3 segments sur 20. */
 assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 5);
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 3);
 /* Une ligne comme les autres : icône, libellé, rangée, décompte au bout. */
 assert.match(cartes.sluicer.innerHTML,
              /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="segments progres">.*<\/span><span class="val">9 s<\/span><\/div>/);
@@ -65,8 +66,8 @@ assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/di
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 /* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
-   1 s sur 3 de montée, 7 segments sur 20. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 7);
+   1 s sur 3 de montée, 6 segments sur 20. */
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 6);
 
 /* Au bout des 3 s de montée, la barre est pleine. */
 afficherSluicer({

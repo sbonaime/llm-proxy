@@ -79,6 +79,11 @@ const NATURES_BARRE = ["spreader", "portillon"];
 /* La barre monte avant de se vider : un quart de la retenue, 3 s au plus. */
 const MONTEE_SECS = 3;
 
+/* Courbe en S : la barre ralentit en arrivant plein ou vide. */
+function adoucir(t) {
+  return t * t * (3 - 2 * t);
+}
+
 /* Une ligne comme les autres, la rangée entre le libellé et la valeur : le
    décompte au bout, 0 quand rien n'est retenu. */
 function barreRetenue(groupes) {
@@ -96,7 +101,7 @@ function barreRetenue(groupes) {
     });
     const total = groupe.depuis + groupe.max;
     const montee = Math.min(MONTEE_SECS, total / 4);
-    const part = Math.min(groupe.depuis / montee, groupe.max / (total - montee));
+    const part = adoucir(Math.min(groupe.depuis / montee, groupe.max / (total - montee)));
     allumes = Math.max(1, Math.min(20, Math.ceil(part * 20)));
     decompte = duree(groupe.max, true);
   }

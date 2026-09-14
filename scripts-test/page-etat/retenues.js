@@ -64,7 +64,18 @@ assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente<\/span><span cla
 assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/div>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
-/* Une requête retenue avant envoi remplit aussi la barre : 63 s sur 64. */
+/* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
+   1 s sur 3 de montée, 7 segments sur 20. */
+assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 7);
+
+/* Au bout des 3 s de montée, la barre est pleine. */
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "portillon", depuis_secs: 3, reste_secs: 61 }],
+  },
+});
 assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
 
 /* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */

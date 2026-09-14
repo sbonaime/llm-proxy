@@ -70,11 +70,14 @@ function ligneAttente(groupe) {
                compte + cause + texte(groupe.modele), groupe.nature);
 }
 
-/* La barre des retenues, toujours là : pleine au début d'une retenue, elle se
-   vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
+/* La barre des retenues, toujours là : elle monte au début d'une retenue puis
+   se vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
    retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
    pas de fin connue. */
 const NATURES_BARRE = ["spreader", "portillon"];
+
+/* La barre monte avant de se vider : un quart de la retenue, 3 s au plus. */
+const MONTEE_SECS = 3;
 
 /* Une ligne comme les autres, la rangée entre le libellé et la valeur : le
    décompte au bout, 0 quand rien n'est retenu. */
@@ -91,7 +94,9 @@ function barreRetenue(groupes) {
       }
       return plusLongue;
     });
-    const part = groupe.max / (groupe.depuis + groupe.max);
+    const total = groupe.depuis + groupe.max;
+    const montee = Math.min(MONTEE_SECS, total / 4);
+    const part = Math.min(groupe.depuis / montee, groupe.max / (total - montee));
     allumes = Math.max(1, Math.min(20, Math.ceil(part * 20)));
     decompte = duree(groupe.max, true);
   }

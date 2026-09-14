@@ -1,12 +1,12 @@
-/* Le traceur : chaque étape s'inscrit quand elle entre à l'écran, comme une
+/* Le traceur : chaque section s'inscrit quand elle entre à l'écran, comme une
    ligne que le proxy viendrait d'écrire. La page reste entièrement lisible
-   sans ce script, et sans mouvement si l'utilisateur en a demandé moins. */
+   sans ce script et sans mouvement si l'utilisateur en a demandé moins. */
 
-const etapes = document.querySelectorAll(".etape");
+const sections = document.querySelectorAll(".feat");
 const sansMouvement = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 if (sansMouvement) {
-  etapes.forEach((etape) => etape.classList.add("vue"));
+  sections.forEach((section) => section.classList.add("vue"));
 } else {
   const observateur = new IntersectionObserver(
     (entrees) => {
@@ -18,5 +18,5 @@ if (sansMouvement) {
     },
     { rootMargin: "0px 0px -12% 0px" }
   );
-  etapes.forEach((etape) => observateur.observe(etape));
+  sections.forEach((section) => observateur.observe(section));
 }

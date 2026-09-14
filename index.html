@@ -9,157 +9,128 @@
 <meta property="og:description" content="Compatibilité entre les harnais agentiques et l'API Albert d'Etalab, pour tous ses modèles.">
 <meta property="og:type" content="website">
 <!-- Favicon en SVG intégré : le préfixe de span du journal, ses deux points
-     bleus, et la pastille verte du pouls. Aucun fichier à servir. -->
+     bleus et la pastille verte du pouls. Aucun fichier à servir. -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2310131a'/%3E%3Ccircle cx='11' cy='11' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='11' cy='21' r='3' fill='%236ea8fe'/%3E%3Ccircle cx='22' cy='16' r='3' fill='%235ec27a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="index.css">
 <script src="index.js" defer></script>
 </head>
 <body>
-<div class="page">
+<div class="wrap">
+  <div class="term">
+    <div class="term-bar">
+      <span class="dots"><span></span><span></span><span></span></span>
+      <span class="path">user@works: ~/llm-proxy</span>
+      <span class="live">en écoute sur 127.0.0.1:8080</span>
+    </div>
+    <div class="term-body">
 
-  <div class="bandeau">
-    <span class="titre">llm-proxy</span>
-    <span class="meta">Rust &middot; Licence Ouverte 2.0 &middot; https://albert.api.etalab.gouv.fr/v1</span>
-    <span class="pouls">&bull; disponible</span>
-  </div>
-
-  <p class="these">Tous vos outils de code, branchés sur <b>Albert</b></p>
-  <p class="chapeau">llm-proxy est une passerelle HTTP locale entre les harnais agentiques et l'API Albert d'Etalab. Elle répare les appels d'outils, adapte les requêtes, régule le quota et traduit le format Anthropic vers OpenAI. Elle couvre toute l'API Albert : conversation, vision, OCR, audio, embeddings et reclassement.</p>
-
-  <div class="trace">
-
-    <section class="etape info">
-      <div class="ligne">
-        <span class="niv i">INFO</span>
-        <span class="prefixe"><b>proxy::http</b>: requête reçue</span>
-        <span class="horo">+0 ms</span>
+      <p class="prompt"><b>$</b> cat PRESENTATION.md</p>
+      <p class="these">Tous vos outils de code,<br>branchés sur <b>Albert</b></p>
+      <p class="chapeau">llm-proxy est une passerelle HTTP locale entre les harnais agentiques et l'API Albert d'Etalab. Elle répare les appels d'outils, adapte les requêtes, régule le quota et traduit le format Anthropic vers OpenAI. Elle couvre toute l'API Albert : conversation, vision, OCR, audio, embeddings et reclassement.</p>
+      <div class="meta-line">
+        <span><b>langage</b> Rust</span>
+        <span><b>licence</b> Ouverte 2.0</span>
+        <span><b>cible</b> https://albert.api.etalab.gouv.fr/v1</span>
       </div>
-      <h2>Votre agent est câblé ?</h2>
-      <p>Le proxy écoute sur <code>127.0.0.1:8080</code>. Tout agent qui parle OpenAI, Anthropic ou l'API Responses s'y branche, sans clé Albert à gérer.</p>
-    </section>
 
-    <section class="etape info">
-      <div class="ligne">
-        <span class="niv i">INFO</span>
-        <span class="prefixe"><b>proxy::traduction</b>: Anthropic vers OpenAI, 1 tour</span>
-        <span class="horo">+2 ms</span>
-      </div>
-      <h2>La requête doit changer de langue ?</h2>
-      <p>Le proxy traduit une requête Anthropic vers OpenAI. La réponse fait le chemin inverse.</p>
-    </section>
+      <p class="cmd">features --list</p>
+      <div class="out">
 
-    <section class="etape ok">
-      <div class="ligne">
-        <span class="niv o">INFO</span>
-        <span class="prefixe">🪣 <b>[spreader]</b> fin de réponse de deepseek-v4-flash retenue, fenêtre pleine, relâchement dans ~27 s</span>
-        <span class="horo">+0.3 s</span>
-      </div>
-      <h2>Le quota approche ?</h2>
-<pre><span class="gris">fenêtre pleine avant l'envoi</span>      la requête attend la place
-<span class="gris">fenêtre pleine après la réponse</span>   la fin de réponse attend, avec un ping toutes les 15 s
+        <div class="feat">
+          <span class="tag i">INFO</span>
+          <h2>Votre agent est câblé en une ligne</h2>
+          <p>Le proxy écoute sur <code>127.0.0.1:8080</code>. Tout agent qui parle OpenAI, Anthropic ou l'API Responses s'y branche, sans clé Albert à gérer.</p>
+        </div>
+
+        <div class="feat">
+          <span class="tag i">INFO</span>
+          <h2>La traduction Anthropic vers OpenAI, dans les deux sens</h2>
+          <p>Le proxy traduit une requête Anthropic vers OpenAI avant de l'envoyer à Albert. La réponse fait le chemin inverse, sans que l'agent le remarque.</p>
+        </div>
+
+        <div class="feat">
+          <span class="tag o">OK</span>
+          <h2>Le quota tient, même sous rafale</h2>
+          <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, prédit le coût du tour suivant et ne retient que ce qu'il faut. Mesuré sur la même conversation : 8 refus sans lui, 0 avec.</p>
+          <pre><span class="gris">fenêtre pleine avant l'envoi</span>      la requête attend la place
+<span class="gris">fenêtre pleine après la réponse</span>   la fin de réponse attend, ping toutes les 15 s
 <span class="gris">rafale d'un agent</span>                 la cadence est lissée, pause maximale d'une quinzaine de secondes
-<span class="gris">429 malgré tout</span>                   reprise après la réouverture de la fenêtre, 6 s au moins
-<span class="gris">quota par jour</span>                    le modèle est mis en pause jusqu'à minuit UTC</pre>
-      <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, prédit le coût du tour suivant et retient juste ce qu'il faut. Mesuré sur la même conversation : 8 refus sans lui, 0 avec.</p>
-    </section>
+<span class="gris">429 malgré tout</span>                   reprise après réouverture, 6 s au moins
+<span class="gris">quota du jour</span>                     le modèle est mis en pause jusqu'à minuit UTC</pre>
+        </div>
 
-    <section class="etape warn">
-      <div class="ligne">
-        <span class="niv w">WARN</span>
-        <span class="prefixe"><b>proxy::pipeline</b>: &lt;tool_call&gt; XML détecté dans content</span>
-        <span class="horo">+7.5 s</span>
-      </div>
-      <h2>La réponse arrive en balises ?</h2>
-      
-<pre>"content": <span class="mauvais">"&lt;tool_call&gt;&lt;function=write_file&gt;..."</span>
+        <div class="feat">
+          <span class="tag w">WARN</span>
+          <h2>La réponse arrive en balises XML au lieu d'un appel d'outil</h2>
+          <pre>"content": <span class="mauvais">"&lt;tool_call&gt;&lt;function=write_file&gt;..."</span>
 "tool_calls": <span class="mauvais">[]</span>          <span class="gris">// vide</span>
 "finish_reason": <span class="mauvais">"stop"</span>   <span class="gris">// devrait être tool_calls</span></pre>
-
-<p>Le proxy répare les <code>tool_calls</code> invalides.</p>
-    </section>
-
-    <section class="etape ok">
-      <div class="ligne">
-        <span class="niv o">INFO</span>
-        <span class="prefixe"><b>proxy::pipeline</b>: 1 appel d'outil reconstruit</span>
-        <span class="horo">+7.5 s</span>
-      </div>
-      <h2>Et le JSON ?</h2>
-      <p>Le proxy lit les balises, génère un identifiant et reconstruit la structure JSON.</p>
-<pre>"content": <span class="bon">null</span>
-"tool_calls": <span class="bon">[{ "id": "call_a3f9",
-  "function": { "name": "write_file", ... } }]</span>
+          <p>Le proxy lit les balises, génère un identifiant et reconstruit la structure JSON attendue par le harnais.</p>
+          <pre>"content": <span class="bon">null</span>
+"tool_calls": <span class="bon">[{ "id": "call_a3f9", "function": { "name": "write_file", ... } }]</span>
 "finish_reason": <span class="bon">"tool_calls"</span></pre>
-    </section>
+        </div>
 
-    <section class="etape info">
-      <div class="ligne">
-        <span class="niv i">INFO</span>
-        <span class="prefixe"><b>proxy::http</b>: 200 en 7.62 s, dont 6 s d'attente quota</span>
-        <span class="horo">+7.62 s</span>
+        <div class="feat">
+          <span class="tag i">INFO</span>
+          <h2>Albert est strict sur les spécifications</h2>
+          <p>Le proxy adapte chaque requête avant transmission, dans les deux sens, pour qu'un harnais écrit pour OpenAI ou Anthropic fonctionne sans modification.</p>
+        </div>
+
+        <div class="feat">
+          <span class="tag i">INFO</span>
+          <h2>Toute l'API Albert, plus une supervision</h2>
+          <div class="routes">
+            <header>servi en permanence</header>
+            <div class="r"><span>/v1/chat/completions</span><span>clients compatibles OpenAI, vision et OCR compris</span></div>
+            <div class="r"><span>/v1/responses</span><span>API Responses d'OpenAI, pour DBeaver</span></div>
+            <div class="r"><span>/v1/messages</span><span>Claude Code, format Anthropic</span></div>
+            <div class="r"><span>/v1/messages/count_tokens</span><span>estimation du nombre de jetons</span></div>
+            <div class="r"><span>/v1/audio/transcriptions</span><span>transcription audio</span></div>
+            <div class="r"><span>/v1/embeddings</span><span>RAG, par le régulateur de débit</span></div>
+            <div class="r"><span>/v1/rerank</span><span>reclassement, par le régulateur de débit</span></div>
+            <div class="r"><span>/v1/collections</span><span>RAG, relayé tel quel, comme /v1/documents, /v1/chunks et /v1/search</span></div>
+            <div class="r"><span>/v1/models</span><span>tous les modèles d'Albert</span></div>
+            <div class="r"><span>/api/v1/models</span><span>les modèles de conversation, forme LM Studio</span></div>
+            <div class="r"><span>/v1/me/info, /v1/me/usage</span><span>limites et consommation du compte</span></div>
+            <header style="border-top:1px solid var(--line)">servi si STATUS_ENABLED=true, interface locale seulement</header>
+            <div class="r opt"><span>/</span><span>page d'état, rafraîchie chaque seconde</span></div>
+            <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
+            <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
+            <div class="r opt"><span>/log</span><span>le journal en direct et /journal en JSON</span></div>
+            <div class="r opt"><span>/maj</span><span>y a-t-il une version plus récente ?</span></div>
+          </div>
+        </div>
+
+        <div class="feat">
+          <span class="tag i">INFO</span>
+          <h2>Ce que le proxy a vu passer</h2>
+          <p>La vue direct montre ce que le régulateur retient à l'instant, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels par agent et par modèle. La vue bilan dit ce que le proxy a évité depuis son installation, ses cumuls survivent au redémarrage. Elle n'accepte que l'interface locale.</p>
+          <figure class="capture">
+            <img src="page-etat-sombre.png" loading="lazy" width="1600" height="1330"
+                 alt="Page d'état du proxy : douze cartes, le régulateur de débit en tête avec ses attentes et ses plafonds, puis la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct">
+          </figure>
+        </div>
+
       </div>
-      <h2>Dans l'autre sens</h2>
-      <p>Albert est plus strict que les spécifications, le proxy adapte chaque requête avant de la transmettre.</p>
-    </section>
 
-    <section class="etape">
-      <div class="ligne">
-        <span class="niv">&nbsp;</span>
-        <span class="prefixe"><b>proxy::routes</b>: ce que le proxy expose</span>
+      <div class="fin">
+        <p class="cmd">./llm-proxy</p>
+        <pre><span class="gris">INFO</span>  proxy::http: en écoute sur 127.0.0.1:8080
+<span class="gris">INFO</span>  proxy::albert: modèles du compte découverts<span class="cursor"></span></pre>
+        <p style="color:var(--muted);max-width:56ch;margin:0 0 1.4rem;">Chaque archive contient l'exécutable et la documentation de la version. Il reste à poser votre clé Albert dans un fichier <code style="color:var(--ink)">.env</code>.</p>
+        <div class="boutons">
+          <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
+          <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Code source</a>
+          <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
+        </div>
+        <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous Licence Ouverte 2.0 (Etalab), <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>
       </div>
-      <h2>Toute l'API Albert, plus les pages locales</h2>
-      <div class="routes">
-        <header>servi <b>en permanence</b></header>
-        <div class="r"><span>/v1/chat/completions</span><span>clients compatibles OpenAI, vision et OCR compris</span></div>
-        <div class="r"><span>/v1/responses</span><span>API Responses d'OpenAI, pour DBeaver</span></div>
-        <div class="r"><span>/v1/messages</span><span>Claude Code, format Anthropic</span></div>
-        <div class="r"><span>/v1/messages/count_tokens</span><span>estimation du nombre de jetons</span></div>
-        <div class="r"><span>/v1/audio/transcriptions</span><span>transcription audio</span></div>
-        <div class="r"><span>/v1/embeddings</span><span>RAG, par le régulateur de débit</span></div>
-        <div class="r"><span>/v1/rerank</span><span>reclassement, par le régulateur de débit</span></div>
-        <div class="r"><span>/v1/collections</span><span>RAG, relayé tel quel, comme /v1/documents, /v1/chunks et /v1/search</span></div>
-        <div class="r"><span>/v1/models</span><span>tous les modèles d'Albert</span></div>
-        <div class="r"><span>/api/v1/models</span><span>les modèles de conversation, forme LM Studio</span></div>
-        <div class="r"><span>/v1/me/info, /v1/me/usage</span><span>limites et consommation du compte</span></div>
-        <header style="border-top:1px solid var(--trait)">servi si <b>STATUS_ENABLED=true</b>, interface locale seulement</header>
-        <div class="r opt"><span>/</span><span>page d'état, rafraîchie chaque seconde</span></div>
-        <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
-        <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
-        <div class="r opt"><span>/log</span><span>le journal en direct, et /journal en JSON</span></div>
-        <div class="r opt"><span>/maj</span><span>y a-t-il une version plus récente ?</span></div>
-      </div>
-    </section>
 
-    <section class="etape info">
-      <div class="ligne">
-        <span class="niv i">INFO</span>
-        <span class="prefixe"><b>proxy::status</b>: page d'état servie sur /</span>
-        <span class="horo">chaque seconde</span>
-      </div>
-      <h2>Ce que le proxy a vu passer</h2>
-      <p>La page d'état a deux vues. La vue direct montre ce que le régulateur retient à l'instant, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels par agent et par modèle. La vue bilan dit ce que le proxy a évité depuis son installation : ses cumuls survivent au redémarrage. Elle n'accepte que l'interface locale.</p>
-      <figure class="capture">
-        <img src="page-etat.png" loading="lazy" width="1600" height="1330"
-             alt="Page d'état du proxy : douze cartes, le régulateur de débit en tête avec ses attentes et ses plafonds, puis la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct">
-      </figure>
-    </section>
-
-  </div>
-
-  <section class="fin">
-    <h2>Deux minutes pour l'essayer</h2>
-    <p style="font-family:var(--prose);color:var(--attenue);max-width:62ch;line-height:1.7">Chaque archive contient l'exécutable et la documentation de la version. Il reste à poser votre clé Albert dans un fichier <code>.env</code>.</p>
-<pre>$ ./llm-proxy
-<span class="gris">INFO</span>  <span class="gris">proxy::http</span>: en écoute sur 127.0.0.1:8080
-<span class="gris">INFO</span>  <span class="gris">proxy::albert</span>: modèles du compte découverts</pre>
-    <div class="boutons">
-      <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
-      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Code source</a>
-      <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
     </div>
-    <p class="pied">Écrit par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux). Code sous Licence Ouverte 2.0 (Etalab), <a href="https://codeberg.org/jbousquie/llm-proxy">sur Codeberg</a>.</p>
-  </section>
-
+  </div>
 </div>
 </body>
 </html>

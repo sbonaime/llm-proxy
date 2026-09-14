@@ -1,161 +1,88 @@
-:root {
-  --fond: #10131a;
-  --surface: #171b24;
-  --creux: #0b0e13;
-  --texte: #d7dce5;
-  --attenue: #79839a;
-  --trait: #262c38;
-  --info: #6ea8fe;
-  --ok: #5ec27a;
-  --warn: #e6b450;
-  --erreur: #ff6b6b;
+:root{
+  --bg:#0d1117; --surface:#131b26; --surface-2:#1a2432; --titlebar:#0a0f16;
+  --ink:#dce3ee; --muted:#7d8aa0; --faint:#4c586b; --line:#26303f;
+  --accent:#5b8cff; --ok:#45c9a5; --warn:#e8ac4c; --err:#e2685f;
+  --sans:"IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 var(--sans);}
+::selection{background:var(--accent);color:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:2.5rem 1.25rem 5rem;}
+a{color:var(--accent);}
+h1,h2,h3{text-wrap:balance;font-weight:500;}
 
-  --code: Hack, "DejaVu Sans Mono", ui-monospace, monospace;
-  --prose: "Ubuntu Sans", Ubuntu, "Noto Sans", sans-serif;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--fond);
-  color: var(--texte);
-  font: 13px/1.65 var(--code);
-  font-variant-numeric: tabular-nums;
-}
-.page { max-width: 1000px; margin: 0 auto; padding: 1.5rem 1.5rem 5rem; }
+/* ---- fenêtre de terminal, le cadre de toute la page ---- */
+.term{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);box-shadow:0 30px 60px -30px rgba(0,0,0,.6);}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.65rem 1rem;background:var(--titlebar);border-bottom:1px solid var(--line);font:12px/1 var(--mono);color:var(--faint);}
+.term-bar .dots{display:flex;gap:.4rem;}
+.term-bar .dots span{width:9px;height:9px;border-radius:50%;background:var(--line);}
+.term-bar .path{margin-left:.3rem;color:var(--muted);}
+.term-bar .live{margin-left:auto;display:flex;align-items:center;gap:.4rem;color:var(--ok);}
+.term-bar .live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(69,201,165,.18);}
+.term-body{padding:3rem 3rem 2.5rem;}
+@media (max-width:640px){.term-body{padding:1.5rem 1.25rem 2rem;}}
 
-/* ---------- Bandeau, repris de la page d'état du proxy ---------- */
-.bandeau {
-  display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline;
-  padding: 0.55rem 0.8rem;
-  background: var(--creux); border-left: 3px solid var(--info);
-}
-.bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
-.bandeau .meta { color: var(--attenue); font-size: 0.88em; }
-.pouls { margin-left: auto; color: var(--ok); font-size: 0.88em; }
+.prompt{font:13px/1 var(--mono);color:var(--faint);margin:0 0 .6rem;}
+.prompt b{color:var(--muted);}
 
-/* ---------- La thèse, en clair ---------- */
-.these {
-  padding: 5rem 0 4rem;
-  font-family: var(--prose);
-  font-size: clamp(1.6rem, 4vw, 2.6rem);
-  font-weight: 300; line-height: 1.25; letter-spacing: -0.015em;
-  max-width: 20ch;
-}
-.these b { font-weight: 600; color: var(--info); }
-.chapeau {
-  font-family: var(--prose); font-size: 1rem; line-height: 1.7;
-  color: var(--attenue); max-width: 56ch; margin: -2.5rem 0 3.5rem;
-}
+.these{font-size:clamp(1.6rem,4.4vw,2.5rem);font-weight:300;line-height:1.28;max-width:19ch;margin:0 0 1.1rem;letter-spacing:-.015em;}
+.these b{font-weight:600;color:var(--accent);}
+.chapeau{font-size:1rem;color:var(--muted);max-width:58ch;margin:0 0 2.6rem;}
+.meta-line{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:12px/1 var(--mono);color:var(--faint);margin:0 0 3.2rem;padding-bottom:1.6rem;border-bottom:1px dashed var(--line);}
+.meta-line b{color:var(--muted);font-weight:500;}
 
-/* ---------- Signature : le traceur ---------- */
-/* Une seule requête descend la page. Chaque section est une étape de son
-   trajet, et porte la ligne de journal que le proxy écrirait vraiment. */
-.trace { position: relative; padding-left: 2.2rem; }
-.trace::before {
-  content: ""; position: absolute; left: 0.42rem; top: 0.6rem; bottom: 5rem;
-  width: 1px; background: var(--trait);
-}
-.etape { position: relative; padding: 0 0 3.2rem; }
-.etape::before {
-  content: ""; position: absolute; left: -1.9rem; top: 0.5rem;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--fond); border: 1px solid var(--attenue);
-}
-.etape.info::before { border-color: var(--info); background: var(--info); }
-.etape.warn::before { border-color: var(--warn); background: var(--warn); }
-.etape.ok::before   { border-color: var(--ok);   background: var(--ok); }
+.cmd{font:13px/1 var(--mono);color:var(--accent);margin:0 0 .9rem;}
+.cmd::before{content:"$ ";color:var(--faint);}
+.out{margin:0 0 3rem;}
+.out:last-child{margin-bottom:0;}
 
-.ligne { display: flex; gap: 0.75rem; align-items: baseline; white-space: nowrap; overflow-x: auto; }
-.niv { flex: none; width: 3.4em; font-size: 0.82em; letter-spacing: 0.04em; }
-.niv.i { color: var(--info); }
-.niv.w { color: var(--warn); }
-.niv.o { color: var(--ok); }
-.prefixe { flex: none; color: var(--attenue); }
-.prefixe b { color: var(--texte); font-weight: 700; }
-.horo { margin-left: auto; color: var(--attenue); font-size: 0.85em; padding-left: 1.5rem; }
+.feat{border-left:2px solid var(--line);padding:0 0 0 1.2rem;margin:0 0 2.4rem;}
+.feat .tag{display:inline-block;font:11px/1 var(--mono);letter-spacing:.06em;padding:.25rem .5rem;border-radius:4px;margin-bottom:.7rem;}
+.feat .tag.i{color:var(--accent);background:rgba(91,140,255,.12);}
+.feat .tag.o{color:var(--ok);background:rgba(69,201,165,.12);}
+.feat .tag.w{color:var(--warn);background:rgba(232,172,76,.12);}
+.feat h2{font-size:1.15rem;margin:0 0 .5rem;color:var(--ink);}
+.feat p{color:var(--muted);margin:0 0 .8rem;max-width:60ch;}
+.feat pre{margin:.8rem 0 0;font:12px/1.6 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.75rem .9rem;overflow-x:auto;}
+.gris{color:var(--faint);} .bon{color:var(--ok);} .mauvais{color:var(--err);}
 
-.etape h2 {
-  font-family: var(--prose); font-weight: 500; font-size: 1.22rem;
-  margin: 1.1rem 0 0.5rem; letter-spacing: -0.01em;
-}
-.etape p {
-  font-family: var(--prose); font-size: 0.95rem; line-height: 1.7;
-  color: var(--attenue); max-width: 62ch; margin: 0 0 0.8rem;
-}
-.etape p b { color: var(--texte); font-weight: 500; }
-
-pre {
-  margin: 0.9rem 0 0; padding: 0.75rem 0.9rem;
-  background: var(--surface); border: 1px solid var(--trait); border-radius: 3px;
-  font: 12px/1.6 var(--code); overflow-x: auto; white-space: pre;
-}
-code { font-family: var(--code); color: var(--texte); }
-.mauvais { color: var(--erreur); }
-.bon { color: var(--ok); }
-.gris { color: var(--attenue); }
-
-/* ---------- Les routes, en lignes de journal ---------- */
-.routes { border: 1px solid var(--trait); border-radius: 3px; background: var(--surface); overflow: hidden; }
-.routes header {
-  padding: 0.45rem 0.8rem; background: var(--creux);
-  border-bottom: 1px solid var(--trait); font-size: 0.88em; color: var(--attenue);
-}
-.routes header b { color: var(--texte); }
-.routes .r { display: flex; gap: 0.9rem; align-items: baseline; padding: 0.3rem 0.8rem; white-space: nowrap; }
-.routes .r span:first-child { flex: none; width: 15em; color: var(--info); }
-.routes .r span:last-child { color: var(--attenue); }
-.routes .r.opt span:first-child { color: var(--warn); }
-
-/* ---------- La capture de la page d'état ---------- */
-.capture { margin: 1.2rem 0 0; }
-.capture img {
-  display: block; width: 100%; height: auto;
-  border: 1px solid var(--trait); border-radius: 3px;
+.routes{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface-2);}
+.routes header{padding:.5rem .9rem;background:var(--titlebar);font:11px/1 var(--mono);color:var(--faint);letter-spacing:.04em;text-transform:uppercase;}
+.routes .r{display:flex;gap:1rem;padding:.4rem .9rem;font:12.5px/1.5 var(--mono);border-top:1px solid var(--line);}
+.routes .r span:first-child{flex:none;width:15em;color:var(--accent);}
+.routes .r span:last-child{color:var(--muted);font-family:var(--sans);font-size:12.5px;}
+.routes .r.opt span:first-child{color:var(--warn);}
+@media (max-width:640px){
+  .routes .r{flex-wrap:wrap;white-space:normal;}
+  .routes .r span:first-child{width:auto;flex:1 1 100%;}
+  .routes .r span:last-child{flex:1 1 100%;}
 }
 
-/* ---------- Fin ---------- */
-.fin { padding: 3.5rem 0 0; }
-.fin h2 { font-family: var(--prose); font-weight: 500; font-size: 1.4rem; margin: 0 0 0.6rem; }
-.boutons { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.4rem; }
-.bouton {
-  font: 12px/1 var(--code); letter-spacing: 0.03em;
-  padding: 0.8rem 1.1rem; border: 1px solid var(--trait); border-radius: 3px;
-  color: var(--texte); text-decoration: none; background: var(--surface);
-}
-.bouton:hover { border-color: var(--info); color: var(--info); }
-.bouton.plein { background: var(--info); border-color: var(--info); color: var(--creux); font-weight: 700; }
-.bouton.plein:hover { background: var(--texte); border-color: var(--texte); color: var(--creux); }
-.pied { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--trait); color: var(--attenue); font-size: 0.88em; }
-.pied a { color: var(--info); }
+.capture{margin:1rem 0 0;}
+.capture img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;}
 
-@media (max-width: 620px) {
-  .page { padding: 1rem 1rem 3rem; }
-  .horo { display: none; }
-  .trace { padding-left: 1.5rem; }
-  .etape::before { left: -1.35rem; }
-  .trace::before { left: 0.2rem; }
+.fin{border-top:1px solid var(--line);margin-top:1rem;padding-top:2.6rem;}
+.fin pre{font:12.5px/1.7 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;margin:1.1rem 0 1.6rem;overflow-x:auto;}
+.boutons{display:flex;flex-wrap:wrap;gap:.65rem;margin-bottom:2.4rem;}
+.bouton{font:12.5px/1 var(--mono);padding:.85rem 1.1rem;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;background:var(--surface-2);transition:border-color .15s,color .15s;}
+.bouton:hover{border-color:var(--accent);color:var(--accent);}
+.bouton.plein{background:var(--accent);border-color:var(--accent);color:#0a0f16;font-weight:600;}
+.bouton.plein:hover{background:#82a8ff;border-color:#82a8ff;color:#0a0f16;}
+.pied{font:12.5px/1.7 var(--mono);color:var(--faint);}
+.pied a{color:var(--muted);}
+.cursor{display:inline-block;width:.55em;height:1.05em;background:var(--accent);vertical-align:text-bottom;animation:blink 1.1s steps(1) infinite;}
+@keyframes blink{50%{opacity:0;}}
 
-  /* Sur un écran étroit, la ligne de journal revient à la ligne plutôt que de
-     défiler : coupée en plein mot sans indice de défilement, elle se lisait
-     comme un contenu tronqué. Les blocs de code, eux, continuent de défiler,
-     leur alignement en colonnes porte du sens et ne survivrait pas au repli. */
-  .ligne { flex-wrap: wrap; white-space: normal; overflow-x: visible; }
-  .ligne .prefixe { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
-
-  /* Le tableau des routes passe en deux lignes par route, le libellé sous le
-     chemin, plutôt qu'en deux colonnes dont la seconde sortait de l'écran. */
-  .routes .r { flex-wrap: wrap; gap: 0 0.9rem; white-space: normal; }
-  .routes .r span:first-child { width: auto; flex: 1 1 100%; }
-  .routes .r span:last-child { flex: 1 1 100%; }
-}
-/* Le traceur : l'étape s'inscrit en entrant à l'écran, c'est index.js qui pose
-   la classe. Le masquage n'existe que si le script peut tourner, sinon la page
-   reste lisible telle quelle. */
+/* ---- le traceur : chaque étape s'inscrit en entrant à l'écran, c'est
+   index.js qui pose la classe. Le masquage n'existe que si le script peut
+   tourner, sinon la page reste lisible telle quelle. ---- */
 @media (scripting: enabled) {
-  .etape { transition: opacity 0.45s ease, transform 0.45s ease; }
-  .etape:not(.vue) { opacity: 0; transform: translateY(8px); }
+  .feat { transition: opacity 0.45s ease, transform 0.45s ease; }
+  .feat:not(.vue) { opacity: 0; transform: translateY(8px); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 /* À l'impression, aucune étape n'entre jamais dans l'écran : tout doit être là. */
-@media print { .etape { opacity: 1 !important; transform: none !important; } }
-a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+@media print { .feat { opacity: 1 !important; transform: none !important; } }
+
+a:focus-visible, .bouton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

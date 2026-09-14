@@ -5,12 +5,6 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
-
-### Modifié
-- Carte compte : la rangée TPM marque en pointillé les jetons qui sortent au prochain relâchement, avec le délai au survol. La fenêtre ne descend que par blocs.
-- Carte quota : l'en-tête dit "fenêtres d'une minute", une par modèle.
-
 ## [0.20.0] - 2026-09-14
 
 ### Ajouté

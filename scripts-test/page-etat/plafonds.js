@@ -108,24 +108,3 @@ assert.ok(!cartes.compte.innerHTML.includes("plafonds TPM"));
 */
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
 assert.strictEqual(cartes["carte-retry"].hidden, true);
-
-/* La rangée TPM marque les jetons qui sortent au prochain relâchement :
-   186 000 sur 246 000, 16 segments allumés dont 8 qui sortent. */
-const plafondsSortie = {
-  tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 },
-  compte_aligne: false, tpm_modeles: [], rpm: [], rpd: [], tpd: [],
-};
-const minute = ligneMinute({
-  modele: "deepseek-v4-flash", jetons_minute: 186000, requetes_minute: 2,
-  liberation_secs: 12, jetons_liberes: 93000,
-}, plafondsSortie, false);
-assert.strictEqual((minute.match(/ allume"/g) || []).length, 16);
-assert.strictEqual((minute.match(/ sort allume"/g) || []).length, 8);
-assert.match(minute, /title="93\s000 jetons sortent dans 12 s"/);
-/* Rien ne sort : pas de marque ni d'infobulle. */
-const calme = ligneMinute({
-  modele: "deepseek-v4-flash", jetons_minute: 186000, requetes_minute: 2,
-  liberation_secs: 12, jetons_liberes: 0,
-}, plafondsSortie, false);
-assert.ok(!calme.includes(" sort "));
-assert.ok(!calme.includes("sortent"));

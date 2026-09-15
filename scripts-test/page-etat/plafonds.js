@@ -108,3 +108,97 @@ assert.ok(!cartes.compte.innerHTML.includes("plafonds TPM"));
 */
 afficherRetry({ ...base, throttle: [], reprises_coupees: 0 });
 assert.strictEqual(cartes["carte-retry"].hidden, true);
+
+/* Pendant une retenue, la rangée qui retient marque le bloc qui sortira et le
+   vide au rythme du compte à rebours. Chaque rangée se lit [pleins, sortants
+   encore allumés, éteints]. */
+const plafondsSortie = {
+  tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 },
+  compte_aligne: false, tpm_modeles: [], rpd: [], tpd: [],
+  rpm: [{ modele: "deepseek-v4-flash", valeur: 100, source: "relevé sur le compte", depuis_secs: 10 }],
+};
+const fenetreSortie = {
+  modele: "deepseek-v4-flash", jetons_minute: 186000, requetes_minute: 20,
+  liberation_secs: 30, jetons_liberes: 30000,
+};
+function rangees(html) {
+  const [, tpm, rpm] = html.split('<span class="limite">');
+  const compter = function (rangee) {
+    return [(rangee.match(/ allume"/g) || []).length,
+            (rangee.match(/ allume (sort|gagne)"/g) || []).length,
+            (rangee.match(/class="[a-e]"/g) || []).length];
+  };
+  return { tpm: compter(tpm), rpm: compter(rpm), tpmHtml: tpm, rpmHtml: rpm };
+}
+function portillon(cause, depuis, reste) {
+  return { modele: "deepseek-v4-flash", nature: "portillon", cause: cause,
+           depuis_secs: depuis, reste_secs: reste };
+}
+
+/* Retenue TPM depuis 10 s, 20 s restantes. 186 000 sur 246 000 : 16 allumés ;
+   30 000 qui sortent : ceil(2,44) = 3 segments ; progression 1/3 : 1 vidé.
+   13 pleins, 2 sortants, 5 éteints dont le vidé. La RPM, 20 sur 100, reste à 4. */
+const retenueTpm = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
+                                       portillon("TPM", 10, 20)));
+assert.deepStrictEqual(retenueTpm.tpm, [13, 2, 5]);
+assert.deepStrictEqual(retenueTpm.rpm, [4, 0, 16]);
+assert.match(retenueTpm.tpmHtml, /title="retenue TPM : 20 s, 30\s000 jetons sortent"/);
+assert.ok(!retenueTpm.rpmHtml.includes("title="));
+
+/* Retenue RPM qui commence : 1 appel sur 100, ceil(0,2) = 1 segment, rien de
+   vidé. La TPM reste sans marque. */
+const retenueRpm = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
+                                       portillon("RPM", 0, 20)));
+assert.deepStrictEqual(retenueRpm.rpm, [3, 1, 16]);
+assert.deepStrictEqual(retenueRpm.tpm, [16, 0, 4]);
+assert.match(retenueRpm.rpmHtml, /title="retenue RPM : 20 s, 1 appel sort"/);
+assert.ok(!retenueRpm.tpmHtml.includes("title="));
+
+/* Sans retenue : la rangée de master, sans marque ni infobulle. */
+const calme = rangees(ligneMinute(fenetreSortie, plafondsSortie, false, null));
+assert.deepStrictEqual(calme.tpm, [16, 0, 4]);
+assert.deepStrictEqual(calme.rpm, [4, 0, 16]);
+assert.ok(!(calme.tpmHtml + calme.rpmHtml).includes("retenue"));
+
+/* Le spreader sur fenêtre pleine marque comme le portillon. */
+function spreader(cause, depuis, reste) {
+  return { modele: "deepseek-v4-flash", nature: "spreader", cause: cause,
+           depuis_secs: depuis, reste_secs: reste };
+}
+const fenetrePleine = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
+  retenueDuModele([spreader("fenêtre TPM pleine", 10, 20)], "deepseek-v4-flash")));
+assert.deepStrictEqual(fenetrePleine.tpm, [13, 2, 5]);
+assert.deepStrictEqual(fenetrePleine.rpm, [4, 0, 16]);
+assert.match(fenetrePleine.tpmHtml, /title="retenue TPM : 20 s/);
+
+/* Lissage, cas relevé sur 8080 : 133 880 sur 246 000, 11 allumés ; retenue de
+   20 s, budget 112 120, plus ancienne entrée à 24 s plus les 8 s écoulées :
+   tour suivant estimé à 20 × 112 120 / 32 = 70 075 jetons, ceil(5,70) = 6
+   segments ; progression 0,4 : 2 gagnés. 11 pleins, 2 gagnés, 7 éteints. */
+const fenetreLissage = {
+  modele: "deepseek-v4-flash", jetons_minute: 133880, requetes_minute: 2,
+  liberation_secs: 24, jetons_liberes: 66884,
+};
+const lissage = rangees(ligneMinute(fenetreLissage, plafondsSortie, false,
+  retenueDuModele([spreader("lissage", 8, 12)], "deepseek-v4-flash")));
+assert.deepStrictEqual(lissage.tpm, [11, 2, 7]);
+assert.strictEqual((lissage.tpmHtml.match(/ allume gagne"/g) || []).length, 2);
+assert.match(lissage.tpmHtml, /title="lissage : 12 s, tour suivant estimé à 70\s075 jetons"/);
+assert.deepStrictEqual(lissage.rpm, [1, 0, 19]);
+assert.ok(!lissage.rpmHtml.includes("title="));
+/* Sans liberation_secs, rien à estimer : aucune marque. */
+const { liberation_secs: _, ...sansLiberation } = fenetreLissage;
+const lissageAveugle = rangees(ligneMinute(sansLiberation, plafondsSortie, false,
+  retenueDuModele([spreader("lissage", 8, 12)], "deepseek-v4-flash")));
+assert.deepStrictEqual(lissageAveugle.tpm, [11, 0, 9]);
+assert.ok(!lissageAveugle.tpmHtml.includes("title="));
+
+/* Portillon et spreader sont ramenés au même objet, la plus ancienne attente
+   d'abord ; un autre modèle ne compte pas. */
+assert.deepStrictEqual(retenueDuModele([
+  spreader("lissage", 1, 5),
+  portillon("TPM", 2, 8),
+], "deepseek-v4-flash"), { cause: "lissage", depuis_secs: 1, reste_secs: 5 });
+assert.deepStrictEqual(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], "deepseek-v4-flash"),
+                       { cause: "RPM", depuis_secs: 3, reste_secs: 9 });
+assert.strictEqual(retenueDuModele([portillon("TPM", 2, 8)], "autre"), null);

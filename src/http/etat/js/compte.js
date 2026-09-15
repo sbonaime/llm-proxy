@@ -58,11 +58,71 @@ function partDuJour(occupee, aligne, grandeur) {
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
    et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
    montrer. */
-function segmentsDuJour(consomme, quota, aligne, grandeur) {
+function segmentsDuJour(consomme, quota, aligne, grandeur, marque) {
   if (quota) {
-    return segments(consomme, quota);
+    return segments(consomme, quota, marque);
   }
   return aligne ? segmentsLibres(grandeur) : "";
+}
+
+/* Causes du spreader, ramenées au sigle du portillon ou à "lissage". */
+const CAUSES_SPREADER = {
+  "fenêtre TPM pleine": "TPM", "fenêtre RPM pleine": "RPM", "lissage": "lissage",
+};
+
+/* La plus ancienne attente du portillon ou du spreader sur ce modèle (sinon
+   null), cause ramenée à TPM, RPM ou lissage. */
+function retenueDuModele(enCours, modele) {
+  const attente = (enCours || []).find(function (a) {
+    return a.modele === modele
+      && (a.nature === "portillon" || (a.nature === "spreader" && CAUSES_SPREADER[a.cause]));
+  });
+  if (!attente) {
+    return null;
+  }
+  return {
+    cause: attente.nature === "spreader" ? CAUSES_SPREADER[attente.cause] : attente.cause,
+    depuis_secs: attente.depuis_secs,
+    reste_secs: attente.reste_secs,
+  };
+}
+
+/* Le bloc qui sortira à l'admission au bout des allumés et la part que la
+   retenue a déjà éteinte. */
+function marqueRetenue(retenue, consomme, plafond, sortie, infobulle) {
+  if (!plafond) {
+    return null;
+  }
+  const sortants = Math.min(segmentsAllumes(consomme, plafond),
+                            Math.ceil((sortie / plafond) * 20));
+  return { sortants: sortants, vides: Math.round(sortants * progressionRetenue(retenue)),
+           infobulle: infobulle };
+}
+
+/* Part écoulée d'une retenue, 0 quand sa durée est nulle. */
+function progressionRetenue(retenue) {
+  const total = retenue.depuis_secs + retenue.reste_secs;
+  return total > 0 ? retenue.depuis_secs / total : 0;
+}
+
+/* La place du tour suivant pendant un lissage. Le spreader retient
+   delai * predit / budget, avec le délai figé au début de la retenue : on en
+   déduit predit. Une retenue bornée par le serveur le sous-estime un peu. */
+function marqueLissage(retenue, fenetre, tpm) {
+  if (!tpm || !(fenetre.liberation_secs > 0)) {
+    return null;
+  }
+  const allumes = segmentsAllumes(fenetre.jetons_minute, tpm);
+  const budget = Math.max(0, tpm - fenetre.jetons_minute);
+  const total = retenue.depuis_secs + retenue.reste_secs;
+  const delai = fenetre.liberation_secs + retenue.depuis_secs;
+  const predit = Math.min(budget, Math.round((total * budget) / delai));
+  const zone = predit > 0 ? Math.min(20 - allumes, Math.ceil((predit / tpm) * 20)) : 0;
+  return {
+    gagnes: Math.round(zone * progressionRetenue(retenue)),
+    infobulle: "lissage : " + duree(retenue.reste_secs, true)
+      + ", tour suivant estimé à " + nombre(predit) + " jetons",
+  };
 }
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
@@ -70,7 +130,7 @@ function segmentsDuJour(consomme, quota, aligne, grandeur) {
    rangée porte le plafond : le remplissage dit déjà la part occupée. */
 function rangeesLimites(limites, aligne) {
   return limites.map(function (limite) {
-    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
+    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0], limite[3]);
     if (!rangee) {
       return "";
     }
@@ -82,11 +142,27 @@ function rangeesLimites(limites, aligne) {
 
 /* La ligne de la minute : ce que le modèle occupe de ses deux plafonds à la
    minute, sur la fenêtre du régulateur. */
-function ligneMinute(fenetre, plafonds, aligne) {
+function ligneMinute(fenetre, plafonds, aligne, retenue) {
   const tpm = tpmDuModele(plafonds, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
+
+  /* Pendant une retenue, la rangée concernée montre le bloc qui sortira ou,
+     pour un lissage, la place du tour suivant. */
+  const cause = retenue ? retenue.cause : "";
+  let marqueTpm = null;
+  if (cause === "TPM") {
+    marqueTpm = marqueRetenue(retenue, fenetre.jetons_minute, tpm, fenetre.jetons_liberes || 0,
+                              "retenue TPM : " + duree(retenue.reste_secs, true) + ", "
+                                + nombre(fenetre.jetons_liberes || 0) + " jetons sortent");
+  } else if (cause === "lissage") {
+    marqueTpm = marqueLissage(retenue, fenetre, tpm);
+  }
+  const marqueRpm = cause === "RPM"
+    ? marqueRetenue(retenue, fenetre.requetes_minute, rpm, 1,
+                    "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 appel sort")
+    : null;
 
   /* Aucun pourcentage : les deux barres le disent. Le niveau, lui, suit la
      plus chargée des deux limites, c'est ce qui attire l'oeil sur le modèle
@@ -96,8 +172,8 @@ function ligneMinute(fenetre, plafonds, aligne) {
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
     + rangeesLimites([
-      ["TPM", fenetre.jetons_minute, tpm],
-      ["RPM", fenetre.requetes_minute, rpm],
+      ["TPM", fenetre.jetons_minute, tpm, marqueTpm],
+      ["RPM", fenetre.requetes_minute, rpm, marqueRpm],
     ], aligne);
 }
 
@@ -213,7 +289,8 @@ function contenuCompte(etat) {
     + pli("minute",
           resumeCharge("minute", minutes),
           minutes.map(function (fenetre) {
-            return ligneMinute(fenetre, plafonds, aligne);
+            return ligneMinute(fenetre, plafonds, aligne,
+                               retenueDuModele(sluicer.en_cours, fenetre.modele));
           }).join(""))
     + pli("jour",
           resumeCharge("jour", consommes),

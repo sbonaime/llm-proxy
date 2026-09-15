@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+- Carte compte : pendant une attente de fenêtre pleine, le bloc qui sortira pâlit sur la barre TPM ou RPM de la minute puis s'éteint au fil du compte à rebours. Pendant un lissage, la place du tour suivant se remplit en pâle à droite de la barre TPM. L'infobulle de la rangée donne le temps restant.
+
 ## [0.20.0] - 2026-09-14
 
 ### Ajouté

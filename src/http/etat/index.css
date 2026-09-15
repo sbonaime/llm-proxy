@@ -275,6 +275,9 @@ body {
 .segments span.allume.c { border-top-color: var(--quota-c); }
 .segments span.allume.d { border-top-color: var(--quota-d); }
 .segments span.allume.e { border-top-color: var(--quota-e); }
+/* Pendant une retenue, le bloc qui sortira à l'admission pâlit puis s'éteint de droite à gauche au rythme du compte à rebours.
+   Pendant un lissage, la place du tour suivant se remplit en pâle de gauche à droite. */
+.segments span.allume.sort, .segments span.allume.gagne { opacity: 0.35; }
 /* La figure sort du corps de la carte pour que les barres aillent d'un bord à
    l'autre. Sa légende, elle, se lit avec le verdict juste en dessous : même
    retrait qu'eux. */

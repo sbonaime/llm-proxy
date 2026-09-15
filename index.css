@@ -1,3 +1,7 @@
+/* Polices servies avec la page (RGPD : aucun appel à un site tiers).
+   Fichiers variables, jeu latin, sous licence SIL OFL 1.1. */
+@font-face{font-family:"IBM Plex Sans";font-weight:100 700;font-display:swap;src:url(polices/ibm-plex-sans.woff2) format("woff2");}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;font-display:swap;src:url(polices/jetbrains-mono.woff2) format("woff2");}
 :root{
   --bg:#0d1117; --surface:#131b26; --surface-2:#1a2432; --titlebar:#0a0f16;
   --ink:#dce3ee; --muted:#7d8aa0; --faint:#4c586b; --line:#26303f;

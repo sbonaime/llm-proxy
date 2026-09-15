@@ -125,6 +125,32 @@ function marqueLissage(retenue, fenetre, tpm) {
   };
 }
 
+/* Valeurs dessinées au relevé précédent, par modèle : {jetons, requetes}. */
+const AFFICHE = {};
+
+/* Ce que la barre montre : à la montée, la moitié de l'écart à chaque relevé,
+   le réel dès qu'il reste moins d'un segment ; à la descente, le réel. */
+function valeurAffichee(modele, champ, reel, plafond) {
+  const entree = AFFICHE[modele] || (AFFICHE[modele] = {});
+  const avant = entree[champ];
+  let affiche = reel;
+  if (plafond && avant != null && reel > avant) {
+    const milieu = Math.round(avant + (reel - avant) / 2);
+    affiche = reel - milieu < plafond / 20 ? reel : milieu;
+  }
+  entree[champ] = affiche;
+  return affiche;
+}
+
+/* Oublie les modèles qui ne sont plus dessinés ; sans liste, oublie tout. */
+function oublierAffiche(modelesVus) {
+  Object.keys(AFFICHE).forEach(function (modele) {
+    if (!modelesVus || !modelesVus.includes(modele)) {
+      delete AFFICHE[modele];
+    }
+  });
+}
+
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
    consommé et le plafond, nul quand le compte n'en déclare pas. Le bout de la
    rangée porte le plafond : le remplissage dit déjà la part occupée. */
@@ -148,19 +174,23 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
+  /* Les barres montent avec inertie ; texte et infobulles gardent le réel. */
+  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
+  const requetes = valeurAffichee(fenetre.modele, "requetes", fenetre.requetes_minute, rpm);
+
   /* Pendant une retenue, la rangée concernée montre le bloc qui sortira ou,
      pour un lissage, la place du tour suivant. */
   const cause = retenue ? retenue.cause : "";
   let marqueTpm = null;
   if (cause === "TPM") {
-    marqueTpm = marqueRetenue(retenue, fenetre.jetons_minute, tpm, fenetre.jetons_liberes || 0,
+    marqueTpm = marqueRetenue(retenue, jetons, tpm, fenetre.jetons_liberes || 0,
                               "retenue TPM : " + duree(retenue.reste_secs, true) + ", "
                                 + nombre(fenetre.jetons_liberes || 0) + " jetons sortent");
   } else if (cause === "lissage") {
     marqueTpm = marqueLissage(retenue, fenetre, tpm);
   }
   const marqueRpm = cause === "RPM"
-    ? marqueRetenue(retenue, fenetre.requetes_minute, rpm, 1,
+    ? marqueRetenue(retenue, requetes, rpm, 1,
                     "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 appel sort")
     : null;
 
@@ -172,8 +202,8 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
     + rangeesLimites([
-      ["TPM", fenetre.jetons_minute, tpm, marqueTpm],
-      ["RPM", fenetre.requetes_minute, rpm, marqueRpm],
+      ["TPM", jetons, tpm, marqueTpm],
+      ["RPM", requetes, rpm, marqueRpm],
     ], aligne);
 }
 
@@ -284,6 +314,7 @@ function contenuCompte(etat) {
   const aligne = plafonds.compte_aligne;
   const minutes = minutesTriees(etat, plafonds);
   const consommes = consommationsTriees(sluicer.journee);
+  oublierAffiche(minutes.map(function (fenetre) { return fenetre.modele; }));
 
   return alertesCompte(plafonds)
     + pli("minute",

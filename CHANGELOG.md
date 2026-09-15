@@ -9,6 +9,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - Carte compte : pendant une attente de fenêtre pleine, le bloc qui sortira pâlit sur la barre TPM ou RPM de la minute puis s'éteint au fil du compte à rebours. Pendant un lissage, la place du tour suivant se remplit en pâle à droite de la barre TPM. L'infobulle de la rangée donne le temps restant.
+- Carte compte : les barres TPM et RPM de la minute montent avec inertie, de la moitié de l'écart à chaque relevé. Elles descendent sans délai.
 
 ## [0.20.0] - 2026-09-14
 

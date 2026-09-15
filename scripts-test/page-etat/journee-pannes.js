@@ -398,6 +398,7 @@ Le pourcentage de la minute se colore aux mêmes paliers que la carte quota,
 et le niveau de la ligne suit : 90 % du TPM passe en rouge.
 */
 cartes.compte.innerHTML = "";
+oublierAffiche();
 afficherCompte({
   ...base,
   modeles: [{ modele: "m" }],

@@ -29,3 +29,6 @@ docs/*.fls
 # grossissent à chaque rejeu. Le résumé et le relevé CSV restent versionnés,
 # la ROADMAP les cite, et le motif de chaque refus figure dans le résumé.
 /scripts-test/contournements-albert/resultats/*/passe-*/
+
+# VScode perso
+.vscode/settings.json

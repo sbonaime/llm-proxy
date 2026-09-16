@@ -134,4 +134,18 @@ impl AlbertBackend {
     pub fn etat_persistant(&self) -> bool {
         self.config.etat_persistant
     }
+
+    /// La fenêtre de la minute, pour `fenetre.json`.
+    pub(crate) fn exporter_fenetres(&self) -> Vec<crate::sluicer::FenetreExportee> {
+        self.sluicer.exporter_fenetres()
+    }
+
+    /// Repose la fenêtre lue au démarrage : jetons repris et modèles concernés.
+    pub(crate) fn reprendre_fenetres(
+        &self,
+        lues: Vec<crate::sluicer::FenetreExportee>,
+        ecrit_depuis: std::time::Duration,
+    ) -> (u64, usize) {
+        self.sluicer.reprendre_fenetres(lues, ecrit_depuis)
+    }
 }

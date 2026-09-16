@@ -202,3 +202,36 @@ fn la_plus_ancienne_entree_donne_sa_date_et_ses_jetons() {
     assert_eq!(jetons, 300, "c'est la première entrée qui sort d'abord");
     assert_eq!(instant, depart);
 }
+
+/// La fenêtre écrite à l'arrêt se repose telle quelle au démarrage suivant :
+/// c'est ce qui évite qu'un proxy relancé en pleine rafale reparte aveugle.
+#[test]
+fn la_fenetre_exportee_se_repose_avec_sa_charge() {
+    let sluicer = sluicer_de_test();
+    sluicer.fenetres.compte("m", 40_000);
+    sluicer.fenetres.compte("m", 10_000);
+
+    let exportees = sluicer.exporter_fenetres();
+    let repris = sluicer_de_test();
+    let (jetons, modeles) = repris.reprendre_fenetres(exportees, Duration::ZERO);
+
+    assert_eq!(jetons, 50_000);
+    assert_eq!(modeles, 1);
+}
+
+/// Une entrée sortie de la minute pendant que le proxy était arrêté est
+/// écartée : le temps passé sur le disque s'ajoute à son âge.
+#[test]
+fn une_entree_perimee_pendant_l_arret_est_ecartee() {
+    let sluicer = sluicer_de_test();
+    sluicer
+        .fenetres
+        .compte_a("m", 50_000, Instant::now() - Duration::from_secs(59));
+
+    let exportees = sluicer.exporter_fenetres();
+    let repris = sluicer_de_test();
+    let (jetons, modeles) = repris.reprendre_fenetres(exportees, Duration::from_secs(2));
+
+    assert_eq!(jetons, 0, "59 s plus 2 s passent la minute");
+    assert_eq!(modeles, 0);
+}

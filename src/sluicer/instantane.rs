@@ -177,6 +177,21 @@ impl Sluicer {
         self.registre.reprendre(lu);
     }
 
+    /// La fenêtre de la minute, pour `fenetre.json`.
+    pub(crate) fn exporter_fenetres(&self) -> Vec<super::FenetreExportee> {
+        self.fenetres.exporter()
+    }
+
+    /// Repose la fenêtre lue au démarrage. Rend les jetons repris et le nombre
+    /// de modèles concernés.
+    pub(crate) fn reprendre_fenetres(
+        &self,
+        lues: Vec<super::FenetreExportee>,
+        ecrit_depuis: std::time::Duration,
+    ) -> (u64, usize) {
+        self.fenetres.importer(lues, ecrit_depuis)
+    }
+
     /// L'état du portillon, pour la page d'état.
     pub fn instantane(&self) -> InstantaneSluicer {
         let tpm = self.plafonds.tpm_pose();

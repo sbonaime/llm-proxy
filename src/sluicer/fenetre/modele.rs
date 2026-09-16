@@ -53,6 +53,36 @@ impl FenetreModele {
         }
     }
 
+    /// Les entrées de la minute, âge en millisecondes et jetons, pour l'écrire
+    /// sur disque. Les réservations en vol y entrent à leur estimation : Albert
+    /// les a comptées à l'admission, le redémarrage n'y change rien.
+    pub fn exporter(&self, maintenant: Instant) -> Vec<(u64, u32)> {
+        self.comptes
+            .iter()
+            .map(|(instant, jetons)| (*instant, *jetons))
+            .chain(
+                self.reserves
+                    .iter()
+                    .map(|(instant, jetons, _)| (*instant, *jetons)),
+            )
+            .map(|(instant, jetons)| {
+                (
+                    maintenant.duration_since(instant).as_millis() as u64,
+                    jetons,
+                )
+            })
+            .collect()
+    }
+
+    /// Repose une entrée à son âge d'origine, écoulement du disque compris.
+    /// Une entrée sortie de la minute est sautée.
+    pub fn importer(&mut self, age: Duration, jetons: u32, maintenant: Instant) {
+        if age >= FENETRE_QUOTA {
+            return;
+        }
+        self.comptes.push_back((maintenant - age, jetons));
+    }
+
     /// Jetons comptés par Albert dans la minute, réservations exclues.
     pub fn total_compte(&self) -> u64 {
         self.comptes.iter().map(|(_, jetons)| *jetons as u64).sum()

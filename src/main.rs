@@ -65,6 +65,8 @@ async fn main() -> anyhow::Result<()> {
 
     demarrage::servir(app, listener).await?;
 
+    // La minute de quota part en premier : le prochain démarrage la reprend.
+    persistance::ecrire_fenetre(&backend);
     if let Some(chemin) = &etat_json {
         persistance::ecrire_ou_signaler(&backend, chemin);
     }

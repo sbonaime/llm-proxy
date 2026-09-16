@@ -3,18 +3,37 @@
 //! variable, rien n'est lu ni écrit et les compteurs repartent de zéro.
 //! Remise à zéro : supprimer le fichier, proxy arrêté.
 //! Le cache des embeddings et du rerank vit au même endroit, dans `cache-relais/`.
+//!
+//! `fenetre.json` y vit aussi, hors de cette variable : la minute de quota en
+//! cours, écrite à l'arrêt et reprise si elle a moins de 60 s. Sans elle, un
+//! proxy relancé en pleine rafale repart aveugle et récolte des 429.
 
 use crate::backend::albert_client::AlbertBackend;
 use crate::metriques;
-use crate::sluicer::CompteursRetenues;
+use crate::sluicer::{CompteursRetenues, FenetreExportee, FENETRE_QUOTA};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tracing::{info, warn};
 
 const VERSION: u32 = 1;
 const NOM_FICHIER: &str = "etat.json";
+const NOM_FENETRE: &str = "fenetre.json";
 const DOSSIER_CACHE: &str = "cache-relais";
 const PERIODE_ECRITURE: Duration = Duration::from_secs(60);
+
+/// La minute de quota en cours, telle qu'elle part sur le disque.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct FenetrePersistante {
+    ecrit_unix: u64,
+    fenetres: Vec<FenetreExportee>,
+}
+
+/// Secondes depuis l'époque, 0 si l'horloge est antérieure.
+fn maintenant_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |ecart| ecart.as_secs())
+}
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Persistant {
@@ -45,6 +64,10 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
     let cache = dossier.join(DOSSIER_CACHE);
     info!("🧭 Cache des embeddings et du rerank : {}", cache.display());
     backend.activer_cache(cache);
+
+    // Avant la garde : la fenêtre est un état d'exploitation qui vit une
+    // minute, pas une statistique. Elle ne dépend pas d'ETAT_PERSISTANT.
+    reprendre_fenetre(backend, &dossier.join(NOM_FENETRE));
 
     // Le cache reste actif : seuls les cumuls sont coupés. Un `etat.json` déjà
     // là n'est ni lu ni écrit, il attend un retour à `true`.
@@ -79,6 +102,61 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
         }
     });
     Some(chemin)
+}
+
+/// Reprend la minute de quota écrite au dernier arrêt, puis efface le fichier.
+/// Relais à usage unique : effacé qu'il serve ou non.
+fn reprendre_fenetre(backend: &AlbertBackend, chemin: &Path) {
+    let Ok(texte) = std::fs::read_to_string(chemin) else {
+        return;
+    };
+    let _ = std::fs::remove_file(chemin);
+
+    let Ok(lu) = serde_json::from_str::<FenetrePersistante>(&texte) else {
+        warn!("🪟 fenetre.json illisible, ignoré");
+        return;
+    };
+
+    let ecrit_depuis = Duration::from_secs(maintenant_unix().saturating_sub(lu.ecrit_unix));
+    if ecrit_depuis >= FENETRE_QUOTA {
+        return;
+    }
+
+    let (jetons, modeles) = backend.reprendre_fenetres(lu.fenetres, ecrit_depuis);
+    if modeles > 0 {
+        info!(
+            "🪟 Fenêtre de la minute reprise : {} jetons sur {} modèle(s), écrite il y a {} s",
+            jetons,
+            modeles,
+            ecrit_depuis.as_secs()
+        );
+    }
+}
+
+/// Écrit la minute de quota en cours, à l'arrêt. Rien à écrire, rien n'est créé.
+pub fn ecrire_fenetre(backend: &AlbertBackend) {
+    let Some(dossier) =
+        crate::config::fichier_config().and_then(|f| f.parent().map(Path::to_owned))
+    else {
+        return;
+    };
+    let fenetres = backend.exporter_fenetres();
+    if fenetres.is_empty() {
+        return;
+    }
+
+    let contenu = FenetrePersistante {
+        ecrit_unix: maintenant_unix(),
+        fenetres,
+    };
+    match serde_json::to_string(&contenu) {
+        Ok(texte) => {
+            if let Err(erreur) = std::fs::write(dossier.join(NOM_FENETRE), texte) {
+                warn!("🪟 fenetre.json non écrit : {}", erreur);
+            }
+        }
+        Err(erreur) => warn!("🪟 fenêtre non sérialisable : {}", erreur),
+    }
 }
 
 /// Écrit les cumuls, en journalisant un échec. Appelée aussi à l'arrêt.

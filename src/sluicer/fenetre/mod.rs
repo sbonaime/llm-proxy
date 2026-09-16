@@ -211,6 +211,7 @@ impl Fenetres {
     }
 
     /// Note des jetons comptés à un instant donné, pour les tests de fenêtre.
+    /// La reprise du fichier passe par `importer`, qui écarte le périmé.
     #[cfg(test)]
     pub(super) fn compte_a(&self, modele: &str, jetons: u32, instant: Instant) {
         if let Ok(mut modeles) = self.modeles.lock() {
@@ -219,6 +220,53 @@ impl Fenetres {
                 .or_default()
                 .compte(jetons, instant);
         }
+    }
+
+    /// Ce que les fenêtres portent, pour l'écrire à l'arrêt.
+    pub(super) fn exporter(&self) -> Vec<FenetreExportee> {
+        let Ok(modeles) = self.modeles.lock() else {
+            return Vec::new();
+        };
+        let maintenant = Instant::now();
+        modeles
+            .iter()
+            .map(|(modele, fenetre)| FenetreExportee {
+                modele: modele.clone(),
+                entrees: fenetre.exporter(maintenant),
+            })
+            .filter(|export| !export.entrees.is_empty())
+            .collect()
+    }
+
+    /// Repose les fenêtres lues au démarrage. `ecrit_depuis` est le temps passé
+    /// entre l'écriture du fichier et maintenant : il s'ajoute à l'âge de
+    /// chaque entrée, ce qui écarte celles sorties de la minute entre-temps.
+    /// Rend les jetons repris et le nombre de modèles concernés.
+    pub(super) fn importer(
+        &self,
+        exportees: Vec<FenetreExportee>,
+        ecrit_depuis: Duration,
+    ) -> (u64, usize) {
+        let Ok(mut modeles) = self.modeles.lock() else {
+            return (0, 0);
+        };
+        let maintenant = Instant::now();
+        let (mut jetons_repris, mut modeles_repris) = (0_u64, 0_usize);
+
+        for export in exportees {
+            let fenetre = modeles.entry(export.modele).or_default();
+            let avant = fenetre.total_compte();
+            for (age_ms, jetons) in export.entrees {
+                let age = Duration::from_millis(age_ms) + ecrit_depuis;
+                fenetre.importer(age, jetons, maintenant);
+            }
+            let repris = fenetre.total_compte() - avant;
+            if repris > 0 {
+                jetons_repris += repris;
+                modeles_repris += 1;
+            }
+        }
+        (jetons_repris, modeles_repris)
     }
 
     /// Déplace une réservation vers les comptes réels et rend le total de la
@@ -231,6 +279,15 @@ impl Fenetres {
         fenetre.confirmer(id, jetons_reels);
         fenetre.total_compte()
     }
+}
+
+/// Ce qu'une fenêtre porte au moment de l'écrire : par modèle, l'âge de chaque
+/// entrée en millisecondes et ses jetons. `Instant` n'étant pas sérialisable,
+/// c'est l'âge qui voyage.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct FenetreExportee {
+    pub modele: String,
+    pub entrees: Vec<(u64, u32)>,
 }
 
 /// Place prise dans la fenêtre d'un modèle, à confirmer quand Albert a répondu.

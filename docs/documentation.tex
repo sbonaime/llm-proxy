@@ -502,6 +502,8 @@ Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain m
 
 Le sluicer \code{src/sluicer/} est une vanne : il retient à l'entrée et relâche quand la place est disponible. Il tient une fenêtre glissante de soixante secondes par modèle. Fenêtre pleine, il garde la requête jusqu'à la réouverture (soixante secondes au plus) et ajoute trois secondes de marge pour le décalage des points de comptage : Albert compte les jetons à l'admission, le proxy date sa fenêtre au départ.
 
+Cette fenêtre survit au redémarrage : elle part dans \verb|fenetre.json| à l'arrêt et se repose au démarrage suivant si elle a moins de soixante secondes, chaque entrée retrouvant son âge. Le fichier est effacé après lecture. Sans lui, un proxy relancé en pleine rafale repartirait avec une fenêtre vide et récolterait des 429.
+
 \subsubsection{Le coût d'un refus}
 
 Une requête refusée reste comptée une minute entière : mesuré le 29 août 2026, un 429 coûte autant qu'une requête servie, car Albert compte les jetons qu'il reçoit et non ceux auxquels il répond. La fenêtre retient donc toute requête partie, qu'elle aboutisse, soit refusée ou se perde en route.

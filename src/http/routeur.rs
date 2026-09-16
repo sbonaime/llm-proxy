@@ -129,10 +129,7 @@ fn routes_api() -> Router<AppState> {
         )
         .route(
             "/v1/audio/transcriptions",
-            // Plafond propre à cette route : le défaut d'axum (2 Mo) refuserait
-            // le moindre enregistrement.
-            post(audio::transcriptions_handler)
-                .layer(DefaultBodyLimit::max(audio::TAILLE_MAX_AUDIO)),
+            post(audio::transcriptions_handler),
         )
         .route("/v1/models", get(models::models_handler))
         .route("/api/v1/models", get(models::api_models_handler))
@@ -140,6 +137,10 @@ fn routes_api() -> Router<AppState> {
         .route("/v1/me/usage", get(me::usage_handler))
         .route("/proxy/attente", get(attente::attente_handler))
         .merge(relais::routes_regulees())
+        // Sur toutes les routes de l'API : le défaut d'axum, 2 Mo, refusait un
+        // enregistrement audio comme une longue conversation, par un 413 muet
+        // au journal puisque le refus a lieu avant les handlers.
+        .layer(DefaultBodyLimit::max(audio::TAILLE_MAX_CORPS))
 }
 
 /// Les routes des pages locales, état et bac à sable, montées sans CORS et

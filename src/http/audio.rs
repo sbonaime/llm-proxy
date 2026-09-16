@@ -17,11 +17,13 @@ use axum::{
 };
 use tracing::info;
 
-/// Taille maximale d'un envoi audio, en octets.
+/// Taille maximale d'un corps de requête, en octets.
 ///
 /// Le corps est mis en mémoire avant d'être relayé et le proxy tourne aussi sur
-/// un Raspberry Pi. 25 Mo est la limite d'usage des API Whisper.
-pub(super) const TAILLE_MAX_AUDIO: usize = 25 * 1024 * 1024;
+/// un Raspberry Pi. 25 Mo est la limite d'usage des API Whisper, et le défaut
+/// d'axum, 2 Mo, refusait un enregistrement audio comme une longue
+/// conversation.
+pub(super) const TAILLE_MAX_CORPS: usize = 25 * 1024 * 1024;
 
 /// Handler pour `POST /v1/audio/transcriptions`.
 pub(super) async fn transcriptions_handler(

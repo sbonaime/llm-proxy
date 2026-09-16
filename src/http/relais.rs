@@ -5,7 +5,7 @@
 //! quels, sans CORS.
 
 use super::anthropic::passthrough::relayer_reponse;
-use super::audio::TAILLE_MAX_AUDIO;
+use super::audio::TAILLE_MAX_CORPS;
 use super::{AppError, AppState};
 use axum::{
     body::Bytes,
@@ -64,7 +64,7 @@ pub(super) fn routes_nues() -> Router<AppState> {
             let handler = move |state, methode, uri, entetes, corps| {
                 relayer_nu(state, route, methode, uri, entetes, corps)
             };
-            let methodes = any(handler).layer(DefaultBodyLimit::max(TAILLE_MAX_AUDIO));
+            let methodes = any(handler).layer(DefaultBodyLimit::max(TAILLE_MAX_CORPS));
             routeur
                 .route(route, methodes.clone())
                 .route(&format!("{route}/{{*reste}}"), methodes)

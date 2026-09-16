@@ -47,7 +47,10 @@ controler() {
 echo "Fumée sur $URL, version attendue $VERSION"
 
 controler "/status et version" 200 "$(appeler "$URL/status")" "d['proxy']['version'] == '$VERSION'"
-controler "compte_depuis présent" 200 "$(appeler "$URL/status")" "bool(d.get('compte_depuis'))"
+# compte_depuis n'existe que si le proxy reprend etat.json, donc sous
+# ETAT_PERSISTANT=true. Sinon les cumuls partent du démarrage et le champ est nul.
+controler "compte_depuis accordé à ETAT_PERSISTANT" 200 "$(appeler "$URL/status")" \
+    "bool(d.get('compte_depuis')) == d['config']['etat_persistant']"
 
 statut="$(appeler "$URL/")"
 [ "$statut" = 200 ] && grep -q 'id="vue-bilan"' "$CORPS" || echec "page d'état avec la vue bilan"

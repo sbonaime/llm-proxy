@@ -28,7 +28,7 @@ Estime le nombre de tokens d'une requête au format Anthropic. Le corps attend
 curl -sS -X POST http://127.0.0.1:8080/v1/messages/count_tokens \
   -H "Content-Type: application/json" \
   -d '{
-    "model": "anthropic-albert/openweight-code",
+    "model": "openweight-code",
     "system": "Tu es un assistant concis.",
     "messages": [
       { "role": "user", "content": "Bonjour, peux-tu résumer ce texte ?" }
@@ -44,7 +44,9 @@ Réponse (estimation locale, environ 4 caractères par token) :
 
 ### `GET /v1/models`
 
-Liste les modèles Albert exposés sous la forme `anthropic-albert/<alias>`.
+Liste les modèles Albert sous leur alias nu. Avec
+`ANTHROPIC_MODELES_PREFIXE=true`, les modèles de conversation sortent sous la
+forme `anthropic-albert/<alias>`, que réclame le sélecteur de Claude Code.
 
 ```bash
 curl -sS http://127.0.0.1:8080/v1/models
@@ -57,7 +59,7 @@ Réponse :
   "data": [
     {
       "type": "model",
-      "id": "anthropic-albert/openweight-code",
+      "id": "openweight-code",
       "display_name": "openweight-code",
       "aliases": ["openweight-code"],
       "model_type": "text-generation",
@@ -68,8 +70,8 @@ Réponse :
 }
 ```
 
-`aliases` donne la forme nue de l'id, que `/v1/chat/completions` accepte aussi
-bien que la forme préfixée. Les clients écrits pour Albert repèrent leurs
+`aliases` donne la forme nue de l'id. `/v1/chat/completions` accepte les deux
+formes, quelle que soit celle que sert `/v1/models`. Les clients écrits pour Albert repèrent leurs
 modèles par ce champ, `type` restant à `model` pour Claude Code.
 
 `model_type` porte le type qu'Albert déclare : `text-generation`,
@@ -77,9 +79,10 @@ modèles par ce champ, `type` restant à `model` pour Claude Code.
 son modèle par sa nature le lit là, `type` étant pris. Le champ est omis quand
 Albert est injoignable et que le proxy sert son dernier état connu.
 
-Les modèles de transcription sont servis sous leur id nu, sans le préfixe
-`anthropic-albert/` : ils restent ainsi hors du sélecteur `/model` de Claude
-Code. Ils sont absents de `/api/v1/models`, qui remplit des sélecteurs de chat.
+Sous `ANTHROPIC_MODELES_PREFIXE=true`, le préfixe ne touche que les modèles de
+conversation. Les modèles de transcription gardent leur id nu et restent ainsi
+hors du sélecteur `/model` de Claude Code. Ils sont absents de
+`/api/v1/models`, qui remplit des sélecteurs de chat.
 
 `max_context_length` reprend le nom du champ d'Albert et n'est présent que
 quand Albert le déclare : un modèle sans fenêtre annoncée voit la clé omise
@@ -175,6 +178,16 @@ Ce sont les seules valeurs de référence : la déclaration de
 `deepseek-v4-flash` est depuis passée seule à 131 072, sans que la limite servie
 change. D'où le refus d'une table de fenêtres écrite à la main dans le `.env` :
 un chiffre recopié vieillit sans le dire.
+
+La sortie demandée entre dans ce calcul. C'est elle qui cause le plus de
+refus. Mesuré le 16 septembre 2026 en direct sur Albert : sans `max_tokens`, un
+prompt de 100 010 jetons passe sur `deepseek-v4-flash` et un de 80 010 sur
+`openweight-medium`. Albert ne réserve donc aucune sortie au client muet. Le
+même prompt avec `max_tokens: 65536` est refusé. Le compte annoncé suit la
+formule ci-dessus : 131 072 - 65 536 + 1 = 65 537. Le refus vient de la valeur
+demandée par le client, jamais d'un défaut du serveur. D'où
+`MAX_TOKENS_PLAFOND`, défaut 16 384 : le proxy rabote les demandes trop grosses
+et laisse le client muet tel quel. Claude Code en réclame 32 000 ou 64 000.
 
 Sur une réponse qui contient un appel d'outil, la ligne annonce l'appel au lieu
 d'un compte de jetons :

@@ -6,7 +6,7 @@ use super::msg_txt;
 use crate::models::openai::{ChatCompletionRequest, FunctionDefinition, Tool, ToolChoice};
 use serde_json::Map;
 
-use super::config_vers;
+use super::{config_vers, corps_transmis};
 
 /// Requête minimale d'un tour utilisateur, avec les outils fournis.
 fn requete_avec_outils(
@@ -35,39 +35,6 @@ fn outil_bidon() -> Tool {
             parameters: serde_json::json!({"type": "object", "properties": {}}),
         },
     }
-}
-
-/// Monte un serveur de mock qui répond une complétion vide, envoie `requete`
-/// et renvoie le corps JSON effectivement transmis à Albert.
-async fn corps_transmis(requete: ChatCompletionRequest) -> serde_json::Value {
-    let server = wiremock::MockServer::start().await;
-    wiremock::Mock::given(wiremock::matchers::method("POST"))
-        .and(wiremock::matchers::path("/v1/chat/completions"))
-        .respond_with(
-            wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "id": "cmpl-test",
-                "object": "chat.completion",
-                "created": 0,
-                "model": "openweight-small",
-                "choices": [],
-            })),
-        )
-        .mount(&server)
-        .await;
-
-    let backend = AlbertBackend::new(config_vers(&crate::utils::joindre_url(&server.uri(), "v1")))
-        .expect("Impossible de créer le backend");
-    backend
-        .send_request(requete, "test/1.0")
-        .await
-        .expect("La requête vers le mock doit aboutir");
-
-    let recues = server
-        .received_requests()
-        .await
-        .expect("Le mock doit avoir enregistré la requête");
-    assert_eq!(recues.len(), 1);
-    serde_json::from_slice(&recues[0].body).expect("Le corps transmis doit être du JSON valide")
 }
 
 /// Régression du 400 "`tools` must not be an empty array" : Claude Code envoie

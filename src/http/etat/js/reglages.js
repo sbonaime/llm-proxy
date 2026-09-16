@@ -191,6 +191,7 @@ function afficherConfig(config, backend) {
     ligne("info", "🎚️", "repli par défaut", texte(config.repli_defaut),
           "raisonnement " + texte(config.raisonnement)),
     ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
+    ligne("info", "✂", "plafond max_tokens", config.plafond_max_tokens + " jetons"),
   ];
   const plus = [];
 

@@ -97,6 +97,28 @@ fn lire_plafond(name: &str, entree: &str) -> Option<(String, u32)> {
     }
 }
 
+/// Lit un nombre de jetons, `defaut` si absent, illisible ou nul.
+///
+/// Zéro est écarté : il couperait toutes les réponses.
+pub(crate) fn parse_jetons_env(name: &str, defaut: u32) -> u32 {
+    let Ok(brut) = env::var(name) else {
+        return defaut;
+    };
+
+    match brut.trim().parse::<u32>() {
+        Ok(jetons) if jetons > 0 => jetons,
+        _ => {
+            tracing::warn!(
+                "⚠  {}='{}' ignoré (attendu : un nombre de jetons supérieur à zéro), valeur par défaut de {} conservée",
+                name,
+                brut,
+                defaut
+            );
+            defaut
+        }
+    }
+}
+
 /// Lit une durée en secondes, `defaut` si absente, illisible ou nulle.
 ///
 /// Zéro est écarté : chez `reqwest` il ne désactive pas le délai, il le rend

@@ -53,6 +53,7 @@ fn config_vers(uri: &str) -> Config {
         spreader_message: false,
         spreader_lissage: 0,
         proxy_nom: String::new(),
+        max_tokens_plafond: 16_384,
     }
 }
 

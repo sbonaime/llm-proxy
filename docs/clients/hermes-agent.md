@@ -16,8 +16,8 @@ Hermes sait interroger `/v1/models` d'un endpoint compatible OpenAI, à deux con
 Dans le fichier `~/.hermes/config.yaml` :
 ```yaml
 model:
-  main: "anthropic-albert/openweight-large"
-  default: "anthropic-albert/openweight-small"
+  main: "openweight-large"
+  default: "openweight-small"
   provider: llm-proxy
   # Répétés ici et pas seulement sous providers : la découverte lit
   # l'adresse dans cette section.
@@ -32,7 +32,7 @@ providers:
 
 Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous les modèles qu'Albert expose au moment de l'appel, `openweight-ocr` et `deepseek-v4-flash` compris, sans rien avoir à déclarer. `openweight-audio` y figure aussi, servi sans préfixe : c'est un modèle de transcription, le choisir pour converser ne donne rien.
 
-Les identifiants arrivent sous leur forme préfixée `anthropic-albert/<alias>`, celle que `/v1/models` sert pour la découverte de Claude Code. Le proxy retire ce préfixe à la réception, donc ils fonctionnent tels quels ; c'est pourquoi `model.main` et `model.default` les reprennent sous cette forme ci-dessus.
+Les identifiants arrivent sous la forme que sert `/v1/models`, nue par défaut. Sur un proxy réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`, ils portent le préfixe `anthropic-albert/`. Le proxy retire ce préfixe à la réception, donc `model.main` et `model.default` acceptent les deux formes.
 
 Pour figer la liste au lieu de la découvrir, ajoutez un champ `models` sous le provider ou `discover_models: false`.
 

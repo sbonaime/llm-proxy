@@ -4,12 +4,14 @@
 //!   raccourcis, repli des `system`, pontage des tours d'outil) ;
 //! - [`outils`] : normalisation du couple `tools` / `tool_choice`, vérifiée sur
 //!   le corps réellement envoyé ;
+//! - [`max_tokens`] : bornage de la sortie demandée à Albert ;
 //! - [`reprise_fenetres`] : reprise du chargement des fenêtres de contexte quand
 //!   Albert est indisponible au démarrage, face à un serveur de mock.
 //!
 //! Les tests de la table des fenêtres de contexte vivent dans
 //! [`super::fenetres_contexte`], ceux du log d'usage dans [`super::context_log`].
 
+mod max_tokens;
 mod messages;
 mod outils;
 mod reprise_fenetres;
@@ -17,6 +19,41 @@ mod reprise_fenetres;
 use super::*;
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
 use serde_json::Map;
+
+/// Monte un serveur de mock qui répond une complétion vide, envoie `requete`
+/// et renvoie le corps JSON effectivement transmis à Albert.
+pub(in crate::backend::albert_client) async fn corps_transmis(
+    requete: ChatCompletionRequest,
+) -> serde_json::Value {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(wiremock::matchers::path("/v1/chat/completions"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "id": "cmpl-test",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "openweight-small",
+                "choices": [],
+            })),
+        )
+        .mount(&server)
+        .await;
+
+    let backend = AlbertBackend::new(config_vers(&crate::utils::joindre_url(&server.uri(), "v1")))
+        .expect("Impossible de créer le backend");
+    backend
+        .send_request(requete, "test/1.0")
+        .await
+        .expect("La requête vers le mock doit aboutir");
+
+    let recues = server
+        .received_requests()
+        .await
+        .expect("Le mock doit avoir enregistré la requête");
+    assert_eq!(recues.len(), 1);
+    serde_json::from_slice(&recues[0].body).expect("Le corps transmis doit être du JSON valide")
+}
 
 /// Config de test pointant vers l'URL donnée, mock ou adresse morte.
 pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config {
@@ -43,6 +80,7 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         spreader_message: false,
         spreader_lissage: 0,
         proxy_nom: String::new(),
+        max_tokens_plafond: 16_384,
     }
 }
 
@@ -111,6 +149,7 @@ fn test_backend_creation() {
         spreader_message: false,
         spreader_lissage: 0,
         proxy_nom: String::new(),
+        max_tokens_plafond: 16_384,
     };
 
     let backend = AlbertBackend::new(config);

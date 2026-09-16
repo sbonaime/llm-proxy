@@ -35,18 +35,16 @@ models."
 
 DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent
 converser et son heuristique n'accepte qu'un identifiant commençant par
-`gpt-` ou par `o`. Le proxy, lui, préfixe les siens en `anthropic-albert/`
-pour que Claude Code les voie : les six entrées sont donc écartées, alors que
-la réponse du proxy est correcte.
+`gpt-` ou par `o`. Les alias `openweight-*` passent, leur nom commençant par
+`o` ; `deepseek-v4-flash` est écarté, alors que la réponse du proxy est
+correcte.
 
-Saisir le nom du modèle à la main contourne le filtre. Les alias
-`openweight-*` conviennent, leur nom commençant par `o` ; `deepseek-v4-flash`
-sera refusé par la même heuristique.
+Saisir le nom du modèle à la main contourne le filtre.
 
-Autre voie si vous n'utilisez pas Claude Code : poser `ANTHROPIC_MODELES_PREFIXE=false`
-dans le `.env` du proxy. Les alias sont alors servis nus et la liste déroulante
-se remplit. Le prix est la découverte automatique côté Claude Code, qui ne voit
-plus les modèles Albert dans son sélecteur.
+Sur un proxy réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`,
+tous les identifiants commencent par `anthropic-albert/` et la liste
+déroulante reste vide. Il faut alors saisir le modèle à la main, ou retirer ce
+réglage au prix du sélecteur de Claude Code.
 
 `openweight-large` donne les meilleurs résultats sur les questions qui
 appellent des outils. Posez `131072` dans `Context window size` en même temps

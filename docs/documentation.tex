@@ -219,16 +219,17 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
 \verb|ALBERT_RPM| & Plafonds de requêtes par minute posés à la main, \verb|modele:valeur,...|, quand la déduction du compte se trompe & \emph{vide} \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
-\verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & (aucun) \\
+\verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & \emph{vide} \\
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
-\verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models| & \verb|true| \\
+\verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models|, requis par Claude Code & \verb|false| \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
+\verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & \emph{vide} \\
+\verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans \verb|max_tokens| n'est pas touchée & \verb|16384| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
 \verb|PASSTHROUGH_MODEL_PREFIX| & Préfixe de modèle qui déclenche le passthrough & \verb|claude| \\
-\verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & (aucun) \\
-\verb|PROXY_API_KEY| & Jeton exigé sur les routes de l'API, en \verb|Authorization: Bearer| ou en \verb|x-api-key| & (aucun) \\
+\verb|PROXY_API_KEY| & Jeton exigé sur les routes de l'API, en \verb|Authorization: Bearer| ou en \verb|x-api-key| & \emph{vide} \\
 \verb|PROXY_HOST| & Interface d'écoute du proxy & \verb|127.0.0.1| \\
 \verb|PROXY_NOM| & Nom de l'instance, qui titre la page d'état & \verb|llm-proxy| \\
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
@@ -306,7 +307,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
-\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous le préfixe \verb|anthropic-albert/|, la transcription, les embeddings et le reclassement sans préfixe, hors du sélecteur de Claude Code.
+\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur identifiant nu, ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
@@ -410,9 +411,10 @@ L'API Albert attend des requêtes bien formées. Un client en mode agent en prod
 \item \textbf{Tableau d'outils vide} : \verb|tools: []|, que Claude Code envoie sur ses requêtes auxiliaires, est refusé en 400 (\verb|`tools` must not be an empty array|). La fonction \verb|ajuster_outils| le retire, avec la stratégie d'appel qui n'a plus d'objet.
 \item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même.
 \item \textbf{Outils sans stratégie} : pas d'erreur ici, mais privé de \verb|tool_choice|, un modèle répond souvent par du texte au lieu d'appeler l'outil. Le proxy écrit donc \verb|"auto"|, la valeur que la spécification OpenAI donne déjà par défaut en présence d'outils.
+\item \textbf{Sortie demandée trop large} : Albert retranche \verb|max_tokens| de la fenêtre du modèle avant d'y loger l'entrée, si bien que les 32000 ou 64000 jetons réclamés par Claude Code laissent à peine la moitié de \verb|deepseek-v4-flash| au contexte, d'où des refus \verb|400 maximum context length| en fin de longue session. \verb|borner_max_tokens| ramène la demande à \verb|MAX_TOKENS_PLAFOND|, 16384 par défaut. Sans \verb|max_tokens|, Albert ne réserve rien et le proxy ne touche à rien (mesuré le 16 septembre 2026).
 \end{itemize}
 
-Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour le seul Claude Code, qui n'accepte dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=false| sert les alias Albert nus.
+Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour le seul Claude Code, qui n'accepte dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=true| ajoute le préfixe, Claude Code n'acceptant dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|.
 
 Les champs que le proxy ne nomme pas traversent tels quels : \verb|top_p|, \verb|stop|, \verb|seed| ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
 

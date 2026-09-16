@@ -41,7 +41,7 @@ const ICONE_CORRECTION = {
   tool_calls_vides_retires: "🧹", outils_vides_retires: "🧹",
   tool_choice_orphelin_retire: "🧹", arguments_json_repares: "🩹",
   tour_assistant_insere: "🩹", system_replie: "🩹",
-  arguments_json_irreparables: "⚠️"
+  max_tokens_rabote: "✂", arguments_json_irreparables: "⚠️"
 };
 
 /* Corrections dont l'absence fait échouer la requête : Albert la refuse en 400.

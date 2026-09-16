@@ -50,6 +50,10 @@ claude
 
 ### Les modèles Albert dans `/model`
 
+Le `.env` du proxy doit poser `ANTHROPIC_MODELES_PREFIXE=true`, sinon le
+sélecteur reste vide : Claude Code ignore les identifiants qui ne commencent
+pas par `claude` ou `anthropic`.
+
 Le sélecteur `/model` liste les modèles de conversation d'Albert sous leur
 alias court quand ils en ont un (`openweight-large`, `openweight-medium`,
 `openweight-small`, `openweight-code`, `openweight-ocr`) et sous leur

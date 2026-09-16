@@ -16,7 +16,7 @@ une clé :
 ```bash
 JCODE_OPENAI_COMPAT_API_BASE=http://127.0.0.1:8080/v1
 OPENAI_COMPAT_API_KEY=none
-JCODE_OPENAI_COMPAT_DEFAULT_MODEL=anthropic-albert/openweight-code
+JCODE_OPENAI_COMPAT_DEFAULT_MODEL=openweight-code
 ```
 
 Puis dans `~/.jcode/config.toml` :
@@ -24,14 +24,15 @@ Puis dans `~/.jcode/config.toml` :
 ```toml
 [provider]
 default_provider = "openai-compatible"
-default_model = "anthropic-albert/openweight-code"
+default_model = "openweight-code"
 ```
 
 Aucun modèle à déclarer : jcode lit la liste sur `/v1/models` et décode le
 `max_context_length` que le proxy relaie, contrairement à Crush. Le résultat
 est mis en cache dans `~/.jcode/cache/openai-compatible_models.json`. Les
-identifiants portent le préfixe `anthropic-albert/`, que le proxy retire à la
-réception : ils fonctionnent tels quels.
+identifiants sont nus par défaut. Avec `ANTHROPIC_MODELES_PREFIXE=true`, ils
+portent le préfixe `anthropic-albert/` que le proxy retire à la réception :
+les deux formes fonctionnent.
 
 La clé reste factice, le proxy détient la vraie. Si le proxy porte
 `PROXY_API_KEY`, mettre ce jeton.

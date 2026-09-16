@@ -37,6 +37,7 @@ fn corps_de_reference() -> CorpsStatus {
             "repli_defaut": "",
             "raisonnement": "",
             "timeout_secs": 0,
+            "plafond_max_tokens": 0,
         }),
         tpm_plafond: json!(null),
         sluicer: crate::sluicer::Sluicer::pour_test().instantane(),

@@ -116,6 +116,7 @@ fn config_en_json(state: &AppState) -> serde_json::Value {
         "lissage": state.backend.spreader_lissage(),
         "spreader": state.backend.spreader_actif(),
         "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
+        "plafond_max_tokens": state.backend.max_tokens_plafond(),
         // Réglage à portée de sécurité : hors de la boucle locale, le proxy
         // sert la clé Albert à qui atteint le port.
         "ecoute": state.backend.ecoute(),

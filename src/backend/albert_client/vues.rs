@@ -124,4 +124,9 @@ impl AlbertBackend {
     pub fn retry_panne_intervalle_secs(&self) -> u64 {
         self.config.retry_panne_intervalle_secs
     }
+
+    /// Plafond du `max_tokens` transmis à Albert, en jetons.
+    pub fn max_tokens_plafond(&self) -> u32 {
+        self.config.max_tokens_plafond
+    }
 }

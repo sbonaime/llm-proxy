@@ -21,7 +21,7 @@ provider add albert \
     --base-url "http://127.0.0.1:8080/v1" \
     --api-key "none"
 
-model small albert/anthropic-albert/openweight-small
+model small albert/openweight-small
 ```
 
 Aucun modèle à déclarer : Crush lit la liste sur `/v1/models` et va chercher
@@ -31,9 +31,10 @@ que le proxy sert dans la forme native de LM Studio pour ce client.
 Le type `lmstudio` ne change rien au protocole, Crush traite ces providers
 comme de l'openai-compat pour les appels. Il ne pilote que la découverte.
 
-Les identifiants portent le préfixe `anthropic-albert/` que sert `/v1/models`
-pour le sélecteur de Claude Code. Le proxy le retire à la réception, ils
-fonctionnent donc tels quels.
+Les identifiants sont ceux que sert `/v1/models`, nus par défaut. Sur un proxy
+réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`, ils portent le
+préfixe `anthropic-albert/` : le proxy le retire à la réception, les deux
+formes fonctionnent donc.
 
 La clé reste factice, le proxy détient la vraie. Si le proxy porte
 `PROXY_API_KEY`, mettre ce jeton. Une valeur doit néanmoins être
@@ -143,11 +144,11 @@ permissions allow view ls write edit
 ## Vérifier
 
 ```bash
-crush run -q -m albert/anthropic-albert/openweight-small "dis OK"
+crush run -q -m albert/openweight-small "dis OK"
 ```
 
-L'identifiant reprend le préfixe `anthropic-albert/` de la découverte
-automatique ; `crush models` donne la forme exacte. Un identifiant absent de
+L'identifiant reprend la forme de la découverte automatique, préfixée ou non ;
+`crush models` donne la forme exacte. Un identifiant absent de
 cette liste arrête la commande sur un `large model "..." not found`, sans
 appeler le proxy.
 

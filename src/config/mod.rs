@@ -13,7 +13,8 @@
 
 mod lecture;
 pub(crate) use lecture::{
-    env_ou_defaut, parse_bool_env, parse_duree_secondes_env, parse_pourcentage_env, parse_rpm_env,
+    env_ou_defaut, parse_bool_env, parse_duree_secondes_env, parse_jetons_env,
+    parse_pourcentage_env, parse_rpm_env,
 };
 
 use crate::paliers::PaliersRepli;
@@ -184,6 +185,10 @@ pub struct Config {
     /// `albert-proxy` qu'il faut lire en premier, pas
     /// `llm-proxy - albert-proxy`.
     pub proxy_nom: String,
+
+    /// `MAX_TOKENS_PLAFOND` : borne le `max_tokens` transmis à Albert, qui le
+    /// compte dans la fenêtre du modèle. Défaut 16384.
+    pub max_tokens_plafond: u32,
 }
 
 impl Config {
@@ -232,12 +237,13 @@ impl Config {
             albert_timeout_secs: parse_duree_secondes_env("ALBERT_TIMEOUT_SECS", 300),
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
-            anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", true),
+            anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", false),
             albert_rpm: parse_rpm_env("ALBERT_RPM"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
             spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
+            max_tokens_plafond: parse_jetons_env("MAX_TOKENS_PLAFOND", 16384),
         })
     }
 

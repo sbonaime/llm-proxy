@@ -7,7 +7,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- `MAX_TOKENS_PLAFOND` : le proxy ramène le `max_tokens` demandé à 16384 par défaut, Albert le comptant dans la fenêtre du modèle. Couvre les trois endpoints de conversation. Le rabotage compte parmi les corrections de la page d'état. Contribution de Raphaël Flores (Inrae), déplacée au point d'envoi.
+
 ### Modifié
+- `ANTHROPIC_MODELES_PREFIXE` vaut désormais `false` par défaut : `/v1/models` sert les identifiants Albert nus. Claude Code n'accepte que les identifiants commençant par `claude` ou `anthropic` : poser `ANTHROPIC_MODELES_PREFIXE=true` dans le `.env` du proxy pour qu'il voie les modèles. L'entrée accepte toujours les deux formes.
+- `.env.example` : chaque variable indique sa valeur par défaut.
 - Carte compte : pendant une attente de fenêtre pleine, le bloc qui sortira pâlit sur la barre TPM ou RPM de la minute puis s'éteint au fil du compte à rebours. Pendant un lissage, la place du tour suivant se remplit en pâle à droite de la barre TPM. L'infobulle de la rangée donne le temps restant.
 - Carte compte : les barres TPM et RPM de la minute montent avec inertie, de la moitié de l'écart à chaque relevé. Elles descendent sans délai.
 

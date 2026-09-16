@@ -31,7 +31,12 @@ impl AlbertBackend {
         client: &str,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
-        let prepare = preparer_corps(&mut request, &url, Mode::Complet)?;
+        let prepare = preparer_corps(
+            &mut request,
+            &url,
+            Mode::Complet,
+            self.config.max_tokens_plafond,
+        )?;
 
         // Les corrections de requête sont comptées avant l'appel : elles ont
         // eu lieu, qu'Albert réponde ou non. La requête elle-même est comptée
@@ -99,7 +104,12 @@ impl AlbertBackend {
         client: &str,
     ) -> Result<(reqwest::Response, Reservation)> {
         let url = self.config.albert_completions_url();
-        let prepare = preparer_corps(&mut request, &url, Mode::Flux)?;
+        let prepare = preparer_corps(
+            &mut request,
+            &url,
+            Mode::Flux,
+            self.config.max_tokens_plafond,
+        )?;
 
         self.metriques.enregistrer_requete_traitee();
         self.metriques

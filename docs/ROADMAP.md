@@ -209,3 +209,5 @@ l'interface sans passer en 2.0. Pas avant :
   table des matières.
 - [x] Dater la section `[Non publié]` du CHANGELOG.
 - [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.
+- [ ] Notes de version : annoncer en tête que `ANTHROPIC_MODELES_PREFIXE` vaut
+  `false` par défaut, un poste Claude Code doit le poser à `true`.

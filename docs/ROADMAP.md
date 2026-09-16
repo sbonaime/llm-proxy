@@ -204,9 +204,15 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   `~/Nextcloud/AI/open-code-review/`. Ce qui reste à traiter côté proxy : une
   requête isolée de 2,5 Mo, soit 640 000 jetons estimés, dépasse à elle seule
   le TPM et la fenêtre du modèle. Elle échoue toujours, et sa réservation
-  bloque la fenêtre pour les autres pendant une minute. La refuser tout de
-  suite, avec un message qui dit pourquoi, vaudrait mieux que de la laisser
-  partir et occuper la place.
+  bloque la fenêtre pour les autres pendant une minute. Le journal la signale
+  depuis le 16 septembre 2026, avant l'envoi. Reste à décider si le proxy doit
+  la refuser lui-même, en 400, plutôt que de la laisser échouer chez Albert.
+  Condition pour que le refus soit sûr : ne pas se fier à l'estimation de
+  `prediction.rs`, qui compte 0,25 jeton par octet et peut se tromper. Un jeton
+  fait au moins deux octets, donc `octets / 6` est un plancher qu'aucun ratio
+  ne descend ; refuser seulement quand ce plancher dépasse déjà le TPM relevé.
+  Ne pas s'appuyer sur la fenêtre de contexte du modèle : elle est parfois
+  déclarée au double de ce qu'Albert sert.
 
 ## Version 1.0.0
 

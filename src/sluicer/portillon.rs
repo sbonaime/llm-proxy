@@ -74,6 +74,22 @@ impl Sluicer {
     /// prise sur un calcul vieilli par le sommeil.
     pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
+
+        // Plus grosse que le quota d'une minute, la requête ne peut pas
+        // aboutir : attendre ne lui rendrait pas de place. Elle part quand
+        // même, Albert la refusera ; le dire une fois, avant l'envoi.
+        if let Some(limite) = self.plafonds.tpm_de(nom) {
+            if predits as u64 > limite {
+                tracing::warn!(
+                    "📏 {} : requête de {} jetons estimés, quota d'une minute {}. \
+                     Albert la refusera, il faut réduire le contexte envoyé.",
+                    nom,
+                    predits,
+                    limite
+                );
+            }
+        }
+
         let mut tour = 0;
         // Horloge de tokio : en temps figé, les tests la font avancer pendant le sommeil.
         let debut = tokio::time::Instant::now();

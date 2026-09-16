@@ -129,4 +129,9 @@ impl AlbertBackend {
     pub fn max_tokens_plafond(&self) -> u32 {
         self.config.max_tokens_plafond
     }
+
+    /// Vrai si les cumuls survivent au redémarrage, dans `etat.json`.
+    pub fn etat_persistant(&self) -> bool {
+        self.config.etat_persistant
+    }
 }

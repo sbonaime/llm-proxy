@@ -192,6 +192,9 @@ function afficherConfig(config, backend) {
           "raisonnement " + texte(config.raisonnement)),
     ligne("info", "⏱️", "délai Albert", config.timeout_secs + " s"),
     ligne("info", "✂", "plafond max_tokens", config.plafond_max_tokens + " jetons"),
+    ligne("info", "💾", "compteurs",
+          config.etat_persistant ? "conservés au redémarrage"
+                                 : "remis à zéro à chaque démarrage"),
   ];
   const plus = [];
 

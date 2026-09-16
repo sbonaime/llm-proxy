@@ -223,6 +223,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
 \verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models|, requis par Claude Code & \verb|false| \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
+\verb|ETAT_PERSISTANT| & Conserver les compteurs de la page d'état au redémarrage, dans \verb|etat.json| & \verb|false| \\
 \verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & \emph{vide} \\
 \verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans \verb|max_tokens| n'est pas touchée & \verb|16384| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
@@ -617,7 +618,7 @@ Facultative, activée par \verb|STATUS_ENABLED=true|. \verb|GET /status| rend l'
 
 Deux onglets choisissent la vue. \emph{direct}, par défaut : régulateur, quota, compte, agents, modèles, refus d'Albert, appels aboutis. \emph{bilan} (\verb|#vue-bilan|) : gain, correcteur, traduction, routes, réglages, empreinte.
 
-Les cumuls survivent au redémarrage dans \verb|etat.json|, à côté du \verb|.env| chargé, écrit chaque minute s'ils ont changé et à l'arrêt. La page les date : "depuis le 13 sept.". Sans \verb|.env|, rien n'est conservé et la page dit "depuis le démarrage". Pour remettre à zéro, supprimer le fichier, proxy arrêté. Un fichier illisible est gardé en \verb|etat.json.corrompu| et le compte repart de zéro.
+Sous \verb|ETAT_PERSISTANT=true|, les cumuls survivent au redémarrage dans \verb|etat.json|, à côté du \verb|.env| chargé, écrit chaque minute s'ils ont changé et à l'arrêt. La page les date : "depuis le 13 sept.". Par défaut la variable vaut \verb|false| : le fichier n'est ni lu ni écrit, la page dit "depuis le démarrage". Un fichier déjà là reste en place, repris si la variable repasse à \verb|true|. Sans \verb|.env|, rien n'est conservé. Pour remettre à zéro, supprimer le fichier, proxy arrêté. Un fichier illisible est gardé en \verb|etat.json.corrompu| et le compte repart de zéro.
 
 \begin{itemize}
 \item régulateur de débit : les requêtes en attente et les réponses différées à l'instant, le temps qu'il reste et la cause, plafond RPM ou TPM avant l'envoi, lissage ou fenêtre RPM ou TPM pleine après la réponse. Une barre monte puis se vide avec la plus longue retenue, son décompte au bout. Puis, sous l'intertitre qui date les cumuls, les requêtes retenues avec le cumul par plafond, les réponses différées, les reprises après 429, les reprises sur panne et le temps en retenue. La note compare le coût prédit de la dernière requête à son coût réel. Une panne du frontal l'ouvre par une ligne à part. Carte visible même au repos ;

@@ -189,6 +189,11 @@ pub struct Config {
     /// `MAX_TOKENS_PLAFOND` : borne le `max_tokens` transmis à Albert, qui le
     /// compte dans la fenêtre du modèle. Défaut 16384.
     pub max_tokens_plafond: u32,
+
+    /// `ETAT_PERSISTANT` : conserver les cumuls de la page d'état d'un
+    /// démarrage à l'autre, dans `etat.json`. Défaut false : les compteurs
+    /// repartent de zéro à chaque démarrage.
+    pub etat_persistant: bool,
 }
 
 impl Config {
@@ -244,6 +249,7 @@ impl Config {
             spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
             max_tokens_plafond: parse_jetons_env("MAX_TOKENS_PLAFOND", 16384),
+            etat_persistant: parse_bool_env("ETAT_PERSISTANT", false),
         })
     }
 
@@ -394,5 +400,25 @@ mod tests {
             );
         }
         env::remove_var("TEST_PCT");
+    }
+
+    /// Un plafond de sortie nul couperait toutes les réponses : il revient au
+    /// défaut, comme une valeur illisible.
+    #[test]
+    fn parse_jetons_env_revient_au_defaut() {
+        assert_eq!(parse_jetons_env("TEST_JETONS_ABSENT", 16384), 16384);
+
+        env::set_var("TEST_JETONS", " 4096 ");
+        assert_eq!(parse_jetons_env("TEST_JETONS", 16384), 4096);
+        for invalide in ["0", "-1", "beaucoup", ""] {
+            env::set_var("TEST_JETONS", invalide);
+            assert_eq!(
+                parse_jetons_env("TEST_JETONS", 16384),
+                16384,
+                "valeur '{}'",
+                invalide
+            );
+        }
+        env::remove_var("TEST_JETONS");
     }
 }

@@ -169,9 +169,9 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
 - [x] Compter `/v1/search` dans le régulateur : route régulée à modèle
   implicite openweight-embeddings, qu'Albert facture en embeddings (mesuré
   dans `/v1/me/usage` le 2026-09-13).
-- [ ] Une variable du `.env` pour conserver ou non les statistiques au
-  redémarrage. Aujourd'hui, les effacer demande d'arrêter le proxy et de
-  supprimer `etat.json`.
+- [x] Une variable du `.env` pour conserver ou non les statistiques au
+  redémarrage (`ETAT_PERSISTANT`, défaut `false`). Les effacer demande toujours
+  d'arrêter le proxy et de supprimer `etat.json`.
 - [ ] Le dépôt d'un document (`POST /v1/documents`) vectorise aussi en
   embeddings, 46 jetons pour trois lignes, hors fenêtre. À réguler si les dépôts
   en masse font tomber des 429.
@@ -210,4 +210,6 @@ l'interface sans passer en 2.0. Pas avant :
 - [x] Dater la section `[Non publié]` du CHANGELOG.
 - [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.
 - [ ] Notes de version : annoncer en tête que `ANTHROPIC_MODELES_PREFIXE` vaut
-  `false` par défaut, un poste Claude Code doit le poser à `true`.
+  `false` par défaut, un poste Claude Code doit le poser à `true`. Même chose
+  pour `ETAT_PERSISTANT` : qui tient à ses cumuls le pose à `true` avant de
+  mettre à jour.

@@ -1,5 +1,7 @@
-//! Les cumuls de la page d'état survivent au redémarrage : `etat.json`, à côté
-//! du `.env` chargé. Remise à zéro : supprimer le fichier, proxy arrêté.
+//! Les cumuls de la page d'état survivent au redémarrage sous
+//! `ETAT_PERSISTANT=true` : `etat.json`, à côté du `.env` chargé. Sans cette
+//! variable, rien n'est lu ni écrit et les compteurs repartent de zéro.
+//! Remise à zéro : supprimer le fichier, proxy arrêté.
 //! Le cache des embeddings et du rerank vit au même endroit, dans `cache-relais/`.
 
 use crate::backend::albert_client::AlbertBackend;
@@ -43,6 +45,16 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
     let cache = dossier.join(DOSSIER_CACHE);
     info!("🧭 Cache des embeddings et du rerank : {}", cache.display());
     backend.activer_cache(cache);
+
+    // Le cache reste actif : seuls les cumuls sont coupés. Un `etat.json` déjà
+    // là n'est ni lu ni écrit, il attend un retour à `true`.
+    if !backend.etat_persistant() {
+        info!(
+            "💾 ETAT_PERSISTANT=false : compteurs remis à zéro au redémarrage, \
+             etat.json laissé en place"
+        );
+        return None;
+    }
 
     let lu = charger(&chemin);
     backend.reprendre_retenues(lu.retenues);

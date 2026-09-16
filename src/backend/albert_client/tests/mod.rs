@@ -81,6 +81,7 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         spreader_lissage: 0,
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
+        etat_persistant: false,
     }
 }
 
@@ -150,6 +151,7 @@ fn test_backend_creation() {
         spreader_lissage: 0,
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
+        etat_persistant: false,
     };
 
     let backend = AlbertBackend::new(config);

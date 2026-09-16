@@ -88,6 +88,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         spreader_lissage: 0,
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
+        etat_persistant: false,
     };
     AlbertBackend::new(config).expect("backend de test")
 }

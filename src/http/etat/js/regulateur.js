@@ -72,9 +72,9 @@ function ligneAttente(groupe) {
 
 /* La barre des retenues, toujours là : elle monte au début d'une retenue puis
    se vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
-   retenues : la plus longue. Réponses et requêtes seulement : une panne n'a
-   pas de fin connue. */
-const NATURES_BARRE = ["spreader", "portillon"];
+   retenues : la plus longue. La panne en est exclue, elle seule n'a pas de fin
+   connue ; la reprise a son cooldown. */
+const NATURES_BARRE = ["spreader", "portillon", "reprise"];
 
 /* La barre monte avant de se vider : un quart de la retenue, 3 s au plus. */
 const MONTEE_SECS = 3;

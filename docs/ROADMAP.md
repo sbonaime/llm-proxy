@@ -189,6 +189,16 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   passent par le chat, `/v1/ocr` n'a pas besoin d'être relayé.
 - [ ] albert-atelier entièrement derrière le proxy : son `api_base` pointe
   encore sur Albert en direct.
+- [ ] Tenir un client qui envoie plus vite que le quota. Observé le 2026-09-16
+  avec open-code-review sur 127 fichiers : huit sous-tâches simultanées à
+  83 000 jetons chacune, fenêtre montée à 850 % du TPM, 171 refus remontés au
+  client sur 498 requêtes. Le portillon réserve sur une estimation d'avant
+  l'envoi : fenêtre vide, huit requêtes voient toutes de la place et partent
+  ensemble. Deux pistes, à mesurer : un plafond de requêtes simultanées par
+  modèle (le portillon en tiendrait le compte), ou dire au client ce qui
+  l'attend, par un en-tête de réponse ou une ligne du journal quand la fenêtre
+  passe un seuil. Réglage côté client en attendant : `--concurrency 2`, noté
+  dans `~/Nextcloud/AI/open-code-review/`.
 
 ## Version 1.0.0
 

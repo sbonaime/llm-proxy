@@ -197,8 +197,16 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   ensemble. Deux pistes, à mesurer : un plafond de requêtes simultanées par
   modèle (le portillon en tiendrait le compte), ou dire au client ce qui
   l'attend, par un en-tête de réponse ou une ligne du journal quand la fenêtre
-  passe un seuil. Réglage côté client en attendant : `--concurrency 2`, noté
-  dans `~/Nextcloud/AI/open-code-review/`.
+  passe un seuil.
+  Le même soir, réglé côté client : 146 requêtes sans un seul refus, à 2 937
+  jetons chacune au lieu de 274 000, en découpant le scan par dossier pour que
+  la mémoire de l'outil n'ait pas le temps de gonfler. Réglages notés dans
+  `~/Nextcloud/AI/open-code-review/`. Ce qui reste à traiter côté proxy : une
+  requête isolée de 2,5 Mo, soit 640 000 jetons estimés, dépasse à elle seule
+  le TPM et la fenêtre du modèle. Elle échoue toujours, et sa réservation
+  bloque la fenêtre pour les autres pendant une minute. La refuser tout de
+  suite, avec un message qui dit pourquoi, vaudrait mieux que de la laisser
+  partir et occuper la place.
 
 ## Version 1.0.0
 

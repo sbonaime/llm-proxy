@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.21.0] - 2026-09-16
 
 ### Ajouté
 - `MAX_TOKENS_PLAFOND` : le proxy ramène le `max_tokens` demandé à 16384 par défaut, Albert le comptant dans la fenêtre du modèle. Couvre les trois endpoints de conversation. Le rabotage compte parmi les corrections de la page d'état. Contribution de Raphaël Flores (Inrae), déplacée au point d'envoi.

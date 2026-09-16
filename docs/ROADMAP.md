@@ -175,10 +175,11 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
 - [ ] Le dépôt d'un document (`POST /v1/documents`) vectorise aussi en
   embeddings, 46 jetons pour trois lignes, hors fenêtre. À réguler si les dépôts
   en masse font tomber des 429.
-- [ ] Jetons par client avec budget : Albert donne une clé par compte, sans
+- [-] Jetons par client avec budget : Albert donne une clé par compte, sans
   sous-comptes. Des jetons nommés, avec plafond par jour et priorité dans le
   régulateur, pour donner l'accès sans donner sa clé. Impose de traiter
   l'exposition réseau et TLS : une version à part.
+  Écartée le 13 septembre 2026 : un proxy par poste, pas de proxy partagé.
 - [ ] Équité entre clients : le régulateur sert dans l'ordre d'arrivée, une
   rafale d'un agent bloque l'autre. Un tour de rôle par client. Mesure au banc
   avec deux clients.
@@ -199,17 +200,19 @@ l'interface sans passer en 2.0. Pas avant :
 - [ ] Découpler le JSON de `/status` des structures internes : renommer un
   champ interne le change aujourd'hui.
 - [ ] Tenir un mois sans changement cassant de configuration ni de `/status`
-  (trois versions mineures en huit jours, de la 0.16 à la 0.18).
+  (compteur reparti le 16 septembre 2026 avec la 0.21.0 : deux défauts et deux
+  champs de `/status` changés le même jour ; pas de 1.0.0 avant la mi-octobre).
 - [ ] Attendre qu'Albert se stabilise : comptage du cache et plafonds du compte
   changent encore sans prévenir.
 
 ## Prochaine publication
 
-- [x] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
+- [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
-- [x] Dater la section `[Non publié]` du CHANGELOG.
+- [ ] Dater la section `[Non publié]` du CHANGELOG.
 - [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.
 - [ ] Notes de version : annoncer en tête que `ANTHROPIC_MODELES_PREFIXE` vaut
   `false` par défaut, un poste Claude Code doit le poser à `true`. Même chose
   pour `ETAT_PERSISTANT` : qui tient à ses cumuls le pose à `true` avant de
-  mettre à jour.
+  mettre à jour. Rappeler que les lignes de `.env.example` commencent par un
+  dièse et sont sans effet : retirer le dièse pour activer un réglage.

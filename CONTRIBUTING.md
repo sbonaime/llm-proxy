@@ -42,6 +42,16 @@ aussi fournis : `./scripts-test/test_proxy.sh` et
 `./scripts-test/test_proxy_wellformed.sh` (voir
 [docs/tests.md](docs/tests.md)).
 
+`./scripts-test/qualite.sh` enchaîne fmt, clippy (avec et sans les tests),
+les tests, les tests JS de la page d'état et des vérifications de style
+(panic-safety hors tests, ponctuation, longueur des commentaires) ; il ne
+corrige rien, lancez-le avant de commiter. `--rapide` saute les commandes
+cargo/node et ne fait que les vérifications de style, en quelques secondes.
+
+Le tag local `revue-ok` marque le dernier commit relu ; la revue suivante
+porte sur `git diff revue-ok..HEAD`. Pour le déplacer :
+`git tag -f revue-ok <hash>`.
+
 ## Style de code
 
 - Formatez avec `cargo fmt` avant de commiter et visez un `cargo clippy` sans

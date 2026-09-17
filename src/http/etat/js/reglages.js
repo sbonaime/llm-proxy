@@ -130,7 +130,7 @@ function afficherTraduction(etat) {
     ecrire(note, "textContent", nombre(tronquees.total) + " réponse(s) coupée(s) par max_tokens : "
       + "le modèle n'a pas fini sa phrase, ce qui explique bien des enchaînements erratiques.");
   } else if (etat.pertes_traduction.length === 0) {
-    ecrire(note, "textContent", "Aucun renoncement : tout ce que le client a envoyé est parvenu à Albert, "
+    ecrire(note, "textContent", "Aucun renoncement : tout ce que le client a envoyé est parvenu à Albert "
       + "et tout ce qu'Albert a répondu est parvenu au client.");
   } else {
     ecrire(note, "textContent", "Ces renoncements sont assumés, faute d'équivalent dans l'autre format.");

@@ -20,7 +20,7 @@ use tracing::info;
 /// Taille maximale d'un corps de requête, en octets.
 ///
 /// Le corps est mis en mémoire avant d'être relayé et le proxy tourne aussi sur
-/// un Raspberry Pi. 25 Mo est la limite d'usage des API Whisper, et le défaut
+/// un Raspberry Pi. 25 Mo est la limite d'usage des API Whisper. Le défaut
 /// d'axum, 2 Mo, refusait un enregistrement audio comme une longue
 /// conversation.
 pub(super) const TAILLE_MAX_CORPS: usize = 25 * 1024 * 1024;

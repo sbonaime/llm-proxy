@@ -44,7 +44,7 @@ function partJour(conso) {
   return Math.max(part(conso.requetes, conso.rpd), part(conso.jetons, conso.tpd));
 }
 
-/* Ce que la ligne dit d'une limite : la part occupée, ou pourquoi il n'y en a
+/* Ce que la ligne dit d'une limite : la part occupée ou pourquoi il n'y en a
    pas. Rattaché sans quota se dit "illimité", non rattaché "inconnu" : les deux
    se ressemblaient et n'appellent pas la même correction. */
 function partDuJour(occupee, aligne, grandeur) {

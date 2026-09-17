@@ -12,14 +12,7 @@ use axum::{
 use std::time::Instant;
 use tracing::info;
 
-/// Handler pour l'endpoint `/v1/chat/completions`
-///
-/// Ce handler :
-/// 1. Reçoit une requête compatible OpenAI (avec ou sans streaming)
-/// 2. Force `stream=false` vers le backend pour obtenir une réponse complète
-/// 3. Applique le pipeline d'intercepteurs pour corriger les tool calls XML
-/// 4. Si streaming demandé, convertit la réponse en format SSE
-/// 5. Sinon, retourne la réponse JSON corrigée
+/// Handler pour l'endpoint `/v1/chat/completions`.
 pub(super) async fn chat_completions_handler(
     State(state): State<AppState>,
     headers: HeaderMap,

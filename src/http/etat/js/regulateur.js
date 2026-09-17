@@ -1,5 +1,5 @@
 /* Ce que le portillon fait à l'instant. Carte toujours visible, contrairement
-   aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose",
+   aux autres : c'est celle qui répond à "l'outil sert-il à quelque chose"
    et une carte absente se lit comme un non. */
 const ICONE_ATTENTE = { portillon: "⏳", reprise: "🔁", panne: "🔌", spreader: "🪣" };
 
@@ -159,8 +159,8 @@ function afficherSluicer(etat) {
   let html = "";
 
   /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
-     En tête de la carte toujours visible : c'est la première chose à savoir,
-     et la reprise absorbant les erreurs, plus rien d'autre ne le dirait. */
+     En tête de la carte toujours visible : c'est la première chose à savoir
+     et, la reprise absorbant les erreurs, plus rien d'autre ne le dirait. */
   const pannePartout = etat.backend && etat.backend.panne;
   if (pannePartout) {
     html += ligne("err", "🔌", "Albert injoignable",

@@ -114,7 +114,7 @@ function modelesAOutils(modeles) {
     }));
 }
 
-/* Une table vide a deux causes très différentes : Albert muet, ou la clé
+/* Une table vide a deux causes très différentes : Albert muet ou la clé
    refusée. La seconde se corrige, encore faut-il la nommer. */
 function tableVide(cleRefusee) {
   if (cleRefusee) {

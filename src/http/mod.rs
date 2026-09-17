@@ -174,20 +174,15 @@ struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        // `{:#}` (Display alterné d'anyhow) imprime toute la chaîne de causes,
-        // séparée par " : ", au lieu du seul contexte de tête. Indispensable
-        // pour diagnostiquer une panne réseau : sans ça, on ne voit que
-        // "Erreur lors de l'envoi de la requête vers Albert" et jamais la
-        // vraie cause sous-jacente (erreur reqwest : TLS, proxy, connexion
-        // refusée, timeout...). On l'applique au log ET à la réponse renvoyée
-        // au client pour aider au diagnostic des deux côtés.
+        // `{:#}` (Display alterné d'anyhow) imprime toute la chaîne de causes :
+        // sans lui, on perd la vraie cause réseau (TLS, proxy, timeout...)
+        // derrière le seul contexte de tête. Sert au log et à la réponse.
         error!("❌ Erreur: {:#}", self.0);
 
-        // Par défaut 500, sauf si une couche inférieure (backend Albert) a
-        // attaché un StatusHint : on propage alors le vrai statut (429 quota,
-        // 5xx amont...) pour que le client puisse appliquer son backoff au lieu
-        // de recevoir un 500 opaque. Le verdict porte aussi le Retry-After à
-        // relayer et l'éventuelle consigne de ne pas réessayer.
+        // 500 par défaut, sauf si le backend Albert a attaché un StatusHint :
+        // le vrai statut (429, 5xx amont) est propagé pour le backoff du
+        // client, avec le Retry-After et l'éventuelle consigne de ne pas
+        // réessayer.
         let verdict = erreurs::analyser(&self.0, StatusCode::INTERNAL_SERVER_ERROR);
 
         let mut reponse = (verdict.statut, format!("Erreur interne: {:#}", self.0)).into_response();

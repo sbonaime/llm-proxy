@@ -127,10 +127,9 @@ fn repli_sur_echec(state: &AppState, erreur: &anyhow::Error) -> Vec<ModeleExpose
         return repli_depuis_table(connus);
     }
 
-    // Rien en cache : ne rien annoncer. Une liste inventée ferait
-    // démarrer une session qui échouera au premier message, alors
-    // qu'Albert est le seul backend. Mieux vaut que le client refuse
-    // tout de suite.
+    // Rien en cache : ne rien annoncer. Une liste inventée ferait démarrer une
+    // session vouée à échouer au premier message, Albert étant le seul
+    // backend ; mieux vaut que le client refuse tout de suite.
     tracing::warn!(
         "Impossible de lister les modèles Albert ({:#}), \
          et aucun chargement n'a abouti. Aucun modèle annoncé.",

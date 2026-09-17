@@ -197,10 +197,9 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
         return refus;
     }
 
-    // `no-store` : la page est embarquée dans le binaire, donc elle change à
-    // chaque redéploiement. Sans cet en-tête, un onglet rouvert peut servir la
-    // version précédente depuis le cache du navigateur, avec des chiffres à
-    // jour dans un script périmé. Le cas s'est produit pendant la mise au point.
+    // `no-store` : la page est embarquée dans le binaire et change à chaque
+    // redéploiement. Sans cet en-tête, un onglet rouvert sert le script périmé
+    // du cache avec des chiffres à jour (constaté pendant la mise au point).
     (
         [
             (header::CONTENT_TYPE, "text/html; charset=utf-8"),

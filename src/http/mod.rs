@@ -174,9 +174,9 @@ struct AppError(anyhow::Error);
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        // `{:#}` (Display alterné d'anyhow) imprime toute la chaîne de causes :
-        // sans lui, on perd la vraie cause réseau (TLS, proxy, timeout...)
-        // derrière le seul contexte de tête. Sert au log et à la réponse.
+        // `{:#}` (Display alterné d'anyhow) imprime toute la chaîne de causes,
+        // StatusHint compris : sans lui, on perd la vraie cause réseau (TLS,
+        // proxy, timeout...). Le corps envoyé au client, lui, l'omet.
         error!("❌ Erreur: {:#}", self.0);
 
         // 500 par défaut, sauf si le backend Albert a attaché un StatusHint :
@@ -185,9 +185,37 @@ impl IntoResponse for AppError {
         // réessayer.
         let verdict = erreurs::analyser(&self.0, StatusCode::INTERNAL_SERVER_ERROR);
 
-        let mut reponse = (verdict.statut, format!("Erreur interne: {:#}", self.0)).into_response();
+        let mut reponse = (verdict.statut, corps_client(&self.0, verdict.statut)).into_response();
         verdict.appliquer(&mut reponse);
         reponse
+    }
+}
+
+/// Le corps rendu au client : `message_sans_hint`, avec "Erreur interne: "
+/// en tête seulement sur un 5xx.
+fn corps_client(erreur: &anyhow::Error, statut: StatusCode) -> String {
+    let message = message_sans_hint(erreur);
+    if statut.is_server_error() {
+        format!("Erreur interne: {}", message)
+    } else {
+        message
+    }
+}
+
+/// La chaîne de causes sans le `StatusHint` (le journal, lui, garde tout via
+/// `{:#}`). `StatusHint` seul évite un message vide. Visible du module
+/// `anthropic`, qui rend ses erreurs dans son propre format.
+fn message_sans_hint(erreur: &anyhow::Error) -> String {
+    let sans_hint: Vec<String> = erreur
+        .chain()
+        .filter(|cause| cause.downcast_ref::<crate::backend::StatusHint>().is_none())
+        .map(|cause| cause.to_string())
+        .collect();
+
+    if sans_hint.is_empty() {
+        erreur.to_string()
+    } else {
+        sans_hint.join(": ")
     }
 }
 
@@ -197,5 +225,55 @@ where
 {
     fn from(err: E) -> Self {
         Self(err.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::StatusHint;
+
+    #[test]
+    fn un_refus_400_rend_le_message_seul() {
+        let erreur = anyhow::Error::new(StatusHint::finalise(400, None))
+            .context("Requête trop grosse : plus que le quota d'une minute.");
+        assert_eq!(
+            corps_client(&erreur, StatusCode::BAD_REQUEST),
+            "Requête trop grosse : plus que le quota d'une minute."
+        );
+    }
+
+    #[test]
+    fn un_refus_429_rend_le_message_seul() {
+        let erreur = anyhow::Error::new(StatusHint::finalise(429, Some("30".to_string())))
+            .context("Modèle en cooldown");
+        assert_eq!(
+            corps_client(&erreur, StatusCode::TOO_MANY_REQUESTS),
+            "Modèle en cooldown"
+        );
+    }
+
+    #[test]
+    fn sans_statushint_le_prefixe_et_toute_la_chaine_restent() {
+        let erreur = anyhow::anyhow!("panne réseau").context("Appel à Albert échoué");
+        assert_eq!(
+            corps_client(&erreur, StatusCode::INTERNAL_SERVER_ERROR),
+            "Erreur interne: Appel à Albert échoué: panne réseau"
+        );
+    }
+
+    #[test]
+    fn un_5xx_garde_le_prefixe_sans_la_queue_du_statushint() {
+        let erreur = anyhow::Error::new(StatusHint::new(503)).context("Albert indisponible");
+        assert_eq!(
+            corps_client(&erreur, StatusCode::SERVICE_UNAVAILABLE),
+            "Erreur interne: Albert indisponible"
+        );
+    }
+
+    #[test]
+    fn un_statushint_seul_ne_rend_pas_un_corps_vide() {
+        let erreur = anyhow::Error::new(StatusHint::new(400));
+        assert!(!corps_client(&erreur, StatusCode::BAD_REQUEST).is_empty());
     }
 }

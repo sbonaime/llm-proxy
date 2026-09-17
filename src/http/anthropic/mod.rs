@@ -65,7 +65,7 @@ pub(super) async fn messages_handler(
             // 502 seulement à défaut de diagnostic : quand le backend a attaché
             // un statut (429 de quota, 5xx amont), c'est celui-là qui part.
             let verdict = erreurs::analyser(&erreur.0, StatusCode::BAD_GATEWAY);
-            reponse_erreur(verdict, &format!("{:#}", erreur.0))
+            reponse_erreur(verdict, &super::message_sans_hint(&erreur.0))
         }
     }
 }

@@ -47,3 +47,32 @@ pub(super) fn type_erreur_anthropic(statut: StatusCode) -> &'static str {
         _ => "api_error",
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::StatusHint;
+    use crate::http::message_sans_hint;
+
+    #[tokio::test]
+    async fn un_refus_local_ne_dit_pas_statut_http() {
+        let erreur = anyhow::Error::new(StatusHint::finalise(400, None))
+            .context("Requête trop grosse : plus que le quota d'une minute.");
+        let verdict = VerdictErreur {
+            statut: StatusCode::BAD_REQUEST,
+            retry_after: None,
+            client_peut_reessayer: false,
+        };
+
+        let reponse = reponse_erreur(verdict, &message_sans_hint(&erreur));
+        let octets = axum::body::to_bytes(reponse.into_body(), usize::MAX)
+            .await
+            .expect("corps lisible");
+        let corps: serde_json::Value = serde_json::from_slice(&octets).expect("JSON valide");
+
+        assert_eq!(
+            corps["error"]["message"],
+            "Requête trop grosse : plus que le quota d'une minute."
+        );
+    }
+}

@@ -8,7 +8,9 @@
 use super::preparation::{preparer_corps, Mode};
 use super::AlbertBackend;
 use crate::backend::retry;
-use crate::models::openai::{ChatCompletionRequest, ChatCompletionResponse, Message};
+use crate::models::openai::{
+    ChatCompletionRequest, ChatCompletionResponse, Message, MessageContent,
+};
 use crate::sluicer::{self, Reservation};
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
@@ -179,6 +181,29 @@ impl AlbertBackend {
         // conversation, mieux que d'une division de la taille du corps.
         let cle = sluicer::empreinte_conversation(canonique, client, messages);
 
+        // Le plancher ignore le poids des images base64 : elles gonflent le
+        // corps sans rapport avec leur coût réel en jetons.
+        let octets_nets = octets.saturating_sub(octets_binaires(messages));
+        if let Some((plancher, limite)) = self.sluicer.depassement_du_quota(canonique, octets_nets)
+        {
+            tracing::warn!(
+                "🚫 {} : requête refusée localement, {} octets nets, plancher {} jetons, quota d'une minute {}",
+                canonique,
+                octets_nets,
+                plancher,
+                limite
+            );
+            return Err(
+                anyhow::Error::new(crate::backend::StatusHint::finalise(400, None)).context(
+                    format!(
+                        "Requête de {} octets, soit au moins {} jetons : plus que le quota d'une \
+                     minute ({}). Réduire le contexte envoyé.",
+                        octets_nets, plancher, limite
+                    ),
+                ),
+            );
+        }
+
         // La place est prise dans la fenêtre avant l'envoi et n'en sort qu'à la
         // purge, une minute plus tard : la requête a coûté son volume à Albert
         // quel que soit son sort.
@@ -258,6 +283,24 @@ impl AlbertBackend {
         )
         .await
     }
+}
+
+/// Poids des charges base64 (`image_url` en data URI) portées par les
+/// messages. Une URL externe ne pèse rien.
+fn octets_binaires(messages: &[Message]) -> usize {
+    messages
+        .iter()
+        .filter_map(|message| message.content.as_ref())
+        .filter_map(|contenu| match contenu {
+            MessageContent::Parts(parties) => Some(parties.as_slice()),
+            MessageContent::Text(_) => None,
+        })
+        .flatten()
+        .filter_map(|partie| partie.image_url.as_ref())
+        .map(|image| &image.url)
+        .filter(|url| url.starts_with("data:"))
+        .map(|url| url.len())
+        .sum()
 }
 
 /// Lit et désérialise la réponse complète d'Albert.

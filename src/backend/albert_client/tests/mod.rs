@@ -11,6 +11,7 @@
 //! Les tests de la table des fenêtres de contexte vivent dans
 //! [`super::fenetres_contexte`], ceux du log d'usage dans [`super::context_log`].
 
+mod depassement_du_quota;
 mod max_tokens;
 mod messages;
 mod outils;

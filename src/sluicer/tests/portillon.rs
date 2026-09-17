@@ -108,6 +108,50 @@ fn l_attente_retient_la_plus_longue_des_deux_fenetres() {
     );
 }
 
+/// Le plancher (octets / 6) au-dessus du TPM refuse ; égal, il laisse passer ;
+/// sans TPM connu, il laisse passer aussi.
+#[test]
+fn le_plancher_refuse_seulement_au_dessus_du_tpm() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100);
+
+    // 606 / 6 = 101, au-dessus de 100.
+    assert_eq!(sluicer.depassement_du_quota("m", 606), Some((101, 100)));
+
+    // 600 / 6 = 100, égal au plafond : on laisse passer.
+    assert_eq!(sluicer.depassement_du_quota("m", 600), None);
+}
+
+#[test]
+fn sans_tpm_connu_le_plancher_laisse_passer() {
+    let sluicer = sluicer_de_test();
+    assert_eq!(sluicer.depassement_du_quota("m", 10_000_000), None);
+}
+
+/// Le cas relevé en charge le 16 septembre 2026 à 19:41Z, client
+/// open-code-review : 2,8 Mo, TPM 246 000. Le plancher aurait dû refuser
+/// cette requête avant son 429 chez Albert.
+#[test]
+fn une_requete_de_plusieurs_megaoctets_est_refusee() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    assert_eq!(
+        sluicer.depassement_du_quota("m", 2_800_000),
+        Some((466_666, 246_000))
+    );
+}
+
+/// 1,1 Mo (274 000 jetons estimés) est le cas limite connu qui doit encore
+/// passer : le plancher est volontairement plus bas que l'estimation.
+#[test]
+fn le_cas_limite_connu_n_est_pas_refuse() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(246_000);
+
+    assert_eq!(sluicer.depassement_du_quota("m", 1_100_000), None);
+}
+
 /// La requête que la reprise s'apprête à renvoyer est déjà dans la fenêtre.
 /// Compter son volume et le retirer du plafond le comptait deux fois : la
 /// reprise attendait le drainage d'un bloc entier de trop.

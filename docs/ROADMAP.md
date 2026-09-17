@@ -201,18 +201,24 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   Le même soir, réglé côté client : 146 requêtes sans un seul refus, à 2 937
   jetons chacune au lieu de 274 000, en découpant le scan par dossier pour que
   la mémoire de l'outil n'ait pas le temps de gonfler. Réglages notés dans
-  `~/Nextcloud/AI/open-code-review/`. Ce qui reste à traiter côté proxy : une
-  requête isolée de 2,5 Mo, soit 640 000 jetons estimés, dépasse à elle seule
-  le TPM et la fenêtre du modèle. Elle échoue toujours, et sa réservation
-  bloque la fenêtre pour les autres pendant une minute. Le journal la signale
-  depuis le 16 septembre 2026, avant l'envoi. Reste à décider si le proxy doit
-  la refuser lui-même, en 400, plutôt que de la laisser échouer chez Albert.
-  Condition pour que le refus soit sûr : ne pas se fier à l'estimation de
-  `prediction.rs`, qui compte 0,25 jeton par octet et peut se tromper. Un jeton
-  fait au moins deux octets, donc `octets / 6` est un plancher qu'aucun ratio
-  ne descend ; refuser seulement quand ce plancher dépasse déjà le TPM relevé.
-  Ne pas s'appuyer sur la fenêtre de contexte du modèle : elle est parfois
-  déclarée au double de ce qu'Albert sert.
+  `~/Nextcloud/AI/open-code-review/`. Livré côté proxy le 17 septembre 2026 :
+  une requête dont le plancher (octets nets / 6, images base64 déduites)
+  dépasse déjà le TPM du modèle est refusée en 400 avant l'envoi, sans
+  réserver de place ni passer par la reprise. Reste ouvert : la zone grise
+  entre ce plancher et l'estimation de `prediction.rs` (0,25 jeton par octet,
+  qui peut se tromper) est toujours relancée vers Albert et retombe sur son
+  429 ; seul l'avertissement 📏 la signale. Ne pas s'appuyer sur la fenêtre de
+  contexte du modèle pour resserrer ce refus : elle est parfois déclarée au
+  double de ce qu'Albert sert.
+
+  Prédiction faussée par les images : `predire` (src/sluicer/prediction.rs)
+  compte les octets bruts du corps, images en base64 comprises. Une image de
+  1 Mo est estimée à environ 260 000 jetons : elle déclenche l'avertissement
+  📏 et réserve toute la fenêtre une minute, alors qu'Albert la compte bien
+  moins. Pas mesuré : aucune requête avec image dans le journal à ce jour, à
+  mesurer sur un appel réel avant de corriger. Piste : donner à la prédiction
+  les octets nets, comme le fait le refus en 400 ; le ratio s'apprend sur les
+  octets bruts, l'apprentissage est à revoir en même temps.
 
 ## Version 1.0.0
 

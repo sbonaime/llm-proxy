@@ -9,6 +9,11 @@ use super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
 use super::{Sluicer, MARGE_FENETRE, TOURS_PLACE_MAX};
 use std::time::Duration;
 
+/// Octets de corps par jeton, majorés : le ratio mesuré est de 4
+/// (`RATIO_INITIAL`), 6 laisse une marge. `octets / 6` sous-estime donc le
+/// coût.
+const DIVISEUR_PLANCHER: u64 = 6;
+
 impl Sluicer {
     /// Les deux attentes séparément, pour que le journal nomme celle qui
     /// commande. Chacune porte [`MARGE_FENETRE`].
@@ -68,6 +73,14 @@ impl Sluicer {
             })
     }
 
+    /// Le dépassement du quota par le plancher, pas par l'estimation :
+    /// `None` si elle tient dans le quota ou si le TPM est inconnu.
+    pub fn depassement_du_quota(&self, nom: &str, octets: usize) -> Option<(u64, u64)> {
+        let limite = self.plafonds.tpm_de(nom)?;
+        let plancher = octets as u64 / DIVISEUR_PLANCHER;
+        (plancher > limite).then_some((plancher, limite))
+    }
+
     /// Retient la requête tant qu'une fenêtre est pleine, puis prend sa place.
     ///
     /// Vérification et réservation sous le même verrou : la place n'est jamais
@@ -75,14 +88,14 @@ impl Sluicer {
     pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
 
-        // Plus grosse que le quota d'une minute, la requête ne peut pas
-        // aboutir : attendre ne lui rendrait pas de place. Elle part quand
-        // même, Albert la refusera ; le dire une fois, avant l'envoi.
+        // Plus grosse que le quota d'une minute, la requête a peu de chances
+        // d'aboutir : attendre ne lui rendrait pas de place. Elle part quand
+        // même, Albert devrait la refuser ; le dire une fois, avant l'envoi.
         if let Some(limite) = self.plafonds.tpm_de(nom) {
             if predits as u64 > limite {
                 tracing::warn!(
                     "📏 {} : requête de {} jetons estimés, quota d'une minute {}. \
-                     Albert la refusera, il faut réduire le contexte envoyé.",
+                     Albert devrait la refuser, il faut réduire le contexte envoyé.",
                     nom,
                     predits,
                     limite

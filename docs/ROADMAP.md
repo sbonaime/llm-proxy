@@ -220,6 +220,20 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   les octets nets, comme le fait le refus en 400 ; le ratio s'apprend sur les
   octets bruts, l'apprentissage est à revoir en même temps.
 
+## Référencement dans la documentation d'Albert
+
+`guides/ide.md` de `betagouv/doc.albert-api` recommande llm-proxy pour Pi.
+
+Trois erreurs signalées sur Tchap le 2026-09-18 : une route `/v1/completions`
+que le proxy n'a pas, un lien vers `pi.md` seul au lieu du dossier,
+`STREAM_ENABLED=false` prescrit pour Pi alors que le flux marche.
+
+`/v1/completions` ne sera pas implémentée : Albert ne la sert pas, et le FIM
+demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
+
+- [ ] Proposer la PR si le signalement reste sans suite.
+- [ ] Dire dans le README ce qu'on s'engage à maintenir.
+
 ## Version 1.0.0
 
 Demandée par Jérôme le 2026-09-13. Une 1.0.0 promet de ne plus casser

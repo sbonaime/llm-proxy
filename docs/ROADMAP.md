@@ -126,6 +126,22 @@ cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
   cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
   Albert change ses modèles, « accepté aujourd'hui » se périme.
 
+### Arguments irréparables vus avec Cherry Studio
+
+Le 2026-09-20, sur openweight-large, un agent Cherry Studio 2.1.0 écrit un
+script Python puis un fichier. Deux appels d'outil de suite, `PowerShell` puis
+`Write`, sortent en `Arguments JSON irréparables`. Le client abandonne après
+2 min 11 s. Aucune requête n'a échoué côté proxy.
+
+La réparation ne traite pas ce défaut. Deux formes possibles ici, vu que le
+modèle écrit un script multiligne et des chemins Windows : un saut de ligne
+réel dans une chaîne, ou un échappement invalide comme `\U` dans `C:\Users`.
+Les deux s'échappent sans rien deviner.
+
+- [ ] Capturer une charge utile complète. Le `WARN` n'imprime qu'un aperçu
+      tronqué : sans elle, le défaut n'est pas classé.
+- [ ] Classer le défaut, puis décider si la réparation l'absorbe.
+
 ### D'où viennent les journaux, et ce qu'ils ne voient pas
 
 Relevé du 2026-09-04, à refaire avant toute conclusion : aucune source

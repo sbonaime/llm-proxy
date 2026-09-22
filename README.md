@@ -41,8 +41,8 @@ flowchart TD
     web["Client Web OpenAI<br/>(CORS)"]
     claude["Client Anthropic<br/>Claude Code"]
     rag["Client RAG<br/>embeddings, rerank, collections"]
-    trad["Traducteur<br/>Anthropic &lt;-&gt; OpenAI"]
-    coeur["Correcteur<br/>OpenAI API &lt;-&gt; Albert API"]
+    trad["Traducteur<br/>Anthropic &harr; OpenAI"]
+    coeur["Correcteur<br/>OpenAI API &harr; Albert API"]
     pages["Supervision<br/>/status, /log, /chat"]
 
     subgraph proxy["LLM PROXY"]

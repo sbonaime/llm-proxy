@@ -74,8 +74,8 @@ style rag stroke:#d97706,stroke-width:2px
 
 style proxy fill:#eeeeee,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 
-style clients fill:#aaaaaa,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
-style Out fill:#aaaaaa,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style clients fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style Out fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
 ## Ce que le proxy fait de plus
 

@@ -49,6 +49,8 @@ flowchart TD
         trad <--> coeur
         coeur <--> reg["Régulateur de débit <br/>sluicer, spreader"]
         relais["Relais"]
+        audio["Transcription audio"]
+        etat["État persistant<br/>etat.json"]
     end
 
     subgraph clients["Clients"]

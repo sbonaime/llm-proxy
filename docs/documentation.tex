@@ -127,8 +127,8 @@ Les clients Anthropic passent par la traduction, les autres atteignent le correc
   \draw[flow] (reg.south) -- (albert.north);
   \draw[flow, thick, mGray, dashed] (coeur.west) -- (pages.east);
   \draw[flow] (rag.east) -- node[tag, above] {embeddings, rerank} (reg.west);
-  \draw[flow, dashed] (rag.south) |- node[tag, above, pos=0.75] {collections, documents} (relais.west);
-  \draw[flow, dashed] (relais.south) |- (albert.west);
+  \draw[flow] (rag.south) |- node[tag, above, pos=0.75] {collections, documents} (relais.west);
+  \draw[flow] (relais.south) |- (albert.west);
   % Point invisible symétrique de la boîte la plus à gauche : centre la figure sur le cadre.
   \path let \p1 = (proxybox.center), \p2 = (rag.west) in (2*\x1-\x2, \y1) coordinate (miroir);
   \path (miroir) -- (miroir);

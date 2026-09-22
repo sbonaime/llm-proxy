@@ -60,10 +60,10 @@ flowchart TD
 
     rag <-->|embeddings, rerank| reg
     reg <--> albert["Albert API (Etalab)<br/>modèles IA"]
-    rag <-.->|collections, documents| relais
+    rag <-->|collections, documents| relais
 
     subgraph Out["Sorties"]
-    relais <-.-> albert
+    relais <--> albert
     coeur <-.-> pages
     end
 

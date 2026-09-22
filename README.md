@@ -43,7 +43,7 @@ flowchart TD
     rag["Client RAG<br/>embeddings, rerank, collections"]
     trad["Traducteur<br/>Anthropic &harr; OpenAI"]
     coeur["Correcteur<br/>OpenAI API &harr; Albert API"]
-    pages["Supervision<br/>/status, /log, /chat"]
+    pages["Tableau de bord<br/>/status, /log, /chat"]
 
     subgraph proxy["LLM PROXY"]
         trad <--> coeur
@@ -140,7 +140,7 @@ endpoints suivants.
 | `/v1/collections`, `/v1/documents`, `/v1/chunks` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
 | `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` avec ou sans le préfixe `anthropic-albert/` |
 
-## Supervision
+## Tableau de bord
 
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).

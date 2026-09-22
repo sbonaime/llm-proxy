@@ -72,7 +72,7 @@ linkStyle 4 stroke:#16a34a,stroke-width:2px,color:#16a34a
 style claude stroke:#16a34a,stroke-width:2px
 style rag stroke:#d97706,stroke-width:2px
 
-style proxy fill:#eeeeee,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
+style proxy fill:#eeeeee,stroke:#0400f5,stroke-width:2px,color:#1a1a2e
 
 style clients fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 style Out fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e

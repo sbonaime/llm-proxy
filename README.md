@@ -62,7 +62,7 @@ flowchart TD
     reg <--> albert["Albert API (Etalab)<br/>modèles IA"]
     rag <-.->|collections, documents| relais
 
-    subgraph Out["&nbsp;"]
+    subgraph Out["Sorties"]
     relais <-.-> albert
     coeur <-.-> pages
     end

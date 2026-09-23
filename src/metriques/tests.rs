@@ -14,6 +14,7 @@ fn appel_de<'a>(modele: &'a str, client: &'a str) -> AppelAlbert<'a> {
         jetons_sortie: 10,
         duree: Duration::from_millis(200),
         occupation_contexte_pct: Some(5),
+        caracteres_sortie: 40,
     }
 }
 

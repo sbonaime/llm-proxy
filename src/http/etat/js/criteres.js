@@ -53,13 +53,13 @@ function criteresModele(modele) {
             modele.latence_p95_ms < SEUIL_P95_MS,
             secondes(modele.latence_p95_ms)),
     critere("débit conforme à l'habitude",
-            mesuree(modele.debit_minute) && mesuree(modele.debit_habituel),
+            debitDuMoment(modele) !== null,
             !ralenti(modele),
-            debitTexte(modele.debit_minute) + " contre " + modele.debit_habituel),
+            debitCompare(modele)),
     critere("débit régulier",
             mesuree(modele.debit_creux) && modele.requetes_minute >= 3,
             !creuxProfond(modele),
-            "creux " + debitTexte(modele.debit_creux)),
+            "creux " + debitTexte(modele.debit_creux, "j")),
     critere("contexte sous " + SEUIL_CONTEXTE_PCT + " %",
             Boolean(modele.pic_contexte_pct),
             modele.pic_contexte_pct < SEUIL_CONTEXTE_PCT,
@@ -73,6 +73,15 @@ function criteresModele(modele) {
             refus <= SEUIL_REFUS_PCT,
             refus + " % des requêtes"),
   ];
+}
+
+/* La mesure qui fonde le critère de débit, dans l'unité qui l'a produite. */
+function debitCompare(modele) {
+  const debit = debitDuMoment(modele);
+  if (debit === null) {
+    return "";
+  }
+  return debitTexte(debit.minute, debit.unite) + " contre " + debit.habituel;
 }
 
 /* Le verdict d'ensemble, dans le vocabulaire des niveaux de ligne : rouge

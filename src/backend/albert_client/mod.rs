@@ -34,7 +34,7 @@ use crate::metriques::Metriques;
 use crate::models::openai::ChatCompletionResponse;
 use crate::sluicer::{Reservation, Sluicer};
 use anyhow::{Context, Result};
-use context_log::journaliser_cout;
+use context_log::{caracteres_produits, journaliser_cout};
 use fenetres_contexte::TableFenetres;
 use reqwest::Client;
 use std::path::PathBuf;
@@ -216,6 +216,7 @@ impl AlbertBackend {
                 jetons_sortie: usage.completion_tokens,
                 duree: generation,
                 occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
+                caracteres_sortie: caracteres_produits(reponse),
             });
 
             // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert

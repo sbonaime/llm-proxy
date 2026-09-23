@@ -10,6 +10,7 @@ fn appel(modele: &str, entree: u32, duree_ms: u64, pct: Option<u32>) -> AppelAlb
         jetons_sortie: 10,
         duree: Duration::from_millis(duree_ms),
         occupation_contexte_pct: pct,
+        caracteres_sortie: 40,
     }
 }
 
@@ -153,4 +154,37 @@ fn une_serie_vide_n_a_pas_de_centile() {
 fn un_appel_unique_est_son_propre_centile() {
     assert_eq!(centile(&[42], 50), Some(42));
     assert_eq!(centile(&[42], 95), Some(42));
+}
+
+/// Le cas d'une session d'agent : Albert ne compte aucun jeton de sortie, le
+/// débit en jetons n'existe pas, celui en caractères tient quand même.
+#[test]
+fn le_debit_en_caracteres_survit_a_une_session_sans_jeton_compte() {
+    let mut stats = StatsModele::default();
+    let maintenant = Instant::now();
+
+    for _ in 0..APPELS_MIN_REFERENCE {
+        let mut outil = appel("m", 100, 2_000, None);
+        outil.jetons_sortie = 0;
+        outil.caracteres_sortie = 300;
+        stats.enregistrer(&outil, maintenant);
+    }
+
+    let vue = stats.instantane("m", maintenant);
+    assert_eq!(vue.debit_minute, None, "aucun jeton de sortie à mesurer");
+    assert_eq!(vue.debit_caracteres_minute, Some(150));
+    assert_eq!(vue.debit_caracteres_habituel, Some(150));
+}
+
+/// Une réponse sans un seul caractère ne fabrique pas un débit nul.
+#[test]
+fn une_reponse_vide_ne_donne_aucun_debit_en_caracteres() {
+    let mut stats = StatsModele::default();
+    let maintenant = Instant::now();
+    let mut vide = appel("m", 100, 2_000, None);
+    vide.caracteres_sortie = 0;
+    stats.enregistrer(&vide, maintenant);
+
+    let vue = stats.instantane("m", maintenant);
+    assert_eq!(vue.debit_caracteres_minute, None);
 }

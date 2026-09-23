@@ -160,6 +160,9 @@ function modele(nom, minute, habituel, creux) {
     latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
     debit_minute: minute, debit_habituel: habituel,
     debit_creux: creux === undefined ? minute : creux,
+    /* Repli en caractères, posé par les cas qui s'en servent : sur un appel
+       d'outil Albert ne compte aucun jeton de sortie. */
+    debit_caracteres_minute: null, debit_caracteres_habituel: null,
     dispo: dispo(null, 0, 0, 0),
   };
 }

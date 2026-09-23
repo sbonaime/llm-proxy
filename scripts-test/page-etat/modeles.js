@@ -150,6 +150,24 @@ afficherModeles([modele("openweight-code", 30, 31)]);
 assert.doesNotMatch(cartes.modeles.innerHTML, /class="barres"/);
 
 /*
+10 nonies. Session d'appels d'outils, cas de deepseek le 2026-09-23 : Albert ne
+    compte aucun jeton de sortie, donc pas de débit en jetons. Le repli en
+    caractères garde le verdict, dans son unité.
+*/
+const outils = modele("deepseek-v4-flash", null, null);
+outils.debit_caracteres_minute = 40;
+outils.debit_caracteres_habituel = 300;
+afficherModeles([outils]);
+assert.match(cartes.modeles.innerHTML, /40 c\/s/);
+assert.match(cartes.modeles.innerHTML, /🐢/);
+assert.match(cartes.modeles.innerHTML, /débit conforme à l'habitude/);
+assert.match(cartes.modeles.innerHTML, /40 c\/s contre 300/);
+assert.match(cartes["note-modeles"].textContent, /débite 40 caractères\/s contre 300 d'ordinaire/);
+/* Le creux reste en jetons : il se mesure appel par appel, ce que les
+   caractères ne font pas. */
+assert.doesNotMatch(cartes.modeles.innerHTML, /creux/);
+
+/*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */

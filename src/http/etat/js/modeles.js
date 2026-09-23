@@ -4,9 +4,29 @@
    la moitié de l'ordinaire du modèle, un seuil relatif et jamais absolu.
    Irrégulier (〰️) : la moyenne tient, mais l'appel le plus lent débite trois
    fois moins et une session agentique attend chaque réponse. */
+/* Le débit du moment et l'ordinaire du modèle, dans l'unité qui a pu être
+   mesurée : les jetons quand Albert les compte, les caractères produits sinon.
+   Sur un tour d'appel d'outil il n'en compte aucun, et une session d'agent
+   entière peut n'avoir aucun débit en jetons. Les deux unités ne se comparent
+   pas entre elles, mais le verdict est relatif : un modèle se juge sur son
+   propre ordinaire, dans l'unité qui l'a mesuré. */
+function debitDuMoment(modele) {
+  if (mesuree(modele.debit_minute) && mesuree(modele.debit_habituel)) {
+    return { minute: modele.debit_minute, habituel: modele.debit_habituel, unite: "j" };
+  }
+  if (mesuree(modele.debit_caracteres_minute) && mesuree(modele.debit_caracteres_habituel)) {
+    return {
+      minute: modele.debit_caracteres_minute,
+      habituel: modele.debit_caracteres_habituel,
+      unite: "c",
+    };
+  }
+  return null;
+}
+
 function ralenti(modele) {
-  return modele.debit_minute !== null && modele.debit_habituel !== null
-    && modele.debit_minute * 2 < modele.debit_habituel;
+  const debit = debitDuMoment(modele);
+  return debit !== null && debit.minute * 2 < debit.habituel;
 }
 
 /* Le creux seul, sans égard pour le débit d'ensemble : c'est lui que juge le
@@ -26,12 +46,16 @@ function irregulier(modele) {
    "tps" : en français on y lit "temps", juste à côté des latences. Le débit
    est entier : sous un jeton par seconde il tombe à zéro, ce qui se lisait
    comme un modèle muet. */
-function debitTexte(jetonsParSeconde) {
-  return jetonsParSeconde === 0 ? "moins de 1 j/s" : jetonsParSeconde + " j/s";
+function debitTexte(parSeconde, unite) {
+  const suffixe = (unite || "j") + "/s";
+  return parSeconde === 0 ? "moins de 1 " + suffixe : parSeconde + " " + suffixe;
 }
 
-function debitPhrase(jetonsParSeconde) {
-  return jetonsParSeconde === 0 ? "moins de 1 jeton/s" : jetonsParSeconde + " jetons/s";
+function debitPhrase(parSeconde, unite) {
+  const mot = unite === "c" ? "caractère" : "jeton";
+  return parSeconde === 0
+    ? "moins de 1 " + mot + "/s"
+    : parSeconde + " " + mot + "s/s";
 }
 
 /* Le signe du débit, le plus grave d'abord. */
@@ -60,13 +84,14 @@ function complementsModele(modele) {
     complements.push('<span class="saturation chaud">24 h ' + dispo.jour_pct + " %</span>");
   }
 
-  if (modele.debit_minute !== null) {
-    const chiffre = debitTexte(modele.debit_minute);
+  const debit = debitDuMoment(modele);
+  if (debit !== null) {
+    const chiffre = debitTexte(debit.minute, debit.unite);
     if (ralenti(modele)) {
       complements.push('<span class="saturation chaud">' + chiffre + "</span>");
     } else if (irregulier(modele)) {
       complements.push(chiffre + ', <span class="saturation tiede">creux '
-                       + debitTexte(modele.debit_creux) + "</span>");
+                       + debitTexte(modele.debit_creux, "j") + "</span>");
     } else {
       complements.push(chiffre);
     }
@@ -112,11 +137,12 @@ function ligneModele(modele) {
 function noteEnnuis(ennuis) {
   const phrases = ennuis.map(function (modele) {
     if (ralenti(modele)) {
-      return modele.modele + " débite " + debitPhrase(modele.debit_minute)
-        + " contre " + modele.debit_habituel + " d'ordinaire";
+      const debit = debitDuMoment(modele);
+      return modele.modele + " débite " + debitPhrase(debit.minute, debit.unite)
+        + " contre " + debit.habituel + " d'ordinaire";
     }
     return modele.modele + " est irrégulier, jusqu'à "
-      + debitPhrase(modele.debit_creux) + " sur un appel";
+      + debitPhrase(modele.debit_creux, "j") + " sur un appel";
   });
   return phrases.join(", ") + ".";
 }

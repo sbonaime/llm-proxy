@@ -34,6 +34,10 @@ pub struct AppelAlbert<'a> {
     pub duree: Duration,
     /// Part de la fenêtre de contexte occupée, quand celle-ci est connue.
     pub occupation_contexte_pct: Option<u32>,
+    /// Caractères produits par la réponse, raisonnement et arguments d'outil
+    /// compris. Mesure de repli : sur un appel d'outil Albert ne compte aucun
+    /// jeton de sortie et le débit en jetons devient aveugle.
+    pub caracteres_sortie: u64,
 }
 
 /// Ce que le proxy a mesuré pour un modèle donné.
@@ -46,9 +50,9 @@ pub(super) struct StatsModele {
     /// Plus forte occupation de la fenêtre de contexte observée.
     pic_contexte_pct: Option<u32>,
     /// Appels de la dernière minute : instant, jetons d'entrée, durée, jetons
-    /// de sortie. Non conservés au redémarrage.
+    /// de sortie, caractères produits. Non conservés au redémarrage.
     #[serde(skip)]
-    recents: VecDeque<(Instant, u32, u64, u32)>,
+    recents: VecDeque<(Instant, u32, u64, u32, u64)>,
     /// Jetons de sortie et durée cumulés, sur les seuls appels qui en ont
     /// produit. Servent de référence au débit du moment : un modèle qui ralentit
     /// se voit en le comparant à son propre ordinaire, pas à un seuil inventé,
@@ -56,6 +60,13 @@ pub(super) struct StatsModele {
     jetons_sortie_mesures: u64,
     duree_mesuree_ms: u64,
     appels_mesures: u64,
+    /// Mêmes cumuls en caractères, sur tous les appels qui ont produit quelque
+    /// chose, appels d'outil compris. `default` : un `etat.json` d'avant se
+    /// relit.
+    #[serde(default)]
+    caracteres_mesures: u64,
+    #[serde(default)]
+    duree_caracteres_ms: u64,
     /// Corrections appliquées aux échanges de ce client. Reste à zéro dans la
     /// vue par modèle, qui partage cette structure : les corrections sont
     /// observées là où l'appelant est connu, pas le modèle retenu.
@@ -91,6 +102,13 @@ pub struct InstantaneModele {
     /// latence seule confond une réponse lente et une réponse longue.
     pub debit_minute: Option<u64>,
     pub debit_habituel: Option<u64>,
+    /// Débit en caractères par seconde, sur la minute et sur toute la vie du
+    /// processus. Seule mesure qui reste quand Albert ne compte pas les jetons
+    /// de sortie, ce qu'il fait sur tout appel d'outil : une session d'agent
+    /// entière peut n'avoir aucun débit en jetons. Des caractères ne sont pas
+    /// des jetons, ces deux chiffres ne se comparent qu'entre eux.
+    pub debit_caracteres_minute: Option<u64>,
+    pub debit_caracteres_habituel: Option<u64>,
     /// Débit de l'appel le plus lent de la minute. Loin sous la moyenne, il
     /// signale un modèle irrégulier : le débit d'ensemble reste bon alors que
     /// certaines réponses traînent, ce qu'une session agentique subit de plein
@@ -154,11 +172,19 @@ impl StatsModele {
             self.appels_mesures += 1;
         }
 
+        // Les caractères, eux, se mesurent sur tous les appels : c'est ce qui
+        // rend le repli utile là où les jetons manquent.
+        if appel.caracteres_sortie > 0 {
+            self.caracteres_mesures += appel.caracteres_sortie;
+            self.duree_caracteres_ms += appel.duree.as_millis() as u64;
+        }
+
         self.recents.push_back((
             maintenant,
             appel.jetons_entree,
             appel.duree.as_millis() as u64,
             appel.jetons_sortie,
+            appel.caracteres_sortie,
         ));
         self.purger(maintenant);
     }
@@ -171,15 +197,24 @@ impl StatsModele {
     pub(super) fn instantane(&mut self, nom: &str, maintenant: Instant) -> InstantaneModele {
         self.purger(maintenant);
 
-        let mut durees: Vec<u64> = self.recents.iter().map(|(_, _, ms, _)| *ms).collect();
+        let mut durees: Vec<u64> = self.recents.iter().map(|(_, _, ms, _, _)| *ms).collect();
         durees.sort_unstable();
 
         let (jetons_recents, duree_recente) = self
             .recents
             .iter()
-            .filter(|(_, _, _, sortie)| *sortie > 0)
-            .fold((0u64, 0u64), |(j, d), (_, _, ms, sortie)| {
+            .filter(|(_, _, _, sortie, _)| *sortie > 0)
+            .fold((0u64, 0u64), |(j, d), (_, _, ms, sortie, _)| {
                 (j + *sortie as u64, d + *ms)
+            });
+
+        // Même calcul en caractères, sur tous les appels de la minute.
+        let (caracteres_recents, duree_caracteres_recente) = self
+            .recents
+            .iter()
+            .filter(|(_, _, _, _, caracteres)| *caracteres > 0)
+            .fold((0u64, 0u64), |(c, d), (_, _, ms, _, caracteres)| {
+                (c + *caracteres, d + *ms)
             });
 
         InstantaneModele {
@@ -187,10 +222,16 @@ impl StatsModele {
             debit_creux: self
                 .recents
                 .iter()
-                .filter_map(|(_, _, ms, sortie)| debit(*sortie as u64, *ms))
+                .filter_map(|(_, _, ms, sortie, _)| debit(*sortie as u64, *ms))
                 .min(),
             debit_habituel: if self.appels_mesures >= APPELS_MIN_REFERENCE {
                 debit(self.jetons_sortie_mesures, self.duree_mesuree_ms)
+            } else {
+                None
+            },
+            debit_caracteres_minute: debit(caracteres_recents, duree_caracteres_recente),
+            debit_caracteres_habituel: if self.requetes >= APPELS_MIN_REFERENCE {
+                debit(self.caracteres_mesures, self.duree_caracteres_ms)
             } else {
                 None
             },
@@ -200,7 +241,7 @@ impl StatsModele {
             jetons_sortie: self.jetons_sortie,
             derniere_duree_ms: self.derniere_duree_ms,
             pic_contexte_pct: self.pic_contexte_pct,
-            jetons_entree_minute: self.recents.iter().map(|(_, n, _, _)| *n as u64).sum(),
+            jetons_entree_minute: self.recents.iter().map(|(_, n, _, _, _)| *n as u64).sum(),
             requetes_minute: self.recents.len() as u64,
             latence_p50_ms: centile(&durees, 50),
             latence_p95_ms: centile(&durees, 95),
@@ -237,7 +278,7 @@ impl StatsModele {
     /// Les entrées étant ajoutées dans l'ordre chronologique, il suffit de
     /// retirer en tête tant que la plus ancienne est trop vieille.
     fn purger(&mut self, maintenant: Instant) {
-        while let Some((instant, _, _, _)) = self.recents.front() {
+        while let Some((instant, _, _, _, _)) = self.recents.front() {
             if maintenant.duration_since(*instant) < FENETRE_QUOTA {
                 break;
             }

@@ -180,3 +180,39 @@ fn un_proxy_sans_trafic_a_un_instantane_vide() {
     assert!(vue.refus_429.is_empty());
     assert!(vue.endpoints.is_empty());
 }
+
+/// Les seaux horaires sont tenus à part des compteurs par modèle : la vue doit
+/// les rattacher à la bonne ligne, faute de quoi la disponibilité reste muette
+/// alors qu'elle est mesurée.
+#[test]
+fn la_disponibilite_suit_le_modele_jusqu_a_la_vue() {
+    let metriques = Metriques::new();
+    metriques.enregistrer_appel(appel("openweight-large"));
+    metriques.enregistrer_appel(appel("openweight-large"));
+    metriques.enregistrer_requete_en_panne("openweight-large");
+    metriques.enregistrer_requete_refusee("openweight-large");
+    metriques.enregistrer_appel(appel("openweight-code"));
+
+    let vue = metriques.instantane();
+    let large = vue
+        .modeles
+        .iter()
+        .find(|ligne| ligne.modele == "openweight-large")
+        .expect("le modèle appelé est dans la vue");
+    assert_eq!(large.dispo.aboutis_jour, 2);
+    assert_eq!(large.dispo.pannes_jour, 1);
+    assert_eq!(large.dispo.refus_jour, 1);
+    // Deux requêtes sur trois n'ont rien rencontré ; le 429 ne compte pas.
+    assert_eq!(large.dispo.jour_pct, Some(66));
+
+    let code = vue
+        .modeles
+        .iter()
+        .find(|ligne| ligne.modele == "openweight-code")
+        .expect("le second modèle aussi");
+    assert_eq!(
+        code.dispo.jour_pct,
+        Some(100),
+        "la panne du voisin ne le touche pas"
+    );
+}

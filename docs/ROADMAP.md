@@ -236,6 +236,47 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   les octets nets, comme le fait le refus en 400 ; le ratio s'apprend sur les
   octets bruts, l'apprentissage est à revoir en même temps.
 
+## Page de statut d'Albert : ce qui reste à en reprendre
+
+`albert.status.etalab.gouv.fr` est un Gatus : 18 sondes en trois groupes
+(modèles Mistral, modèles openweight, services), 50 relevés gardés par sonde,
+JSON ouvert sur `/api/v1/endpoints/statuses`.
+
+Repris le 2026-09-23 : les conditions affichées comme verdicts, six critères
+par modèle dans le pli de la carte des appels aboutis, avec le seuil de p95 à
+10 s emprunté tel quel à Gatus ; et l'historique par heure, un histogramme des
+24 dernières heures nourri par les seaux de `src/metriques/disponibilite.rs`.
+
+- [ ] Ruban des derniers appels par modèle, une pastille par appel : abouti,
+  429, panne, coupé. Cinquante en mémoire, rien à persister. Une pastille vaut
+  un vrai appel, là où Gatus montre un ping de trois jetons.
+- [ ] Journal d'incidents. `SanteBackend` voit les passages en panne et les
+  rétablissements, puis les jette. Garder les vingt derniers dans `etat.json`.
+- [ ] Latences dans les seaux horaires, pour que la courbe des temps de réponse
+  survive à la fermeture de l'onglet. Aujourd'hui p50 et p95 ne portent que sur
+  la dernière minute.
+- [ ] Grouper les modèles par famille dans la carte, comme Gatus groupe ses
+  sondes. Cosmétique, mais c'est ce qui rend sa page lisible d'un coup d'oeil.
+
+Écartés le 2026-09-23, à rouvrir si la carte reste plate à l'usage : les
+rangées de segments sous les critères chiffrés (p95, contexte, refus), et la
+pastille verte sur chaque ligne. La pastille contredit la règle de la carte,
+rien quand tout va bien pour que l'alerte se voie.
+
+Pas repris du tout :
+
+- La sonde active périodique, le coeur de Gatus. Elle consomme le quota que le
+  proxy passe son temps à protéger. C'est aussi ce qui permet à Gatus de dire
+  quelque chose d'un modèle au repos : le proxy répondra toujours inconnu là où
+  Gatus affiche vert. C'est le prix de la mesure passive.
+- L'expiration du certificat TLS (`[CERTIFICATE_EXPIRATION] > 48h`). Le proxy
+  ne la voit pas : il verrait un échec de connexion, sans la date.
+- Le groupe des services (Playground, Swagger, documentation, recherche). Le
+  proxy ne les appelle pas, il n'a rien à en dire.
+- Le tri, le filtre et la limite de cent relevés. La carte tient en dix lignes.
+- Une page de statut publique. Les pages locales restent réservées à
+  l'interface de bouclage.
+
 ## Référencement dans la documentation d'Albert
 
 `guides/ide.md` de `betagouv/doc.albert-api` recommande llm-proxy pour Pi.

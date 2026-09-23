@@ -88,6 +88,10 @@ pub(super) async fn traiter_429(
     // Le type de limite est ce qui commande la conduite : un TPM se résorbe en
     // une minute, un TPD signifie que la journée est finie.
     suivi.metriques.enregistrer_refus_429(kind.etiquette());
+    // La disponibilité compte les requêtes gênées, pas les tours de reprise.
+    if attempt == 1 {
+        suivi.metriques.enregistrer_requete_refusee(suivi.model);
+    }
     let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
 
     let refus = Refus429 {
@@ -123,6 +127,10 @@ pub(super) async fn traiter_panne_amont(
     suivi
         .sante
         .noter_panne(suivi.model, statut.as_u16(), &motif);
+    // Même règle que pour les 429 : une requête contrariée, pas un tour.
+    if attempt == 1 {
+        suivi.metriques.enregistrer_requete_en_panne(suivi.model);
+    }
 
     // Le motif n'est cité qu'une fois : les tours suivants n'apprennent rien
     // de plus et noieraient le journal.

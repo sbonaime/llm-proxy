@@ -1,6 +1,16 @@
 /* Signalement des modèles ralentis et carte des clients. */
 
-const { assert, cartes, modele } = require("./commun");
+const { assert, cartes, modele, dispo } = require("./commun");
+
+/* Le résumé d'une ligne, sans son pli : ce que la carte montre repliée. */
+function resume() {
+  return cartes.modeles.innerHTML.split("</summary>")[0];
+}
+
+/* Les ✔ et les ✘ du pli, comptés : un critère qui disparaît se voit ici. */
+function combien(html, signe) {
+  return (html.match(new RegExp(signe, "g")) || []).length;
+}
 
 /* 5. Débit effondré face à l'ordinaire du modèle : signalé et nommé. */
 afficherModeles([modele("openweight-code", 2, 22), modele("openweight-medium", 45, 47)]);
@@ -43,6 +53,101 @@ afficherModeles([modele("openweight-code", 0, 5, 0)]);
 assert.match(cartes.modeles.innerHTML, /moins de 1 j\/s/);
 assert.doesNotMatch(cartes.modeles.innerHTML, /\b0 j\/s/);
 assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d'ordinaire/);
+
+/*
+10 bis. Tous les critères satisfaits : la ligne repliée ne porte aucun signe,
+    le pli porte six verdicts, et la disponibilité à 100 % reste dans le pli
+    plutôt que de prendre la place du nom du modèle.
+*/
+const sain = modele("openweight-large", 38, 40);
+sain.latence_p95_ms = 4200;
+sain.pic_contexte_pct = 41;
+sain.dispo = dispo(100, 0, 2, 310);
+afficherModeles([sain]);
+assert.match(cartes.modeles.innerHTML, /data-cle="openweight-large"/);
+assert.strictEqual(combien(cartes.modeles.innerHTML, "✔"), 6);
+assert.doesNotMatch(cartes.modeles.innerHTML, /✘|🔴|⚠️/);
+assert.doesNotMatch(resume(), /24 h/);
+assert.match(cartes.modeles.innerHTML, /24 h 100 % · 7 j 100 %/);
+
+/*
+10 ter. Disponibilité tombée sous le seuil : la ligne passe au rouge et porte
+    le taux, seul chiffre du pli qui remonte sur la ligne. Le creux à 4 j/s
+    pour 9 j/s de moyenne n'est pas une irrégularité : le modèle est lent
+    partout, ce que "débit conforme" dit déjà.
+*/
+const tombe = modele("deepseek-v4-flash", 9, 40, 4);
+tombe.latence_p95_ms = 14500;
+tombe.pic_contexte_pct = 94;
+tombe.dispo = dispo(88, 6, 9, 44);
+afficherModeles([tombe]);
+assert.match(resume(), /🔴/);
+assert.match(resume(), /24 h 88 %/);
+assert.strictEqual(combien(cartes.modeles.innerHTML, "✘"), 5);
+assert.strictEqual(combien(cartes.modeles.innerHTML, "✔"), 1);
+assert.match(cartes.modeles.innerHTML, /6 requête\(s\) touchée\(s\)/);
+
+/*
+10 quater. Un seul critère hors seuil, sans que le débit y soit pour rien :
+    le signe générique, faute de glyphe qui nomme le contexte.
+*/
+const contexte = modele("openweight-medium", 40, 41);
+contexte.latence_p95_ms = 3000;
+contexte.pic_contexte_pct = 94;
+contexte.dispo = dispo(100, 0, 0, 80);
+afficherModeles([contexte]);
+assert.match(resume(), /⚠️/);
+assert.doesNotMatch(resume(), /🐢|🔴/);
+
+/*
+10 quinquies. Modèle au repos : aucun verdict n'est affirmé. Le proxy ne sonde
+    pas Albert, gris n'est pas vert.
+*/
+afficherModeles([modele("openweight-code", null, null)]);
+assert.match(cartes.modeles.innerHTML, /sans mesure/);
+assert.doesNotMatch(cartes.modeles.innerHTML, /✔|✘|🔴|⚠️/);
+assert.match(cartes.modeles.innerHTML, /aucune requête sur les 24 dernières heures/);
+
+/*
+10 sexies. Un pli ouvert survit au relevé suivant : sans cela, la carte se
+    refermait sous le curseur chaque seconde.
+*/
+afficherModeles([sain, tombe]);
+const plis = cartes.modeles.querySelectorAll("details");
+plis.find(function (pli) { return pli.dataset.cle === "openweight-large"; }).open = true;
+sain.requetes = 13;
+afficherModeles([sain, tombe]);
+const rouvert = cartes.modeles.querySelectorAll("details")
+  .find(function (pli) { return pli.dataset.cle === "openweight-large"; });
+assert.strictEqual(rouvert.open, true);
+
+/*
+10 septies. L'histogramme du pli : vingt-quatre barres quelle que soit la
+    période couverte, vides là où le proxy n'a rien enregistré. Dix heures
+    machine éteinte laissent donc dix trous, jamais dix heures calmes, et
+    l'heure de la panne est nommée dans la légende.
+*/
+const coupe = modele("openweight-large", 38, 40);
+coupe.dispo = dispo(94, 2, 0, 30);
+coupe.dispo.heures = [
+  { rang: 0, appels: 12, pannes: 0 },
+  { rang: 13, appels: 8, pannes: 2 },
+  { rang: 23, appels: 12, pannes: 0 },
+];
+afficherModeles([coupe]);
+const barres = cartes.modeles.innerHTML.split('class="barres"')[1].split("</div>")[0];
+assert.strictEqual(combien(barres, "<span"), 24);
+assert.strictEqual(combien(barres, 'class="vide"'), 21);
+assert.strictEqual(combien(barres, 'class="panne"'), 1);
+assert.match(barres, /rien d'enregistré, trafic nul ou proxy arrêté/);
+assert.match(cartes.modeles.innerHTML, /pannes à \d\d h/);
+/* La barre la plus haute est à cent pour cent, les autres à l'échelle. */
+assert.match(barres, /height:100%/);
+assert.match(barres, /height:67%/);
+
+/* 10 octies. Sans aucune heure relevée, pas de cadre vide : rien du tout. */
+afficherModeles([modele("openweight-code", 30, 31)]);
+assert.doesNotMatch(cartes.modeles.innerHTML, /class="barres"/);
 
 /*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton

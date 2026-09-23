@@ -19,12 +19,14 @@
 //! travers un `await`, empoisonnement traité comme une absence de mesure.
 
 pub mod compteurs;
+pub mod disponibilite;
 mod instantane;
 pub mod modeles;
 
 pub use instantane::Instantane;
 
 use compteurs::Compteurs;
+use disponibilite::{heure_courante, Disponibilite};
 use modeles::{AppelAlbert, StatsModele};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -132,6 +134,12 @@ pub(crate) struct Etat {
     cache_appels: u64,
     #[serde(default)]
     cache_jetons: u64,
+
+    /// Disponibilité observée heure par heure, par modèle. Seule série
+    /// temporelle du proxy : le reste ne connaît que les cumuls et la minute
+    /// glissante. `default` : un `etat.json` d'avant s'y relit.
+    #[serde(default)]
+    disponibilite: HashMap<String, Disponibilite>,
 }
 
 impl Metriques {
@@ -189,6 +197,11 @@ impl Metriques {
                 .entry(appel.modele.to_string())
                 .or_default()
                 .enregistrer(&appel, maintenant);
+
+            etat.disponibilite
+                .entry(appel.modele.to_string())
+                .or_default()
+                .noter_abouti(heure_courante());
 
             let cle = cle_client(&etat.clients, appel.client);
             etat.clients
@@ -260,6 +273,36 @@ impl Metriques {
     /// Note un 429 d'Albert, sous le libellé de sa limite (TPM, TPD...).
     pub fn enregistrer_refus_429(&self, limite: &str) {
         self.modifier(|etat, _| etat.refus_429.incrementer(limite));
+    }
+
+    /// Note qu'une requête est tombée sur une panne d'Albert, pour la
+    /// disponibilité du modèle visé.
+    ///
+    /// Une fois par requête, au premier 502 ou 503 : les tours de reprise qui
+    /// suivent décrivent la même requête contrariée et un quart d'heure de
+    /// panne aurait pesé plus lourd que la journée entière.
+    pub fn enregistrer_requete_en_panne(&self, modele: &str) {
+        self.modifier(|etat, _| {
+            etat.disponibilite
+                .entry(modele.to_string())
+                .or_default()
+                .noter_panne(heure_courante());
+        });
+    }
+
+    /// Note qu'une requête a été refusée en 429, une fois par requête elle
+    /// aussi.
+    ///
+    /// Distincte de [`Self::enregistrer_refus_429`], qui compte chaque refus
+    /// par type de limite : ici c'est la requête gênée qui intéresse et le
+    /// modèle qu'elle visait.
+    pub fn enregistrer_requete_refusee(&self, modele: &str) {
+        self.modifier(|etat, _| {
+            etat.disponibilite
+                .entry(modele.to_string())
+                .or_default()
+                .noter_refus(heure_courante());
+        });
     }
 
     /// Note une erreur renvoyée au client, sous son statut HTTP.

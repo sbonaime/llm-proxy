@@ -6,8 +6,10 @@
 //! que toutes les cinq secondes, quand une page d'état est ouverte.
 
 use super::compteurs::InstantaneCompteur;
+use super::disponibilite::{heure_courante, InstantaneDispo};
 use super::modeles::{InstantaneClient, InstantaneModele};
 use super::Metriques;
+use std::collections::HashMap;
 use std::time::Instant;
 
 /// Vue complète de l'activité, telle que la page d'état la sérialise.
@@ -71,11 +73,26 @@ impl Metriques {
         };
 
         let maintenant = Instant::now();
+        // Les seaux d'abord, les lignes ensuite : `modeles` est emprunté en
+        // écriture par la purge de sa fenêtre, `disponibilite` ne peut pas
+        // l'être en lecture dans le même mouvement.
+        let heure = heure_courante();
+        let mut dispos: HashMap<String, InstantaneDispo> = etat
+            .disponibilite
+            .iter()
+            .map(|(nom, seaux)| (nom.clone(), seaux.instantane(heure)))
+            .collect();
+
         let mut modeles: Vec<InstantaneModele> = etat
             .modeles
             .iter_mut()
             .map(|(nom, stats)| stats.instantane(nom, maintenant))
             .collect();
+        for ligne in &mut modeles {
+            if let Some(dispo) = dispos.remove(&ligne.modele) {
+                ligne.dispo = dispo;
+            }
+        }
         modeles.sort_by_key(|ligne| std::cmp::Reverse(ligne.requetes));
 
         let mut clients: Vec<InstantaneClient> = etat

@@ -9,9 +9,17 @@ function ralenti(modele) {
     && modele.debit_minute * 2 < modele.debit_habituel;
 }
 
-function irregulier(modele) {
-  return !ralenti(modele) && modele.debit_creux !== null && modele.debit_minute !== null
+/* Le creux seul, sans égard pour le débit d'ensemble : c'est lui que juge le
+   critère, un modèle déjà ralenti pouvant être irrégulier par-dessus. */
+function creuxProfond(modele) {
+  return modele.debit_creux !== null && modele.debit_minute !== null
     && modele.requetes_minute >= 3 && modele.debit_creux * 3 <= modele.debit_minute;
+}
+
+/* Le signe 〰️ ne s'allume que si le débit d'ensemble tient : sinon 🐢 dit déjà
+   le plus grave et deux signes pour un seul modèle brouillaient la ligne. */
+function irregulier(modele) {
+  return !ralenti(modele) && creuxProfond(modele);
 }
 
 /* Abrégé sur la ligne où la place manque, en toutes lettres dans la note. Pas
@@ -26,8 +34,7 @@ function debitPhrase(jetonsParSeconde) {
   return jetonsParSeconde === 0 ? "moins de 1 jeton/s" : jetonsParSeconde + " jetons/s";
 }
 
-/* Le signe qui ouvre la ligne d'un modèle : le plus grave d'abord, rien quand
-   tout va bien, pour que l'alerte se voie. */
+/* Le signe du débit, le plus grave d'abord. */
 function iconeDebit(modele) {
   if (ralenti(modele)) {
     return "🐢";
@@ -44,6 +51,14 @@ réponse longue. La ligne porte le chiffre, la note porte la comparaison.
 */
 function complementsModele(modele) {
   const complements = [];
+
+  /* La disponibilité n'est sur la ligne que si elle a fléchi : à 100 % elle
+     prendrait la place du nom du modèle pour ne rien dire. Le pli la porte de
+     toute façon, mesurée ou non. */
+  const dispo = modele.dispo || {};
+  if (mesuree(dispo.jour_pct) && dispo.jour_pct < 100) {
+    complements.push('<span class="saturation chaud">24 h ' + dispo.jour_pct + " %</span>");
+  }
 
   if (modele.debit_minute !== null) {
     const chiffre = debitTexte(modele.debit_minute);
@@ -69,12 +84,28 @@ function complementsModele(modele) {
   return complements;
 }
 
-/* La valeur ne répète pas "appels" : l'en-tête de la carte le dit déjà. */
+/* Le signe qui ouvre la ligne d'un modèle : rien quand tout va bien, pour que
+   l'alerte se voie. Le rouge est réservé à la disponibilité tombée, seul
+   verdict qui porte sur des heures et non sur la dernière minute. */
+function iconeVerdict(modele, verdict) {
+  if (verdict === "err") {
+    return "🔴";
+  }
+  if (verdict === "warn") {
+    return iconeDebit(modele) || "⚠️";
+  }
+  return "";
+}
+
+/* La valeur ne répète pas "appels" : l'en-tête de la carte le dit déjà. Le pli
+   porte les critères, que la ligne résume d'une couleur. */
 function ligneModele(modele) {
-  const alerte = ralenti(modele) || irregulier(modele);
-  return ligne(alerte ? "warn" : "ok", iconeDebit(modele),
-               modele.modele, nombre(modele.requetes),
-               complementsModele(modele).join(" · ") || null);
+  const verdict = verdictModele(modele);
+  const entete = ligne(verdict, iconeVerdict(modele, verdict), modele.modele,
+                       nombre(modele.requetes),
+                       complementsModele(modele).join(" · ") || null);
+  return '<details class="modele" data-cle="' + texte(modele.modele) + '">'
+    + "<summary>" + entete + "</summary>" + criteresDeplies(modele) + "</details>";
 }
 
 /* La phrase sous la carte : le débit du moment comparé à l'habitude. */
@@ -98,7 +129,7 @@ function afficherModeles(modeles) {
     ecrire(note, "textContent", "");
     return;
   }
-  ecrire(cible, "innerHTML", modeles.map(ligneModele).join(""));
+  rendreEnGardantLesPlis(cible, modeles.map(ligneModele).join(""));
 
   const ennuis = modeles.filter(function (modele) {
     return ralenti(modele) || irregulier(modele);

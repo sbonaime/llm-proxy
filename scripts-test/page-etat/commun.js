@@ -33,7 +33,7 @@ const assert = new Proxy(require("assert"), {
 
 /* Les fichiers du script, dans l'ordre où `assemblage.rs` les réunit. */
 const FICHIERS = ["format.js", "courbe.js", "quota.js", "modeles.js",
-                  "cartes.js", "regulateur.js", "compte-plafonds.js",
+                  "criteres.js", "cartes.js", "regulateur.js", "compte-plafonds.js",
                   "compte.js", "reglages.js", "fenetres.js", "bilan.js",
                   "empreinte.js", "page.js"];
 function lireScript(fichier) {
@@ -152,13 +152,26 @@ const base = {
   },
 };
 
-/* Un modèle de la carte "modèles", réduit aux champs que le débit regarde. */
+/* Un modèle de la carte "modèles", réduit aux champs que le débit regarde. La
+   disponibilité est sans mesure : les cas qui la jugent posent la leur. */
 function modele(nom, minute, habituel, creux) {
   return {
     modele: nom, requetes: 12, requetes_minute: 6,
     latence_p50_ms: null, latence_p95_ms: null, pic_contexte_pct: null,
     debit_minute: minute, debit_habituel: habituel,
     debit_creux: creux === undefined ? minute : creux,
+    dispo: dispo(null, 0, 0, 0),
+  };
+}
+
+/* Une disponibilité de modèle : les seaux horaires tels que `/status` les rend.
+   `jour` nul vaut "aucune requête sur la fenêtre", jamais "tout va bien" : le
+   proxy ne rend alors aucun taux, et `aboutis` est nul avec lui. */
+function dispo(jour, pannes, refus, aboutis) {
+  return {
+    heure_pct: jour, jour_pct: jour, semaine_pct: jour,
+    aboutis_jour: aboutis === undefined ? 100 : aboutis,
+    pannes_jour: pannes, refus_jour: refus,
   };
 }
 
@@ -167,5 +180,6 @@ module.exports = {
   cartes,
   base,
   modele,
+  dispo,
   total: () => verifications,
 };

@@ -13,6 +13,7 @@
 //! Ce que la page d'état montre, uniquement. La fenêtre qui décide d'attendre
 //! ou d'envoyer vit dans [`crate::sluicer`], sur la même largeur.
 
+use super::disponibilite::InstantaneDispo;
 use crate::sluicer::FENETRE_QUOTA;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -98,6 +99,10 @@ pub struct InstantaneModele {
     /// Réponses portant au moins un appel d'outil, corrections comprises.
     /// Zéro veut dire "jamais observé", pas "le modèle n'en est pas capable".
     pub reponses_outils: u64,
+    /// Disponibilité observée sur l'heure, le jour et la semaine. Posée après
+    /// coup par `Metriques::instantane` : elle est tenue par modèle, hors des
+    /// compteurs que cette structure agrège, les clients n'en ayant pas.
+    pub dispo: InstantaneDispo,
 }
 
 /// Instantané d'un client, pour la page d'état.
@@ -200,6 +205,7 @@ impl StatsModele {
             latence_p50_ms: centile(&durees, 50),
             latence_p95_ms: centile(&durees, 95),
             reponses_outils: self.reponses_outils,
+            dispo: InstantaneDispo::default(),
         }
     }
 

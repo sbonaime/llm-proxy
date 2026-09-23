@@ -65,7 +65,10 @@ impl Disponibilite {
     /// Une horloge qui recule pousse un seau hors d'ordre : les fenêtres se
     /// calculent en comparant les heures et non les rangs, le compte reste donc
     /// juste, seule l'éviction perd alors le mauvais seau.
-    fn seau(&mut self, heure: u64) -> &mut Seau {
+    ///
+    /// Rend une option là où un seau vient d'être poussé : le proxy ne panique
+    /// pas sur une métrique, une mesure perdue vaut mieux qu'un service à terre.
+    fn seau(&mut self, heure: u64) -> Option<&mut Seau> {
         if self.seaux.last().map(|seau| seau.heure) != Some(heure) {
             self.seaux.push(Seau {
                 heure,
@@ -75,21 +78,25 @@ impl Disponibilite {
                 self.seaux.remove(0);
             }
         }
-        self.seaux
-            .last_mut()
-            .expect("un seau vient d'être poussé ou existait déjà")
+        self.seaux.last_mut()
     }
 
     pub(super) fn noter_abouti(&mut self, heure: u64) {
-        self.seau(heure).aboutis += 1;
+        if let Some(seau) = self.seau(heure) {
+            seau.aboutis += 1;
+        }
     }
 
     pub(super) fn noter_panne(&mut self, heure: u64) {
-        self.seau(heure).pannes += 1;
+        if let Some(seau) = self.seau(heure) {
+            seau.pannes += 1;
+        }
     }
 
     pub(super) fn noter_refus(&mut self, heure: u64) {
-        self.seau(heure).refus += 1;
+        if let Some(seau) = self.seau(heure) {
+            seau.refus += 1;
+        }
     }
 
     /// Cumul des seaux dont l'heure est à `depuis` ou après.

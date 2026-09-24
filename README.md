@@ -219,11 +219,12 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 
 ## Projets connexes
 
-- [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
-  qui embarque llm-proxy et l'agent Crush CLI, sans rien installer sur le
-  poste.
-- [albert-droid](https://forge.apps.education.fr/booklageolivier/albert-droid) : emportez Albert dans votre poche, toujours prêt à corriger, reformuler et à traduire vos textes (apk pour téléphones Android).
+- [albert-go](https://booklageolivier.forge.apps.education.fr/albert-go/) : Utiliser Albert API directement dans votre navigateur web favori, au bureau ou dans la poche, toujours prêt à corriger, reformuler et à traduire vos textes.
 - [albert-correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
   extension Firefox, Thunderbird et Brave qui corrige et traduit dans les champs de saisie.
 - [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
   widget OpenBoard qui interroge Albert depuis le tableau de la classe.
+- [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
+  qui embarque llm-proxy et l'agent Crush CLI, sans rien installer sur le
+  poste.
+  

@@ -13,6 +13,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - La fenêtre de la minute survit au redémarrage : le proxy l'écrit dans `fenetre.json` à l'arrêt et la reprend si elle a moins de 60 s. Un redémarrage en pleine rafale ne provoque plus de 429. Le fichier est effacé après lecture et ne dépend pas d'`ETAT_PERSISTANT`.
 
 ### Corrigé
+- `reasoning_effort` refusé par un modèle : le proxy lit dans le refus d'Albert les valeurs admises, relance une fois avec la plus proche et la retient pour ce modèle. Hermes Agent envoie `none` pour titrer ses sessions et `openweight-large` le refusait. (#91)
 - Un corps de requête de plus de 2 Mo n'est plus refusé en 413. La limite des routes de l'API passe à 25 Mo, comme l'audio : une longue conversation ou une compression de mémoire y tiennent. Le refus venait d'axum, avant les handlers, donc sans trace au journal.
 - Page d'état : la barre de régulation ne reste plus grise pendant une reprise après 429. Seule une panne d'Albert, qui n'a pas de fin connue, la laisse à zéro.
 

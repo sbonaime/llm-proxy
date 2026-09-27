@@ -7,7 +7,9 @@
 
 Hermes Agent parle le format OpenAI (`/v1/chat/completions`), même si son fichier de config accepte un champ `type: "anthropic"` sur un provider `custom` : ce champ n'est pas utilisé pour choisir le protocole. Hermes détecte le mode d'appel à partir de l'URL du provider et comme le proxy n'a pas `anthropic` dans son hôte, il retombe sur `chat_completions`. Configurez donc ce client comme un client OpenAI classique.
 
-Version en place au 27 août 2026 : v0.20.4.
+Version en place au 27 septembre 2026 : v0.21.5.
+
+Le gateway (Discord, serveur d'API...) suit `model.default` et non `model.main` : mettez-y le modèle voulu.
 
 ## Découverte automatique des modèles
 
@@ -17,7 +19,7 @@ Dans le fichier `~/.hermes/config.yaml` :
 ```yaml
 model:
   main: "openweight-large"
-  default: "openweight-small"
+  default: "openweight-large"
   provider: llm-proxy
   # Répétés ici et pas seulement sous providers : la découverte lit
   # l'adresse dans cette section.
@@ -43,7 +45,7 @@ Si vous préférez ne montrer que certains modèles, déclarez-les sous leurs al
 ```yaml
 model:
   main: "openweight-large"
-  default: "openweight-small"
+  default: "openweight-large"
   provider: custom
 
 providers:

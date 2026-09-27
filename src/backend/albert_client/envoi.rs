@@ -33,6 +33,7 @@ impl AlbertBackend {
         client: &str,
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
+        self.efforts.ajuster(&mut request);
         let prepare = preparer_corps(
             &mut request,
             &url,
@@ -57,14 +58,7 @@ impl AlbertBackend {
         // La place tenue dans la fenêtre voyage jusqu'à `journaliser` : c'est là
         // que l'estimation cède au compte réel d'Albert.
         let (reponse, place) = self
-            .appeler_albert(
-                &self.client,
-                &url,
-                prepare.corps,
-                &request.model,
-                client,
-                &request.messages,
-            )
+            .appeler_avec_effort(&self.client, &url, prepare.corps, &mut request, client)
             .await?;
 
         let completion_response = lire_reponse(reponse).await?;
@@ -106,6 +100,7 @@ impl AlbertBackend {
         client: &str,
     ) -> Result<(reqwest::Response, Reservation)> {
         let url = self.config.albert_completions_url();
+        self.efforts.ajuster(&mut request);
         let prepare = preparer_corps(
             &mut request,
             &url,
@@ -117,15 +112,37 @@ impl AlbertBackend {
         self.metriques
             .enregistrer_corrections(client, &prepare.corrections);
 
-        self.appeler_albert(
-            &self.client_flux,
-            &url,
-            prepare.corps,
-            &request.model,
-            client,
-            &request.messages,
-        )
-        .await
+        self.appeler_avec_effort(&self.client_flux, &url, prepare.corps, &mut request, client)
+            .await
+    }
+
+    /// Appelle Albert et, si le modèle refuse le `reasoning_effort` demandé,
+    /// relance une fois avec la valeur admise la plus proche.
+    async fn appeler_avec_effort(
+        &self,
+        http: &reqwest::Client,
+        url: &str,
+        corps: bytes::Bytes,
+        request: &mut ChatCompletionRequest,
+        client: &str,
+    ) -> Result<(reqwest::Response, Reservation)> {
+        let resultat = self
+            .appeler_albert(http, url, corps, &request.model, client, &request.messages)
+            .await;
+        let Err(erreur) = &resultat else {
+            return resultat;
+        };
+        let refus = format!("{:#}", erreur);
+        if !self.efforts.apprendre(&request.model, &refus) || !self.efforts.ajuster(request) {
+            return resultat;
+        }
+
+        // Le corps est déjà préparé : seule la valeur de l'effort a changé.
+        let corps = bytes::Bytes::from(
+            serde_json::to_vec(request).context("Impossible de sérialiser la requête")?,
+        );
+        self.appeler_albert(http, url, corps, &request.model, client, &request.messages)
+            .await
     }
 
     /// Retient la réponse complète le temps que la fenêtre rouvre pour la

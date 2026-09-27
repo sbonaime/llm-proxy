@@ -8,7 +8,8 @@
 //! - [`context_log`] : construction du log d'usage du contexte et du coût de
 //!   la génération (durée de l'appel, jetons de sortie) ;
 //! - [`envoi`] : les deux chemins d'appel, complet et streamé et la couche de
-//!   résilience 429 qu'ils partagent.
+//!   résilience 429 qu'ils partagent ;
+//! - [`effort`] : `reasoning_effort` ramené à une valeur que le modèle admet.
 //!
 //! Le débit vers Albert, lui, est réglé par [`crate::sluicer`] : plafonds,
 //! fenêtre glissante et attente avant l'envoi.
@@ -16,6 +17,7 @@
 mod cache;
 mod chargement;
 mod context_log;
+mod effort;
 mod envoi;
 mod fenetres_contexte;
 mod message_sanitize;
@@ -80,6 +82,8 @@ pub struct AlbertBackend {
     sante: crate::backend::sante::SanteBackend,
     /// Dossier du cache des embeddings et du rerank, posé au démarrage s'il y a un `.env`.
     cache: Arc<OnceLock<PathBuf>>,
+    /// Valeurs de `reasoning_effort` admises par modèle, apprises des refus.
+    efforts: effort::EffortsAdmis,
 }
 
 impl AlbertBackend {
@@ -125,6 +129,7 @@ impl AlbertBackend {
             sluicer,
             sante: crate::backend::sante::SanteBackend::new(),
             cache: Arc::default(),
+            efforts: effort::EffortsAdmis::default(),
         })
     }
 

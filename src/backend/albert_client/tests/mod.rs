@@ -5,6 +5,7 @@
 //! - [`outils`] : normalisation du couple `tools` / `tool_choice`, vérifiée sur
 //!   le corps réellement envoyé ;
 //! - [`max_tokens`] : bornage de la sortie demandée à Albert ;
+//! - [`effort`] : relance sur un `reasoning_effort` refusé par le modèle ;
 //! - [`reprise_fenetres`] : reprise du chargement des fenêtres de contexte quand
 //!   Albert est indisponible au démarrage, face à un serveur de mock.
 //!
@@ -12,6 +13,7 @@
 //! [`super::fenetres_contexte`], ceux du log d'usage dans [`super::context_log`].
 
 mod depassement_du_quota;
+mod effort;
 mod max_tokens;
 mod messages;
 mod outils;

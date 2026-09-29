@@ -9,7 +9,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 - Une requête plus grosse que le quota d'une minute du modèle est refusée en 400 avant l'envoi, au lieu de finir en 429 chez Albert.
-- Page d'état : les segments des barres s'allument et s'éteignent en fondu.
+- Page d'état : les segments des barres changent un par un, en fondu. Les barres de la minute montent du quart de l'écart à chaque relevé au lieu de la moitié.
 - Journal et page d'état : sur un appel d'outil, Albert ne compte aucun jeton de sortie et le débit devenait aveugle, une session d'agent entière pouvant n'afficher aucun chiffre. Le proxy compte alors les caractères produits, raisonnement et arguments d'outil compris, et le débit se lit en caractères par seconde. Le verdict de ralentissement reste relatif à l'ordinaire du modèle, dans l'unité qui l'a mesuré.
 - Page d'état : chaque modèle de la carte des appels aboutis se déplie sur six critères jugés (p95 sous 10 s, débit conforme à son ordinaire, débit régulier, contexte, pannes, refus 429), sa disponibilité sur 24 h et 7 j, et un histogramme d'une barre par heure. La disponibilité est la part des requêtes n'ayant rencontré aucune panne, les refus 429 comptant à part. Les heures sans relevé restent vides : un proxy arrêté n'est pas une heure calme. Les compteurs horaires ne survivent au redémarrage qu'avec `ETAT_PERSISTANT=true`.
 - La fenêtre de la minute survit au redémarrage : le proxy l'écrit dans `fenetre.json` à l'arrêt et la reprend si elle a moins de 60 s. Un redémarrage en pleine rafale ne provoque plus de 429. Le fichier est effacé après lecture et ne dépend pas d'`ETAT_PERSISTANT`.

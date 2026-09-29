@@ -214,3 +214,11 @@ fn plusieurs_plafonds_donnent_le_plus_bas() {
     // Compte muet : rien à appliquer et la page doit le dire.
     assert_eq!(plafond_applicable(&[]), (None, SOURCE_PRUDENT));
 }
+
+/// Un relevé raté au démarrage (réseau pas prêt) attendait six heures.
+#[tokio::test]
+async fn un_releve_manque_se_retente_dans_la_minute() {
+    let sluicer = sluicer_de_test();
+    let delai = sluicer.plafonds.resoudre_tpm().await;
+    assert!(delai <= std::time::Duration::from_secs(60));
+}

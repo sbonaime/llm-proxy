@@ -5,11 +5,12 @@
 //! création : le rang comble ce trou, voir [`aligner`].
 
 use super::{
-    Plafonds, Pose, QuotaRouteur, QuotasRouteurs, SOURCE_COMPTE, SOURCE_PRUDENT, TIMEOUT_ME_INFO,
+    Plafonds, Pose, QuotaRouteur, QuotasRouteurs, RELEVE_PLAFONDS, RELEVE_PLAFONDS_ECHEC,
+    SOURCE_COMPTE, SOURCE_PRUDENT, TIMEOUT_ME_INFO,
 };
 use anyhow::{Context, Result};
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Ce que `/v1/me/info` dit du compte : seules ses limites nous intéressent.
 #[derive(serde::Deserialize)]
@@ -92,20 +93,21 @@ pub fn aligner<T: Copy>(
 
 impl Plafonds {
     /// Lit `/v1/me/info` et retient le plafond commun, celui qui sert quand le
-    /// rang n'a pas pu rattacher les quotas à leurs modèles.
-    pub async fn resoudre_tpm(&self) {
+    /// rang n'a pas pu rattacher les quotas à leurs modèles. Rend le délai
+    /// avant le prochain relevé.
+    pub async fn resoudre_tpm(&self) -> Duration {
         let declares = match self.lire_limites_compte().await {
             Ok(valeurs) => valeurs,
             Err(e) => {
                 tracing::warn!("⚠  Plafonds TPM du compte illisibles : {:#}", e);
-                return;
+                return RELEVE_PLAFONDS_ECHEC;
             }
         };
 
         let (retenu, source) = plafond_applicable(&declares);
 
         let Ok(mut courant) = self.tpm.lock() else {
-            return;
+            return RELEVE_PLAFONDS;
         };
         if courant.map(|pose| pose.valeur) != retenu {
             // Rien à dire sur un compte hétérogène : c'est `deduire_plafonds`
@@ -123,6 +125,7 @@ impl Plafonds {
                 depuis: Instant::now(),
             });
         }
+        RELEVE_PLAFONDS
     }
 
     /// Plafonds TPM appliqués au compte, lus sur `/v1/me/info`.

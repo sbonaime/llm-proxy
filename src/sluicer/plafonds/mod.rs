@@ -50,6 +50,9 @@ pub(super) const ATTENTE_RPM_MAX: Duration = Duration::from_secs(65);
 /// attente de [`ATTENTE_TPM_MAX`] par requête.
 pub(super) const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
 
+/// Délai avant de retenter un relevé raté.
+const RELEVE_PLAFONDS_ECHEC: Duration = Duration::from_secs(60);
+
 /// Délai de l'appel à `/v1/me/info`, court : la réponse tient en un objet et
 /// le relevé ne doit pas retarder le démarrage.
 const TIMEOUT_ME_INFO: Duration = Duration::from_secs(10);

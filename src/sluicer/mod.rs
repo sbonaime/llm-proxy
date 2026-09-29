@@ -41,7 +41,7 @@ use crate::config::Config;
 use attentes::{Attentes, Nature};
 use fenetre::Fenetres;
 use journee::{Journee, RELEVE_JOURNEE};
-use plafonds::{Plafonds, RELEVE_PLAFONDS};
+use plafonds::Plafonds;
 use prediction::Prediction;
 use reqwest::Client;
 use std::collections::HashMap;
@@ -148,7 +148,7 @@ impl Sluicer {
     }
 
     /// Relève les plafonds sur le compte, puis recommence toutes les
-    /// [`RELEVE_PLAFONDS`].
+    /// [`plafonds::RELEVE_PLAFONDS`], plus tôt si le relevé a échoué.
     ///
     /// Le relevé remplace une table écrite à la main : un chiffre recopié dans
     /// un `.env` vieillit sans le dire.
@@ -156,8 +156,8 @@ impl Sluicer {
         let sluicer = self.clone();
         tokio::spawn(async move {
             loop {
-                sluicer.plafonds.resoudre_tpm().await;
-                tokio::time::sleep(RELEVE_PLAFONDS).await;
+                let delai = sluicer.plafonds.resoudre_tpm().await;
+                tokio::time::sleep(delai).await;
             }
         });
     }

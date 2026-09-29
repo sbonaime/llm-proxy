@@ -203,18 +203,18 @@ assert.deepStrictEqual(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], 
                        { cause: "RPM", depuis_secs: 3, reste_secs: 9 });
 assert.strictEqual(retenueDuModele([portillon("TPM", 2, 8)], "autre"), null);
 
-/* Inertie à la montée, sur 246 000 (un segment = 12 300). Premier relevé à
-   100 000 : 9 segments. Réel 200 000 : 150 000 (13), 175 000 (15), 187 500
-   (16), puis 193 750 laisse 6 250 < 12 300, donc 200 000 (17). Descente à
-   50 000 : 5 tout de suite. */
+/* Inertie à la montée, un quart de l'écart par relevé, sur 246 000 (un
+   segment = 12 300). De 100 000 (9 segments) à 200 000 (17) en huit relevés.
+   Descente à 50 000 : 5 tout de suite. */
 oublierAffiche();
 function segmentsTpm(jetons) {
   return rangees(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: jetons,
                                requetes_minute: 20 }, plafondsSortie, false, null)).tpm[0];
 }
 assert.deepStrictEqual(
-  [100000, 200000, 200000, 200000, 200000, 200000, 50000].map(segmentsTpm),
-  [9, 13, 15, 16, 17, 17, 5]);
+  [100000, 200000, 200000, 200000, 200000, 200000, 200000, 200000, 200000, 50000]
+    .map(segmentsTpm),
+  [9, 11, 12, 13, 14, 15, 15, 16, 17, 5]);
 /* Le texte garde le réel. */
 assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
                            requetes_minute: 20 }, plafondsSortie, false, null),

@@ -204,7 +204,7 @@ function afficherConfig(config, backend) {
   }
   rangerInterrupteurs(config, backend, actifs, plus);
 
-  rendreEnGardantLesPlis(document.getElementById("config"),
+  ecrire(document.getElementById("config"), "innerHTML",
     actifs.join("") + pliReglagesCoupes(plus));
 }
 

@@ -155,7 +155,7 @@ function afficherModeles(modeles) {
     ecrire(note, "textContent", "");
     return;
   }
-  rendreEnGardantLesPlis(cible, modeles.map(ligneModele).join(""));
+  ecrire(cible, "innerHTML", modeles.map(ligneModele).join(""));
 
   const ennuis = modeles.filter(function (modele) {
     return ralenti(modele) || irregulier(modele);

@@ -128,14 +128,14 @@ function marqueLissage(retenue, fenetre, tpm) {
 /* Valeurs dessinées au relevé précédent, par modèle : {jetons, requetes}. */
 const AFFICHE = {};
 
-/* Ce que la barre montre : à la montée, la moitié de l'écart à chaque relevé,
+/* Ce que la barre montre : à la montée, le quart de l'écart à chaque relevé,
    le réel dès qu'il reste moins d'un segment ; à la descente, le réel. */
 function valeurAffichee(modele, champ, reel, plafond) {
   const entree = AFFICHE[modele] || (AFFICHE[modele] = {});
   const avant = entree[champ];
   let affiche = reel;
   if (plafond && avant != null && reel > avant) {
-    const milieu = Math.round(avant + (reel - avant) / 2);
+    const milieu = Math.round(avant + (reel - avant) / 4);
     affiche = reel - milieu < plafond / 20 ? reel : milieu;
   }
   entree[champ] = affiche;
@@ -339,7 +339,7 @@ function afficherCompte(etat) {
      la minute s'ouvre, c'est ce qui bouge. */
   const cible = document.getElementById("compte");
   const premier = cible.innerHTML === "";
-  rendreEnGardantLesPlis(cible, html);
+  ecrire(cible, "innerHTML", html);
   if (premier) {
     cible.querySelectorAll("details").forEach(function (pli) {
       pli.open = pli.dataset.cle === "minute";

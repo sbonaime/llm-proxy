@@ -199,29 +199,29 @@ function ecrire(cible, propriete, valeur) {
     return false;
   }
   ECRITS.set(cible, cle);
-  const avant = propriete === "innerHTML" ? classesDesSegments(cible) : null;
-  cible[propriete] = valeur;
-  if (avant) {
-    rejouerSegments(cible, avant);
+  if (propriete === "innerHTML") {
+    remplacerHtml(cible, valeur);
+  } else {
+    cible[propriete] = valeur;
   }
   cartesReecrites = true;
   return true;
 }
 
-/* Écrit le contenu d'une carte sans refermer ce qui est déplié. Les plis sont
-   repérés par `data-cle` et non par leur position, qui suit le tri des lignes. */
-function rendreEnGardantLesPlis(cible, html) {
-  if (ECRITS.get(cible) === "innerHTML:" + html) {
-    return;
-  }
+/* Remplace le contenu d'une carte sans refermer ce qui est déplié. Les plis sont
+   repérés par `data-cle` et non par leur position, qui suit le tri des lignes.
+   Le fondu se rejoue plis rouverts : dans un pli fermé, il ne joue pas. */
+function remplacerHtml(cible, html) {
   const ouverts = new Set();
   cible.querySelectorAll("details[open]").forEach(function (pli) {
     ouverts.add(pli.dataset.cle);
   });
-  ecrire(cible, "innerHTML", html);
+  const avant = classesDesSegments(cible);
+  cible.innerHTML = html;
   cible.querySelectorAll("details").forEach(function (pli) {
     pli.open = ouverts.has(pli.dataset.cle);
   });
+  rejouerSegments(cible, avant);
 }
 
 function classesDesSegments(cible) {
@@ -240,7 +240,39 @@ function rejouerSegments(cible, avant) {
   const finales = classesDesSegments(cible);
   actuels.forEach(function (segment, rang) { segment.className = avant[rang]; });
   void cible.offsetWidth;
+  etalerParRangee(actuels, avant, finales);
   actuels.forEach(function (segment, rang) { segment.className = finales[rang]; });
+}
+
+/* Les segments qui changent au même relevé changent l'un après l'autre sur la
+   seconde : de gauche à droite en montée, de droite à gauche en descente. */
+function etalerParRangee(actuels, avant, finales) {
+  const rangees = new Map();
+  actuels.forEach(function (segment, rang) {
+    const etait = /\ballume\b/.test(avant[rang]);
+    const est = /\ballume\b/.test(finales[rang]);
+    if (etait === est) {
+      return;
+    }
+    const groupe = rangees.get(segment.parentNode) || { allumes: [], eteints: [] };
+    rangees.set(segment.parentNode, groupe);
+    if (est) {
+      groupe.allumes.push(segment);
+    } else {
+      groupe.eteints.unshift(segment);
+    }
+  });
+  rangees.forEach(function (groupe) {
+    etaler(groupe.allumes);
+    etaler(groupe.eteints);
+  });
+}
+
+function etaler(segments) {
+  segments.forEach(function (segment, ordre) {
+    segment.style.transitionDuration = 1 / segments.length + "s";
+    segment.style.transitionDelay = ordre / segments.length + "s";
+  });
 }
 
 /* Consommation d'un client sur la minute. Au-delà de dix mille, le millier est

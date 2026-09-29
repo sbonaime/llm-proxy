@@ -150,6 +150,6 @@ function afficherFenetres(fenetres, modeles, cleRefusee) {
       + " modèles plus étroits</summary>" + reste.map(rendre).join("") + "</details>";
   }
 
-  rendreEnGardantLesPlis(cible,
+  ecrire(cible, "innerHTML",
     fenetres.slice(0, FENETRES_VISIBLES).map(rendre).join("") + pliReste);
 }

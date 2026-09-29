@@ -52,6 +52,35 @@ fn un_total_accepte_au_dessus_du_plafond_le_releve() {
     assert_eq!(sluicer.tpm_plafond(), Some(100_000));
 }
 
+const REFUS_TPM: &str = r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#;
+
+/// Albert cite 246 000 mais compte moins que nous : on retient la charge admise
+/// avant le refus (environ 291 000, mesuré le 2026-09-29).
+#[test]
+fn un_refus_de_jetons_retient_la_charge_admise() {
+    let sluicer = sluicer_de_test();
+    let admise = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    sluicer.confirmer(&admise, 290_000, 0, 0);
+    let refusee = sluicer.fenetres.reserver("m", 10_000, 40_000, CLE);
+
+    sluicer.apprendre_du_refus("m", REFUS_TPM);
+    sluicer.noter_refus(&refusee, REFUS_TPM);
+
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(290_000));
+}
+
+/// Fenêtre vide au refus : on garde le chiffre cité.
+#[test]
+fn un_refus_sur_fenetre_vide_garde_le_chiffre_cite() {
+    let sluicer = sluicer_de_test();
+    let refusee = sluicer.fenetres.reserver("m", 10_000, 40_000, CLE);
+
+    sluicer.apprendre_du_refus("m", REFUS_TPM);
+    sluicer.noter_refus(&refusee, REFUS_TPM);
+
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
+}
+
 /// Albert facture les jetons servis par le cache (429 mesuré le 13 septembre
 /// 2026) : la fenêtre compte l'entrée entière.
 #[test]

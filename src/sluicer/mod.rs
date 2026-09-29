@@ -247,7 +247,18 @@ impl Sluicer {
     /// Le refus a consommé son volume malgré tout : Albert compte à
     /// l'admission, pas à la réponse. Sans cette entrée, la reprise repartait
     /// en croyant la fenêtre plus libre qu'elle ne l'est.
-    pub fn noter_refus(&self, place: &Reservation) {
+    pub fn noter_refus(&self, place: &Reservation, corps: &str) {
+        // Albert compte moins de jetons que nous (texte des messages seul) :
+        // on retient la charge admise avant le refus, au moins le chiffre cité.
+        if let Some(cite) = plafonds::tpm_cite(corps) {
+            let admise = self
+                .fenetres
+                .charge(place.modele())
+                .0
+                .saturating_sub(place.jetons() as u64);
+            self.plafonds
+                .retenir_tpm_du_refus(place.modele(), admise.max(cite));
+        }
         self.fenetres.compte(place.modele(), place.jetons());
         // Un 429 derrière une retenue dit que le plafond appliqué est faux.
         if place.retenue() {

@@ -74,7 +74,7 @@ async fn un_refus_remplit_la_fenetre_et_retient_la_suite() {
     // 800 000 octets refusés, soit 200 000 jetons prédits au ratio par défaut.
     // Sa place seule laisse de la marge sous 300 000 ; le refus la comble.
     let refusee = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
-    sluicer.noter_refus(&refusee);
+    sluicer.noter_refus(&refusee, "");
 
     let depart = tokio::time::Instant::now();
     let _place = sluicer.attendre_sa_place("m", 0, CLE).await;

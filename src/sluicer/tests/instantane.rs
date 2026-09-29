@@ -304,13 +304,13 @@ async fn un_refus_ne_compte_qu_apres_une_retenue() {
 
     // Fenêtre libre : la requête part sans attendre, son refus ne dément rien.
     let passee = sluicer.attendre_sa_place("m", 0, CLE).await;
-    sluicer.noter_refus(&passee);
+    sluicer.noter_refus(&passee, "");
     assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 0);
 
     // Fenêtre pleine : celle-ci attend et son refus compte.
     sluicer.fenetres.compte("m", 1);
     let retenue = sluicer.attendre_sa_place("m", 0, CLE).await;
-    sluicer.noter_refus(&retenue);
+    sluicer.noter_refus(&retenue, "");
     assert_eq!(sluicer.instantane().compteurs.refus_apres_retenue, 1);
 }
 

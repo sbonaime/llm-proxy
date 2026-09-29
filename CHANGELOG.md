@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.22.0] - 2026-09-29
 
 ### Ajouté
 - Une requête plus grosse que le quota d'une minute du modèle est refusée en 400 avant l'envoi, au lieu de finir en 429 chez Albert.

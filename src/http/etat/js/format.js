@@ -199,7 +199,11 @@ function ecrire(cible, propriete, valeur) {
     return false;
   }
   ECRITS.set(cible, cle);
+  const avant = propriete === "innerHTML" ? classesDesSegments(cible) : null;
   cible[propriete] = valeur;
+  if (avant) {
+    rejouerSegments(cible, avant);
+  }
   cartesReecrites = true;
   return true;
 }
@@ -218,6 +222,25 @@ function rendreEnGardantLesPlis(cible, html) {
   cible.querySelectorAll("details").forEach(function (pli) {
     pli.open = ouverts.has(pli.dataset.cle);
   });
+}
+
+function classesDesSegments(cible) {
+  return Array.from(cible.querySelectorAll(".segments span"), function (segment) {
+    return segment.className;
+  });
+}
+
+/* Un segment recréé n'a pas d'état précédent, la transition CSS ne jouerait
+   pas : on lui remet son ancienne classe, puis la nouvelle. */
+function rejouerSegments(cible, avant) {
+  const actuels = cible.querySelectorAll(".segments span");
+  if (actuels.length !== avant.length) {
+    return;
+  }
+  const finales = classesDesSegments(cible);
+  actuels.forEach(function (segment, rang) { segment.className = avant[rang]; });
+  void cible.offsetWidth;
+  actuels.forEach(function (segment, rang) { segment.className = finales[rang]; });
 }
 
 /* Consommation d'un client sur la minute. Au-delà de dix mille, le millier est

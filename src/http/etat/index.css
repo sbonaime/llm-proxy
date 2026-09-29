@@ -224,7 +224,14 @@ body {
    bordure au pixel entier partout, une hauteur selon sa position. À 110 %, deux
    rangées de 4px sortaient sur 4 et 5 pixels. */
 .segments { display: flex; gap: 1px; margin: 0.15rem 0 0.5rem; }
-.segments span { flex: 1 1 0; border-top: 4px solid var(--trait); }
+.segments span {
+  flex: 1 1 0; border-top: 4px solid var(--trait);
+  /* Fondu entre deux relevés, une seconde d'écart. */
+  transition: border-top-color 0.6s, opacity 0.6s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .segments span { transition: none; }
+}
 
 /* Rangée d'un modèle sans quota : elle tient la colonne sans prétendre
    mesurer quoi que ce soit. */

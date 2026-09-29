@@ -306,7 +306,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \end{minipage}
 \end{center}
 
-Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
+Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, Goose, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
 \verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur identifiant nu, ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
 
@@ -519,7 +519,7 @@ Le plancher vaut les octets du corps divisés par 6, images base64 déduites (\v
 
 La fenêtre compte l'entrée entière, cache compris. Depuis le 13 septembre 2026, Albert renvoie le champ \verb|cached_tokens| mais facture toujours ces jetons : les retrancher a produit des 429. Le proxy cite le cache dans le journal, sans le retrancher.
 
-Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté, et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. La même mesure montre qu'Albert facture aujourd'hui plus que ce que sa propre réponse annonce, jamais moins.
+Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté, et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
 
 \subsubsection{La prédiction du tour suivant}
 
@@ -543,7 +543,7 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 \subsubsection{Le plafond de jetons par minute}
 
-Le relevé sur \verb|/v1/me/info| est permanent : au démarrage puis toutes les six heures, sans réglage. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Le plafond s'apprend aussi des refus : un 429 qui cite un chiffre le fixe à la hausse comme à la baisse ; un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
+Le relevé sur \verb|/v1/me/info| est permanent : au démarrage puis toutes les six heures, sans réglage. Un relevé raté est retenté une minute plus tard. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Albert compte moins de jetons que le proxy : un 429 fixe donc le plafond à la charge admise avant lui, au moins au chiffre cité. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond sert par ailleurs de dénominateur aux jauges de la page d'état.
 
 \subsubsection{Le plafond de requêtes par minute}
 
@@ -574,7 +574,7 @@ Aucune de ces valeurs n'est définitive, Albert peut changer les quotas. Les pla
 Plafond RPM & Cité par un refus 429 & 1 heure \\
 Fenêtre de contexte & Déclarée par \verb|/v1/models|, corrigée par un refus & 1 heure \\
 Plafond TPM & Relevé sur \verb|/v1/me/info| & 6 heures \\
-Plafond TPM & Cité par un refus 429 & Jusqu'au relevé suivant \\
+Plafond TPM & Appris d'un refus 429 ou du trafic & 1 heure \\
 Dernier tour d'une conversation & Compté par Albert & 1 heure \\
 \hline
 \end{tabularx}

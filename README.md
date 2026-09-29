@@ -104,8 +104,8 @@ Un serveur voit des requêtes, le proxy voit une conversation.
 Oui, n'importe quel agent, à trois conditions.
 
 - Il parle OpenAI, Anthropic ou l'API Responses. C'est le cas de Claude Code,
-  Crush, OpenCode, DBeaver, Camille, albert-atelier, Hermes. Un client au
-  protocole natif d'Ollama ou de Gemini n'est pas servi.
+  Crush, OpenCode, DBeaver, Camille, albert-atelier, Hermes, Goose. Un client
+  au protocole natif d'Ollama ou de Gemini n'est pas servi.
 - Il reçoit la bonne adresse : `http://127.0.0.1:8080/v1` pour un SDK OpenAI,
   `http://127.0.0.1:8080` pour un SDK Anthropic. Sa clé Albert n'est pas
   relayée, le proxy met la sienne ; si `PROXY_API_KEY` est posé, l'agent
@@ -188,8 +188,8 @@ module home-manager pour l'intégrer à sa session.
   configuration, clients, corrections, architecture, sécurité. Source LaTeX
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
-  Crush, DBeaver, DeepSeek Harness, Hermes Agent, jcode, Mistral Vibe, OpenCode,
-  Pi, QwenCode.
+  Crush, DBeaver, DeepSeek Harness, Goose, Hermes Agent, jcode, Mistral Vibe,
+  OpenCode, Pi, QwenCode.
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),

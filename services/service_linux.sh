@@ -122,7 +122,7 @@ else
             echo "-- Écriture de l'unité systemd $SERVICE_FILE --"
             cat > "$SERVICE_FILE" <<'EOF'
 [Unit]
-Description=Proxy local de correction des tool calls Albert (Qwen3-Coder)
+Description=Proxy local entre les clients OpenAI ou Anthropic et l'API Albert
 Documentation=https://codeberg.org/jbousquie/llm-proxy
 After=graphical-session.target network-online.target
 Wants=network-online.target

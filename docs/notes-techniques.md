@@ -324,9 +324,9 @@ Symptôme : le portillon retient beaucoup, le compteur de 429 reste à zéro, le
 plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee/releve.rs` le
 signale en comparant ce qu'Albert facture à ce que le proxy a vu.
 
-Correction : retrancher les jetons servis par le cache. Albert ne les expose
-pas encore, mesuré le 1er septembre 2026, `usage` n'a pas de
-`prompt_tokens_details`. C'est ce champ à guetter.
+Correction, le jour où Albert basculera : retrancher les jetons servis par le
+cache. Le 1er septembre 2026, `usage` n'avait pas encore de
+`prompt_tokens_details`.
 
 Etalab a confirmé sur Tchap le 9 septembre 2026 : l'historique est décompté en
 entier aujourd'hui, la prise en compte du cache est en cours et portera sur
@@ -469,8 +469,8 @@ L'API Albert attend un couple `tools` / `tool_choice` bien formé : pas de
 tableau vide, pas de `tool_choice` sans les outils qui vont avec. Les clients en
 mode agent envoient pourtant l'un et l'autre. La fonction `ajuster_outils`
 (`src/backend/albert_client/preparation.rs`) met le couple en conformité juste
-avant la sérialisation de la requête, donc pour les deux endpoints du proxy et
-non pour le seul `/v1/messages`.
+avant la sérialisation de la requête, donc pour les trois endpoints de
+conversation et pas seulement `/v1/messages`.
 
 **Tableau `tools` vide.** Claude Code envoie `"tools": []` sur ses requêtes
 auxiliaires, par exemple la génération du titre de session. L'API rejette alors
@@ -563,7 +563,7 @@ structure JSON OpenAI standard :
 
 ```json
 {
-  "id": "call_xxxxxxxx",
+  "id": "xxxxxxxxx",
   "type": "function",
   "function": {
     "name": "write_file",
@@ -572,4 +572,5 @@ structure JSON OpenAI standard :
 }
 ```
 
-Le proxy génère des identifiants uniques au format `call_` suivi de 24 caractères hexadécimaux, conforme au format OpenAI.
+Le proxy génère des identifiants de 9 caractères hexadécimaux, sans préfixe :
+Albert rejette les identifiants plus longs.

@@ -13,13 +13,13 @@ clients OpenAI ou Anthropic et l'API Albert (Etalab).
 
 ## Objectifs
 
-- rester sous le quota d'Albert sans refus : le régulateur de débit (sluicer +
-  spreader) retient une requête ou la fin d'une réponse le temps que la fenêtre
-  d'une minute rouvre,
-  et prédit le coût du tour suivant ;
-- livrer au client les tool calls dans le JSON qu'il attend, quand le modèle
-  les a écrits en XML ou dans le fil du texte ;
-- mettre les requêtes en conformité avec ce qu'attend l'API Albert ;
+- rester sous le quota d'Albert sans refus 429 : le sluicer retient la requête
+  tant que la fenêtre d'une minute est pleine, le spreader retient la fin d'une
+  réponse pour que le tour suivant, dont il prédit le coût, trouve sa place ;
+- livrer au client les appels d'outils dans le JSON qu'il attend, quand le
+  modèle les a écrits en XML ou dans le fil du texte ;
+- corriger dans les requêtes ce qu'Albert refuserait, comme les identifiants
+  d'appel d'outil ou un `max_tokens` trop grand ;
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
 
 ```mermaid
@@ -78,48 +78,37 @@ style Out fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 
 ## Ce que le proxy fait de plus
 
-- Il adapte la cadence du débit : le sluicer retient la requête tant que la
-  fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse
-  pour que le tour suivant trouve la place. Il lisse les demandes d'un agent
-  qui "tire en rafale".
-- Il prend en charge tous les modèles d'Albert, conversation, vision, OCR,
-  audio, embeddings et reclassement.
+- Il sert tous les modèles d'Albert : conversation, vision, OCR, audio,
+  embeddings et reclassement.
 - Il parle Anthropic, OpenAI et Responses devant un seul backend, avec un repli
   par palier qui associe chaque modèle Claude demandé à un modèle Albert.
 - Il garde sur le disque les embeddings et rerank déjà calculés : une
   réindexation des mêmes textes ne rappelle pas Albert.
 - Il donne une vue locale de ce qui se passe : état, journal en direct, fenêtres
   de contexte réellement servies, consommation par client.
-- Il absorbe les changements d'alias, de fenêtres et de quotas sans qu'il faille
-  reconfigurer le client, en apprenant ces valeurs des réponses reçues.
-- Sur une panne 502 ou 503 d'Albert, le proxy réessaie jusqu'à ce qu'il réponde
-  ou que le client raccroche. Une maintenance du service ne coupe pas la
-  session en cours.
+- Il apprend des réponses d'Albert les changements d'alias, de fenêtres et de
+  quotas : le client n'a rien à reconfigurer.
+- Il réessaie sur une panne 502 ou 503 d'Albert jusqu'à ce qu'Albert réponde ou
+  que le client raccroche : une maintenance ne coupe pas la session en cours.
 
 ## Brancher un agent
 
-Oui, n'importe quel agent, à trois conditions.
+Un agent fonctionne derrière le proxy si :
 
-- Il parle OpenAI, Anthropic ou l'API Responses. C'est le cas de Claude Code,
-  Crush, OpenCode, DBeaver, Camille, albert-atelier, Hermes, Goose. Un client
-  au protocole natif d'Ollama ou de Gemini n'est pas servi.
-- Il reçoit la bonne adresse : `http://127.0.0.1:8080/v1` pour un SDK OpenAI,
-  `http://127.0.0.1:8080` pour un SDK Anthropic. Sa clé Albert n'est pas
-  relayée, le proxy met la sienne ; si `PROXY_API_KEY` est posé, l'agent
-  présente ce jeton à la place.
-- Il n'appelle que les routes du tableau ci-dessous. Toute autre route sous
+- il parle OpenAI, Anthropic ou l'API Responses, comme Claude Code, Crush,
+  OpenCode, DBeaver, Camille, albert-atelier, Hermes ou Goose. Le proxy ne sert
+  pas un client au protocole natif d'Ollama ou de Gemini ;
+- il pointe sur `http://127.0.0.1:8080/v1` (SDK OpenAI) ou
+  `http://127.0.0.1:8080` (SDK Anthropic). Le proxy remplace sa clé Albert par
+  celle du `.env` ; si `PROXY_API_KEY` est posé, l'agent présente ce jeton ;
+- il n'appelle que les routes du tableau ci-dessous. Toute autre route sous
   `/v1` répond 404.
 
-À savoir : les collections sont celles du compte, donc partagées entre tous les
-agents du poste. Le proxy n'écoute que sur la machine par défaut ; pour un agent
-ailleurs, il faut changer `PROXY_HOST` et poser `PROXY_API_KEY`. C'est possible,
-mais ce n'est pas le cas prévu : le proxy est conçu pour un poste, une personne
-et ses agents.
+Par défaut, le proxy n'écoute que sur la machine. Pour un agent installé
+ailleurs, changez `PROXY_HOST` et posez `PROXY_API_KEY` : ça marche, mais nous
+avons conçu le proxy pour un poste, une personne et ses agents.
 
 ## Endpoints
-
-Le proxy écoute par défaut sur `http://127.0.0.1:8080` et expose les
-endpoints suivants.
 
 | endpoint | protocole | fonction |
 |---|---|---|
@@ -139,16 +128,15 @@ endpoints suivants.
 
 ## Tableau de bord
 
-Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
+Avec `STATUS_ENABLED=true`, le proxy sert trois pages locales : son état
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
 Un bouton du bandeau vérifie la version : au clic, après confirmation, le proxy
 demande à Codeberg la dernière version publiée, sans jeton ni numéro de version
 installée.
 
-La liste des modèles y marque ce que le proxy a constaté en les appelant :
-`down` si Albert les refuse, `online` s'ils ont répondu, rien s'ils n'ont
-jamais été appelés.
+Dans la liste des modèles, le proxy marque `down` ceux qu'Albert refuse et
+`online` ceux qui ont répondu ; un modèle jamais appelé reste sans marque.
 
 Avec `ETAT_PERSISTANT=true`, les cumuls de la page survivent au redémarrage
 dans `etat.json`, à côté du `.env` chargé. Pour les remettre à zéro, supprimer
@@ -199,8 +187,8 @@ Sur Nix, voir [docs/nix.md](docs/nix.md).
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),
-  [tests](docs/tests.md). Les variables d'environnement sont commentées une à
-  une dans [.env.example](.env.example) et récapitulées dans le PDF.
+  [tests](docs/tests.md). [.env.example](.env.example) commente chaque
+  variable d'environnement, le PDF les récapitule.
 - Lancement à l'ouverture de session : [service systemd](services/service_linux.md)
   sous Linux, [Planificateur de tâches](services/autostart_windows.md) sous
   Windows.
@@ -220,23 +208,29 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
 
 ## Remerciements
 
-- L'équipe Albert API de la DINUM pour l'accès aux modèles open-weight et les échanges ayant permis de créer le programme (Rami El-Mnebhi, Tibo Pendino, Léo Guillaume).
+- L'équipe Albert API de la DINUM (Rami El-Mnebhi, Tibo Pendino, Léo
+  Guillaume) pour l'accès aux modèles open-weight et les échanges qui ont
+  permis de créer le programme
 - Pierre Gambarotto (CNRS) pour sa participation au développement et
   l'empaquetage Nix
 - Raphaël Flores (INRAE) pour le code du plafond de sortie
 - Les bêta-testeurs, pour leurs retours sur le
   [salon Tchap du projet](https://www.tchap.gouv.fr/#/room/!aPAgGrEVfHkZrQigfP)
-- La communauté Rust pour ses librairies (Axum, Tokio, Reqwest)
+- La communauté Rust pour ses bibliothèques (Axum, Tokio, Reqwest)
 
 ## Projets connexes
 
-- [albert-go](https://booklageolivier.forge.apps.education.fr/albert-go/) : Utiliser Albert API directement dans votre navigateur web favori, au bureau ou dans la poche, toujours prêt à corriger, reformuler et à traduire vos textes.
+- [albert-go](https://booklageolivier.forge.apps.education.fr/albert-go/) :
+  application web qui interroge Albert depuis le navigateur, sur ordinateur ou
+  téléphone, pour corriger, reformuler et traduire vos textes.
 - [albert-correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
-  extension Firefox, Thunderbird et Brave qui corrige et traduit dans les champs de saisie.
+  extension Firefox, Thunderbird et Brave qui corrige et traduit dans les
+  champs de saisie.
 - [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
   widget OpenBoard qui interroge Albert depuis le tableau de la classe.
 - [albert-atelier](https://forge.apps.education.fr/booklageolivier/albert-atelier) :
-  initie collégiens, lycéens et enseignants à un usage encadré de l'IA, avec
+  application qui initie collégiens, lycéens et enseignants à un usage encadré
+  de l'IA, avec
   exercices, QCM, fiches de révision et cartes mentales générés par Albert.
 - [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
   qui embarque llm-proxy et les agents Crush, OpenCode et Cherry Studio, sans

@@ -18,8 +18,8 @@ porter.
 
 - **Adresse par défaut :** `127.0.0.1:8080`, réglable par `PROXY_HOST` et
   `PROXY_PORT`
-- **Protocole :** HTTP en clair. Le proxy ne termine aucun TLS : l'ouvrir
-  au-delà de la boucle locale suppose un reverse proxy TLS devant lui
+- **Protocole :** HTTP en clair, sans TLS : ouvrir le proxy au-delà de la
+  boucle locale suppose un reverse proxy TLS devant lui
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
   `POST /v1/messages`, `POST /v1/messages/count_tokens`,
   `POST /v1/audio/transcriptions`, `GET /v1/models`, `GET /api/v1/models`,
@@ -32,35 +32,34 @@ porter.
   25 Mo au plus. Quiconque atteint le port peut lire et modifier les
   collections du compte
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
-  réponse d'Albert sans la filtrer, avec la clé du proxy. Adresse électronique
-  du titulaire, quotas et coûts sont donc lisibles par quiconque atteint le
-  port et par toute page ouverte dans le navigateur, ces routes portant le
-  CORS permissif. À peser si le proxy dépasse la boucle locale
+  réponse d'Albert sans la filtrer, avec la clé du proxy. Quiconque atteint le
+  port peut donc lire l'adresse électronique du titulaire, les quotas et les
+  coûts, comme toute page ouverte dans le navigateur, puisque ces routes portent
+  le CORS permissif. À peser si le proxy dépasse la boucle locale
 - **Envoi de fichiers :** `/v1/audio/transcriptions` accepte un fichier audio et
   le relaie à Albert avec la clé du proxy. Comme les autres routes de l'API,
   elle porte le CORS permissif : une page ouverte dans le navigateur peut donc
   faire transcrire un fichier sur le compte de l'exploitant
-- **Limite de corps :** 2 Mo, au-delà desquels la requête reçoit un 413.
+- **Limite de corps :** 2 Mo, au-delà desquels le proxy répond 413.
   `/v1/audio/transcriptions` et les routes du compte ont leur propre plafond,
-  25 Mo. Le corps y est mis en mémoire avant d'être relayé
+  25 Mo. Le proxy y met le corps en mémoire avant de le relayer
 - **Délai de lecture du corps :** borné, contre les requêtes lentes de type
-  slow loris. La réponse, elle, n'est pas bornée, un flux SSE devant pouvoir
-  durer
+  slow loris. La réponse n'a pas de borne : un flux SSE doit pouvoir durer
 
 ### Absence d'authentification cliente
 
-Sans `PROXY_API_KEY`, le proxy **ne vérifie aucune identité entrante** : toute
-requête qui atteint le port est servie avec la clé Albert de l'exploitant, quel
-que soit l'en-tête `Authorization` que le client envoie. C'est le point de
-vigilance principal :
+Sans `PROXY_API_KEY`, le proxy **ne vérifie aucune identité entrante** : il
+sert toute requête qui atteint le port avec la clé Albert de l'exploitant, quel
+que soit l'en-tête `Authorization` du client. C'est le point de vigilance
+principal :
 
 - l'écoute par défaut sur la boucle locale limite l'usage aux processus de la
   machine ;
 - `PROXY_HOST=0.0.0.0` ouvre la clé à tout le réseau accessible et demande donc
-  un contrôle d'accès. C'est possible, mais ce n'est pas le cas prévu : le
-  proxy est conçu pour un poste, une personne et ses agents ;
-- `PROXY_API_KEY` en pose un dans le proxy : les routes de l'API réclament ce
-  jeton, en `Authorization: Bearer` ou en `x-api-key` et répondent 401 sinon.
+  un contrôle d'accès. Possible, mais hors de l'usage prévu : un poste, une
+  personne et ses agents ;
+- `PROXY_API_KEY` en pose un dans le proxy : les routes de l'API exigent ce
+  jeton (`Authorization: Bearer` ou `x-api-key`) et répondent 401 sinon.
   Les pairs de la boucle locale passent sans. C'est un secret unique, sans
   identité par poste : distinguer les appelants demande toujours un reverse
   proxy authentifiant.
@@ -69,7 +68,7 @@ vigilance principal :
 
 - **API Albert** (`ALBERT_API_URL`, par défaut
   `https://albert.api.etalab.gouv.fr/v1`), en HTTPS par rustls, certificats
-  vérifiés contre le magasin du système. Endpoints appelés :
+  vérifiés contre le magasin du système. Routes appelées :
   `/v1/chat/completions`, `/v1/models`, `/v1/audio/transcriptions` et les deux
   routes de compte. Clé transmise en en-tête `Authorization: Bearer`, jamais
   dans l'URL
@@ -79,21 +78,21 @@ vigilance principal :
 - **Collecteur OpenTelemetry** (`OTLP_ENDPOINT`), seulement si
   `OTLP_ENABLED=true`, désactivé par défaut
 - **La forge Codeberg** (`https://codeberg.org/api/v1/repos/.../releases/latest`),
-  uniquement quand quelqu'un clique sur le bouton *màj* d'une page locale, puis
-  confirme : le bouton annonce d'abord ce que la forge apprendra et l'appel ne
-  part qu'après un accord explicite, redemandé à chaque vérification.
-  Requête `GET` anonyme, sans jeton ni identifiant, `User-Agent` réduit à
-  `llm-proxy` : la forge n'apprend ni la version installée ni l'usage qui en est
-  fait, la comparaison se faisant dans le proxy. Aucun appel au démarrage ni sur
-  minuterie et le proxy ne se met pas à jour lui-même : il signale, l'installation
+  uniquement quand quelqu'un clique sur le bouton *màj* d'une page locale puis
+  confirme. Le bouton annonce d'abord ce que la forge apprendra et redemande
+  l'accord à chaque vérification. Requête `GET` anonyme, sans jeton,
+  identifiant ni paramètre, `User-Agent` réduit à `llm-proxy` : la forge
+  n'apprend ni la version installée ni l'usage qui en est fait, puisque le proxy
+  compare les versions lui-même. Aucun appel au démarrage ni sur minuterie. Le
+  proxy signale une nouvelle version sans se mettre à jour : l'installation
   reste manuelle
 
 - **Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique**
 
-Sur un réseau filtré, ces destinations passent par le proxy sortant que désigne
-`HTTPS_PROXY`, variable lue par le client HTTP. Non vérifié sur un vrai proxy
-CONNECT. Ses identifiants vivent dans le `.env` comme la clé Albert, et
-appellent les mêmes droits de fichier, `chmod 600`.
+Sur un réseau filtré, le client HTTP joint ces destinations par le proxy
+sortant que désigne `HTTPS_PROXY`. Non vérifié sur un vrai proxy CONNECT. Ses
+identifiants vivent dans le `.env` comme la clé Albert et demandent les mêmes
+droits de fichier, `chmod 600`.
 
 ### Pages locales
 
@@ -109,25 +108,23 @@ protections.
 | Jeton | `PROXY_API_KEY`, 401 sinon | aucun |
 | CORS | permissif, sauf routes du compte | aucun |
 
-`STATUS_ENABLED` vaut `false` par défaut : sur une installation qui n'y touche
-pas, les pages locales ne sont pas montées du tout et répondent 404 comme
-n'importe quel chemin inconnu. Montées, elles **refusent tout pair qui n'est pas
-sur l'interface locale** (403), y compris quand `PROXY_HOST` ouvre l'écoute sur
-le réseau et restent en lecture seule : aucune n'agit sur le proxy. Leurs
-ressources (style, scripts) sont embarquées dans le binaire, aucune n'est
-chargée depuis un CDN.
+`STATUS_ENABLED` vaut `false` par défaut : le proxy ne monte alors pas les
+pages locales, qui répondent 404 comme tout chemin inconnu. Montées, elles
+**refusent tout pair qui n'est pas sur l'interface locale** (403), même quand
+`PROXY_HOST` ouvre l'écoute sur le réseau. Elles restent en lecture seule :
+aucune n'agit sur le proxy. Le binaire embarque leurs ressources (style,
+scripts) : aucune ne vient d'un CDN.
 
-Ajouter une page locale n'ajoute donc rien à la surface exposée aux clients : il
-n'y a rien à reconfigurer côté agent et rien de plus à atteindre depuis le
-réseau.
+Une page locale de plus n'élargit donc pas la surface exposée aux clients : rien
+à reconfigurer côté agent, rien de plus à atteindre depuis le réseau.
 
 ### CORS
 
 Les routes de l'API portent un CORS permissif (origine, méthodes et en-têtes
-libres), sans credentials : il permet à un widget web local d'appeler le proxy
-quand Albert n'émet aucun en-tête CORS. Les routes des pages locales en sont
-délibérément exclues, pour qu'une page tierce ouverte dans le navigateur ne
-puisse pas lire l'état du proxy.
+libres), sans credentials : un widget web local peut ainsi appeler le proxy,
+alors qu'Albert n'émet aucun en-tête CORS. Les pages locales n'en ont pas, pour
+qu'une page tierce ouverte dans le navigateur ne puisse pas lire l'état du
+proxy.
 
 Les routes du compte (`/v1/collections`, `/v1/documents`, `/v1/chunks`,
 `/v1/search`) n'ont pas de CORS et refusent toute requête portant `Origin` :
@@ -144,16 +141,15 @@ une page tierce ne peut ni lire ni modifier les collections.
   corps de requête et réponse d'Albert, 5 000 entrées au plus. Il contient les
   textes envoyés aux embeddings : à protéger comme le journal. Le supprimer le
   vide
-- Ni historique de conversation ni journal sur disque : les traces partent sur
-  la sortie standard
 - **Aucune conversation n'est conservée** : les messages transitent en mémoire
-  le temps de la requête
+  le temps de la requête. Pas de journal sur disque : les traces partent sur la
+  sortie standard
 - **Les 300 dernières lignes de journal restent en mémoire**, pour la page
-  `/log` qui les sert sur `/journal`. Ce tampon est borné en nombre de lignes et
-  en longueur (1000 caractères), il disparaît à l'arrêt du proxy et son niveau
-  est figé à `info` indépendamment de `RUST_LOG` : au-delà de `info`, le proxy
-  journalise les requêtes et les réponses brutes, c'est-à-dire les
-  conversations, qui ne doivent pas atteindre une route HTTP
+  `/log` qui les sert sur `/journal`. Ce tampon coupe aussi chaque ligne à 1000
+  caractères et disparaît à l'arrêt du proxy. Son niveau reste figé à `info`,
+  quel que soit `RUST_LOG` : au-delà, le proxy journalise les requêtes et les
+  réponses brutes, donc les conversations, qui ne doivent pas atteindre une
+  route HTTP
 
 ## Modèle de menaces
 
@@ -164,7 +160,7 @@ une page tierce ne peut ni lire ni modifier les collections.
 | Écriture dans les collections par une page web tierce | Routes du compte sans CORS, toute requête portant `Origin` refusée (403). |
 | Chemin qui sort des routes relayées | Tout chemin contenant `..`, en clair ou encodé, refusé (400). |
 | Fuite d'une conversation par la page de journal | Le tampon servi sur `/journal` est figé au niveau `info`, quel que soit `RUST_LOG`. Les corps de requête et de réponse ne sont journalisés qu'en `trace`, qui ne l'alimente jamais et reste dans le terminal. |
-| Divulgation à un tiers lors d'une vérification de version | Requête anonyme vers la forge, au clic puis confirmation explicite, jamais au démarrage ni sur minuterie. Rien n'est transmis hormis l'adresse IP publique, inhérente à toute requête web. Route absente si `STATUS_ENABLED=false`. |
+| Divulgation à un tiers lors d'une vérification de version | Requête anonyme vers la forge, au clic puis confirmation explicite, jamais au démarrage ni sur minuterie. La forge ne reçoit que l'adresse IP publique, inhérente à toute requête web. Route absente si `STATUS_ENABLED=false`. |
 | Interception réseau vers Albert | HTTPS avec vérification des certificats. Clé en en-tête, jamais dans l'URL ni dans les journaux. |
 | Requête entrante volumineuse | Corps borné à 2 Mo, 25 Mo pour l'audio et les routes du compte, réponse 413 au-delà. |
 | Connexion lente maintenue ouverte (slow loris) | Délai de lecture du corps de la requête, arrêt gracieux avec délai de grâce. |
@@ -178,8 +174,8 @@ une page tierce ne peut ni lire ni modifier les collections.
 - **Langage :** Rust, sans `unsafe` dans le code du projet
 - **Tests :** 358 tests, exécutés à chaque étape de développement
 - **Pas de code dynamique** : aucune évaluation de chaîne, côté serveur comme
-  dans les pages locales, où les réponses de modèle sont insérées par
-  `textContent` et jamais interprétées comme du balisage
+  dans les pages locales, qui insèrent les réponses de modèle par `textContent`,
+  jamais comme du balisage
 - **Déploiement :** un exécutable unique, sans répertoire de ressources à
   installer ni à protéger
 - **Secrets :** la clé n'apparaît ni dans les journaux ni dans les URL ni
@@ -192,21 +188,18 @@ une page tierce ne peut ni lire ni modifier les collections.
   l'utilisateur clique sur le bouton de vérification de version
 - API souveraine hébergée en France (DINUM)
 - Pas de compte, pas de cookie, pas de collecte
-- **Vérification de version** : c'est le seul appel vers un tiers qui ne soit
-  pas un backend d'IA et il mérite d'être traité à part. Le proxy ne transmet
-  rien à la forge : requête `GET` anonyme, sans jeton, sans identifiant, sans
-  paramètre, `User-Agent` réduit à `llm-proxy` et la comparaison de versions se
-  fait dans le proxy. Reste ce que toute requête web révèle par construction,
-  l'adresse IP publique de la machine, ici auprès de Codeberg e.V., association
-  allemande. D'où le déclenchement au clic suivi d'une confirmation et lui
-  seul : la question annonce ce qui sera visible et n'est jamais mémorisée, une
-  installation qui n'accepte jamais ne contacte jamais la forge, et
-  `STATUS_ENABLED=false` retire la route entièrement
-- Aucune conservation des conversations : ni en mémoire au-delà de la requête ni
-  sur disque. Seuls les textes des embeddings et du rerank restent, dans le
+- **Vérification de version** : seul appel vers un tiers qui ne soit pas un
+  backend d'IA. Le proxy ne transmet rien à la forge (voir "Destinations
+  sortantes"). Reste ce que toute requête web révèle : l'adresse IP publique de
+  la machine, ici auprès de Codeberg e.V., association allemande. D'où l'appel
+  au clic, après confirmation seulement : la question annonce ce qui sera
+  visible et n'est jamais mémorisée. Une installation qui n'accepte jamais ne
+  contacte jamais la forge et `STATUS_ENABLED=false` retire la route
+- Aucune conservation des conversations : ni en mémoire au-delà de la requête
+  ni sur disque, hormis les textes des embeddings et du rerank gardés dans le
   cache. Le tampon de journal en mémoire ne porte pas de contenu de message :
-  il est figé au niveau `info`, où le proxy ne journalise que des compteurs, des
-  noms de modèles et des tailles
+  figé au niveau `info`, il ne reçoit que des compteurs, des noms de modèles et
+  des tailles
 
 ## Auto-évaluation ANSSI-PA-102
 
@@ -233,8 +226,8 @@ vers quelqu'un d'autre.
 | R25 Filtrage des entrées et des sorties | Non couverte | Le proxy borne la taille (2 Mo) et valide la structure JSON, mais ne filtre aucun contenu : ni les requêtes ni les réponses du modèle. Ce n'est pas son rôle. |
 | R26 Interactions maîtrisées avec les applications métier | Partielle | Deux backends seulement, Albert et le passthrough Anthropic, tous deux déclarés en configuration, plus la forge sur demande explicite pour la vérification de version. Aucune destination découverte à l'exécution. |
 | R27 Limiter les actions automatiques sur entrées non maîtrisées | Côté client, à connaître | Le proxy répare les appels d'outils malformés du modèle, donc il rend exécutable ce qui ne l'était pas. Le garde-fou reste entièrement chez le client. |
-| R29 Journalisation des traitements | Partielle | Chaque requête est tracée, avec compteurs et corrections appliquées et exportable en OTLP. Rien n'est écrit sur disque par le proxy lui-même : la conservation revient à systemd ou au collecteur. Les 300 dernières lignes restent en mémoire pour la page `/log`, au niveau `info` et sans contenu de message. |
-| R30 à R32 Contrôle du code généré par IA | Côté utilisateur | Le proxy sert des agents de développement : ces trois recommandations visent précisément ses utilisateurs, pas lui. |
+| R29 Journalisation des traitements | Partielle | Le proxy trace chaque requête avec ses compteurs et ses corrections, exportables en OTLP. Il n'écrit lui-même aucune trace sur disque : la conservation revient à systemd ou au collecteur. Les 300 dernières lignes restent en mémoire pour la page `/log`, au niveau `info` et sans contenu de message. |
+| R30 à R32 Contrôle du code généré par IA | Côté utilisateur | Le proxy sert des agents de développement : ces trois recommandations visent ses utilisateurs, pas lui. |
 | R33 Durcissement des services grand public | Hors périmètre | Outil de poste de travail, jamais destiné à un service exposé au public. |
 | R34 Pas d'IA générative publique sur données sensibles | Favorisée | Le backend par défaut est Albert, API souveraine hébergée en France. |
 

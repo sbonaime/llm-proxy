@@ -18,7 +18,7 @@ https://gemini.google.com/share/eb2bb4076bc5
 ## Description technique de la problématique initiale
 
 ### Contexte
-L'API Albert d'Etalab (https://albert.api.etalab.gouv.fr) expose ses modèles au format OpenAI sur `/v1/chat/completions`. Les modèles à poids ouverts qu'elle sert, comme `openweight-code`, écrivent leurs appels d'outil dans le texte au lieu du champ `tool_calls`.
+L'API Albert d'Etalab (https://ia.numerique.gouv.fr/outils-ia/albert-api/) expose ses modèles au format OpenAI sur `/v1/chat/completions`. Les modèles à poids ouverts qu'elle sert, comme `openweight-code`, écrivent leurs appels d'outil dans le texte au lieu du champ `tool_calls`.
 
 ### Le problème
 Lorsqu'un client CLI envoie une requête avec des `tools` définis, le modèle génère bien un appel de fonction, mais dans le corps du message :

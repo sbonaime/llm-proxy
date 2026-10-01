@@ -161,8 +161,20 @@ ce fichier, proxy arrêté.
 
 ## Démarrage
 
-Téléchargez une archive Linux, Windows ou ARM64 sur la page des
-[releases](https://codeberg.org/jbousquie/llm-proxy/releases) ou compilez :
+1. Créez une clé API Albert depuis <https://ia.numerique.gouv.fr/outils-ia/albert-api/>
+   (bouton "Utilisez Albert API"), avec vos identifiants d'agent de l'État.
+2. Téléchargez l'archive de votre système (Linux, Windows ou ARM64) sur la
+   page des [releases](https://codeberg.org/jbousquie/llm-proxy/releases), puis
+   décompressez-la.
+3. Dans le dossier obtenu, copiez `.env.example` en `.env` et collez votre clé
+   sur la ligne `ALBERT_API_KEY=`.
+4. Lancez le proxy depuis ce dossier : `./llm-proxy` sous Linux,
+   `llm-proxy.exe` sous Windows. Le terminal affiche
+   `Serveur démarré sur http://127.0.0.1:8080`.
+
+Il reste à [brancher votre agent](#brancher-un-agent).
+
+### Compiler plutôt que télécharger
 
 ```bash
 git clone https://codeberg.org/jbousquie/llm-proxy.git
@@ -170,22 +182,14 @@ cd llm-proxy
 cargo build --release
 ```
 
-La compilation demande Rust 1.85 ou plus récent. Les paquets `rustc` des
-distributions sont souvent en retard, Ubuntu 22.04 par exemple : installez la
-chaîne d'outils avec [rustup](https://rustup.rs/) si `cargo build` refuse.
+Il faut Rust 1.85 ou plus récent. Si `cargo build` refuse, installez Rust avec
+[rustup](https://rustup.rs/) : le paquet `rustc` des distributions est souvent
+en retard.
 
-Il faut une clé API Albert, à créer en vous connectant avec vos identifiants
-d'agent de l'État sur <https://albert.playground.etalab.gouv.fr/>. Posez-la dans un fichier `.env` à
-côté du binaire, sur le modèle du `.env.example` fourni :
+Préparez ensuite le `.env` à la racine du dépôt, comme à l'étape 3 plus haut,
+puis lancez `./target/release/llm-proxy` depuis ce dossier.
 
-```bash
-ALBERT_API_KEY=votre_clé_api_ici
-```
-
-Puis lancez `llm-proxy` et pointez votre client sur l'adresse locale.
-
-Sur Nix, voir [docs/nix.md](docs/nix.md) : `nix run`, `nix build` et un
-module home-manager pour l'intégrer à sa session.
+Sur Nix, voir [docs/nix.md](docs/nix.md).
 
 ## Documentation
 

@@ -5,7 +5,7 @@
 > une configuration testée à une date donnée et peut être obsolète quand vous
 > le lisez.
 
-Déclarez les [modèles Albert disponibles](../documentation.pdf) qui vous servent, sous leurs alias courts, pour pouvoir basculer avec `/model`. L'exemple ci-dessous en déclare quatre ; la liste complète et les fenêtres de contexte figurent dans la documentation générale, ce client ne sachant pas les découvrir seul.
+Mistral Vibe ne découvre pas les modèles seul : déclarez ceux qui vous servent, sous leurs alias courts. La documentation générale donne la [liste des modèles Albert](../documentation.pdf) et leurs fenêtres de contexte.
 
 Dans le fichier `.vibe/config.toml` :
 ```toml
@@ -43,4 +43,4 @@ temperature = 0.2
 input_price = 0.0
 output_price = 0.0
 ```
-Puis choisissez le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans Vibe.
+Puis choisissez le modèle avec la commande `/model` dans Vibe.

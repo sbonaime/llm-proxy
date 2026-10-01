@@ -28,21 +28,20 @@ Aucun modèle à déclarer : Crush lit la liste sur `/v1/models` et va chercher
 les fenêtres de contexte et la capacité vision sur `/api/v1/models`, une route
 que le proxy sert dans la forme native de LM Studio pour ce client.
 
-Le type `lmstudio` ne change rien au protocole, Crush traite ces providers
-comme de l'openai-compat pour les appels. Il ne pilote que la découverte.
+Le type `lmstudio` ne pilote que la découverte : pour les appels, Crush traite
+ces providers comme de l'openai-compat.
 
 Les identifiants sont ceux que sert `/v1/models`, nus par défaut. Sur un proxy
 réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`, ils portent le
 préfixe `anthropic-albert/` : le proxy le retire à la réception, les deux
 formes fonctionnent donc.
 
-La clé reste factice, le proxy détient la vraie. Si le proxy porte
-`PROXY_API_KEY`, mettre ce jeton. Une valeur doit néanmoins être
-présente.
+La clé reste factice, le proxy détient la vraie, mais une valeur doit être
+présente. Si le proxy porte `PROXY_API_KEY`, mettez ce jeton.
 
 `crush.json` fonctionne aussi mais Crush le déprécie au profit de `crushrc`.
 
-## Où déclarer les modèles à la main
+## Déclarer les modèles à la main
 
 ```bash
 provider add albert --name "Albert (llm-proxy)" --type openai-compat \
@@ -62,17 +61,18 @@ Les fenêtres viennent de la [documentation générale](../documentation.pdf) ou
 `curl -sS http://127.0.0.1:8080/v1/models`. Toute erreur ou tout oubli se paie,
 voir la section suivante.
 
-Les 108 000 de `deepseek-v4-flash` sont en dessous des 524 288 déclarés : depuis
-le 22 août 2026, le modèle refuse au-delà de 109 500 environ. L'équipe Albert
-annonce la réduction comme temporaire, la valeur sera à remonter.
+Albert déclare 131 072 jetons pour `deepseek-v4-flash` (relevé le 1er octobre
+2026) et compte la sortie demandée dans cette fenêtre. Le proxy ramène
+`max_tokens` à 16 384 : il reste environ 114 700 jetons pour le contexte, d'où
+108 000 avec une marge.
 
 ## Déclarer la fenêtre de contexte, sans quoi Crush ne compacte plus
 
-C'est le piège de ce client et il est silencieux. Crush découvre les modèles
-d'un provider `openai-compat` en lisant `/v1/models`, mais n'y décode que
-`id`, `object`, `created` et `owned_by` : le `max_context_length` que le proxy
-relaie est ignoré. Le modèle arrive donc avec une fenêtre nulle et Crush en
-tire cette conséquence :
+Le piège de ce client est silencieux. Crush découvre les modèles d'un
+provider `openai-compat` en lisant `/v1/models`, mais n'y décode que `id`,
+`object`, `created` et `owned_by` : il ignore le `max_context_length` que le
+proxy relaie. Le modèle arrive donc avec une fenêtre nulle et Crush en tire
+cette conséquence :
 
 ```go
 // internal/agent/agent.go
@@ -81,11 +81,11 @@ tire cette conséquence :
 if cw == 0 { return false }
 ```
 
-Compaction automatique désactivée : la session grossit jusqu'au refus d'Albert.
+Sans compaction automatique, la session grossit jusqu'au refus d'Albert.
 C'est la raison d'être de `/api/v1/models` : la découverte simple, en
 `--type openai-compat --discover-models true`, liste bien les modèles mais les
-laisse tous à zéro. Le type `lmstudio` va chercher la fenêtre, la déclaration
-manuelle la fixe, la découverte simple est le seul mode à éviter.
+laisse tous à zéro. Le type `lmstudio` va chercher la fenêtre et la
+déclaration manuelle la fixe : seule la découverte simple est à éviter.
 
 ## Déclarer aussi le modèle small
 
@@ -98,8 +98,8 @@ personnalisé comme celui-ci, il n'a pas de valeur par défaut à appliquer.
 Albert déclare quatre modèles en `image-text-to-text` : `openweight-medium`,
 `openweight-small`, `openweight-ocr` et `gemma-4-31b-it` (relevé le 1er
 septembre 2026, la liste bouge). Sur ceux-là, l'outil `view` de Crush joint
-vraiment l'image et le modèle la décrit. Mesuré sur une capture de 42 Ko
-décrite correctement par `openweight-medium`.
+l'image et le modèle la décrit : `openweight-medium` a décrit correctement une
+capture de 42 Ko.
 
 En découverte automatique, rien à faire : `/api/v1/models` porte le drapeau
 `capabilities.vision` et Crush le reprend modèle par modèle. Cette route ne
@@ -109,7 +109,7 @@ transcription audio.
 En déclaration manuelle, ajoutez `--supports-images true` sur ces modèles-là
 seulement. Sur les autres, `view` refuse avant même de lire le fichier et vous
 rend une erreur claire ; le déclarer à tort enverrait l'image en base64 jusqu'à
-Albert pour un refus au bout du voyage.
+Albert, qui la refuserait.
 
 ## Alléger le prompt système
 
@@ -128,14 +128,16 @@ Un nom par ligne : `option disable-skill a b c` n'en désactive que le premier,
 les suivants sont ignorés sans avertissement.
 
 Crush lit les skills de `~/.claude/skills` et `.claude/skills` en plus des
-siens, donc ceux de Claude Code sont chargés sans conversion. Il refuse en
-revanche les noms non alphanumériques : un skill nommé `redacteur-français`
-n'est jamais chargé, seulement signalé dans les logs.
+siens : il charge donc ceux de Claude Code sans conversion. Il refuse en
+revanche un nom qui sort des lettres ASCII, des chiffres et des tirets : un
+skill nommé `redacteur-français` n'est jamais chargé, seulement signalé dans le
+journal ("name must be alphanumeric with hyphens", Crush v0.96.1).
 
 ## Mode non interactif
 
 `crush run "..."` ne connaît pas `--yolo`, qui n'existe que sur la commande
-racine. Pour un run scripté, autorisez les outils dans un `crushrc` de projet :
+racine. Pour une exécution scriptée, autorisez les outils dans un `crushrc` de
+projet :
 
 ```bash
 permissions allow view ls write edit
@@ -148,9 +150,9 @@ crush run -q -m albert/openweight-small "dis OK"
 ```
 
 L'identifiant reprend la forme de la découverte automatique, préfixée ou non ;
-`crush models` donne la forme exacte. Un identifiant absent de
-cette liste arrête la commande sur un `large model "..." not found`, sans
-appeler le proxy.
+`crush models` donne la forme exacte. Avec un identifiant absent de cette
+liste, Crush s'arrête sur un `large model "..." not found` sans appeler le
+proxy.
 
 La page d'état du proxy nomme ensuite ce client `Charm-Crush/<version>` dans sa
-carte `clients`, à côté des autres agents.
+carte `clients`.

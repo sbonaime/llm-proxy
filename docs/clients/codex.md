@@ -1,7 +1,7 @@
 # Codex CLI
 
 > [!WARNING]
-> **Codex CLI ne fonctionne pas avec le proxy**, mais peut être ajouté si des utilisateurs le demandent (lourd). Testé avec codex-cli 0.153.4 le 5 septembre 2026.
+> **Codex CLI ne fonctionne pas avec le proxy.** Le prendre en charge est un gros travail, à engager si des utilisateurs le réclament. Testé avec codex-cli 0.153.4 le 5 septembre 2026.
 
 > [!NOTE]
 > Ce guide ne remplace pas la documentation officielle du client. Il décrit
@@ -23,17 +23,17 @@ wire_api = "responses"
 requires_openai_auth = false
 ```
 
-`wire_api = "responses"` est la seule valeur possible. `wire_api = "chat"` a
-été supprimé en 0.92.0 et Codex refuse maintenant de démarrer avec, sans même
-tenter l'appel. Passer par `/chat/completions` n'est donc pas une porte de
-sortie.
+`wire_api = "responses"` est la seule valeur possible. Codex a supprimé
+`wire_api = "chat"` en 0.92.0 et refuse de démarrer avec, sans même tenter
+l'appel : impossible donc de se rabattre sur `/chat/completions`.
 
-`requires_openai_auth = false` évite l'écran de connexion, le proxy portant
+`requires_openai_auth = false` évite l'écran de connexion : le proxy porte
 déjà la clé Albert.
 
 ## Premier obstacle, levé : les outils intégrés
 
-Chaque requête part avec neuf outils, dont deux qui ne sont pas des fonctions :
+Codex envoie neuf outils à chaque requête, dont deux qui ne sont pas des
+fonctions :
 
 ```
 0 function   exec_command
@@ -47,11 +47,11 @@ Chaque requête part avec neuf outils, dont deux qui ne sont pas des fonctions :
 8 web_search (pas de nom)
 ```
 
-`web_search` est exécuté chez OpenAI et se déclare par son seul `type`, sans
-nom. Le proxy exigeait un `name` sur chaque outil et rejetait donc le corps
-entier, avec `HTTP 422 : tools[8]: missing field name`.
+OpenAI exécute `web_search` chez lui ; l'outil se déclare par son seul `type`,
+sans nom. Le proxy exigeait un `name` sur chaque outil et rejetait donc le
+corps entier, avec `HTTP 422 : tools[8]: missing field name`.
 
-Aucune clé de configuration ne permet de le retirer côté client : en 0.153.4,
+Aucune clé de configuration ne le retire côté client : en 0.153.4,
 `tools.web_search=false`, `tools.web_search_request=false` et
 `features.web_search_request=false` laissent l'outil dans la charge utile,
 tandis que `web_search=false` est une clé inconnue qui empêche Codex de
@@ -78,13 +78,13 @@ deltas de texte. Codex refuse donc le texte reçu :
 ERROR codex_core::util: OutputTextDelta without active item
 ```
 
-L'appel aboutit, les jetons sont bien consommés côté Albert, mais rien ne
-s'affiche. DBeaver se contente du jeu minimal, Codex non.
+L'appel aboutit et Albert décompte les jetons, mais rien ne s'affiche. DBeaver
+se contente du jeu minimal, Codex non.
 
-À servir pour aller plus loin : `response.output_item.added`,
+Pour aller plus loin, le proxy devrait émettre `response.output_item.added`,
 `response.content_part.added`, `response.output_text.done`,
-`response.content_part.done` et `response.output_item.done` sur les messages,
-ce dernier n'étant aujourd'hui émis que sur les appels d'outils
+`response.content_part.done` et `response.output_item.done` sur les messages.
+Il n'émet aujourd'hui ce dernier que sur les appels d'outils
 (`src/flux/responses/mod.rs:100`).
 
 Le piège est dans l'ordre des index. `items_sortie` place les `function_call`

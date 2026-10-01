@@ -6,7 +6,7 @@
 > le lisez.
 
 L'assistant IA de [DBeaver](https://dbeaver.io/) parle l'API Responses
-d'OpenAI, servie par le proxy sur `/v1/responses` depuis la version 0.8.0.
+d'OpenAI, que le proxy sert sur `/v1/responses` depuis sa version 0.8.0.
 Testé avec DBeaver CE 26.1.5.
 
 ## Configuration
@@ -17,7 +17,7 @@ renseigner :
 | Champ | Valeur |
 |-------|--------|
 | API token | n'importe quoi de non vide ou `PROXY_API_KEY` si le proxy en porte un |
-| Model | `openweight-large`, saisi à la main |
+| Model | `openweight-large` |
 | Context window size | `131072`, la fenêtre d'`openweight-large` |
 | API base URL | `http://127.0.0.1:8080/v1/` |
 | Temperature | `0.0` |
@@ -25,33 +25,25 @@ renseigner :
 Le mode flux est actif par défaut. Il se désactive dans `AI` >
 `Configuration`, sans conséquence : le proxy sert les deux.
 
-Deux champs se remplissent à la main, chacun pour sa raison.
+## Le modèle
 
-## Le modèle, sans le préfixe
-
-Le bouton à droite du champ `Model` recharge la liste depuis `/v1/models`,
-mais elle revient toujours vide, avec le message "The engine returned no
-models."
-
-DBeaver ne garde que les modèles dont il déduit du nom qu'ils savent
-converser et son heuristique n'accepte qu'un identifiant commençant par
-`gpt-` ou par `o`. Les alias `openweight-*` passent, leur nom commençant par
-`o` ; `deepseek-v4-flash` est écarté, alors que la réponse du proxy est
-correcte.
-
-Saisir le nom du modèle à la main contourne le filtre.
+Le bouton à droite du champ `Model` recharge la liste depuis `/v1/models`.
+DBeaver devine au nom du modèle s'il sait converser : son heuristique
+n'accepte qu'un identifiant commençant par `gpt-` ou par `o`. La liste garde
+donc les alias `openweight-*` mais écarte `deepseek-v4-flash`, alors que la
+réponse du proxy est correcte. Saisir le nom du modèle à la main contourne le
+filtre.
 
 Sur un proxy réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`,
-tous les identifiants commencent par `anthropic-albert/` et la liste
-déroulante reste vide. Il faut alors saisir le modèle à la main, ou retirer ce
-réglage au prix du sélecteur de Claude Code.
+tous les identifiants commencent par `anthropic-albert/` : la liste revient
+vide, avec le message "The engine returned no models.". Saisir alors le modèle
+à la main ou retirer ce réglage au prix du sélecteur de Claude Code.
 
 `openweight-large` donne les meilleurs résultats sur les questions qui
-appellent des outils. Posez `131072` dans `Context window size` en même temps
-que vous le choisissez : les deux champs vont ensemble et la section suivante
-dit pourquoi. `openweight-medium` invente des fonctions inexistantes, comme
-`db_executeStatement`, que DBeaver rejette en boucle avec `Invalid function
-call(s)`.
+appellent des outils. `openweight-medium` invente des fonctions inexistantes,
+comme `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid
+function call(s)`. Posez `131072` dans `Context window size` en même temps que
+vous choisissez `openweight-large` (voir la section suivante).
 
 ## La fenêtre de contexte
 
@@ -81,7 +73,7 @@ curl -s http://127.0.0.1:8080/v1/models | python3 -m json.tool
 ## Versions de DBeaver antérieures à 26
 
 Le moteur `openai` visait alors `/v1/chat/completions`. Cette configuration
-reste valable, l'endpoint n'a pas bougé.
+reste valable, la route n'a pas bougé.
 
 ## Diagnostic
 

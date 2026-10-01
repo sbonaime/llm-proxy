@@ -36,7 +36,7 @@ Les modèles Albert arrivent sur une route `Albert (llm-proxy)` à part, servie
 par l'adaptateur `dsh-llm-pi-ai`. La route DeepSeek garde ses modèles, qui
 demandent une vraie clé `DEEPSEEK_API_KEY`. Le lanceur écarte les modèles hors
 conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
-`openweight-ocr` refuse de plus les appels d'outils (400).
+`openweight-ocr` refuse d'ailleurs les appels d'outils (400).
 
 ## Configurer à la main
 
@@ -59,12 +59,13 @@ conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
 
 Ce fichier se passe à chaque lancement par `--patch`. Le chemin se lit depuis
 le dossier courant : un chemin relatif absent arrête `dsh` en `ENOENT`. Pour
-s'en passer, copier son contenu dans `~/.dsh/cordis.patch.yml` : ce fichier vaut
-pour tous les profils, `headless` comme `web`. Pour un seul profil, le mettre à
-la place du `[]` de `~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée
-au premier lancement du profil.
+se passer de `--patch`, copier le contenu de `albert.yml` dans
+`~/.dsh/cordis.patch.yml`, qui vaut pour tous les profils, `headless` comme
+`web`. Pour un seul profil, le mettre à la place du `[]` de
+`~/.dsh/profiles/<profil>/cordis.patch.yml`, que `dsh` crée au premier
+lancement du profil.
 
-`DEEPSEEK_API_KEY` est obligatoire, avec une valeur factice. Si le proxy porte
+`DEEPSEEK_API_KEY` est obligatoire, même factice. Si le proxy porte
 `PROXY_API_KEY`, mettre ce jeton.
 
 ## Vérifier
@@ -86,7 +87,7 @@ Sans patch, `dsh` demande `deepseek-flash` : `404 Model not found`.
 ### Plafond de sortie trop haut
 
 `maxTokens` vaut 256 000 par défaut, au-delà des 131 072 jetons de
-`deepseek-v4-flash` : relayé tel quel, Albert répond 400. Déclarer
+`deepseek-v4-flash` : le proxy le relaie tel quel et Albert répond 400. Déclarer
 `contextWindow` dans `models` ne le réduit pas, seul `maxTokens` le fait.
 
 ### Raisonnement ignoré

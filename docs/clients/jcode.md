@@ -28,8 +28,8 @@ default_model = "openweight-code"
 ```
 
 Aucun modèle à déclarer : jcode lit la liste sur `/v1/models` et décode le
-`max_context_length` que le proxy relaie, contrairement à Crush. Le résultat
-est mis en cache dans `~/.jcode/cache/openai-compatible_models.json`. Les
+`max_context_length` que le proxy relaie, contrairement à Crush. jcode garde le
+résultat en cache dans `~/.jcode/cache/openai-compatible_models.json`. Les
 identifiants sont nus par défaut. Avec `ANTHROPIC_MODELES_PREFIXE=true`, ils
 portent le préfixe `anthropic-albert/` que le proxy retire à la réception :
 les deux formes fonctionnent.
@@ -44,15 +44,14 @@ jcode run "dis OK"
 ```
 
 La page d'état du proxy nomme ensuite ce client `jcode/0.1.0` dans sa carte
-`clients`, à côté des autres agents. Zéro correction relevée sur les appels
-observés.
+`clients`. Le proxy n'a relevé aucune correction sur les appels observés.
 
 ## Remarques
 
 ### Le préfixe JCODE_ sur la variable de base URL
 
-`OPENAI_COMPAT_API_BASE` existe dans le binaire mais n'est pas lue. jcode part
-alors sur `https://api.openai.com/v1` et vous rend un 401 d'OpenAI, en citant
+`OPENAI_COMPAT_API_BASE` existe dans le binaire, mais jcode ne la lit pas : il
+part sur `https://api.openai.com/v1` et vous rend un 401 d'OpenAI qui cite
 votre clé factice. La variable qui fonctionne est
 `JCODE_OPENAI_COMPAT_API_BASE`.
 
@@ -62,31 +61,32 @@ votre clé factice. La variable qui fonctionne est
 `[providers.mon-proxy]` dans `config.toml`. Ce chemin fonctionne pour les
 appels, mais il est statique : la liste des modèles vient uniquement des blocs
 `[[providers.mon-proxy.models]]` écrits à la main, avec leur `context_window`.
-Le proxy n'est jamais interrogé, même sans aucun modèle déclaré. Le provider
-générique `openai-compatible` est le seul à découvrir.
+jcode n'interroge jamais le proxy, même sans aucun modèle déclaré. Seul le
+provider générique `openai-compatible` découvre les modèles.
 
-`--no-api-key` produit de plus un profil que `provider-doctor` refuse ensuite
-avec un "no API key found".
+`--no-api-key` produit de plus un profil que `provider-doctor` refuse avec un
+"no API key found".
 
 ### Le modèle par défaut se renseigne dans le fichier .env
 
 Sans `JCODE_OPENAI_COMPAT_DEFAULT_MODEL`, jcode retombe sur
 `anthropic/claude-sonnet-4`, un défaut codé en dur qu'il ajoute en tête de la
-liste des modèles. Ce modèle n'existe pas sur le proxy, le sélectionner échoue.
+liste des modèles. Ce modèle n'existe pas sur le proxy : le sélectionner
+échoue.
 
 Le `default_model` de `config.toml` ne suffit pas : il ne s'applique que
-lorsque le provider est résolu automatiquement, pas sur un
-`-p openai-compatible` explicite.
+lorsque jcode résout le provider tout seul, pas sur un `-p openai-compatible`
+explicite.
 
 ### Deux modèles absents de la liste affichée
 
-`openweight-ocr` est bien découvert et présent dans le cache, mais absent de la
-liste affichée. Ses 16 384 jetons de contexte passent probablement sous un
-seuil minimal. Non vérifié.
+jcode découvre `openweight-ocr` et le garde en cache, mais ne l'affiche pas.
+Hypothèse non vérifiée : ses 16 384 jetons de contexte passent sous un seuil
+minimal.
 
-`openweight-audio` est dans le même cas et pour la même raison probable : il
-n'annonce aucune fenêtre de contexte. C'est un modèle de transcription, son
-absence de la liste ne gêne pas.
+`openweight-audio` manque aussi, sans doute parce qu'il n'annonce aucune
+fenêtre de contexte. C'est un modèle de transcription : son absence ne gêne
+pas.
 
 ### Lister les modèles demande -p
 
@@ -96,11 +96,11 @@ list`.
 
 ### Les commandes de diagnostic ne connaissent pas ce provider
 
-`jcode auth-test` et `jcode provider-doctor` interrogent un endpoint qui n'est
-pas le vôtre et rendent un 401. Vérifié en pointant un profil sur un port
-fermé : même erreur, la requête ne part pas à l'adresse déclarée.
+`jcode auth-test` et `jcode provider-doctor` interrogent une autre adresse que
+la vôtre et rendent un 401. Avec un profil pointé sur un port fermé, l'erreur
+reste la même : la requête ne part pas à l'adresse déclarée.
 
 `jcode provider current` ne voit pas le provider configuré par le fichier
 `.env` : il affiche autre chose que `OpenAI-compatible` et propose d'ajouter un
-profil déjà déclaré. Ces trois commandes ne disent rien de l'installation, que
-seul un vrai appel valide.
+profil déjà déclaré. Ces trois commandes ne disent rien de l'installation :
+seul un vrai appel la valide.

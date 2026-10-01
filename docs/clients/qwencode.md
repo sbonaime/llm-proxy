@@ -5,7 +5,7 @@
 > une configuration testée à une date donnée et peut être obsolète quand vous
 > le lisez.
 
-Déclarez les [modèles Albert disponibles](../documentation.pdf) qui vous servent, sous leurs alias courts, pour pouvoir basculer avec `/model`. L'exemple ci-dessous en déclare quatre ; la liste complète et les fenêtres de contexte figurent dans la documentation générale, ce client ne sachant pas les découvrir seul.
+QwenCode ne découvre pas les modèles seul : déclarez ceux qui vous servent, sous leurs alias courts. La documentation générale donne la [liste des modèles Albert](../documentation.pdf) et leurs fenêtres de contexte.
 
 Dans le fichier `.qwen/settings.json`, ajoutez l'objet `"modelProviders"` dans l'objet principal :
 ```json
@@ -62,6 +62,8 @@ Dans le fichier `.qwen/settings.json`, ajoutez l'objet `"modelProviders"` dans l
    ]
  }
 ```
-Puis choisissez le modèle voulu (`openweight-large`, `openweight-medium`, `openweight-small` ou `openweight-code`) avec la commande `/model` dans QwenCode.
+Puis choisissez le modèle avec la commande `/model` dans QwenCode.
 
-> Note : le proxy relaie désormais les vrais statuts 429/5xx d'Albert et l'en-tête `Retry-After`, donc le `maxRetries` de QwenCode déclenche un backoff effectif sur les rate-limits (auparavant, l'erreur générique 500 le rendait peu utile).
+`envKey` nomme la variable d'environnement où QwenCode lit la clé. Le proxy détient la vraie : donnez à `ALBERT_API_KEY` une valeur factice ou le jeton `PROXY_API_KEY` si le proxy en porte un.
+
+> Note : le proxy relaie les statuts 429/5xx d'Albert et l'en-tête `Retry-After`. Il renvoie aussi son propre 429, avec `Retry-After`, quand un modèle est en cooldown. Le `maxRetries` de QwenCode relance donc ces requêtes.

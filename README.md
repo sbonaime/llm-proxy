@@ -145,12 +145,17 @@ endpoints suivants.
 Trois pages locales s'ajoutent avec `STATUS_ENABLED=true` : l'état du proxy
 (`/`), un bac à sable (`/chat`) et le journal en direct (`/log`).
 
+Un bouton du bandeau vérifie la version : au clic, après confirmation, le proxy
+demande à Codeberg la dernière version publiée, sans jeton ni numéro de version
+installée.
+
 La liste des modèles y marque ce que le proxy a constaté en les appelant :
 `down` si Albert les refuse, `online` s'ils ont répondu, rien s'ils n'ont
 jamais été appelés.
 
-Les cumuls de la page survivent au redémarrage dans `etat.json`, à côté du
-`.env` chargé. Pour les remettre à zéro, supprimer ce fichier, proxy arrêté.
+Avec `ETAT_PERSISTANT=true`, les cumuls de la page survivent au redémarrage
+dans `etat.json`, à côté du `.env` chargé. Pour les remettre à zéro, supprimer
+ce fichier, proxy arrêté.
 
 ![Page d'état du proxy : douze cartes montrant ce que le régulateur de débit retient à l'instant, la saturation du quota par minute et son histogramme sur une demi-heure, le gain face à un branchement direct, les appels par agent puis par modèle, les fenêtres de contexte réellement servies, les corrections appliquées, les refus 429 et cooldowns, la fidélité de la traduction, les requêtes par endpoint, les réglages du proxy et l'empreinte du trafic servi](docs/images/page-etat-sombre.png)
 
@@ -195,6 +200,11 @@ module home-manager pour l'intégrer à sa session.
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),
   [tests](docs/tests.md). Les variables d'environnement sont commentées une à
   une dans [.env.example](.env.example) et récapitulées dans le PDF.
+- Lancement à l'ouverture de session : [service systemd](services/service_linux.md)
+  sous Linux, [Planificateur de tâches](services/autostart_windows.md) sous
+  Windows.
+- Historique dans [CHANGELOG.md](CHANGELOG.md), une note par version publiée
+  dans [docs/notes-de-version/](docs/notes-de-version/).
 - [CONTRIBUTING.md](CONTRIBUTING.md) pour contribuer.
 
 ## Auteurs
@@ -224,7 +234,10 @@ sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
   extension Firefox, Thunderbird et Brave qui corrige et traduit dans les champs de saisie.
 - [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
   widget OpenBoard qui interroge Albert depuis le tableau de la classe.
+- [albert-atelier](https://forge.apps.education.fr/booklageolivier/albert-atelier) :
+  initie collégiens, lycéens et enseignants à un usage encadré de l'IA, avec
+  exercices, QCM, fiches de révision et cartes mentales générés par Albert.
 - [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
-  qui embarque llm-proxy et l'agent Crush CLI, sans rien installer sur le
-  poste.
+  qui embarque llm-proxy et les agents Crush, OpenCode et Cherry Studio, sans
+  rien installer sur le poste.
   

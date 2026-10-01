@@ -108,6 +108,7 @@ else
 
             if [ ! -f "$SHARE_DIR/.env" ] && [ -n "$EXEMPLE" ]; then
                 cp "$EXEMPLE" "$SHARE_DIR/.env"
+                chmod 600 "$SHARE_DIR/.env"
                 echo "ATTENTION : $SHARE_DIR/.env créé depuis .env.example," \
                     "à compléter (ALBERT_API_KEY notamment)."
             elif [ ! -f "$SHARE_DIR/.env" ]; then

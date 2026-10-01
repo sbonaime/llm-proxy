@@ -140,7 +140,7 @@ une page tierce ne peut ni lire ni modifier les collections.
 
 - **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service. Le `.env` est à protéger en `chmod 600` :
-  l'installeur Linux le crée par copie, sans changer ses droits
+  l'installeur Linux le crée ainsi, un `.env` posé à la main reste à régler
 - **`etat.json`**, à côté du `.env`, seulement avec `ETAT_PERSISTANT=true`
   (désactivé par défaut) : les compteurs de la page d'état. Aucune
   conversation ni clé, seulement les noms de clients (`User-Agent` abrégé) déjà

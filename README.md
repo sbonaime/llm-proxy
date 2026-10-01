@@ -75,9 +75,8 @@ style proxy fill:#eeeeee,stroke:#0400f5,stroke-width:2px,color:#1a1a2e
 style clients fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 style Out fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 ```
-## Ce que le proxy fait de plus
 
-Un serveur voit des requêtes, le proxy voit une conversation.
+## Ce que le proxy fait de plus
 
 - Il adapte la cadence du débit : le sluicer retient la requête tant que la
   fenêtre d'une minute est pleine, le spreader retient la fin d'une réponse

@@ -48,6 +48,6 @@ optionnelle à `programs.opencode`. Détails et exemple dans
 reste dans le script du binaire installé (`home.packages`), en dur, pas en
 valeur par défaut. `dotenvy` (le chargeur de `.env` du proxy) n'écrase
 jamais une variable déjà présente dans l'environnement : ces valeurs
-l'emportent donc toujours sur un `.env` posé à côté du binaire, y compris en
+l'emportent donc toujours sur le `.env` du dossier de lancement, y compris en
 lancement manuel. Pour changer un réglage, passez par les options du module
 (`extraSettings` pour celles sans option dédiée), pas par un `.env` local.

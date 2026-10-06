@@ -42,10 +42,10 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
 .out:last-child{margin-bottom:0;}
 
 .feat{border-left:2px solid var(--line);padding:0 0 0 1.2rem;margin:0 0 2.4rem;}
-.feat .tag{display:inline-block;font:11px/1 var(--mono);letter-spacing:.06em;padding:.25rem .5rem;border-radius:4px;margin-bottom:.7rem;}
-.feat .tag.i{color:var(--accent);background:rgba(91,140,255,.12);}
-.feat .tag.o{color:var(--ok);background:rgba(69,201,165,.12);}
-.feat .tag.w{color:var(--warn);background:rgba(232,172,76,.12);}
+.tag{display:inline-block;font:11px/1 var(--mono);letter-spacing:.06em;padding:.25rem .5rem;border-radius:4px;margin-bottom:.7rem;}
+.tag.i{color:var(--accent);background:rgba(91,140,255,.12);}
+.tag.o{color:var(--ok);background:rgba(69,201,165,.12);}
+.tag.w{color:var(--warn);background:rgba(232,172,76,.12);}
 .feat h2{font-size:1.15rem;margin:0 0 .5rem;color:var(--ink);}
 .feat p{color:var(--muted);margin:0 0 .8rem;}
 .feat pre{margin:.8rem 0 0;font:12px/1.6 var(--mono);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.75rem .9rem;overflow-x:auto;}
@@ -62,6 +62,55 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
   .routes .r span:first-child{width:auto;flex:1 1 100%;}
   .routes .r span:last-child{flex:1 1 100%;}
 }
+
+/* ---- le trajet d'une requête : schéma animé sur une boucle de 14 s.
+   Sans animation il reste lisible, pilules à mi-chemin et étapes allumées. ---- */
+.schema{overflow-x:auto;}
+.schema svg{display:block;width:100%;min-width:620px;height:auto;font-family:var(--mono);}
+.schema text{text-anchor:middle;font-size:11.5px;fill:var(--faint);}
+.schema .nom{font-size:15px;font-weight:500;fill:var(--ink);}
+.voie,.pointes{fill:none;stroke:var(--faint);}
+.voie{stroke-dasharray:3 5;}
+.boite{fill:var(--surface-2);stroke:var(--line);}
+
+.pilule{--sens:1;animation:pilule 14s ease-in-out infinite backwards;}
+.pilule rect{fill:var(--surface);stroke:currentColor;}
+.pilule text{fill:currentColor;font-size:12px;}
+.p1{color:var(--muted);animation-delay:.5s;}
+.p2{color:var(--accent);animation-delay:5.5s;}
+.p3{color:var(--err);--sens:-1;animation-delay:8.5s;}
+.p4{color:var(--ok);--sens:-1;animation-delay:11s;}
+@keyframes pilule{0%{transform:translateX(calc(var(--sens)*-150px));}14%,100%{transform:translateX(calc(var(--sens)*150px));}}
+
+.schema .jauge-nom{text-anchor:start;font-size:10.5px;fill:var(--muted);}
+.schema .attente{text-anchor:end;font-size:10.5px;fill:var(--warn);opacity:0;animation:attente 14s infinite;}
+.jauge-fond{fill:var(--line);}
+.jauge{fill:var(--ok);transform-box:fill-box;transform-origin:left;transform:scaleX(.72);animation:jauge 14s ease-in-out infinite;}
+@keyframes attente{0%,17%,40%,100%{opacity:0;}19%,38%{opacity:1;}}
+@keyframes jauge{0%,20%{transform:scaleX(1);fill:var(--warn);}39%{transform:scaleX(.5);fill:var(--ok);}42%,90%{transform:scaleX(.72);fill:var(--ok);}100%{transform:scaleX(1);fill:var(--warn);}}
+
+.proxy .boite{animation:proxy 14s infinite;}
+.albert .boite,.agent .boite{animation:eclat 14s infinite backwards;}
+.albert .boite{--eclat:var(--accent);animation-delay:7.4s;}
+.agent .boite{--eclat:var(--ok);animation-delay:12.9s;}
+@keyframes proxy{0%,17%,41%,74%,81%,100%{stroke:var(--line);}19%,38%{stroke:var(--warn);}76%,79%{stroke:var(--ok);}}
+@keyframes eclat{0%,8%,100%{stroke:var(--line);}1.5%,6%{stroke:var(--eclat);}}
+
+.etapes{list-style:none;margin:1.2rem 0 1rem;padding:0;}
+.etapes li{display:flex;align-items:baseline;gap:.8rem;margin-bottom:.4rem;color:var(--ink);animation:14s infinite;}
+.etapes .tag{flex:none;width:4em;text-align:center;margin:0;}
+.etapes li:nth-child(1){animation-name:e1;}
+.etapes li:nth-child(2){animation-name:e2;}
+.etapes li:nth-child(3){animation-name:e3;}
+.etapes li:nth-child(4){animation-name:e4;}
+@keyframes e1{0%,3%,100%{color:var(--muted);}5%,97%{color:var(--ink);}}
+@keyframes e2{0%,17%,100%{color:var(--muted);}19%,97%{color:var(--ink);}}
+@keyframes e3{0%,60%,100%{color:var(--muted);}62%,97%{color:var(--ink);}}
+@keyframes e4{0%,74%,100%{color:var(--muted);}76%,97%{color:var(--ink);}}
+
+.pause{display:inline-flex;align-items:center;gap:.5rem;font:12px/1 var(--mono);color:var(--muted);cursor:pointer;}
+.pause input{accent-color:var(--accent);margin:0;}
+.trajet:has(.pause input:checked) *{animation-play-state:paused;}
 
 .capture{margin:1rem 0 0;}
 .capture img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;}
@@ -85,7 +134,7 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
   .feat { transition: opacity 0.45s ease, transform 0.45s ease; }
   .feat:not(.vue) { opacity: 0; transform: translateY(8px); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .pause { display: none; } }
 /* À l'impression, aucune étape n'entre jamais dans l'écran : tout doit être là. */
 @media print { .feat { opacity: 1 !important; transform: none !important; } }
 

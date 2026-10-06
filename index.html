@@ -54,7 +54,7 @@
             <g class="agent">
               <rect class="boite" x="8" y="35" width="150" height="100" rx="8"/>
               <text class="nom" x="83" y="82">votre agent</text>
-              <text x="83" y="101">Claude Code</text>
+              <text class="client" x="83" y="101">Claude Code</text>
             </g>
             <g class="proxy">
               <rect class="boite" x="290" y="18" width="220" height="134" rx="8"/>
@@ -71,9 +71,40 @@
               <text x="717" y="101">API d'Etalab</text>
             </g>
           </svg>
+
+          <!-- Le même schéma à la verticale, pour les écrans étroits. -->
+          <svg class="vertical" viewBox="0 0 320 416" role="img" aria-label="Schéma animé du trajet d'une requête entre l'agent, llm-proxy et Albert. La liste qui suit en décrit les quatre étapes.">
+            <path class="voie" d="M96 78V146M96 268V336M224 338V270M224 148V80"/>
+            <path class="pointes" d="M92 139l4 7 4-7M92 329l4 7 4-7M220 277l4-7 4 7M220 87l4-7 4 7"/>
+
+            <g class="pilule p1"><rect x="38" y="100" width="116" height="26" rx="13"/><text x="96" y="117">Anthropic</text></g>
+            <g class="pilule p2"><rect x="38" y="290" width="116" height="26" rx="13"/><text x="96" y="307">OpenAI</text></g>
+            <g class="pilule p3"><rect x="166" y="290" width="116" height="26" rx="13"/><text x="224" y="307">balises XML</text></g>
+            <g class="pilule p4"><rect x="166" y="100" width="116" height="26" rx="13"/><text x="224" y="117">appel d'outil</text></g>
+
+            <g class="agent">
+              <rect class="boite" x="20" y="8" width="280" height="70" rx="8"/>
+              <text class="nom" x="160" y="40">votre agent</text>
+              <text class="client" x="160" y="58">Claude Code</text>
+            </g>
+            <g class="proxy">
+              <rect class="boite" x="20" y="148" width="280" height="120" rx="8"/>
+              <text class="nom" x="160" y="180">llm-proxy</text>
+              <text x="160" y="198">127.0.0.1:8080</text>
+              <text class="jauge-nom" x="42" y="230">quota de la minute</text>
+              <text class="attente" x="278" y="230">attente</text>
+              <rect class="jauge-fond" x="42" y="239" width="236" height="6" rx="3"/>
+              <rect class="jauge" x="42" y="239" width="236" height="6" rx="3"/>
+            </g>
+            <g class="albert">
+              <rect class="boite" x="20" y="338" width="280" height="70" rx="8"/>
+              <text class="nom" x="160" y="370">Albert</text>
+              <text x="160" y="388">API d'Etalab</text>
+            </g>
+          </svg>
         </div>
         <ol class="etapes" role="list">
-          <li><span class="tag i">INFO</span><span>L'agent envoie sa requête au format Anthropic, le proxy la traduit en OpenAI.</span></li>
+          <li><span class="tag i">INFO</span><span>Si l'agent parle Anthropic ou l'API Responses, le proxy traduit sa requête en OpenAI.</span></li>
           <li><span class="tag w">WARN</span><span>Si le quota de la minute est plein, le proxy retient la requête le temps qu'une place se libère.</span></li>
           <li><span class="tag w">WARN</span><span>Il arrive qu'Albert réponde en balises XML au lieu d'un appel d'outil.</span></li>
           <li><span class="tag o">OK</span><span>Le proxy reconstruit l'appel d'outil et l'agent reçoit une réponse qu'il sait lire.</span></li>

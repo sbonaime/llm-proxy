@@ -20,3 +20,23 @@ if (sansMouvement) {
   );
   sections.forEach((section) => observateur.observe(section));
 }
+
+/* Le schéma : à chaque tour, un autre client documenté envoie la requête.
+   Tous parlent OpenAI, sauf ceux de la table des formats. */
+const clients = ["Claude Code", "Crush", "DBeaver", "DeepSeek Harness", "Goose", "Hermes Agent",
+  "jcode", "Mistral Vibe", "OpenCode", "Pi", "QwenCode"];
+const formats = { "Claude Code": "Anthropic", DBeaver: "Responses" };
+const departs = document.querySelectorAll(".p1");
+let tour = 0;
+
+departs.forEach((depart) =>
+  depart.addEventListener("animationiteration", () => {
+    tour = (tour + 1) % clients.length;
+    const format = formats[clients[tour]] ?? "OpenAI";
+    document.querySelectorAll(".client").forEach((nom) => (nom.textContent = clients[tour]));
+    departs.forEach((pilule) => {
+      pilule.querySelector("text").textContent = format;
+      pilule.classList.toggle("natif", format === "OpenAI");
+    });
+  })
+);

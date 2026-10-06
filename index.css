@@ -63,48 +63,62 @@ h1,h2,h3{text-wrap:balance;font-weight:500;}
   .routes .r span:last-child{flex:1 1 100%;}
 }
 
-/* ---- le trajet d'une requête : schéma animé sur une boucle de 14 s.
+/* ---- le trajet d'une requête : schéma animé, un tour toutes les 14 s.
+   Un tour sur deux le quota est plein et la requête attend, d'où les boucles de 28 s.
    Sans animation il reste lisible, pilules à mi-chemin et étapes allumées. ---- */
 .schema{overflow-x:auto;}
-.schema svg{display:block;width:100%;min-width:620px;height:auto;font-family:var(--mono);}
+.schema svg{display:block;width:100%;min-width:620px;height:auto;font-family:var(--mono);--dx:150px;--dy:0px;}
 .schema text{text-anchor:middle;font-size:11.5px;fill:var(--faint);}
 .schema .nom{font-size:15px;font-weight:500;fill:var(--ink);}
 .voie,.pointes{fill:none;stroke:var(--faint);}
 .voie{stroke-dasharray:3 5;}
 .boite{fill:var(--surface-2);stroke:var(--line);}
 
-.pilule{--sens:1;animation:pilule 14s ease-in-out infinite backwards;}
+/* Une pilule va d'une boîte à l'autre : --dx et --dy donnent l'axe, --sens le sens. */
+.pilule{--sens:1;--depart:translate(calc(var(--sens)*-1*var(--dx)),calc(var(--sens)*-1*var(--dy)));--arrivee:translate(calc(var(--sens)*var(--dx)),calc(var(--sens)*var(--dy)));animation:pilule 14s ease-in-out infinite backwards;}
 .pilule rect{fill:var(--surface);stroke:currentColor;}
 .pilule text{fill:currentColor;font-size:12px;}
 .p1{color:var(--muted);animation-delay:.5s;}
-.p2{color:var(--accent);animation-delay:5.5s;}
+.p1.natif{color:var(--accent);}
+.p2{color:var(--accent);animation-name:p2;animation-duration:28s;}
 .p3{color:var(--err);--sens:-1;animation-delay:8.5s;}
 .p4{color:var(--ok);--sens:-1;animation-delay:11s;}
-@keyframes pilule{0%{transform:translateX(calc(var(--sens)*-150px));}14%,100%{transform:translateX(calc(var(--sens)*150px));}}
+@keyframes pilule{0%{transform:var(--depart);}14%,100%{transform:var(--arrivee);}}
+/* Vers Albert : après l'attente au premier tour, aussitôt au second. */
+@keyframes p2{0%,19.6%,50%,59.3%{transform:var(--depart);}26.6%,49.99%,66.3%,100%{transform:var(--arrivee);}}
+
+/* Sur écran étroit, le schéma vertical remplace l'horizontal. */
+.schema .vertical{display:none;min-width:0;max-width:340px;margin:0 auto;--dx:0px;--dy:70px;}
+@media (max-width:760px){
+  .schema svg{display:none;}
+  .schema .vertical{display:block;}
+}
 
 .schema .jauge-nom{text-anchor:start;font-size:10.5px;fill:var(--muted);}
-.schema .attente{text-anchor:end;font-size:10.5px;fill:var(--warn);opacity:0;animation:attente 14s infinite;}
+.schema .attente{text-anchor:end;font-size:10.5px;fill:var(--warn);opacity:0;animation:attente 28s infinite;}
 .jauge-fond{fill:var(--line);}
-.jauge{fill:var(--ok);transform-box:fill-box;transform-origin:left;transform:scaleX(.72);animation:jauge 14s ease-in-out infinite;}
-@keyframes attente{0%,17%,40%,100%{opacity:0;}19%,38%{opacity:1;}}
-@keyframes jauge{0%,20%{transform:scaleX(1);fill:var(--warn);}39%{transform:scaleX(.5);fill:var(--ok);}42%,90%{transform:scaleX(.72);fill:var(--ok);}100%{transform:scaleX(1);fill:var(--warn);}}
+.jauge{fill:var(--ok);transform-box:fill-box;transform-origin:left;transform:scaleX(.72);animation:jauge 28s ease-in-out infinite;}
+@keyframes attente{0%,8.8%,20%,100%{opacity:0;}9.6%,19%{opacity:1;}}
+/* La jauge suit le vrai compte : pleine au départ, elle se vide pendant l'attente,
+   monte quand une requête part puis se corrige un peu à la réponse. */
+@keyframes jauge{0%,10%{transform:scaleX(1);fill:var(--warn);}18.9%{transform:scaleX(.06);fill:var(--ok);}19.6%{transform:scaleX(.06);}21%,37.3%{transform:scaleX(.47);}39%,59.3%{transform:scaleX(.53);}60.7%{transform:scaleX(.94);}87.3%{transform:scaleX(.94);fill:var(--ok);}89%,100%{transform:scaleX(1);fill:var(--warn);}}
 
-.proxy .boite{animation:proxy 14s infinite;}
+.proxy .boite{animation:proxy 28s infinite;}
 .albert .boite,.agent .boite{animation:eclat 14s infinite backwards;}
 .albert .boite{--eclat:var(--accent);animation-delay:7.4s;}
 .agent .boite{--eclat:var(--ok);animation-delay:12.9s;}
-@keyframes proxy{0%,17%,41%,74%,81%,100%{stroke:var(--line);}19%,38%{stroke:var(--warn);}76%,79%{stroke:var(--ok);}}
+@keyframes proxy{0%,8.8%,20.5%,37%,40.5%,87%,90.5%,100%{stroke:var(--line);}9.6%,19%{stroke:var(--warn);}38%,39.5%,88%,89.5%{stroke:var(--ok);}}
 @keyframes eclat{0%,8%,100%{stroke:var(--line);}1.5%,6%{stroke:var(--eclat);}}
 
 .etapes{list-style:none;margin:1.2rem 0 1rem;padding:0;}
 .etapes li{display:flex;align-items:baseline;gap:.8rem;margin-bottom:.4rem;color:var(--ink);animation:14s infinite;}
 .etapes .tag{flex:none;width:4em;text-align:center;margin:0;}
 .etapes li:nth-child(1){animation-name:e1;}
-.etapes li:nth-child(2){animation-name:e2;}
+.etapes li:nth-child(2){animation-name:e2;animation-duration:28s;}
 .etapes li:nth-child(3){animation-name:e3;}
 .etapes li:nth-child(4){animation-name:e4;}
 @keyframes e1{0%,3%,100%{color:var(--muted);}5%,97%{color:var(--ink);}}
-@keyframes e2{0%,17%,100%{color:var(--muted);}19%,97%{color:var(--ink);}}
+@keyframes e2{0%,8.8%,50%,100%{color:var(--muted);}9.6%,48.5%{color:var(--ink);}}
 @keyframes e3{0%,60%,100%{color:var(--muted);}62%,97%{color:var(--ink);}}
 @keyframes e4{0%,74%,100%{color:var(--muted);}76%,97%{color:var(--ink);}}
 

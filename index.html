@@ -106,8 +106,8 @@
         <ol class="etapes" role="list">
           <li><span class="tag i">INFO</span><span>Si l'agent parle Anthropic ou l'API Responses, le proxy traduit sa requête en OpenAI.</span></li>
           <li><span class="tag w">WARN</span><span>Si le quota de la minute est plein, le proxy retient la requête le temps qu'une place se libère.</span></li>
-          <li><span class="tag w">WARN</span><span>Il arrive qu'Albert réponde en balises XML au lieu d'un appel d'outil.</span></li>
-          <li><span class="tag o">OK</span><span>Le proxy reconstruit l'appel d'outil et l'agent reçoit une réponse qu'il sait lire.</span></li>
+          <li><span class="tag w">WARN</span><span>Si l'appel d'outil est en XML, le proxy le corrige.</span></li>
+          <li><span class="tag o">OK</span><span>L'agent reçoit une réponse qu'il sait lire.</span></li>
         </ol>
         <label class="pause"><input type="checkbox"> mettre l'animation en pause</label>
       </div>

@@ -169,7 +169,7 @@ function modele(nom, minute, habituel, creux) {
 
 /* Une disponibilité de modèle : les seaux horaires tels que `/status` les rend.
    `jour` nul vaut "aucune requête sur la fenêtre", jamais "tout va bien" : le
-   proxy ne rend alors aucun taux, et `aboutis` est nul avec lui. */
+   proxy ne rend alors aucun taux et `aboutis` est nul avec lui. */
 function dispo(jour, pannes, refus, aboutis) {
   return {
     heure_pct: jour, jour_pct: jour, semaine_pct: jour,

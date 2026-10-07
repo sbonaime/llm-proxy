@@ -4,7 +4,7 @@
 # publie une release sur jbousquie/llm-proxy, via tea.
 #
 # La compilation se fait dans un WORKTREE git placé sur le commit cible
-# (origin/master par défaut), et non sur le HEAD courant : le binaire embarque
+# (origin/master par défaut) et non sur le HEAD courant : le binaire embarque
 # donc le bon SHA, sans que d'éventuels fichiers non commités polluent le build.
 #
 # Prérequis (une seule fois) :

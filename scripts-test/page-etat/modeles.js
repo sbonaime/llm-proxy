@@ -56,7 +56,7 @@ assert.match(cartes["note-modeles"].textContent, /moins de 1 jeton\/s contre 5 d
 
 /*
 10 bis. Tous les critères satisfaits : la ligne repliée ne porte aucun signe,
-    le pli porte six verdicts, et la disponibilité à 100 % reste dans le pli
+    le pli porte six verdicts et la disponibilité à 100 % reste dans le pli
     plutôt que de prendre la place du nom du modèle.
 */
 const sain = modele("openweight-large", 38, 40);

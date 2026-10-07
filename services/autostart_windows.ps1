@@ -20,7 +20,7 @@
 #
 # Il demande si la fenêtre du proxy doit rester visible. Masquée, la tâche
 # lance le binaire par wscript, qui n'ouvre pas de console. Une console visible
-# se ferme d'un clic, et le proxy avec elle.
+# se ferme d'un clic et le proxy avec elle.
 #
 # Usage : .\autostart_windows.ps1 [chemin du binaire]
 #         défaut : le llm-proxy.exe posé à côté du script
@@ -135,7 +135,7 @@ function Read-Visible {
 #
 # Stop-ScheduledTask termine l'action lancée, pas toujours ce qu'elle a
 # elle-même démarré : en mode masqué, llm-proxy est un fils de wscript et peut
-# survivre. On le termine donc par son nom, et la copie réessaie le temps que
+# survivre. On le termine donc par son nom et la copie réessaie le temps que
 # Windows libère le handle du binaire.
 function Copy-Binaire {
     Get-Process -Name 'llm-proxy' -ErrorAction SilentlyContinue |
@@ -158,13 +158,13 @@ function New-ActionTache {
         return New-ScheduledTaskAction -Execute $BinDest -WorkingDirectory $InstallDir
     }
     # Le troisième argument à True fait attendre wscript jusqu'à la fin du
-    # proxy. La tâche reste donc "en cours d'exécution" tant qu'il tourne, et un
+    # proxy. La tâche reste donc "en cours d'exécution" tant qu'il tourne et un
     # plantage la fait échouer, ce qui déclenche le redémarrage automatique.
     # Avec False, wscript rendait la main aussitôt : la tâche se terminait avec
     # succès et plus rien ne surveillait le proxy.
     # Le taskkill préalable rend Start-ScheduledTask capable de redémarrer.
     # Stop-ScheduledTask ne termine que wscript : le proxy lui survit, garde le
-    # port 8080, et l'instance suivante meurt sans que rien ne le signale.
+    # port 8080 et l'instance suivante meurt sans que rien ne le signale.
     Set-Content -Path $VbsPath -Encoding ASCII -Value @"
 ' Lance llm-proxy sans fenêtre de console. Écrit par autostart_windows.ps1.
 CreateObject("WScript.Shell").Run "taskkill /F /IM llm-proxy.exe", 0, True

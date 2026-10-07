@@ -25,7 +25,7 @@ Service déjà installé : arrêt, remplacement du binaire, redémarrage.
 
 Service absent : il demande confirmation, puis crée
 `~/.local/share/llm-proxy`, y copie `.env.example` sous le nom `.env` s'il le
-trouve, installe le binaire et l'unité systemd, et démarre le service.
+trouve, installe le binaire et l'unité systemd, puis démarre le service.
 
 ## Après une première installation
 
@@ -47,7 +47,7 @@ systemctl --user restart llm-proxy.service
 ## Unité systemd installée
 
 Le service démarre après l'ouverture de session et une fois le réseau
-disponible, et redémarre cinq secondes après un échec. Il tourne sous limites :
+disponible. Il redémarre cinq secondes après un échec et tourne sous limites :
 200 Mo de mémoire, 50 % d'un coeur, disque en lecture seule sauf
 `~/.local/share/llm-proxy`, pas d'élévation de privilèges.
 

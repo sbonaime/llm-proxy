@@ -299,7 +299,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/embeddings|, \verb|/v1/rerank| & Relayés par le régulateur, comme la conversation (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/search| & Relayé par le régulateur, sans CORS (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
-\verb|/proxy/attente?model=X| & Attentes de quota en cours sur un modèle, toutes requêtes confondues, et prévision pour une requête envoyée maintenant, pour qu'un client affiche un décompte. Le modèle s'écrit avec ou sans le préfixe \verb|anthropic-albert/| ; 404 si Albert ne le connaît pas. \\
+\verb|/proxy/attente?model=X| & Attentes de quota en cours sur un modèle, toutes requêtes confondues et prévision pour une requête envoyée maintenant, pour qu'un client affiche un décompte. Le modèle s'écrit avec ou sans le préfixe \verb|anthropic-albert/| ; 404 si Albert ne le connaît pas. \\
 \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj| & \emph{Facultatifs} : page d'état, son JSON, le bac à sable et le journal, si \verb|STATUS_ENABLED=true| (\autoref{sec:journal:page}, \autoref{sec:journal:chat}, \autoref{sec:journal:log}). \\
 \hline
 \end{tabularx}
@@ -519,7 +519,7 @@ Le plancher vaut les octets du corps divisés par 6, images base64 déduites (\v
 
 La fenêtre compte l'entrée entière, cache compris. Depuis le 13 septembre 2026, Albert renvoie le champ \verb|cached_tokens| mais facture toujours ces jetons : les retrancher a produit des 429. Le proxy cite le cache dans le journal, sans le retrancher.
 
-Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté, et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
+Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
 
 \subsubsection{La prédiction du tour suivant}
 
@@ -638,7 +638,7 @@ Sous \verb|ETAT_PERSISTANT=true|, les cumuls survivent au redémarrage dans \ver
 \item modèles : fenêtres de contexte réellement servies, carte repliée par défaut. Chaque modèle porte l'état constaté au dernier appel, \verb|down| ou \verb|online| ;
 \item corrections appliquées, par type ;
 \item refus d'Albert : 429, abandons et cooldowns, carte absente tant qu'Albert n'a rien refusé ;
-\item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte, et sous chaque modèle le verdict de six critères ;
+\item appels aboutis par modèle : débit de sortie, latences médiane et 95\textsuperscript{e} centile, pic d'occupation du contexte et, sous chaque modèle, le verdict de six critères ;
 \item traduction : pertes et motifs d'arrêt, carte absente tant qu'aucune traduction n'a eu lieu ;
 \item routes : requêtes par endpoint ;
 \item réglages du proxy, sans aucune clé, \verb|/status| n'en servant aucune. L'adresse d'écoute ouvre la carte en avertissement si elle sort de la boucle locale sans jeton posé : la clé Albert est alors servie à qui atteint le port. Avec \verb|PROXY_API_KEY| la ligne est informative, sur la boucle locale elle ne paraît pas ;
@@ -651,7 +651,7 @@ Sur un appel d'outil, Albert ne renvoie aucun jeton de sortie. Le débit se lit 
 
 Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un \verb|usage| : un 429 va dans la carte des refus. Les appels sont rangés sous le nom stable du modèle, quel que soit l'alias demandé.
 
-Chaque modèle se déplie sur six critères jugés, dans l'esprit de la page de statut d'Albert : p95 sous dix secondes, débit conforme à l'ordinaire du modèle, débit régulier, contexte sous 90\,\%, aucune panne sur vingt-quatre heures, refus 429 sous 5\,\%. Un critère sans mesure reste gris : le proxy observe le trafic qui passe et ne sonde pas Albert, donc un modèle au repos n'est ni sain ni en panne. Le pli porte aussi la disponibilité des vingt-quatre heures et des sept jours, part des requêtes n'ayant rencontré aucune panne, et un histogramme d'une barre par heure, rouge là où une requête est tombée. Les heures sans relevé y restent vides plutôt que dessinées à zéro : trafic nul ou machine éteinte, le proxy n'en sait rien. Ces compteurs horaires ne survivent au redémarrage qu'avec \verb|ETAT_PERSISTANT|.
+Chaque modèle se déplie sur six critères jugés, dans l'esprit de la page de statut d'Albert : p95 sous dix secondes, débit conforme à l'ordinaire du modèle, débit régulier, contexte sous 90\,\%, aucune panne sur vingt-quatre heures, refus 429 sous 5\,\%. Un critère sans mesure reste gris : le proxy observe le trafic qui passe et ne sonde pas Albert, donc un modèle au repos n'est ni sain ni en panne. Le pli porte aussi la disponibilité des vingt-quatre heures et des sept jours, part des requêtes n'ayant rencontré aucune panne, puis un histogramme d'une barre par heure, rouge là où une requête est tombée. Les heures sans relevé y restent vides plutôt que dessinées à zéro : trafic nul ou machine éteinte, le proxy n'en sait rien. Ces compteurs horaires ne survivent au redémarrage qu'avec \verb|ETAT_PERSISTANT|.
 
 La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.carbon|. Le proxy les cumule sans les recalculer et indique sur combien d'appels porte le cumul : tous n'en portent pas.
 

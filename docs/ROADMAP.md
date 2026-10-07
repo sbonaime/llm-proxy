@@ -100,17 +100,17 @@ long (mesuré 200 les deux). Ces deux rejets sont certains sur medium et
 small, pas sur large. Le bilan de la page d'état ne le sait pas, il classe
 sans regarder le modèle.
 
-Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas, et une
+Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas et une
 variable à `false` par défaut casserait medium, small et code au premier appel
 d'outil. Pas d'interrupteur. "Accepté aujourd'hui" ne suffit pas non plus à
-supprimer : le catalogue change. On garde, et on rejoue le script.
+supprimer : le catalogue change. On garde et on rejoue le script.
 
 - [x] Suppression de `tool_calls: []` : gardée, décidé le 2026-09-04. Les six
   modèles l'acceptent, elle n'évite donc plus de 400 et sort de `REJET_ALBERT`.
   Mais le catalogue bouge et le prochain modèle peut la redemander : cinq
   lignes inertes valent mieux qu'un 400 chez un utilisateur.
 
-### Identifiants d'outil : la règle, et ce qu'elle a corrigé
+### Identifiants d'outil : la règle et ce qu'elle a corrigé
 
 Corrigé le 2026-09-04. vLLM tronque l'identifiant à ses neuf derniers
 caractères s'il en compte plus de neuf (`truncate_tool_call_ids` dans
@@ -137,7 +137,7 @@ cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
   d'une réparation et se garde sans discussion.
 
   La réparation structurelle ne se supprimera pas sur une preuve d'absence :
-  aucune source ne couvre le parc (voir ci-dessous), et les modèles qui
+  aucune source ne couvre le parc (voir ci-dessous) et les modèles qui
   produisent le défaut sont justement ceux qu'on n'observe pas. Le coût est
   asymétrique, cinq lignes inertes contre un appel d'outil cassé en silence.
 
@@ -161,7 +161,7 @@ Les deux s'échappent sans rien deviner.
       tronqué : sans elle, le défaut n'est pas classé.
 - [ ] Classer le défaut, puis décider si la réparation l'absorbe.
 
-### D'où viennent les journaux, et ce qu'ils ne voient pas
+### D'où viennent les journaux et ce qu'ils ne voient pas
 
 Relevé du 2026-09-04, à refaire avant toute conclusion : aucune source
 existante ne mesure la fréquence de ces corrections sur le parc.
@@ -278,7 +278,7 @@ par modèle dans le pli de la carte des appels aboutis, avec le seuil de p95 à
   sondes. Cosmétique, mais c'est ce qui rend sa page lisible d'un coup d'oeil.
 
 Écartés le 2026-09-23, à rouvrir si la carte reste plate à l'usage : les
-rangées de segments sous les critères chiffrés (p95, contexte, refus), et la
+rangées de segments sous les critères chiffrés (p95, contexte, refus) et la
 pastille verte sur chaque ligne. La pastille contredit la règle de la carte,
 rien quand tout va bien pour que l'alerte se voie.
 
@@ -304,7 +304,7 @@ Trois erreurs signalées sur Tchap le 2026-09-18 : une route `/v1/completions`
 que le proxy n'a pas, un lien vers `pi.md` seul au lieu du dossier,
 `STREAM_ENABLED=false` prescrit pour Pi alors que le flux marche.
 
-`/v1/completions` ne sera pas implémentée : Albert ne la sert pas, et le FIM
+`/v1/completions` ne sera pas implémentée : Albert ne la sert pas et le FIM
 demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
 
 - [ ] Proposer la PR si le signalement reste sans suite.

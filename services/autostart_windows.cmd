@@ -7,7 +7,7 @@ REM Positionne le répertoire courant à l'emplacement du script, puis
 REM invoque autostart_windows.ps1 avec ExecutionPolicy Bypass strictement
 REM local à cette invocation. Aucun paramètre. Un .ps1 seul ne s'exécute
 REM pas au double-clic sous Windows (ouverture dans un éditeur par
-REM défaut, et la politique d'exécution par défaut le bloquerait de
+REM défaut et la politique d'exécution par défaut le bloquerait de
 REM toute façon) : ce .cmd est le point d'entrée à double-cliquer.
 REM
 REM Encodage : UTF-8 sans BOM (un BOM casse la lecture de @echo off par

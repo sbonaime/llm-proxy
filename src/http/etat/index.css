@@ -71,7 +71,7 @@ body {
 /* 390 px de plancher : donne quatre colonnes de 450 px,
    et un portable de 1280 px garde ses trois colonnes. */
 /* `start` et non l'étirement par défaut : le régulateur gagne une ligne dès
-   qu'une retenue s'ouvre, et il entraînait ses voisines de la même rangée. */
+   qu'une retenue s'ouvre et il entraînait ses voisines de la même rangée. */
 .grille {
   display: grid; gap: 0.75rem; align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));

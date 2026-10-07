@@ -108,7 +108,7 @@ envoyer_cas() {
 }
 
 
-# Rejoue tous les cas sur tous les modèles, une passe, et note les codes HTTP
+# Rejoue tous les cas sur tous les modèles en une passe et note les codes HTTP
 # dans le fichier de relevé.
 jouer_une_passe() {
   local numero="$1" dossier_passe="$2" releve="$3"

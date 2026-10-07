@@ -1,9 +1,9 @@
 # Fins de ligne par type de fichier.
 #
-# Les lanceurs Windows sont stockés tels quels, en CRLF, et Git n'y touche pas.
+# Les lanceurs Windows sont stockés tels quels, en CRLF : Git n'y touche pas.
 #
 # `text eol=crlf` ne convertit qu'au checkout : l'objet reste en LF dans le
-# dépôt, et un fichier téléchargé depuis la forge arrive donc en LF. cmd.exe
+# dépôt et un fichier téléchargé depuis la forge arrive donc en LF. cmd.exe
 # décale alors sa lecture et exécute des fragments de mots. `-text` fait servir
 # les octets committés, CRLF compris.
 *.cmd -text

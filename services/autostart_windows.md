@@ -12,7 +12,7 @@ le même, sans droits administrateur.
 
 Poser le `.ps1` et le `.cmd` à côté du binaire, dans l'archive de release
 extraite, puis double-cliquer sur `autostart_windows.cmd`. Le `.ps1` seul
-s'ouvrirait dans un éditeur, et la politique d'exécution le bloquerait.
+s'ouvrirait dans un éditeur et la politique d'exécution le bloquerait.
 
 Ou lui donner le chemin du binaire :
 
@@ -46,7 +46,7 @@ Get-Process llm-proxy | Select-Object Id, StartTime
 
 Le troisième appel est le contrôle : l'heure de démarrage doit être celle de
 l'instant. Ni `LastTaskResult` ni une réponse HTTP ne disent si le redémarrage
-a eu lieu. `Stop-ScheduledTask` ne termine que `wscript`, et une instance
+a eu lieu. `Stop-ScheduledTask` ne termine que `wscript` et une instance
 laissée en place garderait le port 8080 en répondant 200, tâche marquée
 réussie.
 
@@ -79,8 +79,8 @@ La tâche reste en cours d'exécution tant que le proxy tourne, dans les deux
 modes d'affichage : c'est ce qui permet le redémarrage après un plantage.
 
 Fenêtre masquée, le défaut : la tâche lance le binaire par `wscript`, qui
-n'ouvre pas de console, et le journal se lit sur la page `/log`. Fenêtre
-visible : la console affiche le journal en direct, et la fermer arrête le
+n'ouvre pas de console. Le journal se lit sur la page `/log`. Fenêtre
+visible : la console affiche le journal en direct et la fermer arrête le
 proxy.
 
 Le script pose la question aux deux passages, création comme mise à jour :
@@ -88,7 +88,7 @@ relancer le `.cmd` suffit pour changer d'avis.
 
 ## Journal
 
-Le proxy n'écrit aucun fichier de log, et la tâche n'a pas de console : sa
+Le proxy n'écrit aucun fichier de log et la tâche n'a pas de console : sa
 sortie est perdue. Deux moyens de la voir.
 
 Poser `STATUS_ENABLED=true` dans le `.env`, puis ouvrir

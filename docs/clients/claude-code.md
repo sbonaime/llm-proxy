@@ -54,7 +54,7 @@ pas par `claude` ou `anthropic`.
 Le sélecteur `/model` liste les modèles de conversation d'Albert sous leur
 alias court quand ils en ont un (`openweight-large`, `openweight-medium`,
 `openweight-small`, `openweight-code`, `openweight-ocr`) et sous leur
-identifiant Albert sinon (`deepseek-v4-flash`), étiquetés "From gateway".
+nom le plus court sinon (`deepseek-v4-flash`), étiquetés "From gateway".
 
 La route `GET /v1/models` du proxy interroge Albert et expose chaque modèle
 sous la forme `anthropic-albert/<nom>` ; le proxy retire ce préfixe avant

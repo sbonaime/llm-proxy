@@ -279,6 +279,15 @@ fn choisir_nom(noms: &[String]) -> usize {
         .unwrap_or(0)
 }
 
+/// Le nom d'un modèle pour tout le proxy : la liste servie aux clients le
+/// choisit comme la table, la page d'état et le journal.
+pub(crate) fn nom_affiche(modele: &ModelEntry) -> String {
+    let mut noms: Vec<String> = modele.aliases.clone();
+    noms.push(modele.id.clone());
+    let rang = choisir_nom(&noms);
+    noms.swap_remove(rang)
+}
+
 /// Tous les modèles dans l'ordre de leur création, nom canonique puis alias.
 ///
 /// L'ordre rattache les quotas à leur modèle (`sluicer::plafonds::aligner`),

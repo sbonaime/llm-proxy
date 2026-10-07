@@ -11,7 +11,7 @@
 //! l'enlève de la liste annoncée.
 
 use super::{AppState, ALIAS_MODELE_ALBERT};
-use crate::backend::albert_client::ModeleDeclare;
+use crate::backend::albert_client::{nom_affiche, ModeleDeclare};
 use crate::models::openai::ModelEntry;
 use axum::{
     extract::State,
@@ -149,7 +149,7 @@ fn exposer(modeles: Vec<ModelEntry>, corrigees: &HashMap<String, u32>) -> Vec<Mo
         let corrigee = std::iter::once(&modele.id)
             .chain(modele.aliases.iter())
             .find_map(|nom| corrigees.get(nom).copied());
-        let alias = alias_prefere(&modele);
+        let alias = nom_affiche(&modele);
         // Déduplique au cas où deux entrées partageraient un alias.
         if vus.insert(alias.clone()) {
             liste.push(ModeleExpose {
@@ -205,17 +205,6 @@ fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
             noms_amont: declare.autres_noms,
         })
         .collect()
-}
-
-/// Renvoie l'alias à afficher pour un modèle : le premier alias `openweight-*`
-/// s'il existe (nom court stable), sinon l'id canonique en dernier recours.
-fn alias_prefere(modele: &ModelEntry) -> String {
-    modele
-        .aliases
-        .iter()
-        .find(|alias| alias.to_lowercase().starts_with("openweight-"))
-        .cloned()
-        .unwrap_or_else(|| modele.id.clone())
 }
 
 /// Indique si un type de modèle Albert est utilisable en conversation.

@@ -65,9 +65,6 @@ toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
 Livré le 2026-10-07 : la liste est relue chaque heure, même sans trafic. Un
 modèle disparu sort en WARN.
 
-- [ ] Nom de deepseek : `/v1/models` expose `deepseek-v4-flash-0731`, la page
-  d'état dit `deepseek-v4-flash`. `alias_prefere` retombe sur l'identifiant,
-  `choisir_nom` sur le nom le plus court. À ramener à une seule règle.
 - [ ] Pannes courtes : la liste est relue chaque heure, le compte toutes les
   six heures. Une panne plus brève reste invisible, comme celle du 2026-10-07.
   Avant de resserrer, mesurer si `/v1/models` et `/v1/me/info` comptent dans

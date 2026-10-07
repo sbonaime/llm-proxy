@@ -40,7 +40,7 @@ providers:
 
 Pour une session :
 ```bash
-goose session --model deepseek-v4-flash-0731
+goose session --model deepseek-v4-flash
 ```
 
 Pour toutes les sessions : `model` sous `providers.openai`.

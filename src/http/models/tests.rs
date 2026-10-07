@@ -214,29 +214,33 @@ fn repli_depuis_table_vide_n_invente_rien() {
     assert!(repli_depuis_table(Vec::new()).is_empty());
 }
 
+/// `/v1/models` nomme un modèle comme la page d'état : l'alias `openweight-*`,
+/// sinon son nom le plus court. deepseek s'appelait `deepseek-v4-flash-0731`
+/// ici et `deepseek-v4-flash` partout ailleurs.
 #[test]
-fn alias_prefere_retient_l_alias_court() {
-    let modele = ModelEntry {
-        id: "deepseek-ai/DeepSeek-V4-Flash".to_string(),
+fn le_nom_expose_est_celui_de_la_page_d_etat() {
+    let modele = |id: &str, aliases: &[&str]| ModelEntry {
+        id: id.to_string(),
         model_type: "text-generation".to_string(),
-        aliases: vec![
-            "deepseek-v4-flash".to_string(),
-            "openweight-code".to_string(),
+        aliases: aliases.iter().map(|alias| alias.to_string()).collect(),
+        max_context_length: Some(131_072),
+        created: 0,
+    };
+    let liste = exposer(
+        vec![
+            modele(
+                "deepseek-v4-flash-0731",
+                &["deepseek-ai/DeepSeek-V4-Flash-0731", "deepseek-v4-flash"],
+            ),
+            modele("gpt-oss-120b", &["openweight-large", "openai/gpt-oss-120b"]),
+            modele("albert-large", &[]),
         ],
-        max_context_length: Some(393_216),
-        created: 0,
-    };
-    assert_eq!(alias_prefere(&modele), "openweight-code");
-}
+        &HashMap::new(),
+    );
 
-#[test]
-fn alias_prefere_retombe_sur_l_id() {
-    let modele = ModelEntry {
-        id: "albert-large".to_string(),
-        model_type: "text-generation".to_string(),
-        aliases: vec![],
-        max_context_length: None,
-        created: 0,
-    };
-    assert_eq!(alias_prefere(&modele), "albert-large");
+    let noms: Vec<&str> = liste.iter().map(|expose| expose.alias.as_str()).collect();
+    assert_eq!(
+        noms,
+        ["deepseek-v4-flash", "openweight-large", "albert-large"]
+    );
 }

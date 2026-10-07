@@ -27,7 +27,7 @@ mod vues;
 
 /// Re-export : `instantane_fenetres` rend ce type, les appelants doivent
 /// pouvoir le nommer.
-pub(crate) use fenetres_contexte::ModeleDeclare;
+pub(crate) use fenetres_contexte::{nom_affiche, ModeleDeclare};
 
 use crate::backend::retry::ThrottleState;
 use crate::config::Config;

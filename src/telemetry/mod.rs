@@ -51,32 +51,23 @@ const OTLP_ENDPOINT_DEFAUT: &str = "http://127.0.0.1:4318/v1/traces";
 /// conserver et appeler [`arreter`] à l'extinction pour vider le tampon
 /// d'export. `None` quand seuls les logs console sont actifs.
 pub fn initialiser() -> Option<SdkTracerProvider> {
-    // Filtre console : lit RUST_LOG (trace, debug, info, warn, error) ;
-    // tombe sur `info` si la variable est absente ou invalide. Sans cet
-    // EnvFilter, le filtre resterait figé à `info` et on ne pourrait pas
-    // activer `debug` ou `trace` à chaud via le `.env`.
+    // Filtre console : lit RUST_LOG, `info` si la variable est absente ou
+    // invalide. Sans cet EnvFilter, impossible de passer en `debug` ou en
+    // `trace` par le `.env`.
     let filtre_console =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    // Couche console. Deux formatteurs maison la gouvernent, chacun documenté
-    // dans son module : `ChampsConsole` trie les champs du préfixe, pour que
-    // les attributs normalisés destinés à l'export n'encombrent pas la ligne
-    // et `FormatConsole` dispose les éléments, notamment l'icône du message
-    // qu'il remonte au contact du niveau. Les spans gardent tous leurs
-    // attributs dans les deux cas : l'export OTLP reste complet.
-    //
-    // Les réglages `with_target`, `with_level` et `with_thread_ids` du
-    // constructeur ne s'appliquent qu'au formatteur par défaut : ils seraient
-    // sans effet ici, d'où leur absence.
+    // Couche console : `ChampsConsole` trie les champs, `FormatConsole` dispose
+    // la ligne, l'export OTLP garde tous les attributs. `with_target`,
+    // `with_level` et `with_thread_ids` n'agissent que sur le format par défaut.
     let console = tracing_subscriber::fmt::layer()
         .fmt_fields(ChampsConsole)
         .event_format(FormatConsole::default())
         .with_filter(filtre_console);
 
-    // Couche du tampon web : mêmes formatteurs que la console, sans couleurs
-    // et sans filtre `RUST_LOG`. Le niveau est figé à `info` : au-delà, le
-    // proxy journalise les corps de requête et de réponse, que la page `/log`
-    // n'a pas à publier. Voir `journal_web`.
+    // Tampon web : mêmes formatteurs, sans couleurs ni filtre `RUST_LOG`.
+    // Niveau figé à `info` : au-delà le proxy journalise les corps de requête
+    // et de réponse, que la page `/log` n'a pas à publier. Voir `journal_web`.
     let tampon_web = tracing_subscriber::fmt::layer()
         .fmt_fields(ChampsConsole)
         .event_format(FormatConsole::default())

@@ -51,11 +51,9 @@ where
             .format_fields(Writer::new(&mut corps), event)?;
         let (icone, reste) = separer_icone(&corps);
 
-        // Le contexte de spans passe aussi par un tampon : il faut savoir s'il
-        // est vide pour ne pas laisser deux espaces avant le message quand
-        // l'évènement est émis hors de tout span (bannière de démarrage).
-        // Les couleurs ne dépendent pas du drapeau ANSI de ce tampon mais du
-        // style appliqué à l'écriture, d'où le paramètre passé séparément.
+        // Le contexte de spans passe par un tampon : vide, hors de tout span,
+        // il laisserait deux espaces avant le message. Les couleurs viennent
+        // du style appliqué à l'écriture, d'où `ansi` passé à part.
         let mut spans = String::new();
         ecrire_contexte_spans(ctx, &mut Writer::new(&mut spans), ansi)?;
 

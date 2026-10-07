@@ -26,9 +26,8 @@ const LECTURE_CORPS_TIMEOUT_SECS: u64 = 60;
 
 /// Assemble le routeur axum avec ses routes et l'état partagé.
 pub(crate) fn build_router(state: AppState) -> Router {
-    // Les routes de l'API portent le CORS permissif ; celles de la page d'état
-    // sont montées à part, sans lui, pour qu'une page web tierce ouverte dans
-    // le navigateur ne puisse pas lire l'état du proxy (voir `etat`).
+    // CORS permissif sur l'API seulement : la page d'état est montée sans,
+    // pour qu'une page web tierce ne puisse pas la lire (voir `etat`).
     // Le jeton sous le CORS, sinon le préflight OPTIONS se prend le 401.
     let api = avec_jeton(routes_api(), &state).layer(cors_permissif());
 

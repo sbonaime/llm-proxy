@@ -61,12 +61,9 @@ impl Accumulateur {
             });
         }
 
-        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien, qui
-        // porte en plus le coût et l'empreinte carbone. Le dernier reçu gagne,
-        // c'est la comptabilité d'Albert, celle que le chemin non streamé voit.
-        //
-        // Exception sur les jetons d'entrée : le plus grand vu l'emporte. Un
-        // dernier chunk à zéro rendrait la fenêtre TPM aveugle en flux.
+        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien avec
+        // coût et empreinte. Le dernier gagne, sauf pour les jetons d'entrée où
+        // le plus grand l'emporte : un zéro final aveuglerait la fenêtre TPM.
         if let Some(mut usage) = chunk.usage {
             let deja_vu = self.usage.as_ref().map_or(0, |u| u.prompt_tokens);
             if deja_vu > usage.prompt_tokens {

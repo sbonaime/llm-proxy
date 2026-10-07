@@ -198,10 +198,9 @@ impl TableFenetres {
             return;
         };
 
-        // Une liste vide n'est pas une réponse : c'est ce que renvoie une
-        // passerelle qui répond 200 pendant qu'Albert redémarre. La verrouiller
-        // comme un chargement abouti figerait la table vide pour de bon, sans
-        // plus aucune reprise.
+        // Une liste vide n'est pas une réponse : une passerelle la renvoie en
+        // 200 pendant qu'Albert redémarre. La prendre pour un chargement
+        // abouti figerait la table vide, sans plus aucune reprise.
         if modeles.is_empty() {
             tracing::warn!("Albert déclare zéro modèle, table de contexte inchangée.");
             return;

@@ -183,10 +183,9 @@ impl AlbertBackend {
         let attente = place.attente();
         let generation = duree.saturating_sub(attente);
 
-        // Compté sous le nom stable du modèle, pas sous celui demandé : deux
-        // clients visant le même modèle par deux alias différents doivent
-        // alimenter une seule ligne. Table pas encore chargée, on garde le nom
-        // demandé.
+        // Compté sous le nom stable du modèle : deux clients qui le visent
+        // par deux alias alimentent une seule ligne. Table pas encore
+        // chargée, on garde le nom demandé.
         let nom_compte = self
             .fenetres
             .nom_canonique(modele_demande)
@@ -225,9 +224,8 @@ impl AlbertBackend {
             });
 
             // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert
-            // a réellement lu, pas la prédiction faite au départ et le tour
-            // suivant de cette conversation s'en déduira. Les jetons servis
-            // par le cache ne vont qu'au journal.
+            // a lu et non la prédiction. Le tour suivant s'en déduit. Les
+            // jetons servis par le cache ne vont qu'au journal.
             self.sluicer.confirmer(
                 place,
                 usage.prompt_tokens,

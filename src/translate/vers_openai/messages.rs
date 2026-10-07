@@ -99,10 +99,9 @@ fn trier_blocs(blocs: Vec<ant::ContentBlock>, pertes: &mut Vec<&'static str>) ->
                 trie.resultats_outils
                     .push(message_resultat_outil(tool_use_id, &content, is_error));
             }
-            // Le raisonnement des tours précédents n'est pas rejoué vers
-            // Albert : l'API ne prévoit aucun champ pour le recevoir et le
-            // remettre dans le texte le ferait passer pour une réponse. Même
-            // convention que l'API DeepSeek.
+            // Le raisonnement des tours précédents n'est pas rejoué : l'API
+            // n'a aucun champ pour lui et le remettre dans le texte le ferait
+            // passer pour une réponse. Même convention que l'API DeepSeek.
             ant::ContentBlock::Thinking { .. } => noter(pertes, "raisonnement_non_rejoue"),
             // Bloc de type non modélisé : ignoré.
             ant::ContentBlock::Unknown => noter(pertes, "bloc_non_modelise"),

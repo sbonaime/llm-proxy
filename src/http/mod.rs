@@ -179,10 +179,9 @@ impl IntoResponse for AppError {
         // proxy, timeout...). Le corps envoyé au client, lui, l'omet.
         error!("❌ Erreur: {:#}", self.0);
 
-        // 500 par défaut, sauf si le backend Albert a attaché un StatusHint :
-        // le vrai statut (429, 5xx amont) est propagé pour le backoff du
-        // client, avec le Retry-After et l'éventuelle consigne de ne pas
-        // réessayer.
+        // 500 par défaut. Si le backend a attaché un StatusHint, le vrai
+        // statut (429, 5xx amont) part au client avec le Retry-After et la
+        // consigne éventuelle de ne pas réessayer.
         let verdict = erreurs::analyser(&self.0, StatusCode::INTERNAL_SERVER_ERROR);
 
         let mut reponse = (verdict.statut, corps_client(&self.0, verdict.statut)).into_response();

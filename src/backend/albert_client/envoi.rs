@@ -17,11 +17,9 @@ use anyhow::{Context, Result};
 use std::time::Instant;
 
 impl AlbertBackend {
-    // Le span isole la partie "appel Albert" (retries compris) dans la trace
-    // de la requête HTTP. L'attribut suit la convention sémantique GenAI
-    // d'OpenTelemetry (`gen_ai.request.model`) ; l'alias et le repli étant
-    // résolus par les handlers avant cet appel, il reflète le modèle
-    // réellement demandé à Albert.
+    // Le span isole l'appel Albert, reprises comprises, dans la trace HTTP.
+    // `gen_ai.request.model` suit la convention GenAI d'OpenTelemetry et
+    // porte le modèle réellement demandé, alias et repli déjà résolus.
     #[tracing::instrument(
         name = "albert_send",
         skip_all,
@@ -41,11 +39,9 @@ impl AlbertBackend {
             self.config.max_tokens_plafond,
         )?;
 
-        // Les corrections de requête sont comptées avant l'appel : elles ont
-        // eu lieu, qu'Albert réponde ou non. La requête elle-même est comptée
-        // ici, pour servir de dénominateur à leur taux : le compte des appels
-        // aboutis, tenu par modèle, laissait le taux dépasser 100 % dès qu'une
-        // requête corrigée n'aboutissait pas.
+        // Corrections et requête sont comptées avant l'appel, qu'Albert
+        // réponde ou non. Rapporté aux seuls appels aboutis, le taux de
+        // correction dépassait 100 % dès qu'une requête corrigée échouait.
         self.metriques.enregistrer_requete_traitee();
         self.metriques
             .enregistrer_corrections(client, &prepare.corrections);

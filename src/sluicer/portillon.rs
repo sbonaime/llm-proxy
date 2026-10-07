@@ -112,9 +112,15 @@ impl Sluicer {
         let mut garde: Option<GardeAttente> = None;
 
         while tour < TOURS_PLACE_MAX {
+            // Écoute posée avant l'essai : une correction survenue entre
+            // l'essai et le sommeil ne se perd pas.
+            let reveil = self.reveil.notified();
+            tokio::pin!(reveil);
+            reveil.as_mut().enable();
+
             let (requetes, jetons) = match self.tenter_place(nom, predits, octets, cle) {
                 Ok(mut place) => {
-                    if tour > 0 {
+                    if garde.is_some() {
                         place.marquer_attente(debut.elapsed());
                     }
                     return place;
@@ -145,10 +151,15 @@ impl Sluicer {
                 );
                 break;
             }
-            journaliser_attente(fenetre, nom, attente, tour);
+            journaliser_attente(fenetre, nom, attente, garde.is_none());
             ajuster_garde(&mut garde, &self.registre, nom, fenetre, attente);
-            tokio::time::sleep(attente).await;
-            tour += 1;
+
+            // Une fenêtre corrigée réveille avant l'échéance : la place est
+            // retentée tout de suite. Seule l'échéance compte pour un tour.
+            tokio::select! {
+                _ = tokio::time::sleep(attente) => tour += 1,
+                _ = &mut reveil => {}
+            }
         }
 
         if tour == TOURS_PLACE_MAX {
@@ -160,7 +171,7 @@ impl Sluicer {
         }
 
         let mut place = self.fenetres.reserver(nom, predits, octets, cle);
-        if tour > 0 {
+        if garde.is_some() {
             place.marquer_attente(debut.elapsed());
         }
         place
@@ -182,10 +193,10 @@ fn ajuster_garde(
     }
 }
 
-/// Dit l'attente au journal : une ligne visible au premier tour, un simple
-/// debug ensuite, les suivants n'étant que du rattrapage.
-fn journaliser_attente(fenetre: &str, nom: &str, attente: Duration, tour: usize) {
-    if tour == 0 {
+/// Dit l'attente au journal : une ligne visible la première fois, un simple
+/// debug ensuite, les suivantes n'étant que du rattrapage.
+fn journaliser_attente(fenetre: &str, nom: &str, attente: Duration, premiere: bool) {
+    if premiere {
         tracing::info!(
             "⏳ Fenêtre {} de {} pleine, attente de {:.1} s avant envoi",
             fenetre,
@@ -194,11 +205,10 @@ fn journaliser_attente(fenetre: &str, nom: &str, attente: Duration, tour: usize)
         );
     } else {
         tracing::debug!(
-            "⏳ Fenêtre {} de {} reprise de vitesse, {:.1} s de plus (tour {})",
+            "⏳ Fenêtre {} de {} toujours pleine, {:.1} s de plus",
             fenetre,
             nom,
-            attente.as_secs_f32(),
-            tour + 1
+            attente.as_secs_f32()
         );
     }
 }

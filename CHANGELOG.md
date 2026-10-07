@@ -11,6 +11,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - La liste des modèles d'Albert est relue chaque heure, même sans trafic. Un proxy au repos ne la relisait jamais : un modèle pouvait disparaître sans trace au journal.
 
 ### Modifié
+- Une requête retenue repart dès que la fenêtre a de la place, sans dormir jusqu'à l'échéance calculée.
 - Journal : `Modèle disparu` sort en WARN au lieu d'INFO.
 - Journal : quand le compte déclare moins de routeurs que de modèles, l'avertissement nomme le routeur absent et son modèle.
 

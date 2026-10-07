@@ -46,7 +46,9 @@ use prediction::Prediction;
 use reqwest::Client;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Notify;
 
 /// Marge ajoutée à toute attente calculée sur la fenêtre.
 ///
@@ -84,6 +86,8 @@ pub struct Sluicer {
     registre: Attentes,
     /// Ce que la journée a consommé, pour voir venir un quota journalier.
     journee: Journee,
+    /// Réveille les requêtes retenues quand la fenêtre se corrige.
+    reveil: Arc<Notify>,
 }
 
 impl Sluicer {
@@ -144,6 +148,7 @@ impl Sluicer {
             lissage,
             registre: Attentes::default(),
             journee: Journee::new(client, url_base, cle),
+            reveil: Arc::new(Notify::new()),
         }
     }
 
@@ -284,6 +289,9 @@ impl Sluicer {
         let total = self
             .fenetres
             .confirmer(place.modele(), place.id(), prompt_tokens);
+        // Le vrai chiffre peut libérer de la place : les requêtes retenues
+        // retentent la leur.
+        self.reveil.notify_waiters();
 
         // Albert a accepté plus que le plafond connu : c'est ce modèle qui est
         // mieux doté, pas tous.

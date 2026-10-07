@@ -1,5 +1,6 @@
 //! Ce que le portillon retient avant l'envoi et ce que la reprise attend.
 
+use super::super::{fenetre, Sluicer};
 use super::{sluicer_de_test, CLE};
 use std::time::{Duration, Instant};
 
@@ -79,6 +80,50 @@ async fn un_refus_remplit_la_fenetre_et_retient_la_suite() {
     let depart = tokio::time::Instant::now();
     let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
     assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
+/// Une requête prédite à 200 000 jetons occupe la fenêtre, une autre de 55 000
+/// attend derrière elle.
+async fn une_requete_retenue(
+    sluicer: &Sluicer,
+) -> (
+    fenetre::Reservation,
+    tokio::task::JoinHandle<fenetre::Reservation>,
+) {
+    sluicer.plafonds.poser_tpm(246_000);
+    let premiere = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
+
+    let portillon = sluicer.clone();
+    let retenue =
+        tokio::spawn(async move { portillon.attendre_sa_place("m", 220_000, CLE + 1).await });
+    // Le temps pour elle d'arriver à son sommeil.
+    tokio::time::sleep(Duration::from_millis(1)).await;
+    (premiere, retenue)
+}
+
+/// La fenêtre se corrige quand Albert a compté moins que prédit : la requête
+/// retenue repart tout de suite. Elle dormait 45 s de trop le 2026-10-07.
+#[tokio::test(start_paused = true)]
+async fn une_fenetre_corrigee_reveille_la_requete_retenue() {
+    let sluicer = sluicer_de_test();
+    let (premiere, retenue) = une_requete_retenue(&sluicer).await;
+
+    sluicer.confirmer(&premiere, 50_000, 10, 0);
+
+    let place = tokio::time::timeout(Duration::from_secs(1), retenue).await;
+    assert!(place.is_ok(), "la requête a dormi jusqu'à l'échéance");
+}
+
+/// Un réveil sans place ne fait pas partir la requête : elle se rendort.
+#[tokio::test(start_paused = true)]
+async fn un_reveil_sans_place_ne_fait_pas_partir_la_requete() {
+    let sluicer = sluicer_de_test();
+    let (premiere, retenue) = une_requete_retenue(&sluicer).await;
+
+    sluicer.confirmer(&premiere, 200_000, 10, 0);
+
+    let place = tokio::time::timeout(Duration::from_secs(1), retenue).await;
+    assert!(place.is_err(), "partie dans une fenêtre pleine");
 }
 
 /// La reprise interroge les deux fenêtres et doit obtenir la plus longue :

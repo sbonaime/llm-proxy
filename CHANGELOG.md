@@ -15,6 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Journal : quand le compte déclare moins de routeurs que de modèles, l'avertissement nomme le routeur absent et son modèle.
 
 ### Corrigé
+- Consommation du jour : le relevé échouait en silence depuis la version 0.8.0 de l'API d'Albert et ne voyait plus que le trafic du proxy. Il interroge `/v1/me/usage` modèle par modèle. Un relevé raté sort maintenant en WARN, une fois.
 - Page d'état : la part du proxy dans les appels de la clé ne s'affichait plus. Albert exige `end_time` sur `/v1/me/usage` depuis sa version 0.8.0 et rend un total par jour.
 - Service Linux : le `.env` est créé en `chmod 600`.
 - Service Linux : la description de l'unité systemd est à jour.

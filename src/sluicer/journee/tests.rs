@@ -1,7 +1,9 @@
-//! Tests de [`super`] : le comptage, le dédoublonnage et la remise à zéro.
+//! Tests de [`super`] : le relevé par modèle, la remise à zéro et le témoin.
 
-use super::releve::{Enregistrement, UsageJetons};
+use super::releve::{totaux, Totaux};
 use super::*;
+use wiremock::matchers::{method, path, query_param};
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const MODELE: &str = "deepseek-v4-flash";
 
@@ -29,23 +31,17 @@ fn reposer(journee: &Journee) {
     }
 }
 
-fn enregistrement(created: i64, jetons: u64) -> Enregistrement {
-    Enregistrement {
-        model: Some(MODELE.to_string()),
-        created,
-        usage: Some(UsageJetons {
-            total_tokens: Some(jetons),
-        }),
-    }
+/// Le total du jour qu'Albert rend pour le modèle de test.
+fn total_du_jour(requetes: u64, jetons: u64) -> Vec<(String, Totaux)> {
+    vec![(MODELE.to_string(), (requetes, jetons))]
 }
 
-/// Ce que le relevé compte se retrouve tel quel dans la vue.
+/// Ce que le relevé rend se retrouve tel quel dans la vue.
 #[test]
-fn un_releve_compte_ses_enregistrements() {
+fn un_releve_pose_le_total_du_jour() {
     let journee = journee_de_test();
-    let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 30), enregistrement(101, 12)]);
+    journee.ranger(jour_utc(), total_du_jour(2, 42));
 
     let vues = journee.consommations();
     assert_eq!(vues.len(), 1);
@@ -54,26 +50,17 @@ fn un_releve_compte_ses_enregistrements() {
     assert_eq!(vues[0].1.total_jetons(), 42);
 }
 
-/// Le compteur local emploie le nom court, le relevé rend l'identifiant
-/// complet. Sans la table des alias, le même modèle tenait deux lignes et sa
-/// consommation était coupée en deux.
+/// Avant le chargement de la liste, le compteur local range sous le nom que le
+/// client demande. Sans la table des noms, le même modèle tenait deux lignes.
 #[test]
 fn les_deux_nomenclatures_se_rejoignent_sur_le_nom_court() {
     let journee = journee_de_test();
     let jour = jour_utc();
+    let large = |jetons| vec![("openweight-large".to_string(), (1, jetons))];
 
-    journee.noter("openweight-large", 5);
-    journee.ranger(
-        jour,
-        vec![Enregistrement {
-            model: Some("openai/gpt-oss-120b".to_string()),
-            created: 100,
-            usage: Some(UsageJetons {
-                total_tokens: Some(30),
-            }),
-        }],
-    );
-    // Deux lignes tant que les alias sont inconnus.
+    journee.noter("openai/gpt-oss-120b", 5);
+    journee.ranger(jour, large(30));
+    // Deux lignes tant que les autres noms sont inconnus.
     assert_eq!(journee.consommations().len(), 2);
 
     journee.retenir_alias(vec![(
@@ -87,50 +74,32 @@ fn les_deux_nomenclatures_se_rejoignent_sur_le_nom_court() {
     // 30 et non 35 : le relevé fait foi et efface le compteur local, qui
     // suivait la même requête sous l'autre nom.
     assert_eq!(vues[0].1.total_jetons(), 30);
-
-    // Un relevé postérieur tombe directement sur le nom court.
-    journee.ranger(
-        jour,
-        vec![Enregistrement {
-            model: Some("openai/gpt-oss-120b".to_string()),
-            created: 200,
-            usage: Some(UsageJetons {
-                total_tokens: Some(7),
-            }),
-        }],
-    );
-    let vues = journee.consommations();
-    assert_eq!(vues.len(), 1);
-    assert_eq!(vues[0].1.total_jetons(), 37);
 }
 
-/// `start_time` est inclusif (mesuré le 2026-09-01) : le relevé suivant rend à
-/// nouveau les enregistrements de la dernière seconde vue. Sans dédoublonnage,
-/// ils seraient comptés deux fois.
+/// Albert rend le total du jour, pas ce qui est neuf : un relevé remplace le
+/// précédent au lieu de s'y ajouter.
 #[test]
-fn le_meme_enregistrement_n_est_compte_qu_une_fois() {
+fn un_releve_remplace_le_precedent() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 30)]);
-    journee.ranger(jour, vec![enregistrement(100, 30)]);
-
-    assert_eq!(journee.consommations()[0].1.total_requetes(), 1);
-}
-
-/// Deux appels dans la même seconde ne se confondent pas : leurs empreintes
-/// diffèrent par les jetons et le second doit bien être compté.
-#[test]
-fn deux_appels_de_la_meme_seconde_comptent_tous_les_deux() {
-    let journee = journee_de_test();
-    let jour = jour_utc();
-
-    journee.ranger(jour, vec![enregistrement(100, 30)]);
-    journee.ranger(jour, vec![enregistrement(100, 30), enregistrement(100, 55)]);
+    journee.ranger(jour, total_du_jour(1, 30));
+    journee.ranger(jour, total_du_jour(2, 85));
 
     let conso = journee.consommations()[0].1;
     assert_eq!(conso.total_requetes(), 2);
     assert_eq!(conso.total_jetons(), 85);
+}
+
+/// Un modèle qu'Albert rend à zéro n'a pas de ligne : la carte ne liste que ce
+/// qui a servi.
+#[test]
+fn un_modele_au_repos_n_a_pas_de_ligne() {
+    let journee = journee_de_test();
+
+    journee.ranger(jour_utc(), total_du_jour(0, 0));
+
+    assert!(journee.consommations().is_empty());
 }
 
 /// Le compteur local comble l'intervalle, puis s'efface : le relevé fait foi et
@@ -145,7 +114,7 @@ fn le_compteur_local_s_efface_au_releve() {
     assert_eq!(conso.total_requetes(), 1);
     assert_eq!(conso.requetes, 0, "rien de relevé pour l'instant");
 
-    journee.ranger(jour, vec![enregistrement(100, 40)]);
+    journee.ranger(jour, total_du_jour(1, 40));
     let conso = journee.consommations()[0].1;
     assert_eq!(conso.total_requetes(), 1, "compté une fois, pas deux");
     assert_eq!(conso.requetes_depuis, 0);
@@ -158,8 +127,8 @@ fn un_releve_de_la_veille_est_ecarte() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 30)]);
-    journee.ranger(jour - 1, vec![enregistrement(50, 900)]);
+    journee.ranger(jour, total_du_jour(1, 30));
+    journee.ranger(jour - 1, total_du_jour(9, 900));
 
     assert_eq!(journee.consommations()[0].1.total_jetons(), 30);
 }
@@ -173,16 +142,16 @@ fn le_temoin_signale_quand_albert_compte_moins() {
     let jour = jour_utc();
 
     // Premier relevé : point zéro, pas une mesure.
-    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.ranger(jour, total_du_jour(1, 500_000));
 
     // Le proxy voit 400 000 jetons, Albert n'en facture que 200 000.
     journee.noter(MODELE, 400_000);
     reposer(&journee);
-    journee.ranger(jour, vec![enregistrement(200, 200_000)]);
+    journee.ranger(jour, total_du_jour(2, 700_000));
 
     // Relevé sans rien de neuf : le total d'Albert s'est figé, l'écart devient
     // un fait.
-    journee.ranger(jour, vec![]);
+    journee.ranger(jour, total_du_jour(2, 700_000));
 
     let etat = journee.etat.lock().expect("verrou");
     assert!(etat.temoin_signale, "50 % d'écart doit alerter");
@@ -195,14 +164,14 @@ fn le_temoin_attend_que_le_compte_d_albert_se_fige() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.ranger(jour, total_du_jour(1, 500_000));
     journee.noter(MODELE, 400_000);
     reposer(&journee);
 
     // Deux relevés au repos, mais le compte d'Albert bouge entre les deux.
-    journee.ranger(jour, vec![enregistrement(200, 100_000)]);
+    journee.ranger(jour, total_du_jour(2, 600_000));
     reposer(&journee);
-    journee.ranger(jour, vec![enregistrement(300, 100_000)]);
+    journee.ranger(jour, total_du_jour(3, 700_000));
 
     assert!(
         !journee.etat.lock().expect("verrou").temoin_signale,
@@ -217,10 +186,10 @@ fn le_temoin_se_tait_tant_que_le_trafic_dure() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.ranger(jour, total_du_jour(1, 500_000));
     journee.noter(MODELE, 400_000);
     // Pas de `reposer` : la requête vient d'être comptée.
-    journee.ranger(jour, vec![enregistrement(200, 200_000)]);
+    journee.ranger(jour, total_du_jour(2, 700_000));
 
     assert!(
         !journee.etat.lock().expect("verrou").temoin_signale,
@@ -229,7 +198,7 @@ fn le_temoin_se_tait_tant_que_le_trafic_dure() {
 
     // Le trafic retombe : le relevé suivant a rattrapé, l'écart devient un fait.
     reposer(&journee);
-    journee.ranger(jour, vec![enregistrement(300, 0)]);
+    journee.ranger(jour, total_du_jour(2, 700_000));
     assert!(journee.etat.lock().expect("verrou").temoin_signale);
 }
 
@@ -239,9 +208,9 @@ fn le_temoin_se_tait_quand_les_comptes_concordent() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.ranger(jour, total_du_jour(1, 500_000));
     journee.noter(MODELE, 300_000);
-    journee.ranger(jour, vec![enregistrement(200, 300_000)]);
+    journee.ranger(jour, total_du_jour(2, 800_000));
 
     let etat = journee.etat.lock().expect("verrou");
     assert!(!etat.temoin_signale);
@@ -253,38 +222,75 @@ fn le_temoin_attend_d_avoir_assez_de_jetons() {
     let journee = journee_de_test();
     let jour = jour_utc();
 
-    journee.ranger(jour, vec![enregistrement(100, 500_000)]);
+    journee.ranger(jour, total_du_jour(1, 500_000));
     journee.noter(MODELE, 1000);
-    journee.ranger(jour, vec![enregistrement(200, 10)]);
+    journee.ranger(jour, total_du_jour(2, 500_010));
 
     let etat = journee.etat.lock().expect("verrou");
     assert!(!etat.temoin_signale);
 }
 
-/// Un enregistrement sans modèle ou sans jetons ne fait pas échouer le relevé.
+/// Un seau par jour, à additionner. Un champ nul ou absent vaut zéro, un refus
+/// d'Albert n'est pas un total.
 #[test]
-fn un_enregistrement_incomplet_est_ignore_sans_casser_le_reste() {
-    let journee = journee_de_test();
-    let jour = jour_utc();
+fn les_seaux_s_additionnent() {
+    let corps = r#"{"object":"list","total":2,"data":[
+        {"object":"usage.bucket","requests":29,"total_tokens":458156},
+        {"object":"usage.bucket","requests":null}
+    ]}"#;
+    assert_eq!(totaux(corps).expect("corps lisible"), (29, 458_156));
+    assert_eq!(totaux(r#"{"data":[]}"#).expect("corps lisible"), (0, 0));
+    assert!(totaux(r#"{"detail":[{"type":"missing"}]}"#).is_err());
+}
 
-    journee.ranger(
-        jour,
-        vec![
-            Enregistrement {
-                model: None,
-                created: 100,
-                usage: None,
-            },
-            Enregistrement {
-                model: Some(MODELE.to_string()),
-                created: 101,
-                usage: None,
-            },
-        ],
+/// Albert 0.8.0 exige `end_time` et filtre sur `models` : sans eux le relevé
+/// finissait en 422, en silence.
+#[tokio::test]
+async fn le_releve_interroge_albert_modele_par_modele() {
+    let serveur = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/me/usage"))
+        .and(query_param("models", "gpt-oss-120b"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_string(r#"{"data":[{"requests":29,"total_tokens":458156}]}"#),
+        )
+        .mount(&serveur)
+        .await;
+
+    let journee = Journee::new(
+        Client::new(),
+        format!("{}/v1", serveur.uri()),
+        "cle_de_test".to_string(),
     );
+    journee.retenir_alias(vec![(
+        "openweight-large".to_string(),
+        vec!["gpt-oss-120b".to_string()],
+    )]);
+    journee.relever().await;
 
     let vues = journee.consommations();
     assert_eq!(vues.len(), 1);
-    assert_eq!(vues[0].1.total_requetes(), 1);
-    assert_eq!(vues[0].1.total_jetons(), 0);
+    assert_eq!(vues[0].0, "openweight-large");
+    assert_eq!(vues[0].1.total_requetes(), 29);
+    assert_eq!(vues[0].1.total_jetons(), 458_156);
+
+    let recues = serveur.received_requests().await.expect("requêtes gardées");
+    let question = recues[0].url.query().unwrap_or_default();
+    assert!(question.contains("start_time=") && question.contains("end_time="));
+}
+
+/// Un relevé raté se dit une fois, puis se tait jusqu'au prochain qui passe.
+#[tokio::test]
+async fn un_releve_rate_ne_se_dit_qu_une_fois() {
+    let journee = journee_de_test();
+    journee.retenir_alias(vec![(MODELE.to_string(), Vec::new())]);
+
+    // Personne n'écoute sur ce port : l'appel échoue.
+    journee.relever().await;
+    assert!(journee.etat.lock().expect("verrou").echec_signale);
+    assert!(journee.releve_il_y_a().is_none());
+
+    journee.ranger(jour_utc(), total_du_jour(1, 30));
+    assert!(!journee.etat.lock().expect("verrou").echec_signale);
 }

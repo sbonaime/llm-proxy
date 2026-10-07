@@ -12,12 +12,12 @@
 mod releve;
 
 use reqwest::Client;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Intervalle entre deux relevés. L'appel ne compte pas dans le quota, il
-/// n'apparaît pas dans sa propre liste (mesuré le 2026-09-01).
+/// Intervalle entre deux relevés, un appel par modèle. Douze appels de suite
+/// passent sans refus (mesuré le 2026-10-07).
 pub(super) const RELEVE_JOURNEE: Duration = Duration::from_secs(300);
 
 const SECONDES_PAR_JOUR: u64 = 86_400;
@@ -43,10 +43,6 @@ impl Consommation {
     }
 }
 
-/// Ce qui identifie un enregistrement à défaut d'un identifiant : l'API n'en
-/// donne pas.
-type Empreinte = (i64, String, u64);
-
 /// Tout ce qui est ici disparaît au changement de jour, donc aussi au premier
 /// relevé, le jour partant de zéro. Ce qui ne dépend pas du jour vit ailleurs.
 #[derive(Default)]
@@ -54,13 +50,9 @@ struct Etat {
     /// Jour UTC du relevé courant. Au changement, tout repart de zéro.
     jour: u64,
     modeles: HashMap<String, Consommation>,
-    /// Horodatage du dernier enregistrement vu : le relevé suivant ne demande
-    /// que la suite.
-    dernier_vu: Option<i64>,
-    /// Empreintes portant `dernier_vu`. `start_time` est inclusif, ces
-    /// enregistrements reviennent une seconde fois.
-    vus: HashSet<Empreinte>,
     releve: Option<Instant>,
+    /// Un relevé raté ne se dit qu'une fois, jusqu'au prochain qui passe.
+    echec_signale: bool,
     /// Total d'Albert au premier relevé, point de départ de la comparaison.
     reference: Option<u64>,
     /// Jetons vus par ce proxy depuis ce point. Les autres clients de la clé ne
@@ -81,10 +73,10 @@ struct Etat {
 #[derive(Clone)]
 pub(super) struct Journee {
     etat: Arc<Mutex<Etat>>,
-    /// Chaque nom d'Albert vers le nom court : sans cette table, le compteur
-    /// local et le relevé feraient deux lignes du même modèle. Hors de [`Etat`],
-    /// que le changement de jour remet à zéro.
-    alias: Arc<Mutex<HashMap<String, String>>>,
+    /// Chaque modèle sous son nom court, avec ses autres noms : le relevé
+    /// interroge Albert modèle par modèle. Hors de [`Etat`], que le changement
+    /// de jour remet à zéro.
+    noms: Arc<Mutex<super::NomsModeles>>,
     client: Client,
     url_base: String,
     cle: String,
@@ -94,27 +86,18 @@ impl Journee {
     pub(super) fn new(client: Client, url_base: String, cle: String) -> Self {
         Journee {
             etat: Arc::new(Mutex::new(Etat::default())),
-            alias: Arc::new(Mutex::new(HashMap::new())),
+            noms: Arc::new(Mutex::new(Vec::new())),
             client,
             url_base,
             cle,
         }
     }
 
-    /// Retient les autres noms de chaque modèle, pour ramener au nom court ce
-    /// que le relevé rend en identifiants complets.
+    /// Retient chaque modèle et ses autres noms.
     pub(super) fn retenir_alias(&self, modeles: super::NomsModeles) {
-        let Ok(mut alias) = self.alias.lock() else {
-            return;
-        };
-        *alias = modeles
-            .into_iter()
-            .flat_map(|(canonique, autres)| {
-                autres
-                    .into_iter()
-                    .map(move |autre| (autre, canonique.clone()))
-            })
-            .collect();
+        if let Ok(mut noms) = self.noms.lock() {
+            *noms = modeles;
+        }
     }
 
     /// Compte une requête partie, en attendant qu'un relevé la confirme.
@@ -133,16 +116,15 @@ impl Journee {
         let Ok(etat) = self.etat.lock() else {
             return Vec::new();
         };
-        // Résolution ici et non à l'écriture : les lignes entrent par le
-        // compteur local, sous le nom court, puis par le relevé, sous
-        // l'identifiant complet d'Albert. Un seul endroit à couvrir.
-        let alias = self.alias.lock().ok();
+        // Résolution ici et non à l'écriture : avant le chargement de la
+        // liste, le compteur local range sous le nom demandé par le client.
+        let noms = self.noms.lock().ok();
         let mut par_modele: HashMap<String, Consommation> = HashMap::new();
         for (nom, conso) in etat.modeles.iter() {
-            let court = alias
+            let court = noms
                 .as_ref()
-                .and_then(|table| table.get(nom))
-                .unwrap_or(nom);
+                .and_then(|liste| liste.iter().find(|(_, autres)| autres.contains(nom)))
+                .map_or(nom, |(canonique, _)| canonique);
             let entree = par_modele.entry(court.clone()).or_default();
             entree.requetes += conso.requetes;
             entree.jetons += conso.jetons;
@@ -160,14 +142,14 @@ impl Journee {
         etat.releve.map(|instant| instant.elapsed())
     }
 
-    /// Relève la consommation depuis le dernier enregistrement vu ou depuis
-    /// minuit UTC au premier passage et au changement de jour.
+    /// Relève le total du jour de chaque modèle, de minuit UTC à maintenant.
     pub(super) async fn relever(&self) {
-        let jour = jour_utc();
+        let maintenant = maintenant_unix();
+        let jour = maintenant / SECONDES_PAR_JOUR;
 
-        // Le verrou est relâché avant l'appel : rien ne doit le tenir à travers
-        // un `await`.
-        let depuis = {
+        // Les verrous sont relâchés avant l'appel : rien ne doit les tenir à
+        // travers un `await`.
+        {
             let Ok(mut etat) = self.etat.lock() else {
                 return;
             };
@@ -177,24 +159,56 @@ impl Journee {
                     ..Etat::default()
                 };
             }
-            etat.dernier_vu.unwrap_or_else(|| minuit_utc(jour))
-        };
+        }
+        let noms = self
+            .noms
+            .lock()
+            .map(|noms| noms.clone())
+            .unwrap_or_default();
 
-        match self.lire_usage(depuis).await {
-            Ok(page) => self.ranger(jour, page),
-            Err(erreur) => {
-                tracing::debug!("Relevé de la consommation du jour impossible : {erreur:#}")
+        let mut releves = Vec::with_capacity(noms.len());
+        for (canonique, mut tous) in noms {
+            tous.push(canonique.clone());
+            match self
+                .lire_usage(&tous, minuit_utc(jour), maintenant as i64)
+                .await
+            {
+                Ok(totaux) => releves.push((canonique, totaux)),
+                Err(erreur) => return self.signaler_echec(&erreur),
             }
+        }
+
+        // Liste des modèles pas encore chargée : rien n'a été demandé.
+        if !releves.is_empty() {
+            self.ranger(jour, releves);
+        }
+    }
+
+    /// Un relevé raté ne se dit qu'une fois : il repasse toutes les cinq minutes.
+    fn signaler_echec(&self, erreur: &anyhow::Error) {
+        let Ok(mut etat) = self.etat.lock() else {
+            return;
+        };
+        if !etat.echec_signale {
+            etat.echec_signale = true;
+            tracing::warn!("⚠  Relevé de la consommation du jour impossible : {erreur:#}");
         }
     }
 }
 
-/// Numéro du jour UTC écoulé depuis l'époque Unix.
-fn jour_utc() -> u64 {
+/// Secondes écoulées depuis l'époque Unix.
+fn maintenant_unix() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|ecoule| ecoule.as_secs() / SECONDES_PAR_JOUR)
+        .map(|ecoule| ecoule.as_secs())
         .unwrap_or(0)
+}
+
+/// Numéro du jour UTC, pour les tests : `relever` le tire de la même lecture
+/// d'horloge que sa borne de fin.
+#[cfg(test)]
+fn jour_utc() -> u64 {
+    maintenant_unix() / SECONDES_PAR_JOUR
 }
 
 /// Minuit UTC de ce jour, en temps Unix.

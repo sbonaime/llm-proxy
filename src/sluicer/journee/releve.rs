@@ -1,17 +1,9 @@
-//! L'appel à `/v1/me/usage` et ce qu'on en tire : les enregistrements neufs
-//! rangés dans l'état du jour, puis la comparaison avec notre propre compte.
+//! L'appel à `/v1/me/usage` et ce qu'on en tire : le total du jour de chaque
+//! modèle, puis la comparaison avec notre propre compte.
 
-use super::{Empreinte, Etat, Journee, RELEVE_JOURNEE};
+use super::{Etat, Journee, RELEVE_JOURNEE};
 use anyhow::{Context, Result};
-use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
-
-/// Enregistrements par page. Au-delà de cent, l'API rend une liste vide sans
-/// erreur (mesuré le 2026-09-01).
-const PAGE: usize = 100;
-
-/// Garde-fou de pagination, soit dix mille enregistrements.
-const PAGES_MAX: usize = 100;
 
 /// Délai de l'appel. Le relevé est de fond, il ne retarde rien.
 const TIMEOUT_USAGE: Duration = Duration::from_secs(15);
@@ -24,72 +16,74 @@ const SEUIL_TEMOIN: u64 = 200_000;
 /// comptage TPM" dans `docs/notes-techniques.md`.
 const PART_TEMOIN: f64 = 0.9;
 
+/// Requêtes et jetons d'un modèle sur la journée.
+pub(super) type Totaux = (u64, u64);
+
 #[derive(serde::Deserialize)]
 struct PageUsage {
-    data: Vec<Enregistrement>,
+    data: Vec<Seau>,
 }
 
-/// Un appel facturé. Les champs absents ou nuls valent zéro plutôt que de faire
-/// échouer tout le relevé.
+/// Un jour de consommation. Les champs absents ou nuls valent zéro plutôt que
+/// de faire échouer tout le relevé.
 #[derive(serde::Deserialize)]
-pub(super) struct Enregistrement {
-    pub model: Option<String>,
-    pub created: i64,
-    pub usage: Option<UsageJetons>,
+struct Seau {
+    requests: Option<u64>,
+    total_tokens: Option<u64>,
 }
 
-#[derive(serde::Deserialize)]
-pub(super) struct UsageJetons {
-    pub total_tokens: Option<u64>,
+/// Additionne les seaux d'une réponse de `/v1/me/usage`.
+pub(super) fn totaux(corps: &str) -> Result<Totaux> {
+    let page: PageUsage = serde_json::from_str(corps).context("Corps de /me/usage")?;
+    let mut total = (0, 0);
+    for seau in page.data {
+        total.0 += seau.requests.unwrap_or(0);
+        total.1 += seau.total_tokens.unwrap_or(0);
+    }
+    Ok(total)
 }
 
 impl Journee {
-    /// Les enregistrements depuis `depuis`, page par page. `start_time` les
-    /// borne, la pagination s'arrête donc d'elle-même.
-    pub(super) async fn lire_usage(&self, depuis: i64) -> Result<Vec<Enregistrement>> {
-        let url = crate::utils::joindre_url(&self.url_base, "me/usage");
-        let mut tout = Vec::new();
+    /// Ce qu'un modèle a consommé entre `depuis` et `fin`. Albert filtre sur
+    /// son identifiant et ignore les noms qu'il ne connaît pas : on les envoie
+    /// tous (mesuré le 2026-10-07).
+    pub(super) async fn lire_usage(
+        &self,
+        noms: &[String],
+        depuis: i64,
+        fin: i64,
+    ) -> Result<Totaux> {
+        let mut parametres = vec![
+            ("start_time", depuis.to_string()),
+            ("end_time", fin.to_string()),
+        ];
+        parametres.extend(noms.iter().map(|nom| ("models", nom.clone())));
+        let url = reqwest::Url::parse_with_params(
+            &crate::utils::joindre_url(&self.url_base, "me/usage"),
+            &parametres,
+        )
+        .context("Adresse de /me/usage")?;
 
-        for page in 0..PAGES_MAX {
-            // Paramètres assemblés à la main : tous numériques, rien à échapper.
-            let page_url = format!(
-                "{url}?start_time={depuis}&limit={PAGE}&offset={}",
-                page * PAGE
-            );
+        let corps = self
+            .client
+            .get(url)
+            .header("Authorization", format!("Bearer {}", self.cle))
+            .timeout(TIMEOUT_USAGE)
+            .send()
+            .await
+            .context("Appel de /me/usage")?
+            .error_for_status()
+            .context("Statut de /me/usage")?
+            .text()
+            .await
+            .context("Lecture de /me/usage")?;
 
-            let corps = self
-                .client
-                .get(&page_url)
-                .header("Authorization", format!("Bearer {}", self.cle))
-                .timeout(TIMEOUT_USAGE)
-                .send()
-                .await
-                .context("Appel de /me/usage")?
-                .error_for_status()
-                .context("Statut de /me/usage")?
-                .text()
-                .await
-                .context("Lecture de /me/usage")?;
-
-            let lue: PageUsage = serde_json::from_str(&corps).context("Corps de /me/usage")?;
-            let complete = lue.data.len() >= PAGE;
-            tout.extend(lue.data);
-            if !complete {
-                return Ok(tout);
-            }
-        }
-
-        // Garde-fou atteint : ce qui est lu vaut mieux que rien, le relevé
-        // suivant reprendra où celui-ci s'arrête.
-        tracing::warn!(
-            "Relevé de la journée tronqué à {} enregistrements",
-            tout.len()
-        );
-        Ok(tout)
+        totaux(&corps)
     }
 
-    /// Ajoute les enregistrements neufs et remet les compteurs locaux à zéro.
-    pub(super) fn ranger(&self, jour: u64, page: Vec<Enregistrement>) {
+    /// Pose le total du jour de chaque modèle et remet les compteurs locaux à
+    /// zéro.
+    pub(super) fn ranger(&self, jour: u64, releves: Vec<(String, Totaux)>) {
         let Ok(mut etat) = self.etat.lock() else {
             return;
         };
@@ -98,12 +92,14 @@ impl Journee {
             return;
         }
 
-        let (neufs, plus_recent, vus) = trier_neufs(&etat, page);
-
-        for (modele, (requetes, jetons)) in neufs {
+        for (modele, (requetes, jetons)) in releves {
+            // Un modèle resté au repos n'a pas de ligne.
+            if requetes == 0 && jetons == 0 && !etat.modeles.contains_key(&modele) {
+                continue;
+            }
             let entree = etat.modeles.entry(modele).or_default();
-            entree.requetes += requetes;
-            entree.jetons += jetons;
+            entree.requetes = requetes;
+            entree.jetons = jetons;
         }
 
         // Le relevé fait foi : ce qu'il vient de compter couvre ce que le
@@ -113,58 +109,10 @@ impl Journee {
             conso.jetons_depuis = 0;
         }
 
-        // Les empreintes de l'ancien `dernier_vu` restent utiles si aucun
-        // enregistrement plus récent n'est arrivé.
-        if plus_recent != etat.dernier_vu {
-            etat.dernier_vu = plus_recent;
-            etat.vus = vus;
-        } else {
-            etat.vus.extend(vus);
-        }
         etat.releve = Some(Instant::now());
+        etat.echec_signale = false;
         comparer(&mut etat);
     }
-}
-
-/// Ce qu'une page apporte : requêtes et jetons par modèle, le nouvel
-/// horodatage le plus récent et les empreintes qui le portent.
-type Neufs = (HashMap<String, (u64, u64)>, Option<i64>, HashSet<Empreinte>);
-
-/// Écarte les enregistrements déjà vus et compte le reste par modèle. Les
-/// empreintes rendues reviendront au relevé suivant, `start_time` étant
-/// inclusif.
-fn trier_neufs(etat: &Etat, page: Vec<Enregistrement>) -> Neufs {
-    let mut neufs: HashMap<String, (u64, u64)> = HashMap::new();
-    let mut plus_recent = etat.dernier_vu;
-    let mut vus = HashSet::new();
-
-    for enr in page {
-        let Some(modele) = enr.model else { continue };
-        let jetons = enr.usage.and_then(|u| u.total_tokens).unwrap_or(0);
-        let empreinte = (enr.created, modele.clone(), jetons);
-
-        if Some(enr.created) == etat.dernier_vu && etat.vus.contains(&empreinte) {
-            continue;
-        }
-
-        let compte = neufs.entry(modele).or_default();
-        compte.0 += 1;
-        compte.1 += jetons;
-
-        match plus_recent {
-            Some(vu) if vu > enr.created => {}
-            Some(vu) if vu == enr.created => {
-                vus.insert(empreinte);
-            }
-            _ => {
-                plus_recent = Some(enr.created);
-                vus.clear();
-                vus.insert(empreinte);
-            }
-        }
-    }
-
-    (neufs, plus_recent, vus)
 }
 
 /// Compare ce qu'Albert facture à ce que le proxy a compté. Un écart franc veut

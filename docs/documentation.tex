@@ -655,7 +655,7 @@ Chaque modèle se déplie sur six critères jugés, dans l'esprit de la page de 
 
 La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.carbon|. Le proxy les cumule sans les recalculer et indique sur combien d'appels porte le cumul : tous n'en portent pas.
 
-Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Elle demande \verb|GET /v1/me/usage| une fois par minute, cent enregistrements au plus ; au-delà, elle dit que la part n'est pas calculable plutôt que d'avancer un chiffre faux.
+Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Elle demande \verb|GET /v1/me/usage| une fois par minute et additionne les totaux par jour qu'Albert rend.
 
 La carte \emph{bilan} classe ses lignes par certitude de l'échec évité. Certain : les corrections qu'Albert sanctionne d'un 400 (liste d'outils vide, rôles hors séquence, identifiant trop long) et les passes de traduction. Probable : les adaptations au tokenizer Mistral, que \verb|openweight-large| et \verb|-code| acceptent ; les redressements de sortie, qui ne gênent qu'un client à outils. Possible : ce que la régulation a retenu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 

@@ -105,6 +105,8 @@ impl<E: Emetteur> EtatFlux<E> {
         if let Some((morceau, champ)) = nouveau_raisonnement {
             self.raisonnement_emis += morceau.len();
             self.ouvrir(&mut sortie);
+            self.emetteur
+                .joindre_logprobs(self.accumulateur.prendre_logprobs(self.texte_emis));
             sortie.extend(self.emetteur.rendre(Evenement::Raisonnement {
                 morceau: &morceau,
                 champ,
@@ -129,6 +131,8 @@ impl<E: Emetteur> EtatFlux<E> {
                 let morceau = self.accumulateur.texte()[self.texte_emis..limite].to_string();
                 self.texte_emis = limite;
                 self.ouvrir(&mut sortie);
+                self.emetteur
+                    .joindre_logprobs(self.accumulateur.prendre_logprobs(limite));
                 sortie.extend(self.emetteur.rendre(Evenement::Texte(&morceau)));
             }
         }
@@ -163,6 +167,9 @@ impl<E: Emetteur> EtatFlux<E> {
         let mut sortie = Vec::new();
         self.ouvrir(&mut sortie);
 
+        // Ceux qui restent : texte retenu par le portillon, jeton d'arrêt.
+        self.emetteur
+            .joindre_logprobs(self.accumulateur.prendre_logprobs(usize::MAX));
         let assemblee = std::mem::take(&mut self.accumulateur).en_reponse();
         let corrigee = match self.contexte.pipeline.apply(assemblee) {
             Ok(interception) => {

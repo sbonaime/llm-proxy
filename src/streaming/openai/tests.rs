@@ -116,6 +116,33 @@ fn le_nom_du_champ_de_raisonnement_est_conserve() {
     assert!(!sse.contains("\"reasoning\":\""));
 }
 
+/// Flux désactivé (`STREAM_ENABLED=false`) : les logprobs de la réponse
+/// complète doivent tout de même atteindre le client.
+#[test]
+fn les_logprobs_de_la_reponse_partent_dans_le_dernier_chunk() {
+    let mut response = reponse_avec(Message {
+        role: "assistant".to_string(),
+        content: Some(MessageContent::Text("4".to_string())),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+        reasoning: None,
+        reasoning_content: None,
+    });
+    response.choices[0].logprobs =
+        Some(serde_json::json!({"content": [{"token": "4", "logprob": -0.5}]}));
+
+    let sse = convert_to_sse(response).unwrap();
+
+    assert_eq!(sse.matches("\"logprobs\"").count(), 1);
+    let position_logprobs = sse.find("\"logprobs\"").expect("logprobs attendus");
+    let position_arret = sse.find("\"finish_reason\":\"stop\"").expect("chunk final");
+    let debut_final = sse[..position_arret]
+        .rfind("data: ")
+        .expect("début du chunk");
+    assert!(position_logprobs > debut_final);
+}
+
 #[test]
 fn sans_raisonnement_le_flux_est_inchange() {
     let response = reponse_avec(Message {

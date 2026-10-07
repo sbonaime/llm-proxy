@@ -193,6 +193,7 @@ fn chunk_final(reponse: &ChatCompletionResponse, choix: &Choice) -> ChatCompleti
     );
 
     chunk.choices[0].finish_reason = choix.finish_reason.clone();
+    chunk.choices[0].logprobs = choix.logprobs.clone();
     chunk.usage = reponse.usage.clone();
     chunk.system_fingerprint = reponse.system_fingerprint.clone();
     chunk

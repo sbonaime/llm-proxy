@@ -14,9 +14,15 @@ pub(crate) struct EmetteurOpenAi {
     id: String,
     modele: String,
     created: u64,
+    /// Logprobs en attente du prochain morceau de raisonnement ou de texte.
+    logprobs: Vec<serde_json::Value>,
 }
 
 impl Emetteur for EmetteurOpenAi {
+    fn joindre_logprobs(&mut self, entrees: Vec<serde_json::Value>) {
+        self.logprobs.extend(entrees);
+    }
+
     fn rendre(&mut self, evenement: Evenement<'_>) -> Vec<u8> {
         match evenement {
             Evenement::Debut {
@@ -27,10 +33,13 @@ impl Emetteur for EmetteurOpenAi {
                 self.id = id.to_string();
                 self.modele = modele.to_string();
                 self.created = created;
-                self.evenement(self.chunk(Delta {
-                    role: Some("assistant".to_string()),
-                    ..vide()
-                }))
+                self.evenement(self.chunk(
+                    Delta {
+                        role: Some("assistant".to_string()),
+                        ..vide()
+                    },
+                    None,
+                ))
             }
             Evenement::Raisonnement { morceau, champ } => {
                 let morceau = Some(morceau.to_string());
@@ -44,12 +53,17 @@ impl Emetteur for EmetteurOpenAi {
                         ..vide()
                     },
                 };
-                self.evenement(self.chunk(delta))
+                let logprobs = self.prendre_logprobs();
+                self.evenement(self.chunk(delta, logprobs))
             }
-            Evenement::Texte(morceau) => self.evenement(self.chunk(Delta {
-                content: Some(morceau.to_string()),
-                ..vide()
-            })),
+            Evenement::Texte(morceau) => {
+                let delta = Delta {
+                    content: Some(morceau.to_string()),
+                    ..vide()
+                };
+                let logprobs = self.prendre_logprobs();
+                self.evenement(self.chunk(delta, logprobs))
+            }
             // Commentaire SSE, que tout parseur ignore : le protocole OpenAI ne
             // prévoit pas d'événement vide.
             Evenement::Ping => b": ping\n\n".to_vec(),
@@ -63,8 +77,14 @@ impl Emetteur for EmetteurOpenAi {
 }
 
 impl EmetteurOpenAi {
+    /// Retire les logprobs en attente, sous la forme qu'Albert leur donne.
+    fn prendre_logprobs(&mut self) -> Option<serde_json::Value> {
+        let entrees = std::mem::take(&mut self.logprobs);
+        (!entrees.is_empty()).then(|| serde_json::json!({ "content": entrees }))
+    }
+
     /// Enveloppe un delta dans un chunk portant l'identité de la réponse.
-    fn chunk(&self, delta: Delta) -> ChatCompletionChunk {
+    fn chunk(&self, delta: Delta, logprobs: Option<serde_json::Value>) -> ChatCompletionChunk {
         ChatCompletionChunk {
             id: self.id.clone(),
             object: "chat.completion.chunk".to_string(),
@@ -74,7 +94,7 @@ impl EmetteurOpenAi {
                 index: 0,
                 delta,
                 finish_reason: None,
-                logprobs: None,
+                logprobs,
             }],
             usage: None,
             system_fingerprint: None,
@@ -101,21 +121,31 @@ impl EmetteurOpenAi {
             return sortie;
         };
 
+        // Les derniers logprobs suivent le texte restant ; à défaut ils partent
+        // avec le motif d'arrêt, là où Albert met celui du jeton de fin.
+        let mut logprobs = self.prendre_logprobs();
+
         if let Some(reste) = texte_restant(&choix.message.content, texte_emis) {
-            sortie.extend(self.evenement(self.chunk(Delta {
-                content: Some(reste),
-                ..vide()
-            })));
+            sortie.extend(self.evenement(self.chunk(
+                Delta {
+                    content: Some(reste),
+                    ..vide()
+                },
+                logprobs.take(),
+            )));
         }
 
         if let Some(outils) = crate::streaming::openai::deltas_outils(choix) {
-            sortie.extend(self.evenement(self.chunk(Delta {
-                tool_calls: Some(outils),
-                ..vide()
-            })));
+            sortie.extend(self.evenement(self.chunk(
+                Delta {
+                    tool_calls: Some(outils),
+                    ..vide()
+                },
+                None,
+            )));
         }
 
-        let mut final_ = self.chunk(vide());
+        let mut final_ = self.chunk(vide(), logprobs);
         final_.choices[0].finish_reason = choix.finish_reason.clone();
         final_.usage = reponse.usage.clone();
         final_.system_fingerprint = reponse.system_fingerprint.clone();

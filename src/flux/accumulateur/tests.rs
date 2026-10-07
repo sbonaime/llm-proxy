@@ -235,6 +235,26 @@ fn le_motif_d_arret_est_retenu() {
     );
 }
 
+/// Un logprob ne sort qu'avec le texte de son chunk : tant que le portillon
+/// retient ce texte, il attend.
+#[test]
+fn un_logprob_attend_que_son_texte_soit_emis() {
+    let mut acc = Accumulateur::default();
+    for texte in ["Bon", "jour"] {
+        let mut morceau = chunk(serde_json::json!({"content": texte}));
+        morceau.choices[0].logprobs =
+            Some(serde_json::json!({"content": [{"token": texte, "logprob": -0.5}]}));
+        acc.absorber(morceau);
+    }
+
+    let sortis = acc.prendre_logprobs("Bon".len());
+    assert_eq!(sortis.len(), 1);
+    assert_eq!(sortis[0]["token"], "Bon");
+    // Déjà sorti, il ne ressort pas ; le second attend la fin de son texte.
+    assert!(acc.prendre_logprobs("Bonjo".len()).is_empty());
+    assert_eq!(acc.prendre_logprobs("Bonjour".len()).len(), 1);
+}
+
 /// Un flux vide (Albert coupe avant tout contenu) ne doit pas paniquer.
 #[test]
 fn un_flux_vide_produit_une_reponse_vide_exploitable() {

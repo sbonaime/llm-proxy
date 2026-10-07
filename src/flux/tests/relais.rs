@@ -136,6 +136,62 @@ async fn le_meme_flux_rend_des_chunks_openai() {
     assert!(sortie.ends_with("data: [DONE]\n\n"));
 }
 
+/// Un événement SSE dont le choix porte le logprob d'un jeton, sous la forme
+/// mesurée sur Albert.
+fn evenement_avec_logprobs(delta: serde_json::Value, jeton: &str) -> String {
+    let chunk = serde_json::json!({
+        "id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1_785_848_033_u64,
+        "model": "Qwen/Qwen3-Coder-30B",
+        "choices": [{"index": 0, "delta": delta, "finish_reason": null,
+                     "logprobs": {"content": [{"token": jeton, "logprob": -0.5}]}}]
+    });
+    format!("data: {}\n\n", chunk)
+}
+
+/// Chaque logprob repart avec son morceau, raisonnement compris. Aucun ne se
+/// perd, pas même celui du jeton d'arrêt qu'aucun texte ne porte.
+#[tokio::test]
+async fn les_logprobs_suivent_leur_morceau() {
+    let flux = format!(
+        "{}{}{}{}",
+        evenement_avec_logprobs(serde_json::json!({"reasoning": "Hum"}), "Hum"),
+        evenement_avec_logprobs(serde_json::json!({"content": "Paris"}), "Paris"),
+        evenement_avec_logprobs(serde_json::json!({}), "</s>"),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, false).await;
+
+    let choix: Vec<serde_json::Value> = sortie
+        .lines()
+        .filter_map(|ligne| serde_json::from_str(ligne.strip_prefix("data: ")?).ok())
+        .map(|chunk: serde_json::Value| chunk["choices"][0].clone())
+        .collect();
+    let jetons = |choix: &serde_json::Value| -> Vec<String> {
+        choix["logprobs"]["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entree| entree["token"].as_str().map(str::to_string))
+            .collect()
+    };
+
+    let raisonnement = choix
+        .iter()
+        .find(|c| c["delta"]["reasoning"] == "Hum")
+        .expect("raisonnement émis");
+    assert_eq!(jetons(raisonnement), ["Hum"]);
+
+    let texte = choix
+        .iter()
+        .find(|c| c["delta"]["content"] == "Paris")
+        .expect("texte émis");
+    assert_eq!(jetons(texte).first().map(String::as_str), Some("Paris"));
+
+    let tous: Vec<String> = choix.iter().flat_map(jetons).collect();
+    assert_eq!(tous, ["Hum", "Paris", "</s>"]);
+}
+
 /// Le raisonnement arrive avant le texte et doit occuper son propre bloc, sans
 /// quoi Claude Code l'afficherait mêlé à la réponse.
 #[tokio::test]

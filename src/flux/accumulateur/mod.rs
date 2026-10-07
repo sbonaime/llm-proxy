@@ -42,6 +42,9 @@ pub(crate) struct Accumulateur {
     reasoning: String,
     reasoning_content: String,
     outils: Vec<OutilEnCours>,
+    /// Logprobs pas encore émis, chacun avec la longueur du texte à l'arrivée
+    /// de son chunk : il sort avec le morceau qui porte ce texte.
+    logprobs: Vec<(usize, serde_json::Value)>,
     finish_reason: Option<String>,
     usage: Option<Usage>,
     system_fingerprint: Option<String>,
@@ -84,7 +87,7 @@ impl Accumulateur {
             self.system_fingerprint = chunk.system_fingerprint;
         }
 
-        let Some(choix) = chunk.choices.into_iter().next() else {
+        let Some(mut choix) = chunk.choices.into_iter().next() else {
             return;
         };
 
@@ -110,6 +113,17 @@ impl Accumulateur {
         }
         if choix.finish_reason.is_some() {
             self.finish_reason = choix.finish_reason;
+        }
+        // Albert en joint aussi au raisonnement et au chunk d'arrêt.
+        if let Some(serde_json::Value::Array(entrees)) = choix
+            .logprobs
+            .as_mut()
+            .and_then(|logprobs| logprobs.get_mut("content"))
+            .map(serde_json::Value::take)
+        {
+            let fin = self.texte.len();
+            self.logprobs
+                .extend(entrees.into_iter().map(|entree| (fin, entree)));
         }
     }
 
@@ -161,6 +175,19 @@ impl Accumulateur {
             return (&self.reasoning_content, ChampRaisonnement::ReasoningContent);
         }
         (&self.reasoning, ChampRaisonnement::Reasoning)
+    }
+
+    /// Retire et rend les logprobs dont le texte est émis jusqu'à `limite`.
+    pub(crate) fn prendre_logprobs(&mut self, limite: usize) -> Vec<serde_json::Value> {
+        let nombre = self
+            .logprobs
+            .iter()
+            .take_while(|(fin, _)| *fin <= limite)
+            .count();
+        self.logprobs
+            .drain(..nombre)
+            .map(|(_, entree)| entree)
+            .collect()
     }
 
     /// Identité de la réponse, fixée par le premier chunk reçu.

@@ -53,6 +53,10 @@ pub(crate) enum Evenement<'a> {
 pub(crate) trait Emetteur {
     /// Rend les octets SSE correspondant à un événement (éventuellement aucun).
     fn rendre(&mut self, evenement: Evenement<'_>) -> Vec<u8>;
+
+    /// Logprobs des jetons du prochain morceau rendu. Seul le protocole OpenAI
+    /// en porte : les autres émetteurs gardent ce défaut.
+    fn joindre_logprobs(&mut self, _entrees: Vec<serde_json::Value>) {}
 }
 
 /// Ce dont la clôture du flux a besoin pour faire ce que le chemin non streamé

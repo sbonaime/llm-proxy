@@ -19,7 +19,7 @@ fn requete_avec_max_tokens(max_tokens: Option<u32>) -> ChatCompletionRequest {
     }
 }
 
-/// Régression du 400 « maximum context length » : Claude Code demande 64000
+/// Régression du 400 "maximum context length" : Claude Code demande 64000
 /// jetons de sortie, qu'Albert décompte de la fenêtre du modèle.
 #[tokio::test]
 async fn une_demande_au_dessus_du_plafond_est_rabotee() {

@@ -2,14 +2,14 @@
 //!
 //! Le reste des métriques ne connaît que deux échelles : les cumuls depuis le
 //! premier démarrage et la fenêtre glissante d'une minute. Rien entre les
-//! deux, alors que la question posée à une page de statut est « est-ce que ça
-//! a tenu aujourd'hui ». D'où un seau par heure et par modèle, trois
+//! deux, alors que la question posée à une page de statut est "est-ce que ça
+//! a tenu aujourd'hui". D'où un seau par heure et par modèle, trois
 //! compteurs chacun, sept jours gardés : quelques kilo-octets dans l'`etat.json`
 //! déjà écrit toutes les minutes.
 //!
 //! Mesure passive : ce sont les requêtes réellement passées qui comptent, le
 //! proxy ne sonde pas Albert. Un modèle au repos n'a donc aucune mesure, ce
-//! que [`InstantaneDispo`] dit par des `None` plutôt que par un « 100 % »
+//! que [`InstantaneDispo`] dit par des `None` plutôt que par un "100 %"
 //! jamais observé.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -161,7 +161,7 @@ impl Disponibilite {
 /// Les fenêtres se comptent en seaux entiers : l'heure est celle en cours, donc
 /// partielle, le jour vaut vingt-trois heures révolues plus celle-ci, la semaine
 /// cent soixante-sept. Une approximation assumée, la même que celle des pages de
-/// statut qui affichent « 24 h ».
+/// statut qui affichent "24 h".
 #[derive(Clone, Debug, Default, serde::Serialize)]
 pub struct InstantaneDispo {
     /// Part des requêtes comptées n'ayant rencontré aucune panne, en pourcent,

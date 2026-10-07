@@ -102,7 +102,7 @@ sans regarder le modèle.
 
 Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas, et une
 variable à `false` par défaut casserait medium, small et code au premier appel
-d'outil. Pas d'interrupteur. « Accepté aujourd'hui » ne suffit pas non plus à
+d'outil. Pas d'interrupteur. "Accepté aujourd'hui" ne suffit pas non plus à
 supprimer : le catalogue change. On garde, et on rejoue le script.
 
 - [x] Suppression de `tool_calls: []` : gardée, décidé le 2026-09-04. Les six
@@ -143,7 +143,7 @@ cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
 
 - [x] Script de mesure posé dans `scripts-test/contournements-albert/` : huit
   cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
-  Albert change ses modèles, « accepté aujourd'hui » se périme.
+  Albert change ses modèles, "accepté aujourd'hui" se périme.
 
 ### Arguments irréparables vus avec Cherry Studio
 
@@ -170,7 +170,7 @@ Le journal systemd ne voit que le trafic passé par le service. Les sessions
 Crush et OpenCode du 2 septembre au soir, 48 requêtes sur `deepseek-v4-flash`
 et 17 tours sur `openweight-code` relatées dans `docs/notes-techniques.md`,
 n'y figurent pas : le journal local de ce jour-là est vide. Le trafic sur les
-modèles non couverts par la mesure est donc invisible, et un « zéro » y est un
+modèles non couverts par la mesure est donc invisible et un "zéro" y est un
 artefact de la source.
 
 Les étiquettes de correction n'entrent jamais dans le journal. Elles vont de

@@ -8,6 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- `scripts-test/surveiller-api.py` : prévient quand la version, une route ou un paramètre de l'API d'Albert change.
 - La liste des modèles d'Albert est relue chaque heure, même sans trafic. Un proxy au repos ne la relisait jamais : un modèle pouvait disparaître sans trace au journal.
 
 ### Modifié

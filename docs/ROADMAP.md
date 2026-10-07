@@ -34,9 +34,14 @@ alignant les routeurs sur les modèles par rang de création. `ALBERT_RPM` ne
 sert plus qu'à corriger une déduction fausse.
 
 Le TPM par modèle est livré : même rang, même garde-fou. L'avertissement sur
-les plafonds sans nom de modèle ne sort plus que si le rattachement échoue.
+les plafonds sans nom de modèle ne sort plus que si le rattachement échoue. Il
+nomme alors le routeur absent et son modèle.
 - [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
   par des capacités et touche au concept de routeur dont dépend l'alignement.
+- [ ] Surveiller l'issue #1086 d'OpenGateLLM : elle crée `/v1/limits` et retire
+  les `limits` de `/v1/me/info`, où le proxy lit ses plafonds. Commentée le
+  2026-10-03 : nommer le modèle de chaque entrée, garder `limits` une version
+  de plus.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.
@@ -54,6 +59,20 @@ toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
   de jetons est évalué (usage du moteur ou ratio de mots) et comment le cache
   pèsera sur le TPM. La prédiction au départ en dépend, pas seulement la
   confirmation.
+
+## Liste des modèles
+
+Livré le 2026-10-07 : la liste est relue chaque heure, même sans trafic. Un
+modèle disparu sort en WARN.
+
+- [ ] Nom de deepseek : `/v1/models` expose `deepseek-v4-flash-0731`, la page
+  d'état dit `deepseek-v4-flash`. `alias_prefere` retombe sur l'identifiant,
+  `choisir_nom` sur le nom le plus court. À ramener à une seule règle.
+- [ ] Pannes courtes : la liste est relue chaque heure, le compte toutes les
+  six heures. Une panne plus brève reste invisible, comme celle du 2026-10-07.
+  Avant de resserrer, mesurer si `/v1/models` et `/v1/me/info` comptent dans
+  les quotas.
+- [ ] Journaliser un changement d'alias : rien ne le dit aujourd'hui.
 
 ## Contournements d'Albert : lesquels servent encore
 
@@ -312,8 +331,3 @@ l'interface sans passer en 2.0. Pas avant :
   table des matières.
 - [ ] Dater la section `[Non publié]` du CHANGELOG.
 - [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.
-- [ ] Notes de version : annoncer en tête que `ANTHROPIC_MODELES_PREFIXE` vaut
-  `false` par défaut, un poste Claude Code doit le poser à `true`. Même chose
-  pour `ETAT_PERSISTANT` : qui tient à ses cumuls le pose à `true` avant de
-  mettre à jour. Rappeler que les lignes de `.env.example` commencent par un
-  dièse et sont sans effet : retirer le dièse pour activer un réglage.

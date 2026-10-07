@@ -5,6 +5,19 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- La liste des modèles d'Albert est relue chaque heure, même sans trafic. Un proxy au repos ne la relisait jamais : un modèle pouvait disparaître sans trace au journal.
+
+### Modifié
+- Journal : `Modèle disparu` sort en WARN au lieu d'INFO.
+- Journal : quand le compte déclare moins de routeurs que de modèles, l'avertissement nomme le routeur absent et son modèle.
+
+### Corrigé
+- Service Linux : le `.env` est créé en `chmod 600`.
+- Service Linux : la description de l'unité systemd est à jour.
+
 ## [0.22.0] - 2026-09-29
 
 ### Ajouté

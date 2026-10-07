@@ -8,7 +8,7 @@
 //!
 //! Les tests d'état de la table (verrouillage, délai, liste vide) vivent dans
 //! [`super::super::fenetres_contexte`] ; ceux-ci vérifient que la boucle de fond
-//! existe, qu'elle rappelle Albert et qu'elle s'arrête au premier succès.
+//! rappelle Albert quand il le faut et pas plus.
 
 use super::super::AlbertBackend;
 use crate::config::Config;
@@ -141,16 +141,16 @@ async fn une_liste_vide_ne_met_pas_fin_a_la_reprise() {
     );
 }
 
-/// Albert joignable au démarrage : la table est prête au retour du
-/// préchargement et aucune boucle de fond n'a lieu d'être armée.
+/// Albert joignable au démarrage : la table est prête et n'est pas relue tant
+/// qu'elle est récente.
 #[tokio::test]
-async fn un_prechargement_reussi_n_arme_pas_de_reprise() {
+async fn une_table_recente_n_est_pas_relue() {
     let serveur = MockServer::start().await;
 
     Mock::given(method("GET"))
         .and(path("/v1/models"))
         .respond_with(ResponseTemplate::new(200).set_body_json(liste_modeles()))
-        .expect(1) // Une seule interrogation : pas de reprise inutile derrière.
+        .expect(1) // Une seule interrogation : pas de relecture inutile.
         .mount(&serveur)
         .await;
 
@@ -163,7 +163,52 @@ async fn un_prechargement_reussi_n_arme_pas_de_reprise() {
         Some(393_216)
     );
 
-    // Laisse passer plusieurs fois le délai de reprise : `expect(1)`, vérifié à
-    // la fin du test, échouerait si une boucle avait malgré tout été armée.
+    // Laisse tourner la boucle plusieurs fois : `expect(1)`, vérifié à la fin
+    // du test, échouerait si elle relisait.
     tokio::time::sleep(Duration::from_millis(500)).await;
+}
+
+/// Sans trafic, une table périmée se relit seule.
+#[tokio::test]
+async fn une_table_perimee_se_relit_sans_trafic() {
+    let serveur = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(liste_modeles()))
+        .up_to_n_times(1)
+        .mount(&serveur)
+        .await;
+
+    // À la relecture, Albert déclare un autre modèle.
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "data": [{
+                "id": "gemma-4-31b-it",
+                "type": "image-text-to-text",
+                "aliases": [],
+                "max_context_length": 262_144,
+            }]
+        })))
+        .mount(&serveur)
+        .await;
+
+    let backend = AlbertBackend::new(config_vers(&serveur.uri())).expect("backend");
+    backend.warm_context_lengths().await;
+    assert_eq!(backend.fenetres.fenetre_de("gemma-4-31b-it"), None);
+
+    backend.fenetres.perimer();
+
+    for _ in 0..200 {
+        if backend.fenetres.fenetre_de("gemma-4-31b-it").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(
+        backend.fenetres.fenetre_de("gemma-4-31b-it"),
+        Some(262_144),
+        "la table périmée n'a pas été relue"
+    );
 }

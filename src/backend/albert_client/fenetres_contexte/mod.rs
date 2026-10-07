@@ -60,6 +60,14 @@ pub(super) const DELAI_ENTRE_TENTATIVES: Duration = Duration::from_millis(50);
 /// une fenêtre élargie ou un modèle ajouté. Les planchers observés survivent.
 const PEREMPTION: Duration = Duration::from_secs(3600);
 
+/// Cadence de la relecture de fond, sans trafic.
+#[cfg(not(test))]
+pub(super) const RELECTURE_DE_FOND: Duration = PEREMPTION;
+
+/// En test, plus court : même raison que pour `DELAI_ENTRE_TENTATIVES`.
+#[cfg(test)]
+pub(super) const RELECTURE_DE_FOND: Duration = Duration::from_millis(50);
+
 /// Préfixe des alias courts et stables qu'Albert documente (`openweight-code`,
 /// `openweight-small`...). C'est sous ces noms que les clients sont configurés,
 /// ce sont donc eux que la page d'état doit nommer.
@@ -211,6 +219,13 @@ impl TableFenetres {
         etat.recaler_planchers();
 
         journaliser_rechargement(&precedents, &corriges, &etat.modeles);
+    }
+
+    /// Périme la table, pour les tests.
+    #[cfg(test)]
+    pub(super) fn perimer(&self) {
+        let mut etat = self.etat.lock().expect("verrou de la table");
+        etat.charge_le = Instant::now().checked_sub(PEREMPTION + Duration::from_secs(1));
     }
 
     /// Vrai dès qu'un chargement a abouti, contrairement à

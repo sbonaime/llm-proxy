@@ -57,7 +57,7 @@ pub(super) fn ecarts(
             )),
             Some(ancien) if ancien.fenetre == modele.fenetre => {}
             // Une correction perdue fait remonter la fenêtre à une valeur
-            // qu'Albert a déjà refusée : c'est le seul écart qui alerte.
+            // qu'Albert a déjà refusée : alerte.
             Some(ancien) if corriges.contains(&modele.nom) => lignes.push((
                 true,
                 format!(
@@ -78,7 +78,7 @@ pub(super) fn ecarts(
 
     for ancien in avant {
         if !apres.iter().any(|modele| modele.nom == ancien.nom) {
-            lignes.push((false, format!("📊 Modèle disparu : {}", ancien.nom)));
+            lignes.push((true, format!("📊 Modèle disparu : {}", ancien.nom)));
         }
     }
 

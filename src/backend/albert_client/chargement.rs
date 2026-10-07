@@ -1,36 +1,37 @@
 //! Le chargement de la table des fenêtres de contexte.
 //!
-//! Préchargée au démarrage, rechargée en tâche de fond si Albert était
-//! injoignable : sans cette reprise, la table restait vide jusqu'au
-//! redémarrage suivant.
+//! Préchargée au démarrage, puis relue en tâche de fond : chaque minute tant
+//! qu'elle est vide, chaque heure ensuite.
 
 use super::fenetres_contexte;
 use super::AlbertBackend;
 
 impl AlbertBackend {
-    /// Précharge la table des fenêtres depuis `/v1/models`, au démarrage.
+    /// Précharge la table depuis `/v1/models`, puis la relit en tâche de fond.
     ///
-    /// N'échoue jamais : l'échec arme une reprise, sans quoi un Albert
-    /// injoignable au démarrage laissait la table vide jusqu'au redémarrage.
+    /// N'échoue jamais : un Albert injoignable au démarrage est retenté.
     pub async fn warm_context_lengths(&self) {
         if self.fenetres.reclamer_chargement() {
             self.charger_fenetres().await;
         }
-        if self.fenetres.chargee() {
-            return;
+        if !self.fenetres.chargee() {
+            tracing::warn!(
+                "Fenêtres de contexte indisponibles au démarrage, reprise toutes les {} s.",
+                fenetres_contexte::DELAI_ENTRE_TENTATIVES.as_secs()
+            );
         }
 
-        tracing::warn!(
-            "Fenêtres de contexte indisponibles au démarrage, reprise toutes les {} s.",
-            fenetres_contexte::DELAI_ENTRE_TENTATIVES.as_secs()
-        );
+        // Sans cette boucle la liste n'est relue que sur trafic : un modèle
+        // peut disparaître d'Albert sans laisser de trace.
         let backend = self.clone();
         tokio::spawn(async move {
             loop {
-                tokio::time::sleep(fenetres_contexte::DELAI_ENTRE_TENTATIVES).await;
-                if backend.fenetres.chargee() {
-                    return;
-                }
+                let pause = if backend.fenetres.chargee() {
+                    fenetres_contexte::RELECTURE_DE_FOND
+                } else {
+                    fenetres_contexte::DELAI_ENTRE_TENTATIVES
+                };
+                tokio::time::sleep(pause).await;
                 if backend.fenetres.reclamer_chargement() {
                     backend.charger_fenetres().await;
                 }

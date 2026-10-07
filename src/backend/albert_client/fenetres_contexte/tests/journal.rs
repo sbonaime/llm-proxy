@@ -31,12 +31,12 @@ fn le_rechargement_enumere_ses_ecarts() {
     let lignes = ecarts(&avant, &corriges, &apres);
     assert_eq!(lignes.len(), 3);
 
-    // Une correction perdue est le seul écart qui alerte.
+    // Une correction perdue et un modèle disparu alertent, pas un modèle apparu.
     assert!(lignes[0].0);
     assert!(lignes[0].1.contains("131072 -> 524288"));
     assert!(lignes[1].1.contains("Modèle apparu : openweight-code"));
     assert!(lignes[2].1.contains("Modèle disparu : parti"));
-    assert!(!lignes[1].0 && !lignes[2].0);
+    assert!(!lignes[1].0 && lignes[2].0);
 }
 
 /// Un rechargement à l'identique ne doit rien écrire.

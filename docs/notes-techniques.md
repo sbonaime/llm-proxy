@@ -106,9 +106,9 @@ Le client prend le modèle dans `/v1/models`, sous son id nu, parmi les entrées
 dont le `model_type` vaut `automatic-speech-recognition`.
 
 Contrairement au chat, cette route n'a ni régulateur ni reprise : Albert range
-la transcription dans un routeur à part, sans plafond de jetons. L'appel
-n'apparaît pas non plus dans `/v1/me/usage` : le compter fausserait le témoin
-d'assiette TPM, qui compare les compteurs du proxy à ce relevé.
+la transcription dans un routeur à part, sans plafond de jetons. Depuis la
+version 0.8.0 de son API, Albert compte l'appel dans `/v1/me/usage` (mesuré le
+2026-10-07).
 
 Le proxy plafonne le corps à 25 Mo et répond 413 au-delà. Il refuse par un 400,
 sans appeler Albert, un corps qui n'est pas un `multipart/form-data`. Les autres

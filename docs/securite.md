@@ -1,7 +1,7 @@
 # Fiche de sécurité - llm-proxy
 
-**Date de mise à jour :** 01/10/2026
-**Version :** 0.22.0
+**Date de mise à jour :** 07/10/2026
+**Version :** 0.23.0
 **Référentiel :** recommandations de l'ANSSI, guide ANSSI-PA-102
 "Recommandations de sécurité pour un système d'IA générative" (29 avril 2024).
 Auto-évaluation, sans revue externe ni audit.

@@ -4,8 +4,8 @@
 //! dictée n'a donc pas de clé Albert à gérer.
 //!
 //! Ni sluicer ni reprise, contrairement au chat : Albert range la transcription
-//! dans un routeur à part sans plafond de jetons. L'appel reste même absent de
-//! `/v1/me/usage`, donc le compter ici fausserait le témoin d'assiette TPM.
+//! dans un routeur à part sans plafond de jetons. Albert compte l'appel dans
+//! `/v1/me/usage` depuis la version 0.8.0 de son API.
 
 use super::anthropic::passthrough::relayer_reponse;
 use super::{AppError, AppState};

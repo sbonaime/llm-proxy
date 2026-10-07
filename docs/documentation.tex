@@ -19,7 +19,7 @@
 \newcommand{\sousTitre}{Brancher les agents et clients du marché sur les modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Brancher les agents et clients du marché sur les modèles Albert}
-\newcommand{\version}{v0.22.0}
+\newcommand{\version}{v0.23.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -308,7 +308,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, Goose, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
-\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur identifiant nu ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
+\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur nom nu ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 
@@ -328,7 +328,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \verb|openweight-medium| & Mistral-Small-3.2-24B & généraliste, multimodal & 128000 \\
 \verb|openweight-small| & Ministral-3-8B & léger et rapide & 262144 \\
 \verb|openweight-code| & Qwen3-Coder-30B & code & 262144 \\
-\verb|deepseek-v4-flash| & DeepSeek-V4-Flash & code, raisonnement & 524288 \\
+\verb|deepseek-v4-flash| & DeepSeek-V4-Flash & code, raisonnement & 131072 \\
 \verb|openweight-ocr| & LightOnOCR-2-1B & OCR, pas de conversation & 16384 \\
 \hline
 \end{tabularx}
@@ -337,9 +337,9 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 
 \verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que ses modèles multimodaux : il transcrit une image et, sur du texte seul, recopie l'entrée.
 
-Les cinq premiers portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'identifiant Albert et il reste en expérimentation jusqu'au 1\textsuperscript{er} octobre 2026.
+Cinq d'entre eux portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'alias court de \verb|deepseek-v4-flash-0731|, un modèle servi à titre expérimental.
 
-\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute, retire ou renomme des modèles, un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) et sa nature (champ \verb|model_type|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models} ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
+\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute, retire ou renomme des modèles, un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Le proxy relit la liste chaque heure et dit dans le journal quel modèle a disparu ou est apparu. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) et sa nature (champ \verb|model_type|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models} ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
 
 La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert. Trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400.
 
@@ -434,14 +434,14 @@ Le passthrough Anthropic, qu'activent \verb|PASSTHROUGH_ENABLED| et une clé Ant
 
 \verb|POST /v1/audio/transcriptions| relaie le formulaire multipart chez Albert, tel quel, avec la clé du proxy. Le client n'a donc pas de clé Albert à gérer, comme pour les routes de conversation. Le modèle se choisit dans \verb|GET /v1/models|, parmi les entrées dont le \verb|model_type| vaut \verb|automatic-speech-recognition|, sous leur identifiant nu.
 
-Cette route ne passe ni par le régulateur ni par la reprise, contrairement à la conversation : Albert range la transcription dans un routeur à part, sans plafond de jetons. L'appel n'apparaît pas non plus dans \verb|/v1/me/usage|, donc le compter côté proxy fausserait le témoin d'assiette TPM (\autoref{sec:quotas}).
+Cette route ne passe ni par le régulateur ni par la reprise, contrairement à la conversation : Albert range la transcription dans un routeur à part, sans plafond de jetons. Depuis la version 0.8.0 de son API, Albert compte l'appel dans \verb|/v1/me/usage| (mesuré le 7 octobre 2026).
 
 Le corps est plafonné à 25~Mo, la limite d'usage des API Whisper : il est mis en mémoire avant d'être relayé et le proxy tourne aussi sur des machines modestes. Un corps qui n'est pas un \verb|multipart/form-data| est refusé par un 400 sans appeler Albert ; le reste des erreurs vient d'Albert, statut et corps relayés tels quels.
 
 \section{Les routes de compte}
 \label{sec:endpoints:compte}
 
-\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, historique de consommation de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : Albert la pagine, \verb|limit| valant 10 par défaut et 100 au plus, puis \verb|offset|.
+\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| échappent à tout ce qui précède : rien n'y est traduit ni corrigé, le proxy relaie les routes de compte d'Albert telles quelles, limites déclarées d'un côté, consommation par jour de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : depuis la version 0.8.0 de son API, Albert exige \verb|start_time| et \verb|end_time|, rend un total par jour et filtre par \verb|models| sur l'identifiant du modèle, pas sur son alias.
 
 L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant sert au contrôle d'accès s'il y en a un, il n'est jamais relayé. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
 
@@ -501,7 +501,7 @@ Sur un quota journalier, le proxy met le modèle en cooldown jusqu'au prochain m
 
 \subsubsection{Le sluicer}
 
-Le sluicer \code{src/sluicer/} est une vanne : il retient à l'entrée et relâche quand la place est disponible. Il tient une fenêtre glissante de soixante secondes par modèle. Fenêtre pleine, il garde la requête jusqu'à la réouverture (soixante secondes au plus) et ajoute trois secondes de marge pour le décalage des points de comptage : Albert compte les jetons à l'admission, le proxy date sa fenêtre au départ.
+Le sluicer \code{src/sluicer/} est une vanne : il retient à l'entrée et relâche quand la place est disponible. Il tient une fenêtre glissante de soixante secondes par modèle. Fenêtre pleine, il garde la requête jusqu'à la réouverture (soixante secondes au plus) et ajoute trois secondes de marge pour le décalage des points de comptage : Albert compte les jetons à l'admission, le proxy date sa fenêtre au départ. Si le vrai compte d'une réponse libère de la place entre-temps, la requête repart aussitôt.
 
 Cette fenêtre survit au redémarrage : elle part dans \verb|fenetre.json| à l'arrêt et se repose au démarrage suivant si elle a moins de soixante secondes, chaque entrée retrouvant son âge. Le fichier est effacé après lecture. Sans lui, un proxy relancé en pleine rafale repartirait avec une fenêtre vide et récolterait des 429.
 
@@ -519,7 +519,7 @@ Le plancher vaut les octets du corps divisés par 6, images base64 déduites (\v
 
 La fenêtre compte l'entrée entière, cache compris. Depuis le 13 septembre 2026, Albert renvoie le champ \verb|cached_tokens| mais facture toujours ces jetons : les retrancher a produit des 429. Le proxy cite le cache dans le journal, sans le retrancher.
 
-Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
+Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Depuis la version 0.8.0 de l'API, le total est à jour en moins d'une minute (mesuré le 7 octobre 2026). Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
 
 \subsubsection{La prédiction du tour suivant}
 
@@ -549,7 +549,7 @@ Le relevé sur \verb|/v1/me/info| est permanent : au démarrage puis toutes les 
 
 Le plafond de requêtes par minute se déduit du compte. \verb|/v1/me/info| le donne par \verb|router_id| sans nommer le modèle, mais chez Albert un modèle \emph{est} un routeur et les identifiants suivent l'ordre de création : le n-ième routeur du compte sert le n-ième modèle déclaré. Le proxy aligne les deux listes à chaque relevé du compte et à chaque rechargement des modèles.
 
-Un seul décalage donnerait à chaque modèle le plafond de son voisin ; le garde-fou est donc le comptage des deux listes. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| : quand les longueurs diffèrent, le proxy ne déduit rien, le dit dans le journal et retombe sur l'apprentissage par les refus.
+Un seul décalage donnerait à chaque modèle le plafond de son voisin ; le garde-fou est donc le comptage des deux listes. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| : quand les longueurs diffèrent, le proxy ne déduit rien, le dit dans le journal en nommant le routeur absent et retombe sur l'apprentissage par les refus.
 
 Un refus l'emporte sur la déduction pendant une heure, puis la déduction reprend la main. Un refus qui contredit la valeur déduite est signalé, ce qui trahit un rang faux sans jeter le reste de la table.
 
@@ -595,7 +595,7 @@ Contexte openweight-code : 230145 / 262144 tokens (88%)
   -- réponse en 12.4 s pour 512 jeton(s), 41 jeton(s)/s
 \end{plain_code}
 
-Les jetons d'entrée viennent d'Albert (\verb|usage.prompt_tokens|) ; la taille de la fenêtre est chargée au démarrage depuis \verb|/v1/models|. Au-delà de 85 \%, la ligne passe en \verb|WARN| et propose de compacter la conversation, avant le 400 qui tombe quand l'entrée dépasse la fenêtre.
+Les jetons d'entrée viennent d'Albert (\verb|usage.prompt_tokens|) ; la taille de la fenêtre est chargée au démarrage depuis \verb|/v1/models|, puis relue chaque heure. Au-delà de 85 \%, la ligne passe en \verb|WARN| et propose de compacter la conversation, avant le 400 qui tombe quand l'entrée dépasse la fenêtre.
 
 La durée va du départ de la requête à la clôture du flux, sans l'attente de quota. Quand le portillon a retenu la requête, la ligne finit par \verb|après 46.8 s d'attente de quota| et la durée comme le débit ne comptent que la génération. Sur une réponse qui porte un appel d'outil, la ligne annonce l'appel plutôt qu'un compte de jetons, Albert renvoyant \verb|completion_tokens: 0| sur une réponse pourtant complète.
 
@@ -749,7 +749,7 @@ Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| 
 \item la conversion SSE des deux protocoles.
 \end{itemize}
 
-Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Des scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML, \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte, \verb|fumee.sh| pour contrôler un proxy installé contre l'Albert réel. \verb|test_page_etat.js| vérifie les jugements de la page d'état, sous \verb|node| et sans dépendance ; il imprime le nombre de vérifications passées. Les scripts bash portent \verb|set -euo pipefail| : ils s'arrêtent à la première commande en échec.
+Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Des scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML, \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte, \verb|fumee.sh| pour contrôler un proxy installé contre l'Albert réel. \verb|surveiller-api.py| compare chaque jour les routes d'Albert au relevé de la veille et prévient quand elles changent. \verb|test_page_etat.js| vérifie les jugements de la page d'état, sous \verb|node| et sans dépendance ; il imprime le nombre de vérifications passées. Les scripts bash portent \verb|set -euo pipefail| : ils s'arrêtent à la première commande en échec.
 
 Deux règles de forme, vérifiées à la relecture : 200 lignes de code par fichier au plus et un en-tête de module en tête de chaque fichier. Un fichier trop long est découpé par responsabilité, au besoin dans un sous-répertoire.
 

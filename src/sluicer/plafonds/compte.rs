@@ -91,6 +91,33 @@ pub fn aligner<T: Copy>(
     )
 }
 
+/// Les routeurs que le compte ne déclare plus, chacun avec son modèle.
+pub fn routeurs_absents(rattaches: &[(u64, String)], routeurs: &QuotasRouteurs) -> Vec<String> {
+    rattaches
+        .iter()
+        .filter(|(id, _)| !routeurs.iter().any(|routeur| routeur.id == *id))
+        .map(|(id, modele)| format!("routeur {} ({})", id, modele))
+        .collect()
+}
+
+/// Signale l'écart entre routeurs et modèles, en nommant les routeurs absents.
+pub fn signaler_desaccord(rattaches: &[(u64, String)], routeurs: &QuotasRouteurs, modeles: usize) {
+    let absents = routeurs_absents(rattaches, routeurs);
+    let precision = if absents.is_empty() {
+        String::new()
+    } else {
+        format!(" ; absent du compte : {}", absents.join(", "))
+    };
+
+    tracing::warn!(
+        "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s) : \
+         déduction impossible, plus bas plafond TPM appliqué à tous{}",
+        routeurs.len(),
+        modeles,
+        precision
+    );
+}
+
 impl Plafonds {
     /// Lit `/v1/me/info` et retient le plafond commun, celui qui sert quand le
     /// rang n'a pas pu rattacher les quotas à leurs modèles. Rend le délai

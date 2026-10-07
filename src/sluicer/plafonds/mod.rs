@@ -21,6 +21,7 @@ mod refus;
 mod vues;
 
 pub(super) use compte::aligner;
+use compte::signaler_desaccord;
 /// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
@@ -145,6 +146,8 @@ pub(super) struct Plafonds {
     /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
     modeles: Arc<Mutex<Vec<String>>>,
+    /// Dernier rattachement réussi : sert à nommer un routeur disparu.
+    rattaches: Arc<Mutex<Vec<(u64, String)>>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
     /// bougent qu'avec le compte et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
@@ -174,6 +177,7 @@ impl Plafonds {
             compte_aligne: Arc::new(Mutex::new(false)),
             routeurs: Arc::new(Mutex::new(Vec::new())),
             modeles: Arc::new(Mutex::new(Vec::new())),
+            rattaches: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
             tpd: Arc::new(Mutex::new(HashMap::new())),
             refus_cle: Arc::new(Mutex::new(None)),
@@ -258,10 +262,22 @@ impl Plafonds {
         self.deduire_plafonds();
     }
 
+    /// Les routeurs absents du compte, pour les tests.
+    #[cfg(test)]
+    pub(super) fn routeurs_absents(&self) -> Vec<String> {
+        let routeurs = self.routeurs.lock().expect("verrou des plafonds");
+        let rattaches = self.rattaches.lock().expect("verrou des plafonds");
+        compte::routeurs_absents(&rattaches, &routeurs)
+    }
+
     /// Rattache les plafonds aux modèles dès que les deux moitiés sont là. Un
     /// désaccord de longueur vide la table : on retombe alors sur les refus.
     fn deduire_plafonds(&self) {
-        let (Ok(routeurs), Ok(modeles)) = (self.routeurs.lock(), self.modeles.lock()) else {
+        let (Ok(routeurs), Ok(modeles), Ok(mut rattaches)) = (
+            self.routeurs.lock(),
+            self.modeles.lock(),
+            self.rattaches.lock(),
+        ) else {
             return;
         };
         if routeurs.is_empty() || modeles.is_empty() {
@@ -272,13 +288,14 @@ impl Plafonds {
         let tpm = aligner(&routeurs, &modeles, |r| r.tpm);
         let rpd = aligner(&routeurs, &modeles, |r| r.rpd);
         let tpd = aligner(&routeurs, &modeles, |r| r.tpd);
-        if rpm.is_none() {
-            tracing::warn!(
-                "⚠  {} routeur(s) sur le compte pour {} modèle(s) servi(s) : \
-                 déduction impossible, plus bas plafond TPM appliqué à tous",
-                routeurs.len(),
-                modeles.len()
-            );
+        if rpm.is_some() {
+            *rattaches = routeurs
+                .iter()
+                .map(|routeur| routeur.id)
+                .zip(modeles.iter().cloned())
+                .collect();
+        } else {
+            signaler_desaccord(&rattaches, &routeurs, modeles.len());
         }
 
         if let Ok(mut aligne) = self.compte_aligne.lock() {

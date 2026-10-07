@@ -143,6 +143,31 @@ fn un_ecart_de_longueur_annule_la_deduction() {
     assert_eq!(aligner(&Vec::new(), &["seul".to_string()], rpm), None);
 }
 
+/// Un routeur retiré du compte est nommé avec son modèle. Vu le 2026-10-07.
+#[test]
+fn un_routeur_retire_du_compte_est_nomme_par_son_modele() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.retenir_routeurs(vec![
+        routeur(1086, Some(100), Some(246_000)),
+        routeur(1090, Some(50), Some(246_000)),
+    ]);
+    sluicer.declarer_modeles(vec![
+        ("openweight-ocr".to_string(), Vec::new()),
+        ("deepseek-v4-flash".to_string(), Vec::new()),
+    ]);
+    assert!(sluicer.plafonds.routeurs_absents().is_empty());
+
+    sluicer
+        .plafonds
+        .retenir_routeurs(vec![routeur(1086, Some(100), Some(246_000))]);
+
+    assert!(!sluicer.plafonds.aligne());
+    assert_eq!(
+        sluicer.plafonds.routeurs_absents(),
+        vec!["routeur 1090 (deepseek-v4-flash)"]
+    );
+}
+
 /// Un routeur sans plafond RPM garde sa place : c'est le rang qui porte le
 /// rattachement, un trou décalerait tout le reste.
 #[test]

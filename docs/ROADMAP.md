@@ -42,6 +42,11 @@ nomme alors le routeur absent et son modèle.
   les `limits` de `/v1/me/info`, où le proxy lit ses plafonds. Commentée le
   2026-10-03 : nommer le modèle de chaque entrée, garder `limits` une version
   de plus.
+- [ ] Relevé de la consommation du jour : en panne depuis la version 0.8.0 de
+  l'API d'Albert, vu le 2026-10-07. `/v1/me/usage` exige `end_time` et rend un
+  total par jour sans nom de modèle. Le filtre `models=` prend l'identifiant
+  Albert, pas l'alias. `journee/releve.rs` est à réécrire ; son échec ne sort
+  qu'en `debug`.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.

@@ -165,16 +165,24 @@ function afficherModeles(modeles) {
 
 /* Part du proxy dans ce que la clé consomme. Le plafond porte sur la clé
    entière : un autre client peut saturer un quota que la carte montre au
-   repos. Au-delà de cent enregistrements, la part n'est plus calculable. */
+   repos. Albert rend un total par jour, cent jours par page. */
 const PART_PAGE = 100;
 const PART_PERIODE_MS = 60000;
 let partDernier = 0;
 
-function partCompte(appelsProxy, total) {
-  if (total >= PART_PAGE) {
-    return "Plus de " + PART_PAGE + " appels sur la clé " + libelleDepuis + " : part du proxy"
-      + " non calculable en une page.";
+/* Les appels de la clé sur la période : un seau par jour, à additionner.
+   Zéro si la période déborde d'une page, la part serait fausse. */
+function appelsDeLaCle(usage) {
+  const seaux = usage.data || [];
+  if (usage.total > seaux.length) {
+    return 0;
   }
+  return seaux.reduce(function (total, seau) {
+    return total + (seau.requests || 0);
+  }, 0);
+}
+
+function partCompte(appelsProxy, total) {
   /* Albert enregistre en retard : le proxy peut compter un appel que la clé
      ne montre pas encore. Le rapport est borné plutôt que de dépasser 100 %. */
   if (total === 0) {
@@ -212,13 +220,15 @@ function afficherPartCompte(etat) {
     return;
   }
 
+  /* Albert exige les deux bornes depuis sa version 0.8.0. */
   const depuis = debutDesCumuls(etat, maintenant);
-  fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis)
+  const fin = Math.floor(maintenant / 1000);
+  fetch("/v1/me/usage?limit=" + PART_PAGE + "&start_time=" + depuis + "&end_time=" + fin)
     .then(function (reponse) {
       return reponse.json();
     })
     .then(function (usage) {
-      ecrire(cible, "textContent", partCompte(appelsProxy, (usage.data || []).length));
+      ecrire(cible, "textContent", partCompte(appelsProxy, appelsDeLaCle(usage)));
     })
     /* Compte injoignable ou route absente : la carte garde ses chiffres
        locaux, qui restent justes sans cette ligne. */

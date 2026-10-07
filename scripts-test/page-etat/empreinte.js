@@ -32,11 +32,13 @@ assert.strictEqual(petiteUnite(2.5, "kWh", "Wh"), "2,50 kWh");
 assert.strictEqual(petiteUnite(3.9e-7, "kWh", "Wh"), "sous 0,1 Wh");
 
 /*
-45. Part du proxy dans le trafic de la clé. Page pleine : la fenêtre est
-    tronquée, aucun pourcentage n'est avancé.
+45. Part du proxy dans le trafic de la clé. Albert rend un seau par jour : les
+    appels s'additionnent. Période plus longue qu'une page ou refus : zéro.
 */
-assert.match(partCompte(20, 100), /non calculable/);
-/* Fenêtre complète : la part se calcule et le reste du quota est signalé. */
+assert.strictEqual(appelsDeLaCle({ total: 2, data: [{ requests: 29 }, { requests: 172 }] }), 201);
+assert.strictEqual(appelsDeLaCle({ total: 120, data: [{ requests: 29 }] }), 0);
+assert.strictEqual(appelsDeLaCle({ detail: [{ type: "missing" }] }), 0);
+/* La part se calcule et le reste du quota est signalé. */
 assert.match(partCompte(10, 50), /pèse 20 % des 50 appel\(s\)/);
 assert.match(partCompte(10, 50), /le reste du quota part ailleurs/);
 /* Albert enregistre en retard : le proxy peut compter plus que la clé ne montre. */

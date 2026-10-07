@@ -181,7 +181,7 @@ fn sauvegarde(backend: &AlbertBackend) -> Option<Persistant> {
     })
 }
 
-/// Le compte à reprendre : celui du fichier, ou un neuf s'il est absent ou
+/// Le compte à reprendre : celui du fichier, sinon un neuf s'il est absent ou
 /// illisible. Un fichier illisible est gardé en `etat.json.corrompu`.
 /// Un compte neuf est écrit aussitôt : sa date survit à un arrêt brutal.
 fn charger(chemin: &Path) -> Persistant {

@@ -40,7 +40,7 @@ impl Plafonds {
         *self.refus_cle.lock().ok()?
     }
 
-    /// Retient un refus d'authentification, ou l'efface dès qu'un relevé passe.
+    /// Retient un refus d'authentification ou l'efface dès qu'un relevé passe.
     ///
     /// Albert répond 401 sur `/models` et 403 sur `/me/info` pour la même clé
     /// invalide : les deux codes disent la même chose.

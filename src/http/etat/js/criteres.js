@@ -3,7 +3,7 @@
    Repris des conditions qu'affiche la page de statut d'Albert, mais mesurés
    sur le trafic réel et non sur une sonde : un ping de trois jetons passe
    toujours, un appel de soixante mille jetons en contexte long non. Chaque
-   critère rend "ok", "ko", ou rien du tout quand la mesure manque : gris n'est
+   critère rend "ok", "ko" ou rien du tout quand la mesure manque : gris n'est
    pas vert, le proxy ne sonde pas Albert. */
 
 /* Dix secondes : le seuil de la page de statut d'Albert elle-même
@@ -103,7 +103,7 @@ function verdictModele(modele) {
 }
 
 /* Une ligne de critère. Le critère sans mesure est atténué plutôt que coloré :
-   il ne dit rien, ni en bien ni en mal. */
+   il ne dit rien, en bien comme en mal. */
 function ligneCritere(regle) {
   if (regle.etat === "") {
     return '<div class="attenue">'

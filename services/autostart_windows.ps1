@@ -61,7 +61,7 @@ $EnvFile    = Join-Path $InstallDir '.env'
 if (-not (Test-Path $BinSrc)) {
     Write-Error @"
 Binaire introuvable ($BinSrc).
-Poser le llm-proxy.exe de l'archive de release à côté de ce script, ou donner
+Poser le llm-proxy.exe de l'archive de release à côté de ce script ou donner
 son chemin en argument.
 "@
     exit 1

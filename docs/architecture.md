@@ -70,7 +70,7 @@ travaille sur une réponse entière, il ne voit donc la fin qu'à la clôture et
 rend par ce même émetteur.
 
 D'un bloc, quand le client demande `stream=false` ou que `STREAM_ENABLED=false`,
-la réponse passe d'abord par le pipeline. Elle repart en JSON, ou par le
+la réponse passe d'abord par le pipeline. Elle repart en JSON ou par le
 convertisseur SSE de son protocole si un flux a été demandé.
 
 ```mermaid

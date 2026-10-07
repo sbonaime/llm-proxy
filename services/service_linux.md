@@ -1,6 +1,6 @@
 # service_linux.sh
 
-Installe le proxy en service systemd utilisateur, ou met à jour son binaire.
+Installe le proxy en service systemd utilisateur ou met à jour son binaire.
 
 ## Lancement
 

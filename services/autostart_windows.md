@@ -1,6 +1,6 @@
 # autostart_windows.ps1
 
-Installe le proxy en démarrage automatique Windows, ou met à jour son binaire.
+Installe le proxy en démarrage automatique Windows ou met à jour son binaire.
 Pendant de `service_linux.sh`.
 
 Ce n'est pas un service Windows : un exécutable console ne peut pas s'inscrire

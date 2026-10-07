@@ -308,7 +308,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 
 Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, Goose, jcode, Mistral Vibe, OpenCode, Pi, QwenCode et Hermes Agent.
 
-\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur identifiant nu, ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
+\verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur identifiant nu ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
 
 Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposent. Pour passer de l'un à l'autre avec la commande \verb|/model|, il faut les déclarer sous leurs alias courts, que recense le tableau~\ref{tab:modeles}.
 

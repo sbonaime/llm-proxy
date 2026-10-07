@@ -165,7 +165,7 @@ mod tests {
         assert!(efforts.ajuster(&mut large));
         assert_eq!(large.extra["reasoning_effort"], "low");
 
-        // Valeur déjà admise, ou autre modèle : rien ne change.
+        // Valeur déjà admise ou autre modèle : rien ne change.
         assert!(!efforts.ajuster(&mut large));
         let mut small = requete("openweight-small", "none");
         assert!(!efforts.ajuster(&mut small));

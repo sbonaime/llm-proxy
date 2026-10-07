@@ -79,7 +79,7 @@ afficherSluicer({
 });
 assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
 
-/* Rien de retenu, ou seulement une panne sans fin connue : la barre reste, grise. */
+/* Rien de retenu ou seulement une panne sans fin connue : la barre reste, grise. */
 afficherSluicer({
   ...base,
   sluicer: {

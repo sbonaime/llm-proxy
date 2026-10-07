@@ -181,7 +181,7 @@ impl Sluicer {
         self.plafonds.tpm()
     }
 
-    /// Retient un refus d'authentification d'Albert, ou l'efface sur un succès.
+    /// Retient un refus d'authentification d'Albert ou l'efface sur un succès.
     ///
     /// Appelé par les deux appels qui portent la clé sans passer par le
     /// portillon : `/v1/models` au démarrage et `/v1/me/info` au relevé.

@@ -154,7 +154,7 @@ script Python puis un fichier. Deux appels d'outil de suite, `PowerShell` puis
 
 La réparation ne traite pas ce défaut. Deux formes possibles ici, vu que le
 modèle écrit un script multiligne et des chemins Windows : un saut de ligne
-réel dans une chaîne, ou un échappement invalide comme `\U` dans `C:\Users`.
+réel dans une chaîne ou un échappement invalide comme `\U` dans `C:\Users`.
 Les deux s'échappent sans rien deviner.
 
 - [ ] Capturer une charge utile complète. Le `WARN` n'imprime qu'un aperçu
@@ -230,7 +230,7 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   client sur 498 requêtes. Le portillon réserve sur une estimation d'avant
   l'envoi : fenêtre vide, huit requêtes voient toutes de la place et partent
   ensemble. Deux pistes, à mesurer : un plafond de requêtes simultanées par
-  modèle (le portillon en tiendrait le compte), ou dire au client ce qui
+  modèle (le portillon en tiendrait le compte) ou dire au client ce qui
   l'attend, par un en-tête de réponse ou une ligne du journal quand la fenêtre
   passe un seuil.
   Le même soir, réglé côté client : 146 requêtes sans un seul refus, à 2 937

@@ -16,7 +16,7 @@ Version en place au 29 septembre 2026 : 1.52.0.
 
 | Question | Réponse |
 |---|---|
-| `OPENAI_API_KEY` | n'importe quelle valeur, ou le jeton `PROXY_API_KEY` s'il est posé |
+| `OPENAI_API_KEY` | n'importe quelle valeur ou le jeton `PROXY_API_KEY` s'il est posé |
 | *Would you like to configure advanced settings?* | oui |
 | `OPENAI_BASE_URL` | `http://127.0.0.1:8080` |
 | les autres champs | vides |

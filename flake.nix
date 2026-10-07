@@ -7,7 +7,7 @@
     import-tree.url = "github:vic/import-tree";
     wrapper-modules.url = "github:BirdeeHub/nix-wrapper-modules";
     # Sinon le lock embarque un second nixpkgs complet, retéléchargé à chaque
-    # évaluation fraîche.
+    # évaluation sans cache.
     wrapper-modules.inputs.nixpkgs.follows = "nixpkgs";
   };
 

@@ -38,9 +38,9 @@ fn une_reprise_est_autorisee_apres_le_delai() {
 }
 
 /// Cas des modèles sans fenêtre déclarée (audio) : tant que la table est
-/// fraîche, leur absence est définitive et la recharger n'y changerait rien.
+/// récente, leur absence est définitive et la recharger n'y changerait rien.
 #[test]
-fn aucune_reprise_tant_que_la_table_est_fraiche() {
+fn aucune_reprise_tant_que_la_table_est_recente() {
     let mut etat = etat_avec_tentative(DELAI_TEST + Duration::from_secs(1));
     etat.charge_le = Some(Instant::now());
     assert!(!etat.reclamer(DELAI_TEST));

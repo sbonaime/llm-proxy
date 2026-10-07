@@ -115,10 +115,10 @@ impl Etat {
     /// Décide si une tentative de chargement est autorisée et note l'instant de
     /// celle qui est accordée.
     fn reclamer(&mut self, delai: Duration) -> bool {
-        let fraiche = self
+        let recente = self
             .charge_le
             .is_some_and(|instant| instant.elapsed() < PEREMPTION);
-        if fraiche {
+        if recente {
             return false;
         }
         let autorisee = match self.derniere_tentative {
@@ -182,8 +182,8 @@ pub(super) struct TableFenetres {
 }
 
 impl TableFenetres {
-    /// Autorise une tentative de chargement : refusée si la table est fraîche,
-    /// ou si la précédente est trop récente.
+    /// Autorise une tentative de chargement : refusée si la table est récente
+    /// ou si la dernière tentative est trop proche.
     pub(super) fn reclamer_chargement(&self) -> bool {
         let Ok(mut etat) = self.etat.lock() else {
             return false;

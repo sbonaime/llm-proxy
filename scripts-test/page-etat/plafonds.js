@@ -31,7 +31,7 @@ assert.match(cartes.compte.innerHTML,
 assert.match(cartes.compte.innerHTML, /title="Plafonds du compte, cité par un refus"/);
 /*
 Les plafonds sont sous un pli : ils ne bougent pas d'un jour à l'autre, là où
-la consommation change à chaque appel. Seule leur fraîcheur mérite le résumé.
+la consommation change à chaque appel. Seul leur âge mérite le résumé.
 */
 /* La provenance est celle du premier plafond de la liste, ici un refus : le
    résumé ne peut pas annoncer le compte sans le contredire au survol. */

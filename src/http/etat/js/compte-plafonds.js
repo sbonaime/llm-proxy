@@ -95,8 +95,8 @@ function provenanceDuModele(plafonds, modele) {
   return cite ? texte(cite.source) : "relevé sur le compte";
 }
 
-/* Le résumé du pli : les plafonds ne bougent pas, seule leur fraîcheur compte
-   et elle vaut pour tout le relevé. */
+/* Le résumé du pli : les plafonds ne bougent pas, seul leur âge compte
+   et il vaut pour tout le relevé. */
 function resumePlafonds(plafonds, modeles) {
   const premier = plafonds.rpm[0] || plafonds.tpm_modeles[0]
     || plafonds.rpd[0] || plafonds.tpd[0];

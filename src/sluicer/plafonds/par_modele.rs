@@ -88,7 +88,7 @@ impl PlafondParModele {
         self.pose(modele).map(|pose| pose.valeur)
     }
 
-    /// La seule valeur apprise d'un refus, tant qu'elle est fraîche.
+    /// La seule valeur apprise d'un refus, tant qu'elle est récente.
     pub fn appris(&self, modele: &str) -> Option<u64> {
         let table = self.appris.lock().ok()?;
         table

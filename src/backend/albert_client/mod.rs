@@ -174,8 +174,8 @@ impl AlbertBackend {
         duree: Duration,
         place: &Reservation,
     ) {
-        // Inconditionnel : c'est `reclamer_chargement` qui juge, sur la
-        // fraîcheur de la table et la cadence des tentatives.
+        // Inconditionnel : c'est `reclamer_chargement` qui juge, sur l'âge de
+        // la table et la cadence des tentatives.
         self.relancer_chargement_fenetres();
 
         // L'attente de quota n'est pas du temps de génération.

@@ -184,7 +184,7 @@
         <div class="feat">
           <span class="tag i">INFO</span>
           <h2>Ce que le proxy a vu passer</h2>
-          <p>La vue direct montre ce que le régulateur retient à l'instant, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels par agent et par modèle. La vue bilan dit ce que le proxy a évité depuis son installation, ses cumuls survivent au redémarrage. Elle n'accepte que l'interface locale.</p>
+          <p>La vue direct montre ce que le régulateur retient à l'instant, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels par agent et par modèle. La vue bilan dit ce que le proxy a évité depuis son démarrage. Avec <code>ETAT_PERSISTANT=true</code>, ses cumuls survivent au redémarrage. Elle n'accepte que l'interface locale.</p>
           <figure class="capture">
             <img src="page-etat-sombre.png" loading="lazy" width="1600" height="1330"
                  alt="Page d'état du proxy : douze cartes, le régulateur de débit en tête avec ses attentes et ses plafonds, puis la saturation du quota par minute et son histogramme sur une demi-heure, les appels aboutis par modèle puis par client, les corrections appliquées, la fidélité de la traduction, les refus 429 et cooldowns, les requêtes par endpoint, les fenêtres de contexte connues, les réglages du proxy et le bilan face à un branchement direct">

@@ -42,6 +42,11 @@ nomme alors le routeur absent et son modèle.
   les `limits` de `/v1/me/info`, où le proxy lit ses plafonds. Commentée le
   2026-10-03 : nommer le modèle de chaque entrée, garder `limits` une version
   de plus.
+- [ ] Réveiller une requête retenue quand la fenêtre se corrige. Mesuré le
+  2026-10-07 : 32 requêtes de 8 040 jetons, prédites à 8 220, 29 admises et 3
+  retenues. Les vrais chiffres connus, la place d'une requête s'est libérée
+  après 10 s, mais les trois ont dormi jusqu'à l'échéance, 45 s de plus.
+  `attendre_sa_place` dort la durée calculée sans regarder la fenêtre.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.

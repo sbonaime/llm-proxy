@@ -52,7 +52,7 @@ struct Seau {
 /// Historique d'un modèle, un seau par heure où il a servi.
 ///
 /// Les heures creuses n'ont pas de seau : l'absence de mesure n'est pas un
-/// zéro, et sept jours d'heures vides ne méritent pas d'être écrits.
+/// zéro et sept jours d'heures vides ne méritent pas d'être écrits.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Disponibilite {
     seaux: Vec<Seau>,
@@ -118,7 +118,7 @@ impl Disponibilite {
     ///
     /// Les autres sont absentes plutôt que rendues à zéro : une heure sans seau
     /// est une heure dont le proxy ne sait rien, faute de trafic ou faute
-    /// d'avoir tourné, et la page ne doit pas la dessiner comme une heure
+    /// d'avoir tourné. La page ne doit pas la dessiner comme une heure
     /// calme. Distinguer les deux demanderait un battement d'heure, qui n'aurait
     /// aucun sens par modèle.
     fn heures(&self, debut: u64) -> Vec<HeureDispo> {

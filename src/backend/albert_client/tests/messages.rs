@@ -14,7 +14,7 @@ fn un_identifiant_conforme_reste_intact() {
 }
 
 /// Les trois formes qu'Albert refuse, mesurées le 2026-09-04 sur
-/// openweight-medium et -small : trop court, presque assez long, et neuf
+/// openweight-medium et -small : trop court, presque assez long et neuf
 /// caractères dont un non alphanumérique.
 #[test]
 fn un_identifiant_refuse_par_albert_est_reecrit() {

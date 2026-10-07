@@ -49,9 +49,9 @@ pub(super) fn context_usage_message(
 ///
 /// Tient lieu de mesure quand Albert ne compte pas les jetons de sortie, ce
 /// qu'il fait sur tout appel d'outil : sans cela une réponse qui rampe et une
-/// réponse instantanée se lisent pareil. Le raisonnement compte, un modèle qui
-/// réfléchit vingt secondes n'étant pas muet, et les arguments d'outil aussi,
-/// qui sont l'essentiel de ce qu'il a écrit sur ces tours.
+/// réponse instantanée se lisent pareil. Le raisonnement compte : un modèle qui
+/// réfléchit vingt secondes n'est pas muet. Les arguments d'outil aussi, qui
+/// sont l'essentiel de ce qu'il a écrit sur ces tours.
 ///
 /// Des caractères ne sont pas des jetons et aucun ratio n'est appliqué : cette
 /// mesure se compare d'un tour à l'autre du même modèle, jamais d'un modèle à
@@ -83,7 +83,7 @@ pub(super) fn caracteres_produits(reponse: &ChatCompletionResponse) -> u64 {
     total as u64
 }
 
-/// Caractères d'un texte, et non octets : un accent n'en vaut pas deux.
+/// Caractères d'un texte et non octets : un accent n'en vaut pas deux.
 fn longueur(texte: &str) -> usize {
     texte.chars().count()
 }

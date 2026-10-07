@@ -6,7 +6,7 @@
    fois moins et une session agentique attend chaque réponse. */
 /* Le débit du moment et l'ordinaire du modèle, dans l'unité qui a pu être
    mesurée : les jetons quand Albert les compte, les caractères produits sinon.
-   Sur un tour d'appel d'outil il n'en compte aucun, et une session d'agent
+   Sur un tour d'appel d'outil il n'en compte aucun et une session d'agent
    entière peut n'avoir aucun débit en jetons. Les deux unités ne se comparent
    pas entre elles, mais le verdict est relatif : un modèle se juge sur son
    propre ordinaire, dans l'unité qui l'a mesuré. */

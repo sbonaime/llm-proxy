@@ -53,8 +53,8 @@ pub struct VueReponse {
 }
 
 /// Ce que le proxy sait de chaque modèle d'Albert : lequel est tombé, lequel a
-/// déjà répondu. Partagé entre la boucle de reprise, qui écrit, et la page
-/// d'état, qui lit.
+/// déjà répondu. Partagé entre la boucle de reprise qui écrit et la page
+/// d'état qui lit.
 ///
 /// Rien n'est retenu pour un modèle jamais appelé : le proxy ne sonde pas
 /// Albert, il ne sait que ce qu'il a essayé.

@@ -151,16 +151,14 @@ function oublierAffiche(modelesVus) {
   });
 }
 
-/* Pas rond des graduations du cadran : le cinquième du plafond, ramené au plus
-   proche de 1, 2 ou 5 fois une puissance de dix. 246 000 donne 50 000. */
+/* Pas rond des graduations : 246 000 donne 50 000. */
 function pasDuCadran(plafond) {
   const dizaine = Math.pow(10, Math.floor(Math.log10(plafond / 5)));
   const reste = plafond / 5 / dizaine;
   return dizaine * (reste < 1.5 ? 1 : reste < 3.5 ? 2 : reste < 7.5 ? 5 : 10);
 }
 
-/* Point du cadran à la part `p` du plafond, sur le rayon `r` : un demi-cercle
-   centré en (80, 74), de la gauche (0) à la droite (1). */
+/* Point du demi-cercle à la part `p` du plafond, sur le rayon `r`. */
 function pointDuCadran(p, r) {
   const angle = Math.PI * (1 - p);
   return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
@@ -190,8 +188,7 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
   }).join("");
 
-  /* Seconde échelle, à l'intérieur de l'arc : la part du plafond. Les deux
-     bouts sont remontés pour ne pas passer sous l'aiguille. */
+  /* Échelle en %, dans l'arc. Les deux bouts sont remontés, hors de l'aiguille. */
   const parts = [0, 25, 50, 75, 100].map(function (part) {
     const p = part / 100;
     const [x, y] = pointDuCadran(Math.min(0.94, Math.max(0.06, p)), 36).split(" ");
@@ -199,8 +196,7 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="part" x="' + x + '" y="' + y + '">' + part + " %</text>";
   }).join("");
 
-  /* Pendant une retenue l'aiguille descend à zéro, atteint à la fin. La
-     montée a l'inertie des barres. */
+  /* En retenue l'aiguille descend à zéro. La montée a l'inertie des barres. */
   const cible = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
   const affichee = valeurAffichee(modele, "allure", cible, tpm);
   /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */

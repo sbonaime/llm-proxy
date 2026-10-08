@@ -262,6 +262,16 @@ assert.match(cadran(200000, portillon("TPM", 0, 20)), />200K jetons\/min</);
 assert.match(cadran(200000, portillon("TPM", 10, 10)), />100K jetons\/min</);
 assert.match(cadran(200000, portillon("TPM", 20, 0)), />0 jetons\/min</);
 assert.match(cadran(200000, portillon("TPM", 20, 0)), /rotate\(-90deg\)/);
+/* La montée a l'inertie des barres, un quart de l'écart par relevé ; la
+   descente est immédiate. */
+oublierAffiche();
+function mesure(allure) {
+  return ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
+                       allure_minute: allure, requetes_minute: 1 },
+                     plafondsSortie, false, null).match(/class="mesure"[^>]*>([^ ]+)/)[1];
+}
+assert.deepStrictEqual([0, 200000, 200000, 200000, 20000].map(mesure),
+                       ["0", "50K", "87,5K", "115,6K", "20K"]);
 /* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
 assert.strictEqual(pasDuCadran(246000), 50000);
 assert.strictEqual(pasDuCadran(1000000), 200000);

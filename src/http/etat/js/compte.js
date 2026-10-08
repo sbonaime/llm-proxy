@@ -190,8 +190,10 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
   }).join("");
 
-  /* Pendant une retenue l'aiguille descend à zéro, atteint à la fin. */
-  const affichee = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
+  /* Pendant une retenue l'aiguille descend à zéro, atteint à la fin. La
+     montée a l'inertie des barres. */
+  const cible = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
+  const affichee = valeurAffichee(modele, "allure", cible, tpm);
   /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
   const angle = Number((-90 + 180 * Math.min(1, affichee / tpm)).toFixed(1));
   const temoin = retenue

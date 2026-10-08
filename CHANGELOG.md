@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : un cadran par modèle actif, gradué jusqu'au plafond TPM. L'aiguille monte à chaque requête et redescend ensuite. Pendant une retenue elle descend jusqu'à zéro et un témoin s'allume. Champ `allure_minute` dans `/status`.
+- Page d'état : un cadran par modèle actif, gradué jusqu'au plafond TPM. L'aiguille monte à chaque requête, avec inertie, et redescend ensuite. Pendant une retenue elle descend jusqu'à zéro et un témoin s'allume. Champ `allure_minute` dans `/status`.
 
 ### Corrigé
 - En flux, le proxy comptait les jetons d'entrée de vLLM, de 11 à 46 % au-dessus de ceux d'Albert : il retenait pour rien. Il garde le compte d'Albert, que le `usage` relayé porte aussi.

@@ -124,7 +124,7 @@ const fenetreSortie = {
 /* Les deux barres de la minute sont continues : la part remplie de chacune, en
    pourcentage, puis son HTML. */
 function rangees(html) {
-  const [, tpm, rpm] = html.split('<div class="jauge"');
+  const [, tpm, rpm] = html.split('<div class="jauge');
   const part = function (jauge) {
     return Math.round(100 - Number(jauge.match(/inset\(0 ([\d.]+)% 0 0\)/)[1]));
   };
@@ -205,6 +205,11 @@ for (const repere of ["0 %", "25 %", "50 %", "75 %", "100 %"]) {
 }
 assert.ok(!jauge.includes(">50K</span>"));
 assert.match(jauge, /class="grandeur">TPM<\/span><span class="mesure">300K \/ 246K</);
+/* Une seule échelle pour les deux barres, entre elles : titre TPM, barre TPM,
+   échelle, barre RPM, titre RPM. */
+assert.match(jauge, /class="titre.*class="piste".*class="reperes".*class="piste".*class="titre/);
+assert.strictEqual((jauge.match(/class="reperes"/g) || []).length, 1);
+assert.strictEqual((jauge.match(/class="titre/g) || []).length, 2);
 assert.match(jauge, /inset\(0 0\.0% 0 0\)/);
 /* Le texte garde le total de la minute. */
 assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
@@ -224,10 +229,10 @@ function partRpm(allure) {
                              plafondsSortie, false, null)).rpm;
 }
 assert.deepStrictEqual([80, 80, 80, 8].map(partRpm), [20, 35, 46, 8]);
-/* Même graduation, allure et plafond à côté du sigle. */
+/* Allure et plafond à côté du sigle, sous la barre. */
 const jaugeRpm = barresApresInertie(null).rpmHtml;
-assert.ok(jaugeRpm.includes(">50 %</span>"));
 assert.ok(!jaugeRpm.includes(">20</span>"));
+assert.match(jaugeRpm, /class="piste".*class="titre/);
 assert.match(jaugeRpm, /class="grandeur">RPM<\/span><span class="mesure">50 \/ 100</);
 assert.match(jaugeRpm, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100"/);
 /* Sans plafond RPM, une seule barre ; et plus aucun cadran. Leurs tests sont

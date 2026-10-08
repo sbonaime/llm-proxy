@@ -267,9 +267,10 @@ body {
   .cadran .aiguille { transition: none; }
 }
 
-/* Barre continue de l'allure. La piste porte les trois zones, le niveau les
-   découvre ; repères en part du plafond en dessous. */
-.jauge { margin: 0.3rem 0 0.5rem; }
+/* Barres continues de l'allure. La piste porte les trois zones, le niveau les
+   découvre. Une échelle en part du plafond entre les deux barres d'un modèle. */
+.jauge { margin: 0.3rem 0 0; }
+.jauge.dessous { margin: 0 0 0.5rem; }
 .jauge .titre {
   display: flex; gap: 0.4em;
   color: var(--attenue); font-size: 0.72rem; font-variant-numeric: tabular-nums;
@@ -286,13 +287,13 @@ body {
   /* La barre glisse sur tout l'écart entre deux relevés. */
   transition: clip-path 1s linear;
 }
-.jauge .reperes {
+.reperes {
   position: relative; height: 1.3em;
   color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;
 }
-.jauge .reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.jauge .reperes span:first-child { transform: none; }
-.jauge .reperes span:last-child { transform: translateX(-100%); }
+.reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.reperes span:first-child { transform: none; }
+.reperes span:last-child { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) {
   .niveau { transition: none; }
 }

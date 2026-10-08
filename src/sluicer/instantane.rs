@@ -150,8 +150,8 @@ pub struct VuePrediction {
 impl Sluicer {
     /// Les attentes d'un modèle, pour un client qui veut afficher un décompte.
     ///
-    /// Le spreader inscrit le nom demandé, le portillon le nom canonique : les
-    /// deux sont retenus.
+    /// Portillon et spreader inscrivent le nom canonique ; le nom demandé
+    /// reste accepté.
     pub fn attente_modele(&self, canonique: &str, demande: &str) -> VueAttenteModele {
         let (attentes, _) = self.registre.instantane();
         let restes: Vec<u64> = attentes

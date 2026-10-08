@@ -230,7 +230,7 @@ impl<E: Emetteur> EtatFlux<E> {
         }
         self.depart_retenue = Some(Instant::now());
         self.garde_retenue = Some(self.contexte.backend.retenir_spreader(
-            &self.contexte.modele_demande,
+            &self.contexte.place,
             cause,
             reste,
         ));

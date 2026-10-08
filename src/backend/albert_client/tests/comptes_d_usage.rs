@@ -1,5 +1,5 @@
 //! En flux, Albert donne deux comptes de jetons d'entrée : le régulateur prend
-//! le sien, celui qu'il facture, et non celui de vLLM.
+//! celui qu'Albert facture, pas celui de vLLM.
 
 use super::config_vers;
 use crate::backend::albert_client::AlbertBackend;

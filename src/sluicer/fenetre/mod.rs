@@ -343,7 +343,8 @@ pub struct Reservation {
 }
 
 impl Reservation {
-    pub(super) fn modele(&self) -> &str {
+    /// Le nom de la fenêtre qui porte cette requête.
+    pub(crate) fn modele(&self) -> &str {
         &self.modele
     }
 

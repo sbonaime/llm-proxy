@@ -20,6 +20,7 @@ mod max_tokens;
 mod messages;
 mod outils;
 mod reprise_fenetres;
+mod retenue_spreader;
 
 use super::*;
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};

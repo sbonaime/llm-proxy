@@ -353,15 +353,12 @@ Depuis le 13 septembre 2026, Albert renvoie ce champ mais compte toujours le
 cache. La v0.17.0 le retranchait : la fenêtre voyait 6 043 jetons pour 175 557
 réels et Albert refusait en 429. La fenêtre compte donc l'entrée entière.
 
-Mesure du 8 octobre 2026 sur `openweight-small`, en flux : pour le même
-prompt, le chunk d'usage de vLLM annonce 8 435 jetons d'entrée et celui
-d'Albert, qui le suit, 7 622. Albert facture le sien et son limiteur
-l'applique : 32 appels passent et le 33e est refusé en 429, quand le compte
-de vLLM aurait donné un refus au 30e. Le proxy garde donc le dernier chunk.
-Avec des outils l'écart monte à 46 % (session Crush du même jour) : le
-compte d'Albert sous-estime d'autant l'occupation réelle du contexte.
-`/me/usage` porte désormais l'appel en moins de 90 secondes et le total ne
-bouge plus ensuite.
+Mesure du 8 octobre 2026 sur `openweight-small`, en flux : vLLM annonce
+8 435 jetons d'entrée, Albert 7 622 dans le chunk suivant. Albert facture et
+limite sur le sien : 32 appels passent, le 33e est refusé, contre le 30e avec
+le compte de vLLM. Le proxy garde donc le dernier chunk. Avec des outils
+l'écart monte à 46 % : l'occupation réelle du contexte est sous-estimée
+d'autant. `/me/usage` porte l'appel en moins de 90 secondes.
 
 ### Plafonds RPM du compte, mesurés le 2 septembre 2026
 

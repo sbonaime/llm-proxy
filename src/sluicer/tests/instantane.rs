@@ -51,26 +51,47 @@ fn l_instantane_montre_les_fenetres_et_leur_occupation() {
     assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
 }
 
-/// L'allure ne compte que les quinze dernières secondes, ramenées à la minute :
-/// sans nouvel envoi elle retombe alors que la fenêtre garde tout.
+/// Sans envoi l'allure baisse : 200 000 jetons en pèsent 143 000 après 20 s.
+/// Un départ s'y ajoute en entier.
 #[test]
-fn l_allure_retombe_quand_plus_rien_ne_part() {
+fn l_allure_redescend_tant_que_rien_ne_part() {
     let sluicer = sluicer_de_test();
     let maintenant = Instant::now();
 
     sluicer
         .fenetres
-        .compte_a("m", 30_000, maintenant - Duration::from_secs(20));
-    sluicer
-        .fenetres
-        .compte_a("m", 10_000, maintenant - Duration::from_secs(5));
+        .compte_a("m", 200_000, maintenant - Duration::from_secs(20));
 
     let vue = sluicer.instantane();
     let charge = &vue.fenetres[0].charge;
-    assert_eq!(charge.jetons, 40_000, "la minute garde les deux envois");
-    assert_eq!(
-        charge.allure_minute, 40_000,
-        "10 000 jetons en 15 s, soit 40 000 par minute"
+    assert_eq!(charge.jetons, 200_000, "la minute garde tout");
+    assert!(
+        (143_000..=143_600).contains(&charge.allure_minute),
+        "200 000 x exp(-20/60) = 143 306, pas {}",
+        charge.allure_minute
+    );
+
+    sluicer.fenetres.compte("m", 40_000);
+    let allure = sluicer.instantane().fenetres[0].charge.allure_minute;
+    assert!(
+        (183_000..=183_600).contains(&allure),
+        "le départ s'ajoute en entier, pas {}",
+        allure
+    );
+}
+
+/// La confirmation remplace l'estimation par le compte d'Albert.
+#[test]
+fn l_allure_suit_le_compte_confirme() {
+    let sluicer = sluicer_de_test();
+    let place = sluicer.fenetres.reserver("m", 50_000, 0, 0);
+    sluicer.fenetres.confirmer("m", place.id(), 30_000);
+
+    let allure = sluicer.instantane().fenetres[0].charge.allure_minute;
+    assert!(
+        (29_900..=30_000).contains(&allure),
+        "30 000 confirmés, pas {}",
+        allure
     );
 }
 
@@ -106,7 +127,7 @@ fn une_fenetre_garde_ses_sept_cles_dans_le_json() {
     assert_eq!(objet["requetes_minute"], 1);
     assert_eq!(objet["occupation_pct"], 25);
     assert_eq!(objet["jetons_liberes"], 60_000);
-    assert_eq!(objet["allure_minute"], 240_000);
+    assert_eq!(objet["allure_minute"], 60_000);
 }
 
 /// L'occupation se rapporte au plafond du modèle, pas au global : depuis la

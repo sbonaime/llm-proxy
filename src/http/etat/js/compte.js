@@ -166,9 +166,8 @@ function pointDuCadran(p, r) {
   return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
 }
 
-/* L'allure d'un modèle sur un cadran de compteur : l'aiguille dit les jetons des
-   15 dernières secondes ramenés à la minute, le bout de l'échelle le plafond.
-   Elle retombe pendant une retenue, témoin du régulateur allumé. */
+/* Cadran d'un modèle : l'aiguille suit l'allure, l'échelle va jusqu'au plafond
+   TPM. Le témoin s'allume pendant une retenue. */
 function cadranTpm(modele, allure, tpm, retenue) {
   if (!tpm) {
     return "";

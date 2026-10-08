@@ -15,9 +15,36 @@ pub struct FenetreModele {
     /// Ce qu'Albert a compté dans la minute : instant, jetons d'entrée. Les
     /// requêtes refusées y figurent aussi, un 429 coûtant son volume.
     comptes: VecDeque<(Instant, u32)>,
+    /// Allure à l'instant `allure_a` : l'aiguille du cadran.
+    allure: f64,
+    allure_a: Option<Instant>,
+}
+
+/// Ce qui reste d'un départ après `age` : la moitié à 42 secondes.
+fn oubli(age: Duration) -> f64 {
+    (-age.as_secs_f64() / FENETRE_QUOTA.as_secs_f64()).exp()
 }
 
 impl FenetreModele {
+    /// Allure à `maintenant`, en jetons par minute.
+    pub fn allure(&self, maintenant: Instant) -> u64 {
+        self.allure_a_l_instant(maintenant).round() as u64
+    }
+
+    fn allure_a_l_instant(&self, maintenant: Instant) -> f64 {
+        let ecoule = self
+            .allure_a
+            .map_or(Duration::ZERO, |a| maintenant.saturating_duration_since(a));
+        self.allure * oubli(ecoule)
+    }
+
+    /// Ajoute des jetons partis il y a `age`. Négatifs, ils corrigent une
+    /// estimation.
+    fn peser(&mut self, jetons: f64, age: Duration, maintenant: Instant) {
+        self.allure = (self.allure_a_l_instant(maintenant) + jetons * oubli(age)).max(0.0);
+        self.allure_a = Some(maintenant);
+    }
+
     /// Retire les entrées sorties de la minute. Balayage complet et non retrait
     /// en tête : `confirmer` réinsère une entrée à son instant de départ.
     pub fn purger(&mut self, maintenant: Instant) {
@@ -31,12 +58,14 @@ impl FenetreModele {
     pub fn reserver(&mut self, jetons: u32, id: u64, maintenant: Instant) {
         self.purger(maintenant);
         self.reserves.push_back((maintenant, jetons, id));
+        self.peser(jetons as f64, Duration::ZERO, maintenant);
     }
 
     /// Note des jetons comptés par Albert hors de toute réservation.
     pub fn compte(&mut self, jetons: u32, maintenant: Instant) {
         self.purger(maintenant);
         self.comptes.push_back((maintenant, jetons));
+        self.peser(jetons as f64, Duration::ZERO, maintenant);
     }
 
     /// Remplace l'estimation d'une réservation par le compte réel, en gardant
@@ -48,8 +77,13 @@ impl FenetreModele {
         let Some(position) = self.reserves.iter().position(|(_, _, r)| *r == id) else {
             return;
         };
-        if let Some((depart, _, _)) = self.reserves.remove(position) {
+        if let Some((depart, estimes, _)) = self.reserves.remove(position) {
             self.comptes.push_back((depart, jetons_reels));
+            self.peser(
+                jetons_reels as f64 - estimes as f64,
+                maintenant.saturating_duration_since(depart),
+                maintenant,
+            );
         }
     }
 
@@ -81,6 +115,7 @@ impl FenetreModele {
             return;
         }
         self.comptes.push_back((maintenant - age, jetons));
+        self.peser(jetons as f64, age, maintenant);
     }
 
     /// Jetons comptés par Albert dans la minute, réservations exclues.
@@ -98,21 +133,6 @@ impl FenetreModele {
                 .map(|(_, jetons, _)| *jetons as u64)
                 .sum::<u64>();
         (jetons, (self.comptes.len() + self.reserves.len()) as u64)
-    }
-
-    /// Jetons partis depuis moins de `duree`, réservations comprises.
-    pub fn jetons_recents(&self, duree: Duration, maintenant: Instant) -> u64 {
-        self.comptes
-            .iter()
-            .map(|(instant, jetons)| (*instant, *jetons))
-            .chain(
-                self.reserves
-                    .iter()
-                    .map(|(instant, jetons, _)| (*instant, *jetons)),
-            )
-            .filter(|(instant, _)| maintenant.saturating_duration_since(*instant) < duree)
-            .map(|(_, jetons)| jetons as u64)
-            .sum()
     }
 
     /// L'entrée la plus ancienne, avec ses jetons : c'est elle qui rendra sa

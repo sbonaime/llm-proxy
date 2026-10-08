@@ -244,9 +244,8 @@ assert.deepStrictEqual(
   ["0", "50K", "100K", "150K", "200K", "246K"]);
 assert.match(cadran(123000),
              /aria-label="Allure de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
-/* La mesure se lit dans l'unité des graduations, butée comprise. L'aiguille
-   suit l'allure et non la minute : à l'arrêt elle est à zéro, fenêtre pleine
-   ou pas. */
+/* La mesure est en K comme les graduations. À l'arrêt l'aiguille est à zéro,
+   même fenêtre pleine. */
 assert.match(cadran(123000), />123K jetons\/min</);
 assert.match(cadran(236158), />236,2K jetons\/min</);
 assert.match(cadran(400000), />400K jetons\/min</);

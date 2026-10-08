@@ -529,7 +529,7 @@ Le coût d'une requête se déduit du tour précédent de la même conversation.
 
 \subsubsection{Le spreader}
 
-Le spreader prolonge le sluicer côté sortie : il étale les tours de l'agent dans le temps. Un client n'envoie sa requête suivante qu'après avoir reçu la fin de la précédente, si bien que retenir cet événement terminal décale tout le reste. Quand la fenêtre n'a pas la place pour le tour suivant, la fin de la réponse attend ; un ping toutes les quinze secondes maintient la connexion pendant ce temps, puis le tour suivant part aussitôt. Une conversation d'un seul tour n'est jamais retenue : le proxy ignore encore si le client enchaînera. Hors flux, aucun ping n'est possible et la retenue tient dans les 280 secondes de silence que le client tolère. \verb|SPREADER_ENABLED=false| la coupe.
+Le spreader prolonge le sluicer côté sortie : il étale les tours de l'agent dans le temps. Un client n'envoie sa requête suivante qu'après avoir reçu la fin de la précédente, si bien que retenir cet événement terminal décale tout le reste. Quand la fenêtre n'a pas la place pour le tour suivant, la fin de la réponse attend ; un ping toutes les quinze secondes maintient la connexion pendant ce temps, puis le tour suivant part aussitôt. Une conversation d'un seul tour n'est jamais retenue : le proxy ignore encore si le client enchaînera. Une requête déjà retenue avant l'envoi n'attend pas deux fois. Hors flux, aucun ping n'est possible et la retenue tient dans les 280 secondes de silence que le client tolère. \verb|SPREADER_ENABLED=false| la coupe.
 
 \subsubsection{Le lissage d'une rafale}
 

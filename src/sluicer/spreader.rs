@@ -98,12 +98,16 @@ impl Sluicer {
 
         // La fenêtre l'emporte à égalité : elle évite un refus, le lissage
         // ne fait qu'étaler.
-        match (fenetre, lissage) {
-            (Some(f), Some(l)) if l > f => Some((l, CAUSE_LISSAGE)),
-            (Some(f), _) => Some((f, cause_fenetre)),
-            (None, Some(l)) => Some((l, CAUSE_LISSAGE)),
-            (None, None) => None,
-        }
+        let (retenue, cause) = match (fenetre, lissage) {
+            (Some(f), Some(l)) if l > f => (l, CAUSE_LISSAGE),
+            (Some(f), _) => (f, cause_fenetre),
+            (None, Some(l)) => (l, CAUSE_LISSAGE),
+            (None, None) => return None,
+        };
+
+        // Une requête déjà retenue au portillon n'attend pas deux fois.
+        let reste = retenue.saturating_sub(place.attente());
+        (!reste.is_zero()).then_some((reste, cause))
     }
 
     /// Part que le tour suivant représente dans ce qu'il reste de la fenêtre,

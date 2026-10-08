@@ -249,3 +249,22 @@ fn la_marge_s_ajoute_a_l_attente_mais_n_en_cree_pas() {
     let place = large.fenetres.reserver("m", 0, 0, CLE);
     assert_eq!(large.attente_reprise(&place), None);
 }
+
+/// Une requête déjà retenue au portillon n'attend pas deux fois.
+#[test]
+fn l_attente_au_portillon_est_retranchee_de_la_retenue() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let mut place = conversation(&sluicer, 2, 400_000, 100_000, 5_000);
+    let (entiere, _) = sluicer.retenue(&place).expect("fenêtre pleine");
+
+    place.marquer_attente(Duration::from_secs(20));
+    let (reduite, _) = sluicer.retenue(&place).expect("il reste à attendre");
+    let ecart = entiere.saturating_sub(reduite);
+    assert!((19..=21).contains(&ecart.as_secs()), "écart de {:?}", ecart);
+
+    // Elle a déjà attendu plus que la retenue : rien à ajouter.
+    place.marquer_attente(Duration::from_secs(120));
+    assert_eq!(sluicer.retenue(&place), None);
+}

@@ -297,6 +297,10 @@ longue des deux durées, son backoff ou la fenêtre. Les trois relâchent trois
 secondes après la réouverture calculée, car le proxy date sa fenêtre au départ
 quand Albert compte à l'arrivée.
 
+Le temps passé au portillon est retranché de la retenue du spreader. Sans
+cela, le 8 octobre 2026, une requête a attendu 59 s avant l'envoi puis 61 s en
+fin de réponse : Crush a lâché la connexion.
+
 À charge égale, une conversation de trois tours de 75 000 à 117 000 jetons a
 essuyé 8 refus 429 sans le sluicer contre 1 avec. La prédiction du coût est
 restée à moins de 5 % du compte réel.

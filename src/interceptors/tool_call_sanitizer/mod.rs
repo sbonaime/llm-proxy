@@ -112,14 +112,17 @@ impl ToolCallSanitizerInterceptor {
 
             if valid.is_empty() {
                 // Plus aucun appel : la réponse finit en texte, sinon le client
-                // attend un outil qui ne viendra pas.
+                // attend un outil qui ne viendra pas. Un autre motif de fin,
+                // `length` surtout, reste tel quel.
                 if removed > 0 {
                     if choice.message.content.is_none() {
                         choice.message.content = Some(MessageContent::Text(
                             "(réponse Albert filtrée : tool_calls natifs invalides)".to_string(),
                         ));
                     }
-                    choice.finish_reason = Some("stop".to_string());
+                    if choice.finish_reason.as_deref() == Some("tool_calls") {
+                        choice.finish_reason = Some("stop".to_string());
+                    }
                 }
             } else {
                 choice.message.tool_calls = Some(valid);

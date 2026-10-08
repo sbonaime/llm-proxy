@@ -86,6 +86,19 @@ fn name_with_xml_fragment_is_filtered() {
     assert_eq!(result.choices[0].finish_reason.as_deref(), Some("stop"));
 }
 
+/// Une réponse coupée par `max_tokens` le reste, même sans appel valide : le
+/// client ne doit pas la croire complète.
+#[test]
+fn une_reponse_tronquee_garde_son_motif_de_fin() {
+    let mut response = make_response(Some(vec![make_tool_call("c1", "")]), Some("texte"));
+    response.choices[0].finish_reason = Some("length".to_string());
+    let result = ToolCallSanitizerInterceptor::new()
+        .intercept(response)
+        .unwrap()
+        .reponse;
+    assert_eq!(result.choices[0].finish_reason.as_deref(), Some("length"));
+}
+
 #[test]
 fn name_with_newline_is_filtered() {
     let response = make_response(

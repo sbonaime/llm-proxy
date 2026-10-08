@@ -65,64 +65,16 @@ function segmentsDuJour(consomme, quota, aligne, grandeur, marque) {
   return aligne ? segmentsLibres(grandeur) : "";
 }
 
-/* Causes du spreader, ramenées au sigle du portillon ou à "lissage". */
-const CAUSES_SPREADER = {
-  "fenêtre TPM pleine": "TPM", "fenêtre RPM pleine": "RPM", "lissage": "lissage",
-};
+/* Les causes du spreader qui valent une retenue. */
+const CAUSES_SPREADER = ["fenêtre TPM pleine", "fenêtre RPM pleine", "lissage"];
 
-/* La plus ancienne attente du portillon ou du spreader sur ce modèle (sinon
-   null), cause ramenée à TPM, RPM ou lissage. */
+/* Le régulateur retient-il ce modèle, au portillon ou en fin de réponse ? */
 function retenueDuModele(enCours, modele) {
-  const attente = (enCours || []).find(function (a) {
+  return (enCours || []).some(function (a) {
     return a.modele === modele
-      && (a.nature === "portillon" || (a.nature === "spreader" && CAUSES_SPREADER[a.cause]));
+      && (a.nature === "portillon"
+          || (a.nature === "spreader" && CAUSES_SPREADER.includes(a.cause)));
   });
-  if (!attente) {
-    return null;
-  }
-  return {
-    cause: attente.nature === "spreader" ? CAUSES_SPREADER[attente.cause] : attente.cause,
-    depuis_secs: attente.depuis_secs,
-    reste_secs: attente.reste_secs,
-  };
-}
-
-/* Le bloc qui sortira à l'admission au bout des allumés et la part que la
-   retenue a déjà éteinte. */
-function marqueRetenue(retenue, consomme, plafond, sortie, infobulle) {
-  if (!plafond) {
-    return null;
-  }
-  const sortants = Math.min(segmentsAllumes(consomme, plafond),
-                            Math.ceil((sortie / plafond) * 20));
-  return { sortants: sortants, vides: Math.round(sortants * progressionRetenue(retenue)),
-           infobulle: infobulle };
-}
-
-/* Part écoulée d'une retenue, 0 quand sa durée est nulle. */
-function progressionRetenue(retenue) {
-  const total = retenue.depuis_secs + retenue.reste_secs;
-  return total > 0 ? retenue.depuis_secs / total : 0;
-}
-
-/* La place du tour suivant pendant un lissage. Le spreader retient
-   delai * predit / budget, avec le délai figé au début de la retenue : on en
-   déduit predit. Une retenue bornée par le serveur le sous-estime un peu. */
-function marqueLissage(retenue, fenetre, tpm) {
-  if (!tpm || !(fenetre.liberation_secs > 0)) {
-    return null;
-  }
-  const allumes = segmentsAllumes(fenetre.jetons_minute, tpm);
-  const budget = Math.max(0, tpm - fenetre.jetons_minute);
-  const total = retenue.depuis_secs + retenue.reste_secs;
-  const delai = fenetre.liberation_secs + retenue.depuis_secs;
-  const predit = Math.min(budget, Math.round((total * budget) / delai));
-  const zone = predit > 0 ? Math.min(20 - allumes, Math.ceil((predit / tpm) * 20)) : 0;
-  return {
-    gagnes: Math.round(zone * progressionRetenue(retenue)),
-    infobulle: "lissage : " + duree(retenue.reste_secs, true)
-      + ", tour suivant estimé à " + nombre(predit) + " jetons",
-  };
 }
 
 /* Valeurs dessinées au relevé précédent, par modèle : {jetons, requetes}. */
@@ -151,33 +103,9 @@ function oublierAffiche(modelesVus) {
   });
 }
 
-/* Pas rond des graduations : 246 000 donne 50 000. */
-function pasDuCadran(plafond) {
-  const dizaine = Math.pow(10, Math.floor(Math.log10(plafond / 5)));
-  const reste = plafond / 5 / dizaine;
-  return dizaine * (reste < 1.5 ? 1 : reste < 3.5 ? 2 : reste < 7.5 ? 5 : 10);
-}
-
-/* Les valeurs graduées, de 0 au plafond. Un pas trop près du bout chevaucherait
-   le plafond : il saute. */
-function gradesDuCadran(plafond) {
-  const grades = [];
-  for (let valeur = 0; valeur <= plafond * 0.9; valeur += pasDuCadran(plafond)) {
-    grades.push(valeur);
-  }
-  grades.push(plafond);
-  return grades;
-}
-
-/* Point du demi-cercle à la part `p` du plafond, sur le rayon `r`. */
-function pointDuCadran(p, r) {
-  const angle = Math.PI * (1 - p);
-  return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
-}
-
 /* Les deux grandeurs dont on suit l'allure. */
-const CADRAN_TPM = { sigle: "TPM", unite: "jetons" };
-const CADRAN_RPM = { sigle: "RPM", unite: "requêtes" };
+const GRANDEUR_TPM = { sigle: "TPM", unite: "jetons" };
+const GRANDEUR_RPM = { sigle: "RPM", unite: "requêtes" };
 
 /* L'allure à afficher : l'inertie des barres à la montée, depuis zéro quand le
    modèle apparaît. */
@@ -190,58 +118,10 @@ function allureAffichee(modele, grandeur, allure, plafond) {
   return valeurAffichee(modele, champ, allure, plafond);
 }
 
-/* Cadran d'un modèle pour une grandeur : l'aiguille suit l'allure, l'échelle va
-   jusqu'au plafond. Le témoin s'allume quand la retenue porte sur elle. */
-function cadranAllure(modele, grandeur, allure, tpm, retenue) {
-  if (!tpm) {
-    return "";
-  }
-  const zones = [[0, 0.6, "a"], [0.6, 0.85, "c"], [0.85, 1, "e"]].map(function (zone) {
-    return '<path class="' + zone[2] + '" d="M ' + pointDuCadran(zone[0], 50)
-      + " A 50 50 0 0 1 " + pointDuCadran(zone[1], 50) + '"/>';
-  }).join("");
-
-  const echelle = gradesDuCadran(tpm).map(function (valeur) {
-    const p = valeur / tpm;
-    const [x, y] = pointDuCadran(p, 66).split(" ");
-    return '<path class="trait" d="M ' + pointDuCadran(p, 54) + " L " + pointDuCadran(p, 58)
-      + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
-  }).join("");
-
-  /* Échelle en %, dans l'arc. Les deux bouts sont remontés, hors de l'aiguille. */
-  const parts = [0, 25, 50, 75, 100].map(function (part) {
-    const p = part / 100;
-    const [x, y] = pointDuCadran(Math.min(0.94, Math.max(0.06, p)), 36).split(" ");
-    return '<path class="trait" d="M ' + pointDuCadran(p, 42) + " L " + pointDuCadran(p, 46)
-      + '"/><text class="part" x="' + x + '" y="' + y + '">' + part + " %</text>";
-  }).join("");
-
-  const affichee = allureAffichee(modele, grandeur, allure, tpm);
-  /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
-  const angle = Number((-90 + 180 * Math.min(1, affichee / tpm)).toFixed(1));
-  const temoin = retenue
-    ? "régulateur actif : " + retenue.cause + ", " + duree(retenue.reste_secs, true)
-    : "régulateur en veille";
-  return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
-    + ' aria-label="' + grandeur.sigle + " de " + texte(modele) + " : " + nombre(affichee)
-    + " " + grandeur.unite + " par minute, plafond " + nombre(tpm) + ", " + temoin + '">'
-    + zones + echelle + parts
-    + '<line class="aiguille" data-modele="' + texte(modele) + ":" + grandeur.sigle
-    + '" x1="80" y1="74" x2="80" y2="30"'
-    + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
-    + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " " + grandeur.unite
-    + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
-}
-
-/* Un repère d'échelle, placé à sa part de la largeur. */
-function repereAllure(part, libelle) {
-  return '<span style="left:' + (part * 100).toFixed(1) + '%">' + libelle + "</span>";
-}
-
 /* L'échelle en part du plafond, commune aux deux barres d'un modèle. */
 function echelleAllure() {
   return '<div class="reperes">' + [0, 25, 50, 75, 100].map(function (part) {
-    return repereAllure(part / 100, part + " %");
+    return '<span style="left:' + part + '%">' + part + " %</span>";
   }).join("") + "</div>";
 }
 
@@ -259,11 +139,6 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
   const affichee = allureAffichee(modele, grandeur, allure, plafond);
   /* Au-delà du plafond la barre reste pleine, le chiffre dit le réel. */
   const vide = (100 - Math.min(100, (affichee / plafond) * 100)).toFixed(1);
-  /* Repères en valeur, retirés pour gagner une rangée ; ils se plaçaient dans
-     un '<div class="reperes">' au-dessus de la piste :
-  const valeurs = gradesDuCadran(plafond).map(function (valeur) {
-    return repereAllure(valeur / plafond, nombreCourt(valeur));
-  }).join(""); */
   const titre = '<div class="titre"><span class="grandeur">'
     + grandeur.sigle + '</span><span class="mesure">' + nombreCourt(affichee) + " / "
     + nombreCourt(plafond) + "</span></div>";
@@ -272,7 +147,6 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
   const piste = '<div class="piste' + (seuil ? ' lisse" style="--seuil:' + seuil + '%' : "")
     + '"><div class="niveau" data-modele="' + texte(modele) + ":"
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>'
-    /* Repère du seuil, retiré : + (seuil ? '<span class="seuil"></span>' : "") */
     + trait + "</div>";
   return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
     + grandeur.sigle + " de " + texte(modele)
@@ -281,20 +155,6 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
     + ' title="Trait : total réel de la minute.'
     + (seuil ? " Lissage au-delà de " + seuil + " %." : "") + '"'
     + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
-}
-
-/* Le cadran des requêtes d'un modèle. Plus appelé : les deux allures sont
-   passées dans les barres. Gardé avec `cadranAllure` pour y revenir. */
-function cadrans(fenetre, rpm, retenue) {
-  /* Ancienne paire, jetons à gauche, une retenue RPM n'allumant que le sien :
-  const surRpm = retenue && retenue.cause === "RPM";
-  const paire = cadranAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
-                             surRpm ? null : retenue)
-    + cadranAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
-                   surRpm ? retenue : null); */
-  const paire = cadranAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
-                             retenue);
-  return paire ? '<div class="cadrans">' + paire + "</div>" : "";
 }
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
@@ -319,39 +179,18 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   const tpm = tpmDuModele(plafonds, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
 
-  /* Anciennes barres en segments, sur le total de la minute. Pendant une
-     retenue elles marquaient le bloc qui sortira ou, pour un lissage, la place
-     du tour suivant. Le cadran des requêtes venait avant elles.
-  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
-  const requetes = valeurAffichee(fenetre.modele, "requetes", fenetre.requetes_minute, rpm);
-  const cause = retenue ? retenue.cause : "";
-  let marqueTpm = null;
-  if (cause === "TPM") {
-    marqueTpm = marqueRetenue(retenue, jetons, tpm, fenetre.jetons_liberes || 0,
-                              "retenue TPM : " + duree(retenue.reste_secs, true) + ", "
-                                + nombre(fenetre.jetons_liberes || 0) + " jetons sortent");
-  } else if (cause === "lissage") {
-    marqueTpm = marqueLissage(retenue, fenetre, tpm);
-  }
-  const marqueRpm = cause === "RPM"
-    ? marqueRetenue(retenue, requetes, rpm, 1,
-                    "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 requête sort")
-    : null;
-  Dans le retour : cadrans(fenetre, rpm, retenue) puis
-  rangeesLimites([["TPM", jetons, tpm, marqueTpm], ["RPM", requetes, rpm, marqueRpm]], aligne) */
-
   /* Un point gris devant le modèle, le feu quand le régulateur le retient.
      Sans plafond, la rangée éteinte tient la place de la barre. */
   return ligne(retenue ? "warn" : "calme", retenue ? "🚦" : "●", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0,
+    + barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
                   fenetre.jetons_minute, tpm, false, lissage)
     + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
     /* Une échelle pour les deux barres, entre elles. */
     + (tpm || rpm ? echelleAllure() : "")
-    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0,
+    + barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
                   fenetre.requetes_minute, rpm, true)
     + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
 }

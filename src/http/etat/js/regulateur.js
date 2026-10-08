@@ -65,21 +65,21 @@ function ligneAttente(groupe) {
   const prefixe = groupe.nature === "spreader" ? "" : "plafond ";
   const cause = groupe.cause ? prefixe + texte(groupe.cause) + ", " : "";
   /* Requêtes et réponses ont leur décompte sur la ligne de régulation. */
-  const decompte = NATURES_BARRE.includes(groupe.nature) ? "" : fourchette(groupe.min, groupe.max);
+  const decompte = NATURES_DECOMPTE.includes(groupe.nature) ? "" : fourchette(groupe.min, groupe.max);
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle, decompte,
                compte + cause + texte(groupe.modele), groupe.nature);
 }
 
 /* Les retenues dont la ligne de régulation porte le décompte. La panne en est
    exclue, elle seule n'a pas de fin connue ; la reprise a son cooldown. */
-const NATURES_BARRE = ["spreader", "portillon", "reprise"];
+const NATURES_DECOMPTE = ["spreader", "portillon", "reprise"];
 
 /* La ligne du régulateur, toujours là. Feu orange et décompte de la plus
    longue retenue quand il retient, puis ses interventions depuis le démarrage
    et les 429 tombés derrière. */
 function ligneRegulation(groupes, compteurs) {
   const restes = groupes.filter(function (groupe) {
-    return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
+    return NATURES_DECOMPTE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
   }).map(function (groupe) {
     return groupe.max;
   });
@@ -94,49 +94,6 @@ function ligneRegulation(groupes, compteurs) {
   return ligne(retient ? "warn" : "ok", "🚦", "régulation",
                retient ? duree(Math.max.apply(null, restes), true) : "au repos", bilan,
                "Interventions : requêtes retenues et réponses différées");
-}
-
-/* Ancienne barre de régulation, plus appelée : `ligneRegulation` la remplace.
-   Gardée pour y revenir, avec `MONTEE_SECS` et `adoucir`.
-   Elle monte avant de se vider : un quart de la retenue, 3 s au plus. */
-const MONTEE_SECS = 3;
-
-/* Courbe en S : la barre ralentit en arrivant plein ou vide. */
-function adoucir(t) {
-  return t * t * (3 - 2 * t);
-}
-
-/* Une ligne comme les autres, la rangée entre le libellé et la valeur : le
-   décompte au bout, 0 quand rien n'est retenu. */
-function barreRetenue(groupes) {
-  const retenues = groupes.filter(function (groupe) {
-    return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
-  });
-  let plein = 0;
-  let decompte = "0";
-  /* La couleur dit la cause : orange pour un plafond, bleu pour un lissage. */
-  let cause = "";
-  if (retenues.length > 0) {
-    const groupe = retenues.reduce(function (plusLongue, autre) {
-      if (autre.max > plusLongue.max) {
-        return autre;
-      }
-      return plusLongue;
-    });
-    const total = groupe.depuis + groupe.max;
-    const montee = Math.min(MONTEE_SECS, total / 4);
-    plein = adoucir(Math.min(groupe.depuis / montee, groupe.max / (total - montee)));
-    decompte = duree(groupe.max, true);
-    cause = groupe.cause === "lissage" ? " lissage" : "";
-  }
-  const niveau = retenues.length > 0 ? "warn" : "ok";
-  /* Barre continue, comme celles de l'allure. En vingt segments, c'était :
-     rangeeSegments(Math.max(1, Math.ceil(plein * 20)), "segments progres", "") */
-  return '<div class="ligne retenue"><span class="niv ' + niveau + ' icone moyen">🚦</span>'
-    + '<span class="cle">régulation</span>'
-    + '<span class="piste"><span class="niveau' + cause + '" data-modele="régulation"'
-    + ' style="clip-path:inset(0 ' + (100 - plein * 100).toFixed(1) + '% 0 0)"></span></span>'
-    + '<span class="val">' + decompte + "</span></div>";
 }
 
 /*

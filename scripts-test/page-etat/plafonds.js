@@ -195,15 +195,12 @@ assert.ok(!barresApresInertie(null).tpmHtml.includes("seuil"));
    "retenue RPM : 20 s, 1 requête sort". Lissage : 2 segments gagnés sur la
    place du tour suivant. Leurs tests sont sur la branche feat/deux-cadrans. */
 
-/* Portillon et spreader sont ramenés au même objet, la plus ancienne attente
-   d'abord ; un autre modèle ne compte pas. */
-assert.deepStrictEqual(retenueDuModele([
-  spreader("lissage", 1, 5),
-  portillon("TPM", 2, 8),
-], "deepseek-v4-flash"), { cause: "lissage", depuis_secs: 1, reste_secs: 5 });
-assert.deepStrictEqual(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], "deepseek-v4-flash"),
-                       { cause: "RPM", depuis_secs: 3, reste_secs: 9 });
-assert.strictEqual(retenueDuModele([portillon("TPM", 2, 8)], "autre"), null);
+/* Portillon et spreader retiennent tous deux ; un autre modèle ne compte pas,
+   une cause inconnue du spreader non plus. */
+assert.ok(retenueDuModele([portillon("TPM", 2, 8)], "deepseek-v4-flash"));
+assert.ok(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], "deepseek-v4-flash"));
+assert.ok(!retenueDuModele([portillon("TPM", 2, 8)], "autre"));
+assert.ok(!retenueDuModele([spreader("", 1, 5)], "deepseek-v4-flash"));
 
 /* La barre TPM suit l'allure : elle part de zéro, monte d'un quart de l'écart
    par relevé et descend sans délai. Sa part remplie, sur 246 000. */
@@ -279,9 +276,6 @@ const sansFenetre = minutesTriees({
 }, plafondsSortie);
 assert.strictEqual(sansFenetre[0].allure_minute, 28000);
 assert.strictEqual(sansFenetre[0].allure_requetes, 3);
-/* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
-assert.strictEqual(pasDuCadran(246000), 50000);
-assert.strictEqual(pasDuCadran(1000000), 200000);
 const rpm128 = [{ modele: "deepseek-v4-flash", valeur: 128 }];
 assert.ok(!ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 0, requetes_minute: 1 },
                        { ...plafondsSortie, rpm: rpm128 }, false, null).includes(">120</span>"));

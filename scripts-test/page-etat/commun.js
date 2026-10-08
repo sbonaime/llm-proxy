@@ -78,8 +78,8 @@ function carteFactice() {
     },
   });
   el.querySelectorAll = function (selecteur) {
-    /* Les aiguilles et les niveaux de barre ne sont pas modélisés. */
-    if (selecteur.startsWith(".aiguille")) {
+    /* Les niveaux de barre ne sont pas modélisés. */
+    if (selecteur.startsWith(".niveau")) {
       return [];
     }
     if (selecteur !== "details[open]") {

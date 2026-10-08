@@ -238,38 +238,8 @@ body {
    mesurer quoi que ce soit. */
 .segments.libre { opacity: 0.45; }
 
-/* Cadran de l'allure d'un modèle, au-dessus de ses rangées. Les zones reprennent
-   les teintes des segments ; le témoin s'allume quand le régulateur retient. */
-.cadrans { display: flex; justify-content: center; gap: 0.4rem; }
-.cadran { flex: 0 1 17rem; min-width: 0; margin: 0.3rem 0 0.2rem; }
-.cadran path { fill: none; stroke-width: 5; }
-.cadran path.a { stroke: var(--quota-a); }
-.cadran path.c { stroke: var(--quota-c); }
-.cadran path.e { stroke: var(--quota-e); }
-.cadran path.trait { stroke: var(--attenue); stroke-width: 1; }
-.cadran text {
-  fill: var(--attenue); font-size: 7px;
-  text-anchor: middle; dominant-baseline: middle;
-  font-variant-numeric: tabular-nums;
-}
-.cadran .part { font-size: 6px; }
-.cadran .mesure { fill: var(--texte); font-size: 9px; }
-.cadran .pivot { fill: var(--texte); }
-.cadran .aiguille {
-  stroke: var(--texte); stroke-width: 1.8; stroke-linecap: round;
-  transform-origin: 80px 74px;
-  /* L'aiguille glisse sur tout l'écart entre deux relevés. */
-  transition: transform 1s linear;
-}
-.cadran.regule .aiguille { stroke: var(--warn); }
-.cadran.regule .pivot { fill: var(--warn); }
-.cadran.regule .temoin { fill: var(--warn); font-weight: 600; }
-@media (prefers-reduced-motion: reduce) {
-  .cadran .aiguille { transition: none; }
-}
-
-/* Barres continues de l'allure. La piste porte les trois zones, le niveau les
-   découvre. Une échelle en part du plafond entre les deux barres d'un modèle. */
+/* Barres continues de l'allure. La piste porte les zones de couleur, le niveau
+   les découvre. Une échelle en part du plafond entre les deux barres d'un modèle. */
 .jauge { margin: 0.3rem 0 0; }
 .jauge.dessous { margin: 0 0 0.5rem; }
 .jauge .titre {
@@ -291,12 +261,6 @@ body {
   /* La barre glisse sur tout l'écart entre deux relevés. */
   transition: clip-path 1s linear;
 }
-/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. */
-.piste .seuil {
-  position: absolute; top: 0; bottom: 0; left: var(--seuil); width: 2px;
-  /* Un gris un peu plus foncé que la piste. */
-  background: color-mix(in srgb, var(--trait), black 35%);
-}
 /* Le total réel de la minute, celui que compte Albert. */
 .piste .reel {
   position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%);
@@ -312,14 +276,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .niveau, .piste .reel { transition: none; }
 }
-
-/* La ligne de retenue du régulateur : la barre prend la place du complément. */
-.ligne.retenue { align-items: center; }
-.ligne.retenue .cle { flex: none; }
-.ligne.retenue .piste { flex: 1 1 auto; }
-/* Sa couleur dit la cause : orange quand un plafond bloque, bleu pour un lissage. */
-.ligne.retenue .niveau { background: var(--warn); }
-.ligne.retenue .niveau.lissage { background: var(--info); }
 
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans

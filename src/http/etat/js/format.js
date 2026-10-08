@@ -217,38 +217,38 @@ function remplacerHtml(cible, html) {
     ouverts.add(pli.dataset.cle);
   });
   const avant = classesDesSegments(cible);
-  const angles = anglesDesAiguilles(cible);
+  const styles = stylesDesGlissants(cible);
   cible.innerHTML = html;
   cible.querySelectorAll("details").forEach(function (pli) {
     pli.open = ouverts.has(pli.dataset.cle);
   });
-  rejouerAiguilles(cible, angles);
+  rejouerGlissants(cible, styles);
   rejouerSegments(cible, avant);
 }
 
-/* Aiguilles de cadran, niveaux de barre et traits du total réel : ce qui glisse
-   d'un relevé à l'autre. */
-const GLISSANTS = ".aiguille, .niveau, .reel";
+/* Niveaux de barre et traits du total réel : ce qui glisse d'un relevé à
+   l'autre. */
+const GLISSANTS = ".niveau, .reel";
 
 /* Le style de chacun, par modèle. */
-function anglesDesAiguilles(cible) {
-  const angles = {};
-  cible.querySelectorAll(GLISSANTS).forEach(function (aiguille) {
-    angles[aiguille.dataset.modele] = aiguille.style.cssText;
+function stylesDesGlissants(cible) {
+  const styles = {};
+  cible.querySelectorAll(GLISSANTS).forEach(function (element) {
+    styles[element.dataset.modele] = element.style.cssText;
   });
-  return angles;
+  return styles;
 }
 
 /* Un élément recréé repart de son ancien style, sinon la transition CSS ne
    jouerait pas. */
-function rejouerAiguilles(cible, avant) {
-  const aiguilles = Array.from(cible.querySelectorAll(GLISSANTS));
-  const finales = aiguilles.map(function (aiguille) { return aiguille.style.cssText; });
-  aiguilles.forEach(function (aiguille) {
-    aiguille.style.cssText = avant[aiguille.dataset.modele] || aiguille.style.cssText;
+function rejouerGlissants(cible, avant) {
+  const elements = Array.from(cible.querySelectorAll(GLISSANTS));
+  const finales = elements.map(function (element) { return element.style.cssText; });
+  elements.forEach(function (element) {
+    element.style.cssText = avant[element.dataset.modele] || element.style.cssText;
   });
   void cible.offsetWidth;
-  aiguilles.forEach(function (aiguille, rang) { aiguille.style.cssText = finales[rang]; });
+  elements.forEach(function (element, rang) { element.style.cssText = finales[rang]; });
 }
 
 function classesDesSegments(cible) {

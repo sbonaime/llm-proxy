@@ -245,10 +245,8 @@ function echelleAllure() {
   }).join("") + "</div>";
 }
 
-/* Barre continue de l'allure d'un modèle. Le titre donne l'allure et le
-   plafond, en jaune quand le régulateur retient sur elle ; il passe sous la
-   barre avec `dessous`. `seuil` pose le repère du lissage, en pourcentage.
-   Elle glisse d'un relevé au suivant. */
+/* Barre continue de l'allure d'un modèle. Titre jaune quand le régulateur
+   retient, sous la barre avec `dessous`. `seuil` : repère du lissage, en %. */
 function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) {
   if (!plafond) {
     return "";
@@ -272,7 +270,7 @@ function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) 
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
     + (regule ? ", régulé" : "") + (seuil ? ", " + lissage : "") + '"'
-    + (seuil ? ' title="Repère : ' + lissage + ', le régulateur étale les requêtes"' : "")
+    + (seuil ? ' title="Au-delà de ' + seuil + ' %, le régulateur étale les requêtes"' : "")
     + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
 

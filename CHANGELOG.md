@@ -8,7 +8,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : deux barres continues et graduées suivent l'allure de chaque modèle actif, en jetons et en requêtes par minute. Elles montent à chaque requête, avec inertie, et redescendent ensuite. Leur titre passe au jaune quand le régulateur retient. Un repère sur la barre TPM marque le seuil du lissage. La carte du régulateur s'ouvre sur une ligne "régulation" : son décompte quand il retient, puis ses interventions et les 429 tombés derrière ; elle remplace la barre. Liste `allures` dans `/status`.
+- Page d'état : deux barres continues suivent l'allure de chaque modèle actif, en jetons et en requêtes par minute.
+- Page d'état : le titre d'une barre passe au jaune quand le régulateur retient. Un repère marque le seuil du lissage.
+- Page d'état : la carte du régulateur s'ouvre sur son état, son décompte et ses interventions.
+- Liste `allures` dans `/status`.
 
 ### Corrigé
 - Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : seul un outil déclaré par la requête passe. Une réponse dont tous les appels sont écartés finit en `stop`.

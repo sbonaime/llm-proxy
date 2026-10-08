@@ -330,10 +330,8 @@ for (let releve = 0; releve < 16; releve += 1) {
 const etiquettes = [...cartes.compte.innerHTML.matchAll(/class="grandeur">([A-Z]{3})</g)]
   .map(function (trouve) { return trouve[1]; });
 assert.deepStrictEqual(etiquettes, ["TPM", "RPM", "RPD", "TPD"]);
-/* 123 000 sur 246 000 : la moitié, dix segments allumés. */
-const rangeeTpm = cartes.compte.innerHTML
-  .match(/TPM<\/span><span class="segments">.*?<\/span><\/span>/)[0];
-assert.strictEqual((rangeeTpm.match(/allume/g) || []).length, 10);
+/* 123 000 sur 246 000 : la barre TPM est à moitié pleine. */
+assert.match(cartes.compte.innerHTML, /inset\(0 50\.0% 0 0\)/);
 
 /* Modèle sans TPM ni quota du jour : les trois rangées restent, éteintes. */
 afficherCompte({
@@ -422,10 +420,8 @@ const minuteChargee = {
 for (let releve = 0; releve < 16; releve += 1) {
   afficherCompte(minuteChargee);
 }
-/* La barre porte l'allure, sans chiffre : 90 % du TPM, soit 18 segments sur
-   20, une fois l'inertie passée. */
-const tpm = cartes.compte.innerHTML.match(/TPM<\/span><span class="segments">(.*?)<\/span><\/span>/);
-assert.strictEqual((tpm[1].match(/allume/g) || []).length, 18);
+/* La barre porte l'allure : 90 % du TPM une fois l'inertie passée. */
+assert.match(cartes.compte.innerHTML, /inset\(0 10\.0% 0 0\)/);
 assert.match(cartes.compte.innerHTML, /niv err[^>]*>⏱/);
 
 /*

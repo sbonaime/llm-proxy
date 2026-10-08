@@ -158,6 +158,17 @@ function pasDuCadran(plafond) {
   return dizaine * (reste < 1.5 ? 1 : reste < 3.5 ? 2 : reste < 7.5 ? 5 : 10);
 }
 
+/* Les valeurs graduées, de 0 au plafond. Un pas trop près du bout chevaucherait
+   le plafond : il saute. */
+function gradesDuCadran(plafond) {
+  const grades = [];
+  for (let valeur = 0; valeur <= plafond * 0.9; valeur += pasDuCadran(plafond)) {
+    grades.push(valeur);
+  }
+  grades.push(plafond);
+  return grades;
+}
+
 /* Point du demi-cercle à la part `p` du plafond, sur le rayon `r`. */
 function pointDuCadran(p, r) {
   const angle = Math.PI * (1 - p);
@@ -190,13 +201,7 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
       + " A 50 50 0 0 1 " + pointDuCadran(zone[1], 50) + '"/>';
   }).join("");
 
-  /* Un pas trop près du bout chevaucherait le plafond : il saute. */
-  const grades = [];
-  for (let valeur = 0; valeur <= tpm * 0.9; valeur += pasDuCadran(tpm)) {
-    grades.push(valeur);
-  }
-  grades.push(tpm);
-  const echelle = grades.map(function (valeur) {
+  const echelle = gradesDuCadran(tpm).map(function (valeur) {
     const p = valeur / tpm;
     const [x, y] = pointDuCadran(p, 66).split(" ");
     return '<path class="trait" d="M ' + pointDuCadran(p, 54) + " L " + pointDuCadran(p, 58)
@@ -226,6 +231,34 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
     + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
     + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " " + grandeur.unite
     + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
+}
+
+/* Barre continue de l'allure d'un modèle, graduée en valeur au-dessus et en
+   part du plafond en dessous. Elle glisse d'un relevé au suivant. */
+function barreAllure(modele, grandeur, allure, plafond) {
+  if (!plafond) {
+    return "";
+  }
+  const affichee = allureAffichee(modele, grandeur, allure, plafond);
+  /* Au-delà du plafond la barre reste pleine, le chiffre dit le réel. */
+  const vide = (100 - Math.min(100, (affichee / plafond) * 100)).toFixed(1);
+  const repere = function (part, libelle) {
+    return '<span style="left:' + (part * 100).toFixed(1) + '%">' + libelle + "</span>";
+  };
+  const valeurs = gradesDuCadran(plafond).map(function (valeur) {
+    return repere(valeur / plafond, nombreCourt(valeur));
+  }).join("");
+  const parts = [0, 25, 50, 75, 100].map(function (part) {
+    return repere(part / 100, part + " %");
+  }).join("");
+  return '<div class="jauge" role="img" aria-label="' + grandeur.sigle + " de " + texte(modele)
+    + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
+    + '"><div class="titre"><span class="grandeur">' + grandeur.sigle
+    + '</span><span class="mesure">' + nombreCourt(affichee) + " " + grandeur.unite
+    + '/min</span></div><div class="reperes">' + valeurs
+    + '</div><div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
+    + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div></div>'
+    + '<div class="reperes">' + parts + "</div></div>";
 }
 
 /* Le cadran des requêtes d'un modèle. Celui des jetons est retiré : son allure
@@ -265,8 +298,6 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
-  /* La barre TPM suit l'allure, comme le faisait le cadran des jetons. */
-  const allure = allureAffichee(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm);
   /* La barre RPM monte avec inertie ; texte et infobulles gardent le réel. */
   const requetes = valeurAffichee(fenetre.modele, "requetes", fenetre.requetes_minute, rpm);
   const cause = retenue ? retenue.cause : "";
@@ -296,10 +327,13 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
     + cadrans(fenetre, rpm, retenue)
-    + rangeesLimites([
-      ["TPM", allure, tpm, null],
+    /* La barre TPM suit l'allure, comme le faisait le cadran des jetons. En
+       vingt segments, c'était la rangée ["TPM", allure, tpm, null]. */
+    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm)
+    /* Sans plafond TPM, la rangée éteinte d'avant tient la place de la barre. */
+    + rangeesLimites((tpm ? [] : [["TPM", 0, null, null]]).concat([
       ["RPM", requetes, rpm, marqueRpm],
-    ], aligne);
+    ]), aligne);
 }
 
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du

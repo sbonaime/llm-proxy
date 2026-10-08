@@ -267,6 +267,34 @@ body {
   .cadran .aiguille { transition: none; }
 }
 
+/* Barre continue de l'allure. La piste porte les trois zones, le niveau les
+   découvre ; repères en valeur au-dessus, en part du plafond en dessous. */
+.jauge { margin: 0.3rem 0 0.5rem; }
+.jauge .titre { display: flex; justify-content: space-between; align-items: baseline; }
+.jauge .grandeur { color: var(--attenue); font-size: 0.72rem; }
+.jauge .mesure { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.jauge .piste {
+  position: relative; height: 14px;
+  background: var(--trait); border-radius: 2px; overflow: hidden;
+}
+.jauge .niveau {
+  position: absolute; inset: 0;
+  background: linear-gradient(to right, var(--quota-a) 0 60%,
+                              var(--quota-c) 60% 85%, var(--quota-e) 85% 100%);
+  /* La barre glisse sur tout l'écart entre deux relevés. */
+  transition: clip-path 1s linear;
+}
+.jauge .reperes {
+  position: relative; height: 1.3em;
+  color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;
+}
+.jauge .reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.jauge .reperes span:first-child { transform: none; }
+.jauge .reperes span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) {
+  .jauge .niveau { transition: none; }
+}
+
 /* La ligne de retenue du régulateur : la rangée prend la place du complément. */
 .ligne.retenue { align-items: center; }
 .ligne.retenue .cle { flex: none; }

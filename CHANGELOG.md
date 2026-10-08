@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : la barre TPM de chaque modèle actif suit son allure, qui monte à chaque requête, avec inertie, et redescend ensuite. Un cadran fait de même pour les requêtes par minute, gradué jusqu'au plafond et en pourcentage, avec un témoin quand le régulateur retient. Liste `allures` dans `/status`.
+- Page d'état : une barre continue, graduée en jetons et en pourcentage du plafond, suit l'allure de chaque modèle actif. Elle monte à chaque requête, avec inertie, et redescend ensuite. Un cadran fait de même pour les requêtes par minute, avec un témoin quand le régulateur retient. Liste `allures` dans `/status`.
 
 ### Corrigé
 - Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : seul un outil déclaré par la requête passe. Une réponse dont tous les appels sont écartés finit en `stop`.

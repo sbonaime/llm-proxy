@@ -122,13 +122,17 @@ const fenetreSortie = {
   liberation_secs: 30, jetons_liberes: 30000,
 };
 function rangees(html) {
-  const [, tpm, rpm] = html.split('<span class="limite">');
+  const [avant, rpm] = html.split('<span class="limite">');
   const compter = function (rangee) {
     return [(rangee.match(/ allume"/g) || []).length,
             (rangee.match(/ allume (sort|gagne)"/g) || []).length,
             (rangee.match(/class="[a-e]"/g) || []).length];
   };
-  return { tpm: compter(tpm), rpm: compter(rpm), tpmHtml: tpm, rpmHtml: rpm };
+  /* La barre TPM est continue : `tpm` est sa part remplie, en pourcentage. */
+  const jauge = avant.slice(avant.indexOf('<div class="jauge"'));
+  const vide = jauge.match(/inset\(0 ([\d.]+)% 0 0\)/);
+  return { tpm: vide ? Math.round(100 - Number(vide[1])) : null, rpm: compter(rpm),
+           tpmHtml: jauge, rpmHtml: rpm };
 }
 function portillon(cause, depuis, reste) {
   return { modele: "deepseek-v4-flash", nature: "portillon", cause: cause,
@@ -207,21 +211,33 @@ assert.deepStrictEqual(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], 
 assert.strictEqual(retenueDuModele([portillon("TPM", 2, 8)], "autre"), null);
 
 /* La barre TPM suit l'allure : elle part de zéro, monte d'un quart de l'écart
-   par relevé et descend sans délai. Un segment vaut 12 300 jetons. */
+   par relevé et descend sans délai. Sa part remplie, sur 246 000. */
 oublierAffiche();
 function segmentsTpm(allure) {
   return rangees(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
                                allure_minute: allure, requetes_minute: 20 },
-                             plafondsSortie, false, null)).tpm[0];
+                             plafondsSortie, false, null)).tpm;
 }
-assert.deepStrictEqual([200000, 200000, 200000, 50000].map(segmentsTpm), [5, 8, 10, 5]);
+assert.deepStrictEqual([200000, 200000, 200000, 50000].map(segmentsTpm), [20, 36, 47, 20]);
+/* Graduée en valeur et en part du plafond, mesure en K, pleine au-delà. */
+let jauge = "";
+for (let releve = 0; releve < 16; releve += 1) {
+  jauge = ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
+                        allure_minute: 300000, requetes_minute: 20 },
+                      plafondsSortie, false, null);
+}
+for (const repere of ["0", "50K", "100K", "150K", "200K", "246K", "25 %", "100 %"]) {
+  assert.ok(jauge.includes(">" + repere + "</span>"), "repère " + repere);
+}
+assert.match(jauge, /class="mesure">300K jetons\/min</);
+assert.match(jauge, /inset\(0 0\.0% 0 0\)/);
 /* Le texte garde le total de la minute. */
 assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
                            requetes_minute: 20 }, plafondsSortie, false, null),
              /200\s000 jetons/);
 /* Un modèle qui n'est plus dessiné est oublié : il repart de zéro. */
 oublierAffiche(["autre"]);
-assert.strictEqual(segmentsTpm(200000), 5);
+assert.strictEqual(segmentsTpm(200000), 20);
 oublierAffiche();
 /* Ancienne barre TPM, sur jetons_minute : de 100 000 (9 segments) à 200 000
    (17) en huit relevés, descente à 50 000 immédiate, et sans inertie après

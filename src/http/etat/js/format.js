@@ -226,25 +226,28 @@ function remplacerHtml(cible, html) {
   rejouerSegments(cible, avant);
 }
 
-/* L'angle de chaque aiguille de cadran, par modèle. */
+/* Aiguilles de cadran et niveaux de barre : ce qui glisse d'un relevé à l'autre. */
+const GLISSANTS = ".aiguille, .jauge .niveau";
+
+/* Le style de chacun, par modèle. */
 function anglesDesAiguilles(cible) {
   const angles = {};
-  cible.querySelectorAll(".cadran .aiguille").forEach(function (aiguille) {
-    angles[aiguille.dataset.modele] = aiguille.style.transform;
+  cible.querySelectorAll(GLISSANTS).forEach(function (aiguille) {
+    angles[aiguille.dataset.modele] = aiguille.style.cssText;
   });
   return angles;
 }
 
-/* Une aiguille recréée repart de son ancien angle, sinon la transition CSS ne
+/* Un élément recréé repart de son ancien style, sinon la transition CSS ne
    jouerait pas. */
 function rejouerAiguilles(cible, avant) {
-  const aiguilles = Array.from(cible.querySelectorAll(".cadran .aiguille"));
-  const finales = aiguilles.map(function (aiguille) { return aiguille.style.transform; });
+  const aiguilles = Array.from(cible.querySelectorAll(GLISSANTS));
+  const finales = aiguilles.map(function (aiguille) { return aiguille.style.cssText; });
   aiguilles.forEach(function (aiguille) {
-    aiguille.style.transform = avant[aiguille.dataset.modele] || aiguille.style.transform;
+    aiguille.style.cssText = avant[aiguille.dataset.modele] || aiguille.style.cssText;
   });
   void cible.offsetWidth;
-  aiguilles.forEach(function (aiguille, rang) { aiguille.style.transform = finales[rang]; });
+  aiguilles.forEach(function (aiguille, rang) { aiguille.style.cssText = finales[rang]; });
 }
 
 function classesDesSegments(cible) {

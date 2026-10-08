@@ -227,7 +227,7 @@ function remplacerHtml(cible, html) {
 }
 
 /* Aiguilles de cadran et niveaux de barre : ce qui glisse d'un relevé à l'autre. */
-const GLISSANTS = ".aiguille, .jauge .niveau";
+const GLISSANTS = ".aiguille, .niveau";
 
 /* Le style de chacun, par modèle. */
 function anglesDesAiguilles(cible) {

@@ -273,11 +273,11 @@ body {
 .jauge .titre { display: flex; justify-content: space-between; align-items: baseline; }
 .jauge .grandeur { color: var(--attenue); font-size: 0.72rem; }
 .jauge .mesure { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
-.jauge .piste {
+.piste {
   position: relative; height: 14px;
   background: var(--trait); border-radius: 2px; overflow: hidden;
 }
-.jauge .niveau {
+.niveau {
   position: absolute; inset: 0;
   background: linear-gradient(to right, var(--quota-a) 0 60%,
                               var(--quota-c) 60% 85%, var(--quota-e) 85% 100%);
@@ -292,13 +292,13 @@ body {
 .jauge .reperes span:first-child { transform: none; }
 .jauge .reperes span:last-child { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) {
-  .jauge .niveau { transition: none; }
+  .niveau { transition: none; }
 }
 
-/* La ligne de retenue du régulateur : la rangée prend la place du complément. */
+/* La ligne de retenue du régulateur : la barre prend la place du complément. */
 .ligne.retenue { align-items: center; }
 .ligne.retenue .cle { flex: none; }
-.ligne.retenue .segments { flex: 1 1 auto; margin: 0; }
+.ligne.retenue .piste { flex: 1 1 auto; }
 
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans

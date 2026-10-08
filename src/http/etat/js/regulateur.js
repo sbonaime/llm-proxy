@@ -90,7 +90,7 @@ function barreRetenue(groupes) {
   const retenues = groupes.filter(function (groupe) {
     return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
   });
-  let allumes = 0;
+  let plein = 0;
   let decompte = "0";
   if (retenues.length > 0) {
     const groupe = retenues.reduce(function (plusLongue, autre) {
@@ -101,14 +101,16 @@ function barreRetenue(groupes) {
     });
     const total = groupe.depuis + groupe.max;
     const montee = Math.min(MONTEE_SECS, total / 4);
-    const part = adoucir(Math.min(groupe.depuis / montee, groupe.max / (total - montee)));
-    allumes = Math.max(1, Math.min(20, Math.ceil(part * 20)));
+    plein = adoucir(Math.min(groupe.depuis / montee, groupe.max / (total - montee)));
     decompte = duree(groupe.max, true);
   }
-  const niveau = allumes > 0 ? "warn" : "ok";
+  const niveau = retenues.length > 0 ? "warn" : "ok";
+  /* Barre continue, comme celles de l'allure. En vingt segments, c'était :
+     rangeeSegments(Math.max(1, Math.ceil(plein * 20)), "segments progres", "") */
   return '<div class="ligne retenue"><span class="niv ' + niveau + ' icone moyen">🚦</span>'
     + '<span class="cle">régulation</span>'
-    + rangeeSegments(allumes, "segments progres", "")
+    + '<span class="piste"><span class="niveau" data-modele="régulation"'
+    + ' style="clip-path:inset(0 ' + (100 - plein * 100).toFixed(1) + '% 0 0)"></span></span>'
     + '<span class="val">' + decompte + "</span></div>";
 }
 

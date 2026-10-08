@@ -29,12 +29,11 @@ assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 /* La barre de la réponse retenue se vide en ralentissant : il reste 9 s sur 40,
-   3 segments sur 20. */
-assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 3);
-/* Une ligne comme les autres : icône, libellé, rangée, décompte au bout. */
+   elle est pleine à 14,9 %. */
+assert.match(cartes.sluicer.innerHTML, /inset\(0 85\.1% 0 0\)/);
+/* Une ligne comme les autres : icône, libellé, barre continue, décompte au bout. */
 assert.match(cartes.sluicer.innerHTML,
-             /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="segments progres">.*<\/span><span class="val">9 s<\/span><\/div>/);
+             /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="piste">.*<\/span><span class="val">9 s<\/span><\/div>/);
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
@@ -66,8 +65,8 @@ assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/di
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 /* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
-   1 s sur 3 de montée, 6 segments sur 20. */
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 6);
+   1 s sur 3 de montée, 25,9 %. */
+assert.match(cartes.sluicer.innerHTML, /inset\(0 74\.1% 0 0\)/);
 
 /* Au bout des 3 s de montée, la barre est pleine. */
 afficherSluicer({
@@ -77,7 +76,7 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "portillon", depuis_secs: 3, reste_secs: 61 }],
   },
 });
-assert.strictEqual((cartes.sluicer.innerHTML.match(/ allume"/g) || []).length, 20);
+assert.match(cartes.sluicer.innerHTML, /inset\(0 0\.0% 0 0\)/);
 
 /* Rien de retenu ou seulement une panne sans fin connue : la barre reste, grise. */
 afficherSluicer({
@@ -87,8 +86,7 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "panne", depuis_secs: 5, reste_secs: 30 }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /class="segments progres"/);
-assert.ok(!cartes.sluicer.innerHTML.includes(' allume"'));
+assert.match(cartes.sluicer.innerHTML, /inset\(0 100\.0% 0 0\)/);
 assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle">régulation<\/span>.*<span class="val">0<\/span><\/div>/);
 
 /*

@@ -16,7 +16,7 @@
 //! sans texte, le proxy en remet un.
 
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
-use crate::models::openai::{ChatCompletionResponse, MessageContent};
+use crate::models::openai::{ChatCompletionResponse, Choice, MessageContent};
 use anyhow::Result;
 
 /// Longueur maximale d'un nom de fonction selon la spec OpenAI.
@@ -81,18 +81,13 @@ impl ToolCallSanitizerInterceptor {
             let valid: Vec<_> = tool_calls
                 .into_iter()
                 .filter(|tc| {
-                    let nom = &tc.function.name;
-                    let motif = if !Self::is_valid_function_name(nom) {
-                        "nom invalide"
-                    } else if outils.is_some_and(|declares| !declares.contains(nom)) {
-                        "outil non déclaré"
-                    } else {
+                    let Some(motif) = Self::motif_de_rejet(&tc.function.name, outils) else {
                         return true;
                     };
                     tracing::warn!(
                         "Tool call natif rejeté ({motif}) : id={}, name={:?}",
                         tc.id,
-                        Self::truncate_for_log(nom)
+                        Self::truncate_for_log(&tc.function.name)
                     );
                     false
                 })
@@ -110,27 +105,41 @@ impl ToolCallSanitizerInterceptor {
                 );
             }
 
-            if valid.is_empty() {
-                // Plus aucun appel : la réponse finit en texte, sinon le client
-                // attend un outil qui ne viendra pas. Un autre motif de fin,
-                // `length` surtout, reste tel quel.
-                if removed > 0 {
-                    if choice.message.content.is_none() {
-                        choice.message.content = Some(MessageContent::Text(
-                            "(réponse Albert filtrée : tool_calls natifs invalides)".to_string(),
-                        ));
-                    }
-                    if choice.finish_reason.as_deref() == Some("tool_calls") {
-                        choice.finish_reason = Some("stop".to_string());
-                    }
-                }
-            } else {
+            if !valid.is_empty() {
                 choice.message.tool_calls = Some(valid);
+            } else if removed > 0 {
+                Self::finir_en_texte(choice);
             }
         }
         Interception {
             reponse: response,
             corrections,
+        }
+    }
+
+    /// Pourquoi cet appel est écarté : nom corrompu, ou outil que la requête
+    /// ne déclare pas. `None` quand il passe.
+    fn motif_de_rejet(nom: &str, outils: Option<&[String]>) -> Option<&'static str> {
+        if !Self::is_valid_function_name(nom) {
+            return Some("nom invalide");
+        }
+        if outils.is_some_and(|declares| !declares.iter().any(|declare| declare == nom)) {
+            return Some("outil non déclaré");
+        }
+        None
+    }
+
+    /// Plus aucun appel : la réponse finit en texte, sinon le client attend un
+    /// outil qui ne viendra pas. Un autre motif de fin, `length` surtout,
+    /// reste tel quel.
+    fn finir_en_texte(choice: &mut Choice) {
+        if choice.message.content.is_none() {
+            choice.message.content = Some(MessageContent::Text(
+                "(réponse Albert filtrée : tool_calls natifs invalides)".to_string(),
+            ));
+        }
+        if choice.finish_reason.as_deref() == Some("tool_calls") {
+            choice.finish_reason = Some("stop".to_string());
         }
     }
 }

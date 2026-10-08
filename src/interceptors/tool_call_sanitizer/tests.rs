@@ -165,3 +165,49 @@ fn invalid_chars_rejected() {
         );
     }
 }
+
+/// vLLM sort en appel natif un exemple cité par le modèle : l'outil n'est pas
+/// déclaré, l'appel part et la réponse finit en texte.
+#[test]
+fn un_appel_natif_hors_des_outils_declares_est_ecarte() {
+    let outils = ["bash".to_string()];
+    let reponse = make_response(
+        Some(vec![make_tool_call("call_1", "write_file")]),
+        Some("Voici un exemple."),
+    );
+
+    let interception = ToolCallSanitizerInterceptor::new()
+        .intercept_avec_outils(reponse, &outils)
+        .unwrap();
+
+    let choix = &interception.reponse.choices[0];
+    assert!(choix.message.tool_calls.is_none());
+    assert_eq!(choix.finish_reason.as_deref(), Some("stop"));
+    assert!(choix.message.content.is_some());
+    assert_eq!(interception.corrections, ["noms_outils_ecartes"]);
+}
+
+#[test]
+fn un_appel_natif_a_un_outil_declare_passe() {
+    let outils = ["bash".to_string()];
+    let reponse = make_response(Some(vec![make_tool_call("call_1", "bash")]), None);
+
+    let resultat = ToolCallSanitizerInterceptor::new()
+        .intercept_avec_outils(reponse, &outils)
+        .unwrap()
+        .reponse;
+
+    assert_eq!(
+        resultat.choices[0]
+            .message
+            .tool_calls
+            .as_ref()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        resultat.choices[0].finish_reason.as_deref(),
+        Some("tool_calls")
+    );
+}

@@ -9,8 +9,11 @@
 //! OpenAI. Un nom hors de cette forme est forcément corrompu, pas de faux
 //! positif possible.
 //!
-//! Si tous les appels d'un choix sont écartés et que `content` était nul, le
-//! proxy remet un texte et bascule `finish_reason` à `stop`.
+//! Un appel vers un outil que la requête ne déclare pas est écarté aussi :
+//! vLLM sort en appel natif un exemple que le modèle ne faisait que citer.
+//!
+//! Si tous les appels d'un choix sont écartés, `finish_reason` passe à `stop` ;
+//! sans texte, le proxy en remet un.
 
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, MessageContent};
@@ -46,7 +49,27 @@ impl ToolCallSanitizerInterceptor {
 }
 
 impl ResponseInterceptor for ToolCallSanitizerInterceptor {
-    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
+    fn intercept(&self, response: ChatCompletionResponse) -> Result<Interception> {
+        Ok(Self::filtrer(response, None))
+    }
+
+    fn intercept_avec_outils(
+        &self,
+        response: ChatCompletionResponse,
+        outils: &[String],
+    ) -> Result<Interception> {
+        Ok(Self::filtrer(response, Some(outils)))
+    }
+
+    fn name(&self) -> &str {
+        "ToolCallSanitizerInterceptor"
+    }
+}
+
+impl ToolCallSanitizerInterceptor {
+    /// Écarte les appels natifs au nom corrompu et, quand `outils` est connu,
+    /// ceux qui visent un outil que la requête ne déclare pas.
+    fn filtrer(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> Interception {
         let mut corrections: Vec<&'static str> = Vec::new();
 
         for choice in &mut response.choices {
@@ -58,16 +81,20 @@ impl ResponseInterceptor for ToolCallSanitizerInterceptor {
             let valid: Vec<_> = tool_calls
                 .into_iter()
                 .filter(|tc| {
-                    if Self::is_valid_function_name(&tc.function.name) {
-                        true
+                    let nom = &tc.function.name;
+                    let motif = if !Self::is_valid_function_name(nom) {
+                        "nom invalide"
+                    } else if outils.is_some_and(|declares| !declares.contains(nom)) {
+                        "outil non déclaré"
                     } else {
-                        tracing::warn!(
-                            "Tool call natif rejeté (nom invalide) : id={}, name={:?}",
-                            tc.id,
-                            Self::truncate_for_log(&tc.function.name)
-                        );
-                        false
-                    }
+                        return true;
+                    };
+                    tracing::warn!(
+                        "Tool call natif rejeté ({motif}) : id={}, name={:?}",
+                        tc.id,
+                        Self::truncate_for_log(nom)
+                    );
+                    false
                 })
                 .collect();
 
@@ -84,25 +111,24 @@ impl ResponseInterceptor for ToolCallSanitizerInterceptor {
             }
 
             if valid.is_empty() {
-                if removed > 0 && choice.message.content.is_none() {
-                    choice.message.content = Some(MessageContent::Text(
-                        "(réponse Albert filtrée : tool_calls natifs invalides)".to_string(),
-                    ));
+                // Plus aucun appel : la réponse finit en texte, sinon le client
+                // attend un outil qui ne viendra pas.
+                if removed > 0 {
+                    if choice.message.content.is_none() {
+                        choice.message.content = Some(MessageContent::Text(
+                            "(réponse Albert filtrée : tool_calls natifs invalides)".to_string(),
+                        ));
+                    }
                     choice.finish_reason = Some("stop".to_string());
                 }
-                // sinon : pas de tool_calls à l'origine, on laisse tel quel
             } else {
                 choice.message.tool_calls = Some(valid);
             }
         }
-        Ok(Interception {
+        Interception {
             reponse: response,
             corrections,
-        })
-    }
-
-    fn name(&self) -> &str {
-        "ToolCallSanitizerInterceptor"
+        }
     }
 }
 

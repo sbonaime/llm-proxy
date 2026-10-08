@@ -11,7 +11,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : un cadran par modèle actif, gradué en jetons et en pourcentage du plafond TPM. L'aiguille monte à chaque requête, avec inertie, et redescend ensuite. Pendant une retenue elle descend jusqu'à zéro et un témoin s'allume. Champ `allure_minute` dans `/status`.
 
 ### Corrigé
-- Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel : seul un outil déclaré par la requête est converti.
+- Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : seul un outil déclaré par la requête passe. Une réponse dont tous les appels sont écartés finit en `stop`.
 - En flux, le proxy comptait les jetons d'entrée de vLLM, de 11 à 46 % au-dessus de ceux d'Albert : il retenait pour rien. Il garde le compte d'Albert, que le `usage` relayé porte aussi.
 
 ## [0.23.0] - 2026-10-07

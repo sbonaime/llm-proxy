@@ -299,6 +299,9 @@ body {
 .ligne.retenue { align-items: center; }
 .ligne.retenue .cle { flex: none; }
 .ligne.retenue .piste { flex: 1 1 auto; }
+/* Sa couleur dit la cause : orange quand un plafond bloque, bleu pour un lissage. */
+.ligne.retenue .niveau { background: var(--warn); }
+.ligne.retenue .niveau.lissage { background: var(--info); }
 
 /* Histogramme du quota : une barre par relevé, colorée par tranche. La couleur
    double la hauteur au lieu de la remplacer, une barre restant lisible sans

@@ -31,6 +31,8 @@ assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
 /* La barre de la réponse retenue se vide en ralentissant : il reste 9 s sur 40,
    elle est pleine à 14,9 %. */
 assert.match(cartes.sluicer.innerHTML, /inset\(0 85\.1% 0 0\)/);
+/* Un lissage : la barre est bleue. */
+assert.match(cartes.sluicer.innerHTML, /class="niveau lissage"/);
 /* Une ligne comme les autres : icône, libellé, barre continue, décompte au bout. */
 assert.match(cartes.sluicer.innerHTML,
              /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="piste">.*<\/span><span class="val">9 s<\/span><\/div>/);
@@ -67,6 +69,8 @@ assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) |
 /* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
    1 s sur 3 de montée, 25,9 %. */
 assert.match(cartes.sluicer.innerHTML, /inset\(0 74\.1% 0 0\)/);
+/* Un plafond bloque : la barre garde l'orange, sans la classe du lissage. */
+assert.match(cartes.sluicer.innerHTML, /class="niveau" /);
 
 /* Au bout des 3 s de montée, la barre est pleine. */
 afficherSluicer({
@@ -87,6 +91,7 @@ afficherSluicer({
   },
 });
 assert.match(cartes.sluicer.innerHTML, /inset\(0 100\.0% 0 0\)/);
+assert.match(cartes.sluicer.innerHTML, /class="niveau" /);
 assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle">régulation<\/span>.*<span class="val">0<\/span><\/div>/);
 
 /*

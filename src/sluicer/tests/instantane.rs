@@ -51,11 +51,34 @@ fn l_instantane_montre_les_fenetres_et_leur_occupation() {
     assert_eq!(vue.fenetres[0].occupation_pct, Some(25));
 }
 
-/// Les six clés que la page lit sur une fenêtre, dans le JSON de `/status`.
+/// L'allure ne compte que les quinze dernières secondes, ramenées à la minute :
+/// sans nouvel envoi elle retombe alors que la fenêtre garde tout.
+#[test]
+fn l_allure_retombe_quand_plus_rien_ne_part() {
+    let sluicer = sluicer_de_test();
+    let maintenant = Instant::now();
+
+    sluicer
+        .fenetres
+        .compte_a("m", 30_000, maintenant - Duration::from_secs(20));
+    sluicer
+        .fenetres
+        .compte_a("m", 10_000, maintenant - Duration::from_secs(5));
+
+    let vue = sluicer.instantane();
+    let charge = &vue.fenetres[0].charge;
+    assert_eq!(charge.jetons, 40_000, "la minute garde les deux envois");
+    assert_eq!(
+        charge.allure_minute, 40_000,
+        "10 000 jetons en 15 s, soit 40 000 par minute"
+    );
+}
+
+/// Les sept clés que la page lit sur une fenêtre, dans le JSON de `/status`.
 /// Figées ici : la structure est aplatie côté Rust et rien ne doit bouger sur
 /// le fil.
 #[test]
-fn une_fenetre_garde_ses_six_cles_dans_le_json() {
+fn une_fenetre_garde_ses_sept_cles_dans_le_json() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.poser_tpm(240_000);
     sluicer.fenetres.compte("m", 60_000);
@@ -69,6 +92,7 @@ fn une_fenetre_garde_ses_six_cles_dans_le_json() {
     assert_eq!(
         cles,
         [
+            "allure_minute",
             "jetons_liberes",
             "jetons_minute",
             "liberation_secs",
@@ -82,6 +106,7 @@ fn une_fenetre_garde_ses_six_cles_dans_le_json() {
     assert_eq!(objet["requetes_minute"], 1);
     assert_eq!(objet["occupation_pct"], 25);
     assert_eq!(objet["jetons_liberes"], 60_000);
+    assert_eq!(objet["allure_minute"], 240_000);
 }
 
 /// L'occupation se rapporte au plafond du modèle, pas au global : depuis la

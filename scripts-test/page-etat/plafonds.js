@@ -225,27 +225,32 @@ oublierAffiche(["autre"]);
 assert.strictEqual(segmentsTpm(200000), 17);
 oublierAffiche();
 
-/* Le cadran du TPM : l'aiguille part de -90° à vide, atteint +90° au plafond
-   et n'en sort pas. Gradué de 0 au plafond, par pas ronds. */
-function cadran(jetons, retenue, plafonds) {
+/* Le cadran de l'allure : l'aiguille part de -90° à l'arrêt, atteint +90° au
+   plafond et y reste en butée. Gradué de 0 au plafond, par pas ronds. */
+function cadran(allure, retenue, plafonds) {
   oublierAffiche();
-  return ligneMinute({ modele: "openweight-code", jetons_minute: jetons, requetes_minute: 1 },
+  return ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
+                       allure_minute: allure, requetes_minute: 1 },
                      plafonds || plafondsSortie, false, retenue || null);
 }
-function angle(jetons) {
-  return Number(cadran(jetons).match(/rotate\((-?[\d.]+)deg\)/)[1]);
+function angle(allure) {
+  return Number(cadran(allure).match(/rotate\((-?[\d.]+)deg\)/)[1]);
 }
-assert.deepStrictEqual([0, 123000, 246000, 300000].map(angle), [-90, 0, 90, 90]);
+assert.deepStrictEqual([0, 123000, 246000, 400000].map(angle), [-90, 0, 90, 90]);
 assert.deepStrictEqual(
   cadran(0).match(/class="grade"[^>]*>[^<]+/g).map(function (grade) {
     return grade.replace(/.*>/, "");
   }),
   ["0", "50K", "100K", "150K", "200K", "246K"]);
-assert.match(cadran(123000), /aria-label="TPM de openweight-code : 123\s000 sur 246\s000/);
-/* La mesure se lit dans l'unité des graduations ; le nombre exact reste sur la
-   ligne du modèle. */
+assert.match(cadran(123000),
+             /aria-label="Allure de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
+/* La mesure se lit dans l'unité des graduations, butée comprise. L'aiguille
+   suit l'allure et non la minute : à l'arrêt elle est à zéro, fenêtre pleine
+   ou pas. */
 assert.match(cadran(123000), />123K jetons\/min</);
 assert.match(cadran(236158), />236,2K jetons\/min</);
+assert.match(cadran(400000), />400K jetons\/min</);
+assert.match(cadran(0), />0 jetons\/min</);
 /* Sans plafond TPM connu, rien à graduer : pas de cadran. */
 assert.ok(!cadran(1000, null, { ...plafondsSortie, tpm: null }).includes("cadran"));
 /* Le témoin du régulateur : en veille au repos, allumé pendant une retenue. */

@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : un cadran de compteur montre le TPM de chaque modèle actif dans la carte du compte. L'aiguille dit les jetons des 60 dernières secondes sur une échelle graduée jusqu'au plafond ; un témoin s'allume quand le régulateur retient.
+- Page d'état : un cadran de compteur montre l'allure de chaque modèle actif dans la carte du compte. L'aiguille dit les jetons des 15 dernières secondes ramenés à la minute, sur une échelle graduée jusqu'au plafond TPM : elle retombe pendant une retenue. Un témoin s'allume quand le régulateur retient. `/status` porte cette allure dans `allure_minute`.
 
 ### Corrigé
 - Fenêtre TPM en flux : le proxy comptait les jetons d'entrée annoncés par vLLM, de 11 à 46 % plus nombreux que ceux d'Albert, donc il retenait des requêtes pour rien. Il garde maintenant le compte d'Albert, celui que son limiteur applique (mesuré le 8 octobre 2026). Le `usage` relayé en flux porte ce même compte, comme en mode complet.

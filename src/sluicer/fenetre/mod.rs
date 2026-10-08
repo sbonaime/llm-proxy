@@ -36,7 +36,13 @@ pub(crate) struct ChargeFenetre {
     /// fenêtre vivante en a toujours une, sinon elle n'est pas dans la liste.
     pub liberation_secs: u64,
     pub jetons_liberes: u64,
+    /// Jetons partis dans les `ALLURE` dernières secondes, ramenés à la minute :
+    /// l'aiguille du cadran. Retombe dès que plus rien ne part.
+    pub allure_minute: u64,
 }
+
+/// Durée sur laquelle se mesure l'allure d'un modèle.
+const ALLURE: Duration = Duration::from_secs(15);
 
 /// Les fenêtres de quota, une par nom canonique de modèle.
 #[derive(Clone, Default)]
@@ -176,6 +182,9 @@ impl Fenetres {
                         .saturating_sub(maintenant.saturating_duration_since(depart))
                         .as_secs(),
                     jetons_liberes,
+                    allure_minute: fenetre.jetons_recents(ALLURE, maintenant)
+                        * FENETRE_QUOTA.as_secs()
+                        / ALLURE.as_secs(),
                 })
             })
             .collect();

@@ -100,6 +100,21 @@ impl FenetreModele {
         (jetons, (self.comptes.len() + self.reserves.len()) as u64)
     }
 
+    /// Jetons partis depuis moins de `duree`, réservations comprises.
+    pub fn jetons_recents(&self, duree: Duration, maintenant: Instant) -> u64 {
+        self.comptes
+            .iter()
+            .map(|(instant, jetons)| (*instant, *jetons))
+            .chain(
+                self.reserves
+                    .iter()
+                    .map(|(instant, jetons, _)| (*instant, *jetons)),
+            )
+            .filter(|(instant, _)| maintenant.saturating_duration_since(*instant) < duree)
+            .map(|(_, jetons)| jetons as u64)
+            .sum()
+    }
+
     /// L'entrée la plus ancienne, avec ses jetons : c'est elle qui rendra sa
     /// place en premier et la page dit combien.
     pub fn plus_ancienne_entree(&self) -> Option<(Instant, u64)> {

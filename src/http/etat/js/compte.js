@@ -166,10 +166,10 @@ function pointDuCadran(p, r) {
   return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
 }
 
-/* Le TPM d'un modèle sur un cadran de compteur : l'aiguille dit les jetons de
-   la minute, le bout de l'échelle le plafond. Les zones suivent `paliersQuota`.
-   Le témoin s'allume quand le régulateur retient le modèle. */
-function cadranTpm(modele, affiche, reel, tpm, retenue) {
+/* L'allure d'un modèle sur un cadran de compteur : l'aiguille dit les jetons des
+   15 dernières secondes ramenés à la minute, le bout de l'échelle le plafond.
+   Elle retombe pendant une retenue, témoin du régulateur allumé. */
+function cadranTpm(modele, allure, tpm, retenue) {
   if (!tpm) {
     return "";
   }
@@ -191,16 +191,17 @@ function cadranTpm(modele, affiche, reel, tpm, retenue) {
       + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
   }).join("");
 
-  const angle = Number((-90 + 180 * Math.min(1, affiche / tpm)).toFixed(1));
+  /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
+  const angle = Number((-90 + 180 * Math.min(1, allure / tpm)).toFixed(1));
   const temoin = retenue
     ? "régulateur actif : " + retenue.cause + ", " + duree(retenue.reste_secs, true)
     : "régulateur en veille";
   return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
-    + ' aria-label="TPM de ' + texte(modele) + " : " + nombre(reel) + " sur " + nombre(tpm)
-    + ", " + temoin + '">' + zones + echelle
+    + ' aria-label="Allure de ' + texte(modele) + " : " + nombre(allure)
+    + " jetons par minute, plafond " + nombre(tpm) + ", " + temoin + '">' + zones + echelle
     + '<line class="aiguille" data-modele="' + texte(modele) + '" x1="80" y1="74" x2="80" y2="30"'
     + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
-    + '<text class="mesure" x="80" y="91">' + nombreCourt(reel) + " jetons/min</text>"
+    + '<text class="mesure" x="80" y="91">' + nombreCourt(allure) + " jetons/min</text>"
     + '<text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
 }
 
@@ -254,7 +255,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
-    + cadranTpm(fenetre.modele, jetons, fenetre.jetons_minute, tpm, retenue)
+    + cadranTpm(fenetre.modele, fenetre.allure_minute || 0, tpm, retenue)
     + rangeesLimites([
       ["TPM", jetons, tpm, marqueTpm],
       ["RPM", requetes, rpm, marqueRpm],

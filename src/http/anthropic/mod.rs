@@ -209,13 +209,14 @@ async fn relayer_flux(
     client: String,
 ) -> Result<Response, AppError> {
     let modele_demande = requete.model.clone();
+    let outils = requete.noms_des_outils();
     let debut = Instant::now();
     let (reponse_amont, place) = state.backend.send_request_stream(requete, &client).await?;
     info!("🌊 Relais du flux SSE Anthropic");
     Ok(flux::relayer(
         reponse_amont,
         flux::anthropic::EmetteurAnthropic::nouveau(state.backend.metriques().clone()),
-        super::contexte_flux(state, modele_demande, client, place, debut),
+        super::contexte_flux(state, modele_demande, outils, client, place, debut),
     ))
 }
 

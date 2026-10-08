@@ -88,6 +88,17 @@ pub struct Message {
     pub reasoning_content: Option<String>,
 }
 
+impl ChatCompletionRequest {
+    /// Noms des outils que la requête déclare.
+    pub fn noms_des_outils(&self) -> Vec<String> {
+        self.tools
+            .iter()
+            .flatten()
+            .map(|outil| outil.function.name.clone())
+            .collect()
+    }
+}
+
 impl Message {
     /// Raisonnement du modèle, quel que soit le nom sous lequel il est arrivé.
     ///

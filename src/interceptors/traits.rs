@@ -33,6 +33,15 @@ pub trait ResponseInterceptor: Send + Sync {
     /// Applique une transformation sur la réponse
     fn intercept(&self, response: ChatCompletionResponse) -> Result<Interception>;
 
+    /// La même, en connaissant les outils que la requête déclare.
+    fn intercept_avec_outils(
+        &self,
+        response: ChatCompletionResponse,
+        _outils: &[String],
+    ) -> Result<Interception> {
+        self.intercept(response)
+    }
+
     /// Nom de l'intercepteur pour le logging
     fn name(&self) -> &str;
 }
@@ -58,8 +67,13 @@ impl InterceptorPipeline {
     }
 
     /// Applique tous les intercepteurs séquentiellement sur la réponse, en
-    /// rassemblant les étiquettes des corrections faites par chacun.
-    pub fn apply(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
+    /// rassemblant les étiquettes des corrections faites par chacun. `outils`
+    /// nomme les outils déclarés par la requête.
+    pub fn apply(
+        &self,
+        mut response: ChatCompletionResponse,
+        outils: &[String],
+    ) -> Result<Interception> {
         tracing::debug!(
             "Application du pipeline ({} intercepteurs)",
             self.interceptors.len()
@@ -68,7 +82,7 @@ impl InterceptorPipeline {
         let mut corrections: Vec<&'static str> = Vec::new();
         for interceptor in &self.interceptors {
             tracing::trace!("Application de l'intercepteur: {}", interceptor.name());
-            let interception = interceptor.intercept(response)?;
+            let interception = interceptor.intercept_avec_outils(response, outils)?;
             response = interception.reponse;
             corrections.extend(interception.corrections);
         }
@@ -150,7 +164,7 @@ mod tests {
                 prefix: "[B] ".to_string(),
             });
 
-        let result = pipeline.apply(create_test_response("Hello")).unwrap();
+        let result = pipeline.apply(create_test_response("Hello"), &[]).unwrap();
 
         assert_eq!(
             result.reponse.choices[0].message.content,

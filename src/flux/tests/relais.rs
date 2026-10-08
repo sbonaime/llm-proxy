@@ -82,6 +82,29 @@ async fn un_appel_d_outil_xml_ne_fuit_pas_et_ressort_en_tool_use() {
     assert!(sortie.contains("Je lis le fichier."));
 }
 
+/// Un exemple d'appel cité dans la réponse vise un outil que la requête ne
+/// déclare pas : il ressort en texte, pas en `tool_use`.
+#[tokio::test]
+async fn un_appel_cite_hors_des_outils_declares_ressort_en_texte() {
+    let flux = format!(
+        "{}{}{}{}",
+        evenement(serde_json::json!({"role": "assistant", "content": ""})),
+        evenement(
+            serde_json::json!({"content": "Exemple :\n<tool_call>\n<function=write_file>\n"})
+        ),
+        evenement(
+            serde_json::json!({"content": "<parameter=filename>toto.txt</parameter>\n</function>\n</tool_call>"})
+        ),
+        cloture("stop")
+    );
+
+    let sortie = relayer_flux(flux, true).await;
+
+    assert!(!sortie.contains("\"type\":\"tool_use\""));
+    assert!(sortie.contains("write_file"));
+    assert!(sortie.contains("\"stop_reason\":\"end_turn\""));
+}
+
 /// Un appel d'outil natif est retenu jusqu'à la fin, puis émis d'un bloc : ses
 /// arguments arrivent en fragments qu'il faut avoir recollés.
 ///

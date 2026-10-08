@@ -66,6 +66,8 @@ pub(crate) struct Contexte {
     pub pipeline: Arc<InterceptorPipeline>,
     /// Modèle tel que le client l'a demandé, pour la ligne de journal.
     pub modele_demande: String,
+    /// Outils déclarés par la requête : un appel écrit en texte doit en viser un.
+    pub outils: Vec<String>,
     /// Client à l'origine de la requête, pour les compteurs par client.
     pub client: String,
     /// Instant d'envoi de la requête, pour mesurer la durée totale.

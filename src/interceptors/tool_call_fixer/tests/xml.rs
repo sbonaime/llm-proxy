@@ -150,3 +150,34 @@ toto
     assert_eq!(tool_calls.len(), 1);
     assert_eq!(tool_calls[0].function.name, "write_file");
 }
+
+const APPEL_WRITE_FILE: &str =
+    "<tool_call>\n<function=write_file>\n<parameter=filename>\ntoto.txt\n</parameter>\n</function>\n</tool_call>";
+
+/// Un appel cité en exemple vise un outil que la requête ne déclare pas : la
+/// réponse reste du texte.
+#[test]
+fn un_appel_hors_des_outils_declares_reste_du_texte() {
+    let outils = ["bash".to_string(), "edit".to_string()];
+    let interception = ToolCallFixerInterceptor::new()
+        .intercept_avec_outils(create_malformed_response(APPEL_WRITE_FILE), &outils)
+        .unwrap();
+
+    let choix = &interception.reponse.choices[0];
+    assert!(choix.message.tool_calls.is_none());
+    assert!(choix.message.content.is_some());
+    assert_eq!(choix.finish_reason.as_deref(), Some("stop"));
+    assert!(interception.corrections.is_empty());
+}
+
+#[test]
+fn un_appel_a_un_outil_declare_est_converti() {
+    let outils = ["write_file".to_string()];
+    let reponse = ToolCallFixerInterceptor::new()
+        .intercept_avec_outils(create_malformed_response(APPEL_WRITE_FILE), &outils)
+        .unwrap()
+        .reponse;
+
+    let appels = reponse.choices[0].message.tool_calls.as_ref().unwrap();
+    assert_eq!(appels[0].function.name, "write_file");
+}

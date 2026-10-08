@@ -51,50 +51,70 @@ impl ToolCallFixerInterceptor {
 }
 
 impl ResponseInterceptor for ToolCallFixerInterceptor {
-    fn intercept(&self, mut response: ChatCompletionResponse) -> Result<Interception> {
-        let mut corrections: Vec<&'static str> = Vec::new();
+    fn intercept(&self, response: ChatCompletionResponse) -> Result<Interception> {
+        Ok(corriger(response, None))
+    }
 
-        for choice in &mut response.choices {
-            let Some(content) = texte_du_message(&choice.message.content) else {
-                continue;
-            };
-
-            let Some((parsed_tool_calls, is_xml)) = analyser(content) else {
-                continue;
-            };
-
-            tracing::info!("🔧 Correction de {} tool call(s)", parsed_tool_calls.len());
-            let tool_calls = en_tool_calls(parsed_tool_calls);
-
-            // Appliquer les corrections au message
-            if !tool_calls.is_empty() {
-                choice.message.tool_calls = Some(tool_calls);
-                choice.message.content = None;
-                choice.finish_reason = Some("tool_calls".to_string());
-
-                // Deux étiquettes distinctes : savoir lequel des deux formats
-                // mal formés Albert produit encore oriente le diagnostic.
-                let etiquette = if is_xml {
-                    "tool_calls_xml"
-                } else {
-                    "tool_calls_crochets"
-                };
-                if !corrections.contains(&etiquette) {
-                    corrections.push(etiquette);
-                }
-
-                tracing::info!("✅ Réponse corrigée avec succès");
-            }
-        }
-
-        Ok(Interception {
-            reponse: response,
-            corrections,
-        })
+    fn intercept_avec_outils(
+        &self,
+        response: ChatCompletionResponse,
+        outils: &[String],
+    ) -> Result<Interception> {
+        Ok(corriger(response, Some(outils)))
     }
 
     fn name(&self) -> &str {
         "ToolCallFixerInterceptor"
+    }
+}
+
+/// Convertit les appels écrits dans le texte. Avec `outils`, seuls ceux qui
+/// visent un outil déclaré comptent : un exemple cité reste du texte.
+fn corriger(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> Interception {
+    let mut corrections: Vec<&'static str> = Vec::new();
+    for choice in &mut response.choices {
+        let Some(content) = texte_du_message(&choice.message.content) else {
+            continue;
+        };
+
+        let Some((mut parsed_tool_calls, is_xml)) = analyser(content) else {
+            continue;
+        };
+        if let Some(outils) = outils {
+            parsed_tool_calls.retain(|appel| outils.contains(&appel.function_name));
+            if parsed_tool_calls.is_empty() {
+                tracing::info!("🔧 Appel d'outil cité hors des outils déclarés, laissé en texte");
+                continue;
+            }
+        }
+
+        tracing::info!("🔧 Correction de {} tool call(s)", parsed_tool_calls.len());
+        let tool_calls = en_tool_calls(parsed_tool_calls);
+
+        // Appliquer les corrections au message
+        if !tool_calls.is_empty() {
+            choice.message.tool_calls = Some(tool_calls);
+            choice.message.content = None;
+            choice.finish_reason = Some("tool_calls".to_string());
+
+            // Deux étiquettes distinctes : savoir lequel des deux formats
+            // mal formés Albert produit encore oriente le diagnostic.
+            let etiquette = if is_xml {
+                "tool_calls_xml"
+            } else {
+                "tool_calls_crochets"
+            };
+            if !corrections.contains(&etiquette) {
+                corrections.push(etiquette);
+            }
+
+            tracing::info!("✅ Réponse corrigée avec succès");
+        }
+    }
+
+    Interception {
+        reponse: response,
+        corrections,
     }
 }
 

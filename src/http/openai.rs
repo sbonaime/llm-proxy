@@ -68,13 +68,21 @@ async fn relayer_flux(
     client: &str,
 ) -> Result<Response, AppError> {
     let modele_demande = request.model.clone();
+    let outils = request.noms_des_outils();
     let debut = Instant::now();
     let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
     info!("🌊 Relais du flux SSE OpenAI");
     Ok(flux::relayer(
         reponse_amont,
         flux::openai::EmetteurOpenAi::default(),
-        super::contexte_flux(state, modele_demande, client.to_string(), place, debut),
+        super::contexte_flux(
+            state,
+            modele_demande,
+            outils,
+            client.to_string(),
+            place,
+            debut,
+        ),
     ))
 }
 

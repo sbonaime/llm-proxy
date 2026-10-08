@@ -94,10 +94,11 @@ async fn run_core(
     // Retenu avant l'envoi, qui consomme la requête : les compteurs rangent le
     // modèle sous le nom demandé, pas sous celui qu'Albert renvoie.
     let modele_demande = request.model.clone();
+    let outils = request.noms_des_outils();
     let response = state.backend.send_request(request, client).await?;
     info!("📤 Réponse reçue du backend");
 
-    let interception = state.pipeline.apply(response)?;
+    let interception = state.pipeline.apply(response, &outils)?;
 
     // Les corrections sont comptées ici, à la sortie du pipeline : c'est le
     // seul endroit qui les voit toutes, quel que soit l'endpoint d'entrée.
@@ -143,6 +144,7 @@ pub(super) fn compter_erreur(state: &AppState, erreur: &anyhow::Error) {
 fn contexte_flux(
     state: &AppState,
     modele_demande: String,
+    outils: Vec<String>,
     client: String,
     place: crate::sluicer::Reservation,
     debut: std::time::Instant,
@@ -151,6 +153,7 @@ fn contexte_flux(
         backend: state.backend.clone(),
         pipeline: state.pipeline.clone(),
         modele_demande,
+        outils,
         client,
         debut,
         place,

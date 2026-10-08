@@ -171,7 +171,11 @@ impl<E: Emetteur> EtatFlux<E> {
         self.emetteur
             .joindre_logprobs(self.accumulateur.prendre_logprobs(usize::MAX));
         let assemblee = std::mem::take(&mut self.accumulateur).en_reponse();
-        let corrigee = match self.contexte.pipeline.apply(assemblee) {
+        let corrigee = match self
+            .contexte
+            .pipeline
+            .apply(assemblee, &self.contexte.outils)
+        {
             Ok(interception) => {
                 self.contexte
                     .backend

@@ -36,9 +36,19 @@ pub(crate) struct ChargeFenetre {
     /// fenêtre vivante en a toujours une, sinon elle n'est pas dans la liste.
     pub liberation_secs: u64,
     pub jetons_liberes: u64,
-    /// Aiguille du cadran : monte à chaque départ, redescend ensuite.
-    pub allure_minute: u64,
 }
+
+/// Les aiguilles des cadrans d'un modèle, jetons et requêtes par minute :
+/// elles montent à chaque départ, redescendent ensuite.
+#[derive(serde::Serialize)]
+pub(crate) struct AllureModele {
+    pub modele: String,
+    pub allure_minute: u64,
+    pub allure_requetes: u64,
+}
+
+/// Sous ce seuil en jetons, et sans requête à montrer, l'allure ne se lit plus.
+const ALLURE_NEGLIGEABLE: u64 = 500;
 
 /// Les fenêtres de quota, une par nom canonique de modèle.
 #[derive(Clone, Default)]
@@ -178,12 +188,32 @@ impl Fenetres {
                         .saturating_sub(maintenant.saturating_duration_since(depart))
                         .as_secs(),
                     jetons_liberes,
-                    allure_minute: fenetre.allure(maintenant),
                 })
             })
             .collect();
         vues.sort_by_key(|vue| std::cmp::Reverse(vue.jetons));
         vues
+    }
+
+    /// L'allure de chaque modèle tant qu'elle se lit. Elle survit à la
+    /// fenêtre : l'aiguille descend encore quand plus rien n'y figure.
+    pub(super) fn allures(&self) -> Vec<AllureModele> {
+        let Ok(modeles) = self.modeles.lock() else {
+            return Vec::new();
+        };
+        let maintenant = Instant::now();
+        modeles
+            .iter()
+            .map(|(nom, fenetre)| {
+                let (allure_minute, allure_requetes) = fenetre.allures(maintenant);
+                AllureModele {
+                    modele: nom.clone(),
+                    allure_minute,
+                    allure_requetes,
+                }
+            })
+            .filter(|a| a.allure_minute >= ALLURE_NEGLIGEABLE || a.allure_requetes > 0)
+            .collect()
     }
 
     /// Jetons portés par la minute, réservations comprises et départ de la

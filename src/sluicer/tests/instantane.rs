@@ -63,16 +63,19 @@ fn l_allure_redescend_tant_que_rien_ne_part() {
         .compte_a("m", 200_000, maintenant - Duration::from_secs(20));
 
     let vue = sluicer.instantane();
-    let charge = &vue.fenetres[0].charge;
-    assert_eq!(charge.jetons, 200_000, "la minute garde tout");
+    assert_eq!(
+        vue.fenetres[0].charge.jetons, 200_000,
+        "la minute garde tout"
+    );
+    let allure = vue.allures[0].allure_minute;
     assert!(
-        (143_000..=143_600).contains(&charge.allure_minute),
+        (143_000..=143_600).contains(&allure),
         "200 000 x exp(-20/60) = 143 306, pas {}",
-        charge.allure_minute
+        allure
     );
 
     sluicer.fenetres.compte("m", 40_000);
-    let allure = sluicer.instantane().fenetres[0].charge.allure_minute;
+    let allure = sluicer.instantane().allures[0].allure_minute;
     assert!(
         (183_000..=183_600).contains(&allure),
         "le départ s'ajoute en entier, pas {}",
@@ -80,26 +83,67 @@ fn l_allure_redescend_tant_que_rien_ne_part() {
     );
 }
 
-/// La confirmation remplace l'estimation par le compte d'Albert.
+/// L'allure survit à la fenêtre : 70 s après le dernier départ la fenêtre est
+/// vide, l'aiguille descend encore. Elle sort de la liste une fois illisible.
+#[test]
+fn l_allure_survit_a_la_fenetre_vide() {
+    let sluicer = sluicer_de_test();
+    let maintenant = Instant::now();
+    sluicer
+        .fenetres
+        .compte_a("m", 90_000, maintenant - Duration::from_secs(70));
+    sluicer
+        .fenetres
+        .compte_a("vieux", 90_000, maintenant - Duration::from_secs(600));
+
+    let vue = sluicer.instantane();
+    assert!(vue.fenetres.is_empty());
+    assert_eq!(vue.allures.len(), 1, "le vieux modèle est sorti");
+    assert_eq!(vue.allures[0].modele, "m");
+    assert!(
+        (27_500..=28_500).contains(&vue.allures[0].allure_minute),
+        "90 000 x exp(-70/60) = 28 025, pas {}",
+        vue.allures[0].allure_minute
+    );
+}
+
+/// La confirmation remplace l'estimation par le compte d'Albert, sans compter
+/// une requête de plus.
 #[test]
 fn l_allure_suit_le_compte_confirme() {
     let sluicer = sluicer_de_test();
     let place = sluicer.fenetres.reserver("m", 50_000, 0, 0);
     sluicer.fenetres.confirmer("m", place.id(), 30_000);
 
-    let allure = sluicer.instantane().fenetres[0].charge.allure_minute;
+    let vue = sluicer.instantane();
+    let allure = vue.allures[0].allure_minute;
     assert!(
         (29_900..=30_000).contains(&allure),
         "30 000 confirmés, pas {}",
         allure
     );
+    assert_eq!(vue.allures[0].allure_requetes, 1);
 }
 
-/// Les sept clés que la page lit sur une fenêtre, dans le JSON de `/status`.
+/// L'allure en requêtes compte un par départ et s'efface comme l'autre : un
+/// départ vieux de 20 s pèse 0,72, deux récents s'y ajoutent.
+#[test]
+fn l_allure_compte_aussi_les_requetes() {
+    let sluicer = sluicer_de_test();
+    sluicer
+        .fenetres
+        .compte_a("m", 10, Instant::now() - Duration::from_secs(20));
+    sluicer.fenetres.compte("m", 10);
+    sluicer.fenetres.compte("m", 10);
+
+    assert_eq!(sluicer.instantane().allures[0].allure_requetes, 3);
+}
+
+/// Les six clés que la page lit sur une fenêtre, dans le JSON de `/status`.
 /// Figées ici : la structure est aplatie côté Rust et rien ne doit bouger sur
 /// le fil.
 #[test]
-fn une_fenetre_garde_ses_sept_cles_dans_le_json() {
+fn une_fenetre_garde_ses_six_cles_dans_le_json() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.poser_tpm(240_000);
     sluicer.fenetres.compte("m", 60_000);
@@ -113,7 +157,6 @@ fn une_fenetre_garde_ses_sept_cles_dans_le_json() {
     assert_eq!(
         cles,
         [
-            "allure_minute",
             "jetons_liberes",
             "jetons_minute",
             "liberation_secs",
@@ -127,7 +170,6 @@ fn une_fenetre_garde_ses_sept_cles_dans_le_json() {
     assert_eq!(objet["requetes_minute"], 1);
     assert_eq!(objet["occupation_pct"], 25);
     assert_eq!(objet["jetons_liberes"], 60_000);
-    assert_eq!(objet["allure_minute"], 60_000);
 }
 
 /// L'occupation se rapporte au plafond du modèle, pas au global : depuis la

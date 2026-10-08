@@ -4,7 +4,7 @@
 //! Le portillon, la reprise et la retenue ne laissent aucune autre trace,
 //! n'étant ni des refus ni des erreurs.
 
-use super::fenetre::ChargeFenetre;
+use super::fenetre::{AllureModele, ChargeFenetre};
 use super::plafonds::Pose;
 use super::Sluicer;
 
@@ -14,6 +14,8 @@ pub struct InstantaneSluicer {
     pub plafonds: VuePlafonds,
     /// Une entrée par modèle dont la fenêtre porte encore quelque chose.
     pub fenetres: Vec<VueFenetre>,
+    /// L'aiguille du cadran de chaque modèle, fenêtre vide comprise.
+    pub allures: Vec<AllureModele>,
     /// Ce qui est retenu à cet instant précis.
     pub en_cours: Vec<VueAttente>,
     pub compteurs: VueCompteurs,
@@ -203,6 +205,7 @@ impl Sluicer {
         InstantaneSluicer {
             plafonds: self.vue_plafonds(tpm, &rpd, &tpd),
             fenetres: self.vue_fenetres(),
+            allures: self.fenetres.allures(),
             en_cours: attentes
                 .into_iter()
                 .map(|a| VueAttente {

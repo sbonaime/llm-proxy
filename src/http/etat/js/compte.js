@@ -164,9 +164,13 @@ function pointDuCadran(p, r) {
   return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
 }
 
-/* Cadran d'un modèle : l'aiguille suit l'allure, l'échelle va jusqu'au plafond
-   TPM. Le témoin s'allume pendant une retenue. */
-function cadranTpm(modele, allure, tpm, retenue) {
+/* Les deux grandeurs qui ont un cadran. */
+const CADRAN_TPM = { sigle: "TPM", unite: "jetons" };
+const CADRAN_RPM = { sigle: "RPM", unite: "appels" };
+
+/* Cadran d'un modèle pour une grandeur : l'aiguille suit l'allure, l'échelle va
+   jusqu'au plafond. Le témoin s'allume quand la retenue porte sur elle. */
+function cadranAllure(modele, grandeur, allure, tpm, retenue) {
   if (!tpm) {
     return "";
   }
@@ -196,21 +200,38 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="part" x="' + x + '" y="' + y + '">' + part + " %</text>";
   }).join("");
 
-  /* En retenue l'aiguille descend à zéro. La montée a l'inertie des barres. */
-  const cible = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
-  const affichee = valeurAffichee(modele, "allure", cible, tpm);
+  /* La montée a l'inertie des barres, depuis zéro quand le cadran apparaît. */
+  const champ = "allure_" + grandeur.sigle;
+  const vue = AFFICHE[modele] || (AFFICHE[modele] = {});
+  if (vue[champ] == null) {
+    vue[champ] = 0;
+  }
+  const affichee = valeurAffichee(modele, champ, allure, tpm);
   /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
   const angle = Number((-90 + 180 * Math.min(1, affichee / tpm)).toFixed(1));
   const temoin = retenue
     ? "régulateur actif : " + retenue.cause + ", " + duree(retenue.reste_secs, true)
     : "régulateur en veille";
   return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
-    + ' aria-label="Allure de ' + texte(modele) + " : " + nombre(affichee)
-    + " jetons par minute, plafond " + nombre(tpm) + ", " + temoin + '">' + zones + echelle + parts
-    + '<line class="aiguille" data-modele="' + texte(modele) + '" x1="80" y1="74" x2="80" y2="30"'
+    + ' aria-label="' + grandeur.sigle + " de " + texte(modele) + " : " + nombre(affichee)
+    + " " + grandeur.unite + " par minute, plafond " + nombre(tpm) + ", " + temoin + '">'
+    + zones + echelle + parts
+    + '<line class="aiguille" data-modele="' + texte(modele) + ":" + grandeur.sigle
+    + '" x1="80" y1="74" x2="80" y2="30"'
     + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
-    + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " jetons/min</text>"
-    + '<text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
+    + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " " + grandeur.unite
+    + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
+}
+
+/* Les deux cadrans d'un modèle, jetons à gauche, appels à droite. Une retenue
+   RPM allume celui des appels, toute autre celui des jetons. */
+function cadrans(fenetre, tpm, rpm, retenue) {
+  const surRpm = retenue && retenue.cause === "RPM";
+  const paire = cadranAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
+                             surRpm ? null : retenue)
+    + cadranAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
+                   surRpm ? retenue : null);
+  return paire ? '<div class="cadrans">' + paire + "</div>" : "";
 }
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
@@ -263,7 +284,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
-    + cadranTpm(fenetre.modele, fenetre.allure_minute || 0, tpm, retenue)
+    + cadrans(fenetre, tpm, rpm, retenue)
     + rangeesLimites([
       ["TPM", jetons, tpm, marqueTpm],
       ["RPM", requetes, rpm, marqueRpm],
@@ -350,6 +371,13 @@ function resumeCharge(titre, lignes) {
 function minutesTriees(etat, plafonds) {
   const minutes = fenetresActives(
     fenetresSuivies(etat.sluicer.fenetres || [], etat.modeles || []), Date.now());
+  /* L'allure a sa liste : elle dure plus longtemps que la fenêtre. */
+  const allures = etat.sluicer.allures || [];
+  minutes.forEach(function (minute) {
+    const allure = allures.find(function (a) { return a.modele === minute.modele; });
+    minute.allure_minute = allure ? allure.allure_minute : 0;
+    minute.allure_requetes = allure ? allure.allure_requetes : 0;
+  });
   minutes.sort(function (premiere, seconde) {
     return partMinute(seconde, plafonds) - partMinute(premiere, plafonds)
       || seconde.jetons_minute - premiere.jetons_minute

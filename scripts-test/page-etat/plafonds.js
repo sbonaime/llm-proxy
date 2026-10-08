@@ -229,9 +229,14 @@ oublierAffiche();
    plafond et y reste en butée. Gradué de 0 au plafond, par pas ronds. */
 function cadran(allure, retenue, plafonds) {
   oublierAffiche();
-  return ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
-                       allure_minute: allure, requetes_minute: 1 },
-                     plafonds || plafondsSortie, false, retenue || null);
+  /* Seize relevés : l'inertie de montée est passée. */
+  let html = "";
+  for (let releve = 0; releve < 16; releve += 1) {
+    html = ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
+                         allure_minute: allure, requetes_minute: 1 },
+                       plafonds || plafondsSortie, false, retenue || null);
+  }
+  return html;
 }
 function angle(allure) {
   return Number(cadran(allure).match(/rotate\((-?[\d.]+)deg\)/)[1]);
@@ -249,7 +254,7 @@ assert.deepStrictEqual(
   }),
   ["0 %", "25 %", "50 %", "75 %", "100 %"]);
 assert.match(cadran(123000),
-             /aria-label="Allure de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
+             /aria-label="TPM de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
 /* La mesure est en K comme les graduations. À l'arrêt l'aiguille est à zéro,
    même fenêtre pleine. */
 assert.match(cadran(123000), />123K jetons\/min</);
@@ -262,12 +267,28 @@ assert.ok(!cadran(1000, null, { ...plafondsSortie, tpm: null }).includes("cadran
 assert.match(cadran(123000), /class="cadran".*régulateur en veille/);
 assert.match(cadran(240000, portillon("TPM", 10, 20)),
              /class="cadran regule".*régulateur actif : TPM, 20 s/);
-/* Pendant une retenue l'aiguille descend à zéro : entière au début, à moitié
-   à mi-course, nulle à la fin. */
-assert.match(cadran(200000, portillon("TPM", 0, 20)), />200K jetons\/min</);
-assert.match(cadran(200000, portillon("TPM", 10, 10)), />100K jetons\/min</);
-assert.match(cadran(200000, portillon("TPM", 20, 0)), />0 jetons\/min</);
-assert.match(cadran(200000, portillon("TPM", 20, 0)), /rotate\(-90deg\)/);
+/* La retenue ne force rien : l'aiguille suit l'allure que donne le serveur. */
+assert.match(cadran(200000, portillon("TPM", 20, 0)), />200K jetons\/min</);
+/* Second cadran, celui des appels, quand le modèle a un plafond RPM. Une
+   retenue RPM allume le sien, pas celui des jetons. */
+function paire(retenue) {
+  oublierAffiche();
+  let html = "";
+  for (let releve = 0; releve < 16; releve += 1) {
+    html = ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 100000, requetes_minute: 20,
+                         allure_minute: 123000, allure_requetes: 50 },
+                       plafondsSortie, false, retenue);
+  }
+  return html.split("<svg").slice(1);
+}
+const [cadranJetons, cadranAppels] = paire(null);
+assert.match(cadranJetons, />123K jetons\/min</);
+assert.match(cadranAppels, />50 appels\/min</);
+assert.match(cadranAppels, /rotate\(0deg\)/);
+assert.match(cadranAppels, /aria-label="RPM de deepseek-v4-flash : 50 appels par minute, plafond 100/);
+const [jetonsRetenus, appelsRetenus] = paire(portillon("RPM", 1, 9));
+assert.match(jetonsRetenus, /régulateur en veille/);
+assert.match(appelsRetenus, /class="cadran regule".*régulateur actif : RPM, 9 s/);
 /* La montée a l'inertie des barres, un quart de l'écart par relevé ; la
    descente est immédiate. */
 oublierAffiche();
@@ -278,6 +299,24 @@ function mesure(allure) {
 }
 assert.deepStrictEqual([0, 200000, 200000, 200000, 20000].map(mesure),
                        ["0", "50K", "87,5K", "115,6K", "20K"]);
+/* Un cadran qui apparaît part de zéro, sans saut. */
+oublierAffiche();
+assert.strictEqual(mesure(200000), "50K");
+/* Fenêtre vidée depuis une minute : la ligne reste et garde l'allure de la
+   liste, au lieu de tomber à zéro. */
+minutesTriees({
+  sluicer: { fenetres: [{ modele: "openweight-code", jetons_minute: 90000, requetes_minute: 2 }] },
+  modeles: [],
+}, plafondsSortie);
+const sansFenetre = minutesTriees({
+  sluicer: {
+    fenetres: [],
+    allures: [{ modele: "openweight-code", allure_minute: 28000, allure_requetes: 3 }],
+  },
+  modeles: [{ modele: "openweight-code" }],
+}, plafondsSortie);
+assert.strictEqual(sansFenetre[0].allure_minute, 28000);
+assert.strictEqual(sansFenetre[0].allure_requetes, 3);
 /* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
 assert.strictEqual(pasDuCadran(246000), 50000);
 assert.strictEqual(pasDuCadran(1000000), 200000);

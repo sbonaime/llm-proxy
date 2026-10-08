@@ -10,9 +10,9 @@ pub(super) const SQUELETTE: &str = include_str!("index.html");
 /// Feuille commune aux trois pages, les barres d'allure puis le bandeau à la
 /// suite.
 pub(super) const STYLE: &str = concat!(
-    include_str!("index.css"),
-    include_str!("jauges.css"),
-    include_str!("bandeau.css")
+    include_str!("css/index.css"),
+    include_str!("css/jauges.css"),
+    include_str!("css/bandeau.css")
 );
 
 /// Script de la page d'état, un fichier par carte, réunis dans cet ordre.

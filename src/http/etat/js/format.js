@@ -217,11 +217,34 @@ function remplacerHtml(cible, html) {
     ouverts.add(pli.dataset.cle);
   });
   const avant = classesDesSegments(cible);
+  const angles = anglesDesAiguilles(cible);
   cible.innerHTML = html;
   cible.querySelectorAll("details").forEach(function (pli) {
     pli.open = ouverts.has(pli.dataset.cle);
   });
+  rejouerAiguilles(cible, angles);
   rejouerSegments(cible, avant);
+}
+
+/* L'angle de chaque aiguille de cadran, par modèle. */
+function anglesDesAiguilles(cible) {
+  const angles = {};
+  cible.querySelectorAll(".cadran .aiguille").forEach(function (aiguille) {
+    angles[aiguille.dataset.modele] = aiguille.style.transform;
+  });
+  return angles;
+}
+
+/* Une aiguille recréée repart de son ancien angle, sinon la transition CSS ne
+   jouerait pas. */
+function rejouerAiguilles(cible, avant) {
+  const aiguilles = Array.from(cible.querySelectorAll(".cadran .aiguille"));
+  const finales = aiguilles.map(function (aiguille) { return aiguille.style.transform; });
+  aiguilles.forEach(function (aiguille) {
+    aiguille.style.transform = avant[aiguille.dataset.modele] || aiguille.style.transform;
+  });
+  void cible.offsetWidth;
+  aiguilles.forEach(function (aiguille, rang) { aiguille.style.transform = finales[rang]; });
 }
 
 function classesDesSegments(cible) {

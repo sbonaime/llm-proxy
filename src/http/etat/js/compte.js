@@ -151,6 +151,59 @@ function oublierAffiche(modelesVus) {
   });
 }
 
+/* Pas rond des graduations du cadran : le cinquième du plafond, ramené au plus
+   proche de 1, 2 ou 5 fois une puissance de dix. 246 000 donne 50 000. */
+function pasDuCadran(plafond) {
+  const dizaine = Math.pow(10, Math.floor(Math.log10(plafond / 5)));
+  const reste = plafond / 5 / dizaine;
+  return dizaine * (reste < 1.5 ? 1 : reste < 3.5 ? 2 : reste < 7.5 ? 5 : 10);
+}
+
+/* Point du cadran à la part `p` du plafond, sur le rayon `r` : un demi-cercle
+   centré en (80, 74), de la gauche (0) à la droite (1). */
+function pointDuCadran(p, r) {
+  const angle = Math.PI * (1 - p);
+  return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
+}
+
+/* Le TPM d'un modèle sur un cadran de compteur : l'aiguille dit les jetons de
+   la minute, le bout de l'échelle le plafond. Les zones suivent `paliersQuota`.
+   Le témoin s'allume quand le régulateur retient le modèle. */
+function cadranTpm(modele, affiche, reel, tpm, retenue) {
+  if (!tpm) {
+    return "";
+  }
+  const zones = [[0, 0.6, "a"], [0.6, 0.85, "c"], [0.85, 1, "e"]].map(function (zone) {
+    return '<path class="' + zone[2] + '" d="M ' + pointDuCadran(zone[0], 50)
+      + " A 50 50 0 0 1 " + pointDuCadran(zone[1], 50) + '"/>';
+  }).join("");
+
+  /* Un pas trop près du bout chevaucherait le plafond : il saute. */
+  const grades = [];
+  for (let valeur = 0; valeur <= tpm * 0.9; valeur += pasDuCadran(tpm)) {
+    grades.push(valeur);
+  }
+  grades.push(tpm);
+  const echelle = grades.map(function (valeur) {
+    const p = valeur / tpm;
+    const [x, y] = pointDuCadran(p, 66).split(" ");
+    return '<path class="trait" d="M ' + pointDuCadran(p, 54) + " L " + pointDuCadran(p, 58)
+      + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
+  }).join("");
+
+  const angle = Number((-90 + 180 * Math.min(1, affiche / tpm)).toFixed(1));
+  const temoin = retenue
+    ? "régulateur actif : " + retenue.cause + ", " + duree(retenue.reste_secs, true)
+    : "régulateur en veille";
+  return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
+    + ' aria-label="TPM de ' + texte(modele) + " : " + nombre(reel) + " sur " + nombre(tpm)
+    + ", " + temoin + '">' + zones + echelle
+    + '<line class="aiguille" data-modele="' + texte(modele) + '" x1="80" y1="74" x2="80" y2="30"'
+    + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
+    + '<text class="mesure" x="80" y="91">' + nombreCourt(reel) + " jetons/min</text>"
+    + '<text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
+}
+
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
    consommé et le plafond, nul quand le compte n'en déclare pas. Le bout de la
    rangée porte le plafond : le remplissage dit déjà la part occupée. */
@@ -201,6 +254,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " appel(s)",
                "Fenêtre glissante de 60 s")
+    + cadranTpm(fenetre.modele, jetons, fenetre.jetons_minute, tpm, retenue)
     + rangeesLimites([
       ["TPM", jetons, tpm, marqueTpm],
       ["RPM", requetes, rpm, marqueRpm],

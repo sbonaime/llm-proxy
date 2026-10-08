@@ -237,6 +237,34 @@ body {
    mesurer quoi que ce soit. */
 .segments.libre { opacity: 0.45; }
 
+/* Cadran du TPM d'un modèle, au-dessus de ses rangées. Les zones reprennent
+   les teintes des segments ; le témoin s'allume quand le régulateur retient. */
+.cadran { display: block; width: 17rem; max-width: 100%; margin: 0.3rem auto 0.2rem; }
+.cadran path { fill: none; stroke-width: 5; }
+.cadran path.a { stroke: var(--quota-a); }
+.cadran path.c { stroke: var(--quota-c); }
+.cadran path.e { stroke: var(--quota-e); }
+.cadran path.trait { stroke: var(--attenue); stroke-width: 1; }
+.cadran text {
+  fill: var(--attenue); font-size: 7px;
+  text-anchor: middle; dominant-baseline: middle;
+  font-variant-numeric: tabular-nums;
+}
+.cadran .mesure { fill: var(--texte); font-size: 9px; }
+.cadran .pivot { fill: var(--texte); }
+.cadran .aiguille {
+  stroke: var(--texte); stroke-width: 1.8; stroke-linecap: round;
+  transform-origin: 80px 74px;
+  /* L'aiguille glisse sur tout l'écart entre deux relevés. */
+  transition: transform 1s linear;
+}
+.cadran.regule .aiguille { stroke: var(--warn); }
+.cadran.regule .pivot { fill: var(--warn); }
+.cadran.regule .temoin { fill: var(--warn); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .cadran .aiguille { transition: none; }
+}
+
 /* La ligne de retenue du régulateur : la rangée prend la place du complément. */
 .ligne.retenue { align-items: center; }
 .ligne.retenue .cle { flex: none; }

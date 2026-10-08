@@ -224,3 +224,36 @@ segmentsTpm(50000);
 oublierAffiche(["autre"]);
 assert.strictEqual(segmentsTpm(200000), 17);
 oublierAffiche();
+
+/* Le cadran du TPM : l'aiguille part de -90° à vide, atteint +90° au plafond
+   et n'en sort pas. Gradué de 0 au plafond, par pas ronds. */
+function cadran(jetons, retenue, plafonds) {
+  oublierAffiche();
+  return ligneMinute({ modele: "openweight-code", jetons_minute: jetons, requetes_minute: 1 },
+                     plafonds || plafondsSortie, false, retenue || null);
+}
+function angle(jetons) {
+  return Number(cadran(jetons).match(/rotate\((-?[\d.]+)deg\)/)[1]);
+}
+assert.deepStrictEqual([0, 123000, 246000, 300000].map(angle), [-90, 0, 90, 90]);
+assert.deepStrictEqual(
+  cadran(0).match(/class="grade"[^>]*>[^<]+/g).map(function (grade) {
+    return grade.replace(/.*>/, "");
+  }),
+  ["0", "50K", "100K", "150K", "200K", "246K"]);
+assert.match(cadran(123000), /aria-label="TPM de openweight-code : 123\s000 sur 246\s000/);
+/* La mesure se lit dans l'unité des graduations ; le nombre exact reste sur la
+   ligne du modèle. */
+assert.match(cadran(123000), />123K jetons\/min</);
+assert.match(cadran(236158), />236,2K jetons\/min</);
+/* Sans plafond TPM connu, rien à graduer : pas de cadran. */
+assert.ok(!cadran(1000, null, { ...plafondsSortie, tpm: null }).includes("cadran"));
+/* Le témoin du régulateur : en veille au repos, allumé pendant une retenue. */
+assert.match(cadran(123000), /class="cadran".*régulateur en veille/);
+assert.match(cadran(240000, portillon("TPM", 10, 20)),
+             /class="cadran regule".*régulateur actif : TPM, 20 s/);
+/* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
+assert.strictEqual(pasDuCadran(246000), 50000);
+assert.strictEqual(pasDuCadran(1000000), 200000);
+assert.ok(!cadran(0, null, { ...plafondsSortie, tpm: { valeur: 256000 } }).includes(">250K<"));
+oublierAffiche();

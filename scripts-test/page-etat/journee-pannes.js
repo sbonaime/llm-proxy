@@ -420,7 +420,8 @@ for (let releve = 0; releve < 16; releve += 1) {
 }
 /* La barre porte l'allure : 90 % du TPM une fois l'inertie passée. */
 assert.match(cartes.compte.innerHTML, /inset\(0 10\.0% 0 0\)/);
-assert.match(cartes.compte.innerHTML, /niv err[^>]*>●/);
+/* Le point reste gris : la barre dit déjà la charge. */
+assert.match(cartes.compte.innerHTML, /niv calme[^>]*>●/);
 
 /*
 Le pli de la minute se trie comme celui du jour : le modèle le plus près de

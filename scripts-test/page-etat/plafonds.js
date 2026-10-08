@@ -164,7 +164,7 @@ function icone(retenue) {
   assert.ok(!html.includes("regule"));
   return html.match(/<span class="niv ([a-z]+) icone moyen">([^<]+)</).slice(1, 3);
 }
-assert.strictEqual(icone(null)[1], "●");
+assert.deepStrictEqual(icone(null), ["calme", "●"]);
 assert.deepStrictEqual(icone(portillon("TPM", 10, 20)), ["warn", "🚦"]);
 assert.deepStrictEqual(icone(portillon("RPM", 0, 20)), ["warn", "🚦"]);
 assert.deepStrictEqual(icone({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }), ["warn", "🚦"]);

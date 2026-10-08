@@ -311,8 +311,6 @@ function rangeesLimites(limites, aligne) {
 function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   const tpm = tpmDuModele(plafonds, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
-  const occupee = partMinute(fenetre, plafonds);
-  const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
   /* Anciennes barres en segments, sur le total de la minute. Pendant une
      retenue elles marquaient le bloc qui sortira ou, pour un lissage, la place
@@ -335,9 +333,9 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   Dans le retour : cadrans(fenetre, rpm, retenue) puis
   rangeesLimites([["TPM", jetons, tpm, marqueTpm], ["RPM", requetes, rpm, marqueRpm]], aligne) */
 
-  /* Un point devant le modèle, le feu quand le régulateur le retient. Sans
-     plafond, la rangée éteinte tient la place de la barre. */
-  return ligne(retenue ? "warn" : niveau, retenue ? "🚦" : "●", fenetre.modele, "",
+  /* Un point gris devant le modèle, le feu quand le régulateur le retient.
+     Sans plafond, la rangée éteinte tient la place de la barre. */
+  return ligne(retenue ? "warn" : "calme", retenue ? "🚦" : "●", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")

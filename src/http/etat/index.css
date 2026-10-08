@@ -163,6 +163,7 @@ body {
 .ligne .niv.ok { color: var(--ok); }
 .ligne .niv.warn { color: var(--warn); }
 .ligne .niv.err { color: var(--erreur); }
+.ligne .niv.calme { color: var(--attenue); }
 
 /* Fenêtre servie qui n'est pas celle annoncée : la valeur qui fait foi. */
 .ligne .val .ecart { color: var(--erreur); font-weight: 600; }

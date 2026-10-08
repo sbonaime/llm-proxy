@@ -182,9 +182,9 @@ assert.deepStrictEqual(icone({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }
 /* Le seuil de lissage se lit sur la barre TPM, pas sur celle des requêtes. */
 const avecSeuil = rangees(ligneMinute({ ...fenetreSortie, allure_minute: 123000, allure_requetes: 50 },
                                       plafondsSortie, false, null, 25));
-/* La piste porte le seuil : le repère s'y place, une quatrième zone en part. */
+/* La piste porte le seuil : la première zone de couleur s'y arrête. Plus de repère. */
 assert.match(avecSeuil.tpmHtml, /class="piste lisse" style="--seuil:25%"/);
-assert.match(avecSeuil.tpmHtml, /class="seuil"/);
+assert.ok(!avecSeuil.tpmHtml.includes('class="seuil"'));
 assert.match(avecSeuil.tpmHtml, /lissage au-delà de 25 %/);
 assert.ok(!avecSeuil.rpmHtml.includes("seuil"));
 /* Lissage coupé : pas de repère. */

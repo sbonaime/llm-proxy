@@ -190,17 +190,19 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
   }).join("");
 
+  /* Pendant une retenue l'aiguille descend à zéro, atteint à la fin. */
+  const affichee = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
   /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
-  const angle = Number((-90 + 180 * Math.min(1, allure / tpm)).toFixed(1));
+  const angle = Number((-90 + 180 * Math.min(1, affichee / tpm)).toFixed(1));
   const temoin = retenue
     ? "régulateur actif : " + retenue.cause + ", " + duree(retenue.reste_secs, true)
     : "régulateur en veille";
   return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
-    + ' aria-label="Allure de ' + texte(modele) + " : " + nombre(allure)
+    + ' aria-label="Allure de ' + texte(modele) + " : " + nombre(affichee)
     + " jetons par minute, plafond " + nombre(tpm) + ", " + temoin + '">' + zones + echelle
     + '<line class="aiguille" data-modele="' + texte(modele) + '" x1="80" y1="74" x2="80" y2="30"'
     + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
-    + '<text class="mesure" x="80" y="91">' + nombreCourt(allure) + " jetons/min</text>"
+    + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " jetons/min</text>"
     + '<text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
 }
 

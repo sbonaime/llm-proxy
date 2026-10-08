@@ -256,6 +256,12 @@ assert.ok(!cadran(1000, null, { ...plafondsSortie, tpm: null }).includes("cadran
 assert.match(cadran(123000), /class="cadran".*régulateur en veille/);
 assert.match(cadran(240000, portillon("TPM", 10, 20)),
              /class="cadran regule".*régulateur actif : TPM, 20 s/);
+/* Pendant une retenue l'aiguille descend à zéro : entière au début, à moitié
+   à mi-course, nulle à la fin. */
+assert.match(cadran(200000, portillon("TPM", 0, 20)), />200K jetons\/min</);
+assert.match(cadran(200000, portillon("TPM", 10, 10)), />100K jetons\/min</);
+assert.match(cadran(200000, portillon("TPM", 20, 0)), />0 jetons\/min</);
+assert.match(cadran(200000, portillon("TPM", 20, 0)), /rotate\(-90deg\)/);
 /* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
 assert.strictEqual(pasDuCadran(246000), 50000);
 assert.strictEqual(pasDuCadran(1000000), 200000);

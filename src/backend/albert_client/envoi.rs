@@ -66,6 +66,7 @@ impl AlbertBackend {
             &completion_response,
             duree_appel,
             &place,
+            None,
         );
 
         self.retenir_hors_flux(&request.model, &place, debut_appel)

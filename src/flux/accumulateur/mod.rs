@@ -47,6 +47,9 @@ pub(crate) struct Accumulateur {
     logprobs: Vec<(usize, serde_json::Value)>,
     finish_reason: Option<String>,
     usage: Option<Usage>,
+    /// Jetons d'entrée du dernier bloc d'usage non nul : le compte d'Albert,
+    /// celui que son limiteur TPM applique.
+    jetons_factures: Option<u32>,
     system_fingerprint: Option<String>,
 }
 
@@ -64,12 +67,15 @@ impl Accumulateur {
             });
         }
 
-        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien, que
-        // son limiteur TPM applique. Le dernier gagne, sauf s'il vaut zéro.
-        // ponytail: le compte de vLLM, plus juste pour le contexte, est perdu.
+        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien. Le plus
+        // grand compte d'entrée va au client, c'est ce que le modèle a lu ; le
+        // dernier non nul au régulateur, c'est ce qu'Albert facture.
         if let Some(mut usage) = chunk.usage {
+            if usage.prompt_tokens > 0 {
+                self.jetons_factures = Some(usage.prompt_tokens);
+            }
             let deja_vu = self.usage.as_ref().map_or(0, |u| u.prompt_tokens);
-            if usage.prompt_tokens == 0 {
+            if deja_vu > usage.prompt_tokens {
                 usage.prompt_tokens = deja_vu;
                 usage.total_tokens = deja_vu + usage.completion_tokens;
             }
@@ -200,6 +206,11 @@ impl Accumulateur {
 
     /// Construit la réponse complète, telle que le pipeline de correction et le
     /// log de contexte l'attendent.
+    /// Jetons d'entrée qu'Albert facture pour ce flux, quand il les a donnés.
+    pub(crate) fn jetons_factures(&self) -> Option<u32> {
+        self.jetons_factures
+    }
+
     pub(crate) fn en_reponse(self) -> ChatCompletionResponse {
         let identite = self.identite.unwrap_or_else(|| Identite {
             id: String::new(),

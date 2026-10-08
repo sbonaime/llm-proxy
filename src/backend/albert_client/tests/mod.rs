@@ -2,6 +2,7 @@
 //!
 //! - [`messages`] : adaptations de messages exigées par Albert (identifiants
 //!   raccourcis, repli des `system`, pontage des tours d'outil) ;
+//! - [`comptes_d_usage`] : le compte d'entrée que prend le régulateur ;
 //! - [`outils`] : normalisation du couple `tools` / `tool_choice`, vérifiée sur
 //!   le corps réellement envoyé ;
 //! - [`max_tokens`] : bornage de la sortie demandée à Albert ;
@@ -12,6 +13,7 @@
 //! Les tests de la table des fenêtres de contexte vivent dans
 //! [`super::fenetres_contexte`], ceux du log d'usage dans [`super::context_log`].
 
+mod comptes_d_usage;
 mod depassement_du_quota;
 mod effort;
 mod max_tokens;

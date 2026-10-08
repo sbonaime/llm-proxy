@@ -170,6 +170,7 @@ impl<E: Emetteur> EtatFlux<E> {
         // Ceux qui restent : texte retenu par le portillon, jeton d'arrêt.
         self.emetteur
             .joindre_logprobs(self.accumulateur.prendre_logprobs(usize::MAX));
+        let jetons_factures = self.accumulateur.jetons_factures();
         let assemblee = std::mem::take(&mut self.accumulateur).en_reponse();
         let corrigee = match self
             .contexte
@@ -207,6 +208,7 @@ impl<E: Emetteur> EtatFlux<E> {
             &corrigee,
             duree,
             &self.contexte.place,
+            jetons_factures,
         );
 
         self.fin_retenue = Some(self.emetteur.rendre(Evenement::Fin {

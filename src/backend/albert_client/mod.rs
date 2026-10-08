@@ -166,6 +166,9 @@ impl AlbertBackend {
     /// la fin du flux : il assemble les deltas puis appelle cette méthode, pour
     /// que les deux chemins produisent la même ligne de journal et les mêmes
     /// compteurs.
+    ///
+    /// `jetons_factures` : le compte d'entrée d'Albert quand il diffère de
+    /// celui de l'usage, en flux. Le régulateur et les compteurs le prennent.
     pub fn journaliser(
         &self,
         modele_demande: &str,
@@ -173,6 +176,7 @@ impl AlbertBackend {
         reponse: &ChatCompletionResponse,
         duree: Duration,
         place: &Reservation,
+        jetons_factures: Option<u32>,
     ) {
         // Inconditionnel : c'est `reclamer_chargement` qui juge, sur l'âge de
         // la table et la cadence des tentatives.
@@ -213,10 +217,12 @@ impl AlbertBackend {
         // journal : les deux décrivent le même appel et ne peuvent donc pas
         // raconter deux histoires différentes.
         if let Some(usage) = &reponse.usage {
+            // Ce qu'Albert facture ; le contexte, lui, se lit sur l'usage.
+            let factures = jetons_factures.unwrap_or(usage.prompt_tokens);
             self.metriques.enregistrer_appel(AppelAlbert {
                 modele: nom_compte,
                 client,
-                jetons_entree: usage.prompt_tokens,
+                jetons_entree: factures,
                 jetons_sortie: usage.completion_tokens,
                 duree: generation,
                 occupation_contexte_pct: occupation_contexte(usage.prompt_tokens, fenetre),
@@ -228,7 +234,7 @@ impl AlbertBackend {
             // jetons servis par le cache ne vont qu'au journal.
             self.sluicer.confirmer(
                 place,
-                usage.prompt_tokens,
+                factures,
                 usage.completion_tokens,
                 usage.jetons_caches(),
             );

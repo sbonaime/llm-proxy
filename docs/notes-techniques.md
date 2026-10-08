@@ -360,9 +360,11 @@ réels et Albert refusait en 429. La fenêtre compte donc l'entrée entière.
 Mesure du 8 octobre 2026 sur `openweight-small`, en flux : vLLM annonce
 8 435 jetons d'entrée, Albert 7 622 dans le chunk suivant. Albert facture et
 limite sur le sien : 32 appels passent, le 33e est refusé, contre le 30e avec
-le compte de vLLM. Le proxy garde donc le dernier chunk. Avec des outils
-l'écart monte à 46 % : l'occupation réelle du contexte est sous-estimée
-d'autant. `/me/usage` porte l'appel en moins de 90 secondes.
+le compte de vLLM. Avec des outils l'écart monte à 46 %. Le proxy garde donc
+les deux : celui d'Albert pour le régulateur, celui de vLLM pour le `usage`
+relayé et l'occupation du contexte, que le compte d'Albert sous-estimerait.
+Hors flux, Albert ne donne que le sien. `/me/usage` porte l'appel en moins de
+90 secondes.
 
 ### Plafonds RPM du compte, mesurés le 2 septembre 2026
 

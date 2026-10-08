@@ -95,8 +95,8 @@ fn un_index_d_outil_aberrant_est_ignore() {
 }
 
 /// Deux chunks d'usage, celui de vLLM puis celui d'Albert, dont le compte
-/// d'entrée est `entree_albert`.
-fn usage_apres_deux_chunks(entree_albert: u32) -> Usage {
+/// d'entrée est `entree_albert`. Rend l'usage relayé et les jetons facturés.
+fn usage_apres_deux_chunks(entree_albert: u32) -> (Usage, Option<u32>) {
     let mut acc = Accumulateur::default();
     let mut premier = chunk(serde_json::json!({"content": "x"}));
     premier.usage = Some(Usage {
@@ -122,27 +122,38 @@ fn usage_apres_deux_chunks(entree_albert: u32) -> Usage {
 
     acc.absorber(premier);
     acc.absorber(second);
-    acc.en_reponse().usage.expect("usage attendu")
+    let factures = acc.jetons_factures();
+    (acc.en_reponse().usage.expect("usage attendu"), factures)
 }
 
-/// Albert envoie deux chunks d'usage aux comptes différents : le sien, le
-/// dernier, est celui que son limiteur TPM applique (mesuré le 2026-10-08).
+/// Albert envoie deux chunks d'usage aux comptes différents (mesuré le
+/// 2026-10-08). Le client reçoit celui de vLLM, ce que le modèle a lu ; le
+/// régulateur prend celui d'Albert, que son limiteur TPM applique.
 #[test]
-fn le_dernier_usage_gagne() {
-    let usage = usage_apres_deux_chunks(7);
-    assert_eq!(usage.prompt_tokens, 7);
+fn les_deux_comptes_d_entree_sont_gardes() {
+    let (usage, factures) = usage_apres_deux_chunks(7);
+    assert_eq!(usage.prompt_tokens, 15);
     assert_eq!(usage.completion_tokens, 4);
-    assert_eq!(usage.total_tokens, 11);
+    assert_eq!(usage.total_tokens, 19);
     assert_eq!(usage.requests, Some(1));
     assert_eq!(usage.cost, Some(0.0));
+    assert_eq!(factures, Some(7));
 }
 
-/// Une passerelle qui clôt le flux par un usage à zéro n'efface pas l'entrée.
+/// Une passerelle qui clôt le flux par un usage à zéro n'efface l'entrée
+/// d'aucun des deux comptes.
 #[test]
 fn un_usage_final_a_zero_garde_les_jetons_d_entree() {
-    let usage = usage_apres_deux_chunks(0);
+    let (usage, factures) = usage_apres_deux_chunks(0);
     assert_eq!(usage.prompt_tokens, 15);
     assert_eq!(usage.total_tokens, 19);
+    assert_eq!(factures, Some(15));
+}
+
+/// Sans aucun usage dans le flux, rien n'est facturé.
+#[test]
+fn un_flux_sans_usage_n_a_pas_de_jetons_factures() {
+    assert_eq!(Accumulateur::default().jetons_factures(), None);
 }
 
 /// Le chunk de vLLM porte le détail du cache, celui d'Albert non : on garde

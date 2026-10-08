@@ -362,16 +362,13 @@ function segmentsAllumes(valeur, plafond) {
   return valeur > 0 ? Math.max(1, Math.min(20, Math.ceil((valeur / plafond) * 100 / 5))) : 0;
 }
 
-/* Rangée de segments sous une ligne de plafond, pour la carte quota comme pour
-   la carte compte. Rien à rendre sans plafond connu. `marque`, calculée par
-   l'appelant, porte l'infobulle et ce que la retenue en cours dessine. */
-function segments(consomme, plafond, marque) {
+/* Rangée de segments sous une ligne de plafond. Rien à rendre sans plafond
+   connu. */
+function segments(consomme, plafond) {
   if (!plafond) {
     return "";
   }
-  const bloc = marque || {};
-  return rangeeSegments(segmentsAllumes(consomme, plafond), "segments",
-                        bloc.infobulle || "", bloc);
+  return rangeeSegments(segmentsAllumes(consomme, plafond), "segments", "");
 }
 
 /* Modèle sans cette limite alors que le compte est rattaché : la rangée reste,
@@ -382,24 +379,11 @@ function segmentsLibres(grandeur) {
                         grandeur + " illimité sur ce modèle");
 }
 
-/* La rangée elle-même : les allumés, dont les `sortants` en "sort" moins leurs
-   `vides` déjà éteints, puis les `gagnes` en "gagne", puis le reste éteint. */
-function rangeeSegments(allumes, classes, infobulle, marque) {
-  const bloc = marque || {};
+/* La rangée elle-même : les allumés, puis le reste éteint. */
+function rangeeSegments(allumes, classes, infobulle) {
   const titre = infobulle ? ' title="' + infobulle + '"' : "";
-  const debutSortie = allumes - (bloc.sortants || 0);
-  const finAllumes = allumes - (bloc.vides || 0);
-  const finGagnes = allumes + (bloc.gagnes || 0);
   const corps = TRANCHES.map(function (tranche, rang) {
-    let etat = "";
-    if (rang < debutSortie) {
-      etat = " allume";
-    } else if (rang < finAllumes) {
-      etat = " allume sort";
-    } else if (rang >= allumes && rang < finGagnes) {
-      etat = " allume gagne";
-    }
-    return '<span class="' + tranche + etat + '"></span>';
+    return '<span class="' + tranche + (rang < allumes ? " allume" : "") + '"></span>';
   }).join("");
   return '<span class="' + classes + '"' + titre + ">" + corps + "</span>";
 }

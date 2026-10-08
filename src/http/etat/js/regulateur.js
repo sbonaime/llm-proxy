@@ -32,14 +32,9 @@ function grouperAttentes(attentes) {
     const cle = attente.nature + " " + attente.modele + " " + (attente.cause || "");
     const groupe = groupes.get(cle)
       || { nature: attente.nature, modele: attente.modele, cause: attente.cause || "",
-           n: 0, min: attente.reste_secs, max: attente.reste_secs,
-           depuis: attente.depuis_secs };
+           n: 0, min: attente.reste_secs, max: attente.reste_secs };
     groupe.n += 1;
     groupe.min = Math.min(groupe.min, attente.reste_secs);
-    /* La barre suit la plus longue attente : c'est elle qui repart la dernière. */
-    if (attente.reste_secs >= groupe.max) {
-      groupe.depuis = attente.depuis_secs;
-    }
     groupe.max = Math.max(groupe.max, attente.reste_secs);
     groupes.set(cle, groupe);
   });
@@ -79,7 +74,7 @@ const NATURES_DECOMPTE = ["spreader", "portillon", "reprise"];
    et les 429 tombés derrière. */
 function ligneRegulation(groupes, compteurs) {
   const restes = groupes.filter(function (groupe) {
-    return NATURES_DECOMPTE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
+    return NATURES_DECOMPTE.includes(groupe.nature);
   }).map(function (groupe) {
     return groupe.max;
   });

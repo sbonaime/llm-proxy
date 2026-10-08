@@ -31,9 +31,9 @@ function part(consomme, quota) {
   return quota ? Math.round((consomme / quota) * 100) : -1;
 }
 
-/* La charge d'une ligne : la plus occupée de ses deux limites. Le niveau, le
-   tri et le pourcentage affiché la partagent, sinon un modèle à 48 sur 50 RPM
-   passait pour tranquille parce que ses jetons, eux, étaient bas. */
+/* La charge d'une ligne : la plus occupée de ses deux limites. Le tri s'y fie,
+   sinon un modèle à 48 sur 50 RPM passait pour tranquille parce que ses
+   jetons, eux, étaient bas. */
 function partMinute(fenetre, plafonds) {
   return Math.max(
     part(fenetre.jetons_minute, tpmDuModele(plafonds, fenetre.modele)),
@@ -58,9 +58,9 @@ function partDuJour(occupee, aligne, grandeur) {
 /* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
    et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
    montrer. */
-function segmentsDuJour(consomme, quota, aligne, grandeur, marque) {
+function segmentsDuJour(consomme, quota, aligne, grandeur) {
   if (quota) {
-    return segments(consomme, quota, marque);
+    return segments(consomme, quota);
   }
   return aligne ? segmentsLibres(grandeur) : "";
 }
@@ -77,17 +77,18 @@ function retenueDuModele(enCours, modele) {
   });
 }
 
-/* Valeurs dessinées au relevé précédent, par modèle : {jetons, requetes}. */
+/* Valeurs dessinées au relevé précédent, par modèle puis par champ. */
 const AFFICHE = {};
 
 /* Ce que la barre montre : à la montée, le quart de l'écart à chaque relevé,
-   le réel dès qu'il reste moins d'un segment ; à la descente, le réel. */
+   un au moins, le réel dès qu'il reste moins d'un vingtième du plafond ; à la
+   descente, le réel. */
 function valeurAffichee(modele, champ, reel, plafond) {
   const entree = AFFICHE[modele] || (AFFICHE[modele] = {});
   const avant = entree[champ];
   let affiche = reel;
   if (plafond && avant != null && reel > avant) {
-    const milieu = Math.round(avant + (reel - avant) / 4);
+    const milieu = avant + Math.max(1, Math.round((reel - avant) / 4));
     affiche = reel - milieu < plafond / 20 ? reel : milieu;
   }
   entree[champ] = affiche;
@@ -162,7 +163,7 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
    rangée porte le plafond : le remplissage dit déjà la part occupée. */
 function rangeesLimites(limites, aligne) {
   return limites.map(function (limite) {
-    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0], limite[3]);
+    const rangee = segmentsDuJour(limite[1], limite[2], aligne, limite[0]);
     if (!rangee) {
       return "";
     }
@@ -187,12 +188,12 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
                "Fenêtre glissante de 60 s")
     + barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
                   fenetre.jetons_minute, tpm, false, lissage)
-    + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
+    + rangeesLimites(tpm ? [] : [["TPM", 0, null]], aligne)
     /* Une échelle pour les deux barres, entre elles. */
     + (tpm || rpm ? echelleAllure() : "")
     + barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
                   fenetre.requetes_minute, rpm, true)
-    + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
+    + rangeesLimites(rpm ? [] : [["RPM", 0, null]], aligne);
 }
 
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du

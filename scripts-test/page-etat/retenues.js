@@ -74,6 +74,17 @@ afficherSluicer({
 });
 assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val">au repos<\/span>/);
 
+/* Une retenue à peine ouverte et presque finie compte quand même : la ligne ne
+   dit pas "au repos" au-dessus d'une attente. */
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "spreader", cause: "lissage", depuis_secs: 0, reste_secs: 0 }],
+  },
+});
+assert.match(cartes.sluicer.innerHTML, /niv warn icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val">0 s<\/span>/);
+
 /* Elle dit aussi ce que le régulateur a fait : ses interventions depuis le
    démarrage et les 429 tombés derrière. */
 function bilanRegulation(compteurs) {

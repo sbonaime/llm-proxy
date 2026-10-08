@@ -157,6 +157,13 @@ for (const retenue of [null, portillon("TPM", 10, 20), portillon("RPM", 0, 20)])
   /* L'infobulle ne parle pas de la retenue : elle est la même dans les trois cas. */
   assert.ok(!(barres.tpmHtml + barres.rpmHtml).includes("retenue"));
 }
+/* Petit plafond : la barre avance d'au moins un par relevé, elle ne reste pas
+   un cran sous le réel. */
+valeurAffichee("m", "essai", 0, 10);
+assert.deepStrictEqual([5, 5, 5, 5, 5].map(function (reel) {
+  return valeurAffichee("m", "essai", reel, 10);
+}), [1, 2, 3, 4, 5]);
+oublierAffiche();
 /* Un trait marque le total réel de la minute, celui que compte Albert : 186 000
    jetons sur 246 000, 20 requêtes sur 100. La barre, elle, suit l'allure. */
 const reels = barresApresInertie(null);

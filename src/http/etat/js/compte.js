@@ -247,8 +247,9 @@ function echelleAllure() {
 
 /* Barre continue de l'allure d'un modèle. Le titre donne l'allure et le
    plafond, en jaune quand le régulateur retient sur elle ; il passe sous la
-   barre avec `dessous`. Elle glisse d'un relevé au suivant. */
-function barreAllure(modele, grandeur, allure, plafond, regule, dessous) {
+   barre avec `dessous`. `seuil` pose le repère du lissage, en pourcentage.
+   Elle glisse d'un relevé au suivant. */
+function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) {
   if (!plafond) {
     return "";
   }
@@ -263,12 +264,16 @@ function barreAllure(modele, grandeur, allure, plafond, regule, dessous) {
   const titre = '<div class="titre' + (regule ? " regule" : "") + '"><span class="grandeur">'
     + grandeur.sigle + '</span><span class="mesure">' + nombreCourt(affichee) + " / "
     + nombreCourt(plafond) + "</span></div>";
+  const lissage = seuil ? "lissage au-delà de " + seuil + " %" : "";
   const piste = '<div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
-    + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div></div>';
+    + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>'
+    + (seuil ? '<span class="seuil" style="left:' + seuil + '%"></span>' : "") + "</div>";
   return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
-    + (regule ? ", régulé" : "") + '">' + (dessous ? piste + titre : titre + piste) + "</div>";
+    + (regule ? ", régulé" : "") + (seuil ? ", " + lissage : "") + '"'
+    + (seuil ? ' title="Repère : ' + lissage + ', le régulateur étale les requêtes"' : "")
+    + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
 
 /* Le cadran des requêtes d'un modèle. Plus appelé : les deux allures sont
@@ -301,8 +306,9 @@ function rangeesLimites(limites, aligne) {
 }
 
 /* La ligne de la minute : ce que le modèle occupe de ses deux plafonds à la
-   minute, sur la fenêtre du régulateur. */
-function ligneMinute(fenetre, plafonds, aligne, retenue) {
+   minute, sur la fenêtre du régulateur. `lissage` est le seuil en pourcentage,
+   0 quand il est coupé. */
+function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   const tpm = tpmDuModele(plafonds, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
   const occupee = partMinute(fenetre, plafonds);
@@ -339,7 +345,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                "Fenêtre glissante de 60 s")
     /* Un lissage porte sur les jetons. */
     + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
-                  regule === "TPM" || regule === "lissage")
+                  regule === "TPM" || regule === "lissage", false, lissage)
     + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
     /* Une échelle pour les deux barres, entre elles. */
     + (tpm || rpm ? echelleAllure() : "")
@@ -462,6 +468,8 @@ function contenuCompte(etat) {
   const aligne = plafonds.compte_aligne;
   const minutes = minutesTriees(etat, plafonds);
   const consommes = consommationsTriees(sluicer.journee);
+  /* Le spreader coupé, le lissage l'est aussi. */
+  const lissage = etat.config && etat.config.spreader ? etat.config.lissage : 0;
   oublierAffiche(minutes.map(function (fenetre) { return fenetre.modele; }));
 
   return alertesCompte(plafonds)
@@ -469,7 +477,7 @@ function contenuCompte(etat) {
           resumeCharge("minute", minutes),
           minutes.map(function (fenetre) {
             return ligneMinute(fenetre, plafonds, aligne,
-                               retenueDuModele(sluicer.en_cours, fenetre.modele));
+                               retenueDuModele(sluicer.en_cours, fenetre.modele), lissage);
           }).join(""))
     + pli("jour",
           resumeCharge("jour", consommes),

@@ -287,6 +287,8 @@ body {
   /* La barre glisse sur tout l'écart entre deux relevés. */
   transition: clip-path 1s linear;
 }
+/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. */
+.piste .seuil { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--texte); }
 .reperes {
   position: relative; height: 1.3em;
   color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;

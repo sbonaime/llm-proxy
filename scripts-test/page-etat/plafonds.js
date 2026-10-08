@@ -167,6 +167,14 @@ assert.deepStrictEqual(regules(null), [false, false]);
 assert.deepStrictEqual(regules(portillon("TPM", 10, 20)), [true, false]);
 assert.deepStrictEqual(regules(portillon("RPM", 0, 20)), [false, true]);
 assert.deepStrictEqual(regules({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }), [true, false]);
+/* Le seuil de lissage se lit sur la barre TPM, pas sur celle des requêtes. */
+const avecSeuil = rangees(ligneMinute({ ...fenetreSortie, allure_minute: 123000, allure_requetes: 50 },
+                                      plafondsSortie, false, null, 25));
+assert.match(avecSeuil.tpmHtml, /class="seuil" style="left:25%"/);
+assert.match(avecSeuil.tpmHtml, /lissage au-delà de 25 %/);
+assert.ok(!avecSeuil.rpmHtml.includes("seuil"));
+/* Lissage coupé : pas de repère. */
+assert.ok(!barresApresInertie(null).tpmHtml.includes("seuil"));
 /* Anciennes barres en segments, sur le total de la minute (fenetreSortie).
    TPM : 16 allumés, dont 3 sortants pendant une retenue TPM de 30 000 jetons.
    RPM : 4 allumés, dont 1 sortant pendant une retenue RPM, avec l'infobulle

@@ -38,8 +38,8 @@ pub(crate) struct ChargeFenetre {
     pub jetons_liberes: u64,
 }
 
-/// Les aiguilles des cadrans d'un modèle, jetons et requêtes par minute :
-/// elles montent à chaque départ, redescendent ensuite.
+/// Les allures d'un modèle, jetons et requêtes par minute : elles montent à
+/// chaque départ, redescendent ensuite.
 #[derive(serde::Serialize)]
 pub(crate) struct AllureModele {
     pub modele: String,
@@ -196,7 +196,7 @@ impl Fenetres {
     }
 
     /// L'allure de chaque modèle tant qu'elle se lit. Elle survit à la
-    /// fenêtre : l'aiguille descend encore quand plus rien n'y figure.
+    /// fenêtre : la barre descend encore quand plus rien n'y figure.
     pub(super) fn allures(&self) -> Vec<AllureModele> {
         let Ok(modeles) = self.modeles.lock() else {
             return Vec::new();

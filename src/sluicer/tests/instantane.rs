@@ -84,7 +84,7 @@ fn l_allure_redescend_tant_que_rien_ne_part() {
 }
 
 /// L'allure survit à la fenêtre : 70 s après le dernier départ la fenêtre est
-/// vide, l'aiguille descend encore. Elle sort de la liste une fois illisible.
+/// vide, la barre descend encore. Elle sort de la liste une fois illisible.
 #[test]
 fn l_allure_survit_a_la_fenetre_vide() {
     let sluicer = sluicer_de_test();

@@ -15,8 +15,8 @@ pub struct FenetreModele {
     /// Ce qu'Albert a compté dans la minute : instant, jetons d'entrée. Les
     /// requêtes refusées y figurent aussi, un 429 coûtant son volume.
     comptes: VecDeque<(Instant, u32)>,
-    /// Allures à l'instant `allure_a`, en jetons et en requêtes : les aiguilles
-    /// des deux cadrans.
+    /// Allures à l'instant `allure_a`, en jetons et en requêtes : ce que
+    /// montrent les deux barres de la page d'état.
     allure: f64,
     allure_requetes: f64,
     allure_a: Option<Instant>,
@@ -119,12 +119,16 @@ impl FenetreModele {
     }
 
     /// Repose une entrée à son âge d'origine, écoulement du disque compris.
-    /// Une entrée sortie de la minute est sautée.
+    /// Une entrée sortie de la minute est sautée. De même quand l'horloge ne
+    /// remonte pas si loin : sous Windows, juste après un redémarrage.
     pub fn importer(&mut self, age: Duration, jetons: u32, maintenant: Instant) {
         if age >= FENETRE_QUOTA {
             return;
         }
-        self.comptes.push_back((maintenant - age, jetons));
+        let Some(depart) = maintenant.checked_sub(age) else {
+            return;
+        };
+        self.comptes.push_back((depart, jetons));
         self.peser(jetons as f64, 1.0, age, maintenant);
     }
 

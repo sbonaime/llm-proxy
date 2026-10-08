@@ -14,7 +14,7 @@ pub struct InstantaneSluicer {
     pub plafonds: VuePlafonds,
     /// Une entrée par modèle dont la fenêtre porte encore quelque chose.
     pub fenetres: Vec<VueFenetre>,
-    /// L'aiguille du cadran de chaque modèle, fenêtre vide comprise.
+    /// L'allure de chaque modèle, fenêtre vide comprise.
     pub allures: Vec<AllureModele>,
     /// Ce qui est retenu à cet instant précis.
     pub en_cours: Vec<VueAttente>,

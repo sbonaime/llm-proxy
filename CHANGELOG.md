@@ -17,6 +17,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : seul un outil déclaré par la requête passe. Une réponse dont tous les appels sont écartés finit en `stop`.
 - En flux, le proxy comptait les jetons d'entrée de vLLM, de 11 à 46 % au-dessus de ceux d'Albert : il retenait pour rien. Il garde le compte d'Albert, que le `usage` relayé porte aussi.
 - Une requête retenue avant l'envoi n'attend plus une seconde fois en fin de réponse.
+- Une réponse coupée par `max_tokens` garde son motif de fin `length` quand ses appels d'outils sont écartés.
+- Sous Windows, le proxy pouvait planter au démarrage juste après un redémarrage de la machine.
 
 ## [0.23.0] - 2026-10-07
 

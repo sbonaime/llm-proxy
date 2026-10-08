@@ -64,12 +64,12 @@ impl Accumulateur {
             });
         }
 
-        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien avec
-        // coût et empreinte. Le dernier gagne, sauf pour les jetons d'entrée où
-        // le plus grand l'emporte : un zéro final aveuglerait la fenêtre TPM.
+        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien, que
+        // son limiteur TPM applique. Le dernier gagne, sauf s'il vaut zéro.
+        // ponytail: le compte de vLLM, plus juste pour le contexte, est perdu.
         if let Some(mut usage) = chunk.usage {
             let deja_vu = self.usage.as_ref().map_or(0, |u| u.prompt_tokens);
-            if deja_vu > usage.prompt_tokens {
+            if usage.prompt_tokens == 0 {
                 usage.prompt_tokens = deja_vu;
                 usage.total_tokens = deja_vu + usage.completion_tokens;
             }

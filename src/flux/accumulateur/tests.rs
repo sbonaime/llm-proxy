@@ -94,10 +94,9 @@ fn un_index_d_outil_aberrant_est_ignore() {
     assert!(reponse.choices[0].message.tool_calls.is_none());
 }
 
-/// Albert envoie deux chunks d'usage aux comptes différents : le dernier
-/// gagne, sauf sur les jetons d'entrée, où le plus grand vu l'emporte.
-#[test]
-fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
+/// Deux chunks d'usage, celui de vLLM puis celui d'Albert, dont le compte
+/// d'entrée est `entree_albert`.
+fn usage_apres_deux_chunks(entree_albert: u32) -> Usage {
     let mut acc = Accumulateur::default();
     let mut premier = chunk(serde_json::json!({"content": "x"}));
     premier.usage = Some(Usage {
@@ -112,9 +111,9 @@ fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
     let mut second = chunk(serde_json::json!({}));
     second.choices.clear();
     second.usage = Some(Usage {
-        prompt_tokens: 7,
+        prompt_tokens: entree_albert,
         completion_tokens: 4,
-        total_tokens: 11,
+        total_tokens: entree_albert + 4,
         cost: Some(0.0),
         carbon: None,
         requests: Some(1),
@@ -123,13 +122,27 @@ fn le_dernier_usage_gagne_sauf_sur_les_jetons_d_entree() {
 
     acc.absorber(premier);
     acc.absorber(second);
+    acc.en_reponse().usage.expect("usage attendu")
+}
 
-    let usage = acc.en_reponse().usage.expect("usage attendu");
-    assert_eq!(usage.prompt_tokens, 15);
+/// Albert envoie deux chunks d'usage aux comptes différents : le sien, le
+/// dernier, est celui que son limiteur TPM applique (mesuré le 2026-10-08).
+#[test]
+fn le_dernier_usage_gagne() {
+    let usage = usage_apres_deux_chunks(7);
+    assert_eq!(usage.prompt_tokens, 7);
     assert_eq!(usage.completion_tokens, 4);
-    assert_eq!(usage.total_tokens, 19);
+    assert_eq!(usage.total_tokens, 11);
     assert_eq!(usage.requests, Some(1));
     assert_eq!(usage.cost, Some(0.0));
+}
+
+/// Une passerelle qui clôt le flux par un usage à zéro n'efface pas l'entrée.
+#[test]
+fn un_usage_final_a_zero_garde_les_jetons_d_entree() {
+    let usage = usage_apres_deux_chunks(0);
+    assert_eq!(usage.prompt_tokens, 15);
+    assert_eq!(usage.total_tokens, 19);
 }
 
 /// Le chunk de vLLM porte le détail du cache, celui d'Albert non : on garde

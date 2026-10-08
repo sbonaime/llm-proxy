@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- Fenêtre TPM en flux : le proxy comptait les jetons d'entrée annoncés par vLLM, de 11 à 46 % plus nombreux que ceux d'Albert, donc il retenait des requêtes pour rien. Il garde maintenant le compte d'Albert, celui que son limiteur applique (mesuré le 8 octobre 2026). Le `usage` relayé en flux porte ce même compte, comme en mode complet.
+
 ## [0.23.0] - 2026-10-07
 
 ### Ajouté

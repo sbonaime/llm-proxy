@@ -275,7 +275,6 @@ body {
   display: flex; gap: 0.4em;
   color: var(--attenue); font-size: 0.72rem; font-variant-numeric: tabular-nums;
 }
-.jauge .titre.regule { color: var(--warn); }
 .piste {
   position: relative; height: 8px;
   background: var(--trait); border-radius: 2px; overflow: hidden;

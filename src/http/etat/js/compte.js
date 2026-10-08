@@ -245,9 +245,9 @@ function echelleAllure() {
   }).join("") + "</div>";
 }
 
-/* Barre continue de l'allure d'un modèle. Titre jaune quand le régulateur
-   retient, sous la barre avec `dessous`. `seuil` : repère du lissage, en %. */
-function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) {
+/* Barre continue de l'allure d'un modèle. Titre sous la barre avec `dessous`.
+   `seuil` : repère du lissage, en %. */
+function barreAllure(modele, grandeur, allure, plafond, dessous, seuil) {
   if (!plafond) {
     return "";
   }
@@ -259,7 +259,7 @@ function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) 
   const valeurs = gradesDuCadran(plafond).map(function (valeur) {
     return repereAllure(valeur / plafond, nombreCourt(valeur));
   }).join(""); */
-  const titre = '<div class="titre' + (regule ? " regule" : "") + '"><span class="grandeur">'
+  const titre = '<div class="titre"><span class="grandeur">'
     + grandeur.sigle + '</span><span class="mesure">' + nombreCourt(affichee) + " / "
     + nombreCourt(plafond) + "</span></div>";
   const lissage = seuil ? "lissage au-delà de " + seuil + " %" : "";
@@ -271,7 +271,7 @@ function barreAllure(modele, grandeur, allure, plafond, regule, dessous, seuil) 
   return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
-    + (regule ? ", régulé" : "") + (seuil ? ", " + lissage : "") + '"'
+    + (seuil ? ", " + lissage : "") + '"'
     + (seuil ? ' title="Au-delà de ' + seuil + ' %, le régulateur étale les requêtes"' : "")
     + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
@@ -335,22 +335,18 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   Dans le retour : cadrans(fenetre, rpm, retenue) puis
   rangeesLimites([["TPM", jetons, tpm, marqueTpm], ["RPM", requetes, rpm, marqueRpm]], aligne) */
 
-  /* Le niveau suit la plus chargée des deux limites, c'est ce qui attire l'oeil
-     sur le modèle en danger. Les deux barres suivent l'allure ; sans plafond,
-     la rangée éteinte d'avant tient leur place. */
-  const regule = retenue ? retenue.cause : "";
-  return ligne(niveau, "⏱", fenetre.modele, "",
+  /* Un point à la couleur de la plus chargée des deux limites ; le feu quand
+     le régulateur retient ce modèle. Les deux barres suivent l'allure ; sans
+     plafond, la rangée éteinte d'avant tient leur place. */
+  return ligne(retenue ? "warn" : niveau, retenue ? "🚦" : "●", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    /* Un lissage porte sur les jetons. */
-    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
-                  regule === "TPM" || regule === "lissage", false, lissage)
+    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm, false, lissage)
     + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
     /* Une échelle pour les deux barres, entre elles. */
     + (tpm || rpm ? echelleAllure() : "")
-    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
-                  regule === "RPM", true)
+    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm, true)
     + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
 }
 

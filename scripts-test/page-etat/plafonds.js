@@ -156,17 +156,18 @@ for (const retenue of [null, portillon("TPM", 10, 20), portillon("RPM", 0, 20)])
   assert.strictEqual(barres.rpm, 50);
   assert.ok(!(barres.tpmHtml + barres.rpmHtml).includes("title="));
 }
-/* Le titre de la barre que le régulateur retient passe au jaune. */
-function regules(retenue) {
-  const barres = barresApresInertie(retenue);
-  return [barres.tpmHtml, barres.rpmHtml].map(function (jauge) {
-    return jauge.includes('class="titre regule"');
-  });
+/* Un point devant le modèle, le feu quand le régulateur le retient. Le titre
+   des barres ne change plus de couleur. */
+function icone(retenue) {
+  const html = ligneMinute({ ...fenetreSortie, allure_minute: 123000, allure_requetes: 50 },
+                           plafondsSortie, false, retenue);
+  assert.ok(!html.includes("regule"));
+  return html.match(/<span class="niv ([a-z]+) icone moyen">([^<]+)</).slice(1, 3);
 }
-assert.deepStrictEqual(regules(null), [false, false]);
-assert.deepStrictEqual(regules(portillon("TPM", 10, 20)), [true, false]);
-assert.deepStrictEqual(regules(portillon("RPM", 0, 20)), [false, true]);
-assert.deepStrictEqual(regules({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }), [true, false]);
+assert.strictEqual(icone(null)[1], "●");
+assert.deepStrictEqual(icone(portillon("TPM", 10, 20)), ["warn", "🚦"]);
+assert.deepStrictEqual(icone(portillon("RPM", 0, 20)), ["warn", "🚦"]);
+assert.deepStrictEqual(icone({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }), ["warn", "🚦"]);
 /* Le seuil de lissage se lit sur la barre TPM, pas sur celle des requêtes. */
 const avecSeuil = rangees(ligneMinute({ ...fenetreSortie, allure_minute: 123000, allure_requetes: 50 },
                                       plafondsSortie, false, null, 25));

@@ -280,20 +280,18 @@ body {
   position: relative; height: 8px;
   background: var(--trait); border-radius: 2px; overflow: hidden;
 }
+/* Cinq zones, sur les graduations : 25, 50, 75 et 90 %. La première s'arrête
+   au seuil du lissage quand la piste en porte un. */
 .niveau {
   position: absolute; inset: 0;
-  background: linear-gradient(to right, var(--quota-a) 0 60%,
-                              var(--quota-c) 60% 85%, var(--quota-e) 85% 100%);
+  background: linear-gradient(to right, var(--quota-a) 0 var(--seuil, 25%),
+                              var(--quota-b) var(--seuil, 25%) 50%,
+                              var(--quota-c) 50% 75%, var(--quota-d) 75% 90%,
+                              var(--quota-e) 90% 100%);
   /* La barre glisse sur tout l'écart entre deux relevés. */
   transition: clip-path 1s linear;
 }
-/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. Une zone de
-   plus avant lui, un repère dessus. */
-.piste.lisse .niveau {
-  background: linear-gradient(to right, var(--quota-a) 0 var(--seuil),
-                              var(--quota-b) var(--seuil) 60%,
-                              var(--quota-c) 60% 85%, var(--quota-e) 85% 100%);
-}
+/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. */
 .piste .seuil {
   position: absolute; top: 0; bottom: 0; left: var(--seuil); width: 2px;
   /* Un gris un peu plus foncé que la piste. */

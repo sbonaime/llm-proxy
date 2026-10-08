@@ -335,9 +335,8 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   Dans le retour : cadrans(fenetre, rpm, retenue) puis
   rangeesLimites([["TPM", jetons, tpm, marqueTpm], ["RPM", requetes, rpm, marqueRpm]], aligne) */
 
-  /* Un point à la couleur de la plus chargée des deux limites ; le feu quand
-     le régulateur retient ce modèle. Les deux barres suivent l'allure ; sans
-     plafond, la rangée éteinte d'avant tient leur place. */
+  /* Un point devant le modèle, le feu quand le régulateur le retient. Sans
+     plafond, la rangée éteinte tient la place de la barre. */
   return ligne(retenue ? "warn" : niveau, retenue ? "🚦" : "●", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",

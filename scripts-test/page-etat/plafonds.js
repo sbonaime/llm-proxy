@@ -184,8 +184,7 @@ const avecSeuil = rangees(ligneMinute({ ...fenetreSortie, allure_minute: 123000,
                                       plafondsSortie, false, null, 25));
 /* La piste porte le seuil : le repère s'y place, une quatrième zone en part. */
 assert.match(avecSeuil.tpmHtml, /class="piste lisse" style="--seuil:25%"/);
-/* Repère retiré pour un essai : assert.match(avecSeuil.tpmHtml, /class="seuil"/); */
-assert.ok(!avecSeuil.tpmHtml.includes('class="seuil"'));
+assert.match(avecSeuil.tpmHtml, /class="seuil"/);
 assert.match(avecSeuil.tpmHtml, /lissage au-delà de 25 %/);
 assert.ok(!avecSeuil.rpmHtml.includes("seuil"));
 /* Lissage coupé : pas de repère. */

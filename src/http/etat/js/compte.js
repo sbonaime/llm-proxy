@@ -272,9 +272,7 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
   const piste = '<div class="piste' + (seuil ? ' lisse" style="--seuil:' + seuil + '%' : "")
     + '"><div class="niveau" data-modele="' + texte(modele) + ":"
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>'
-    /* Repère du seuil, retiré pour un essai :
-    + (seuil ? '<span class="seuil"></span>' : "") */
-    + trait + "</div>";
+    + (seuil ? '<span class="seuil"></span>' : "") + trait + "</div>";
   return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)

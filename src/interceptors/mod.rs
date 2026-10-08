@@ -2,7 +2,7 @@
 //!
 //! Les intercepteurs corrigent la réponse d'Albert avant qu'elle ne reparte
 //! vers le client. Chacun est un maillon indépendant ; l'ordre du pipeline,
-//! assemblé dans `main.rs`, n'est pas indifférent :
+//! assemblé dans `demarrage.rs`, n'est pas indifférent :
 //!
 //! 1. [`tool_call_fixer`] : reconstruit en JSON OpenAI les appels d'outils
 //!    qu'un modèle a écrits en XML ou derrière un jeton `[TOOL_CALLS]` ;

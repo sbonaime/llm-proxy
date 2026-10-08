@@ -2,7 +2,7 @@
 
 Toutes les modifications notables de ce projet sont documentées dans ce fichier.
 
-Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
+Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [0.23.0] - 2026-10-07

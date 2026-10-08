@@ -287,8 +287,17 @@ body {
   /* La barre glisse sur tout l'écart entre deux relevés. */
   transition: clip-path 1s linear;
 }
-/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. */
-.piste .seuil { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--texte); }
+/* Le seuil de lissage : au-delà, le régulateur étale les requêtes. Une zone de
+   plus avant lui, un repère dessus. */
+.piste.lisse .niveau {
+  background: linear-gradient(to right, var(--quota-a) 0 var(--seuil),
+                              var(--quota-b) var(--seuil) 60%,
+                              var(--quota-c) 60% 85%, var(--quota-e) 85% 100%);
+}
+.piste .seuil {
+  position: absolute; top: 0; bottom: 0; left: var(--seuil); width: 2px;
+  background: var(--texte);
+}
 .reperes {
   position: relative; height: 1.3em;
   color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;

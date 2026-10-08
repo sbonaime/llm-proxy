@@ -279,8 +279,8 @@ function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
     + ", " + nombre(reel || 0) + " dans la minute" + (seuil ? ", " + lissage : "") + '"'
-    + ' title="Barre : allure. Trait : total de la minute, celui que compte Albert.'
-    + (seuil ? " Au-delà de " + seuil + " %, le régulateur étale les requêtes." : "") + '"'
+    + ' title="Trait : total réel de la minute.'
+    + (seuil ? " Lissage au-delà de " + seuil + " %." : "") + '"'
     + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
 

@@ -78,16 +78,22 @@ function ligneRegulation(groupes, compteurs) {
   }).map(function (groupe) {
     return groupe.max;
   });
-  const retient = restes.length > 0;
-  const interventions = compteurs.portillon + compteurs.spreader;
-  const essuyes = compteurs.refus_apres_retenue;
+  let niveau = "ok";
+  let decompte = "au repos";
+  if (restes.length > 0) {
+    niveau = "warn";
+    decompte = duree(Math.max.apply(null, restes), true);
+  }
+
   /* Court : le complément se coupe au-delà d'une vingtaine de caractères. */
-  const bilan = interventions === 0
-    ? "aucune intervention"
-    : nombre(interventions) + " fois, "
-      + (essuyes > 0 ? nombre(essuyes) + " refus 429" : "aucun 429");
-  return ligne(retient ? "warn" : "ok", "🚦", "régulation",
-               retient ? duree(Math.max.apply(null, restes), true) : "au repos", bilan,
+  const interventions = compteurs.portillon + compteurs.spreader;
+  let bilan = "aucune intervention";
+  if (interventions > 0) {
+    const essuyes = compteurs.refus_apres_retenue;
+    const refus = essuyes > 0 ? nombre(essuyes) + " refus 429" : "aucun 429";
+    bilan = nombre(interventions) + " fois, " + refus;
+  }
+  return ligne(niveau, "🚦", "régulation", decompte, bilan,
                "Interventions : requêtes retenues et réponses différées");
 }
 

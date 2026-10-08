@@ -7,8 +7,13 @@
 //! ressources et la page ne fait ainsi qu'une requête au lieu de quatre.
 
 pub(super) const SQUELETTE: &str = include_str!("index.html");
-/// Feuille commune aux trois pages, le bandeau à la suite.
-pub(super) const STYLE: &str = concat!(include_str!("index.css"), include_str!("bandeau.css"));
+/// Feuille commune aux trois pages, les barres d'allure puis le bandeau à la
+/// suite.
+pub(super) const STYLE: &str = concat!(
+    include_str!("index.css"),
+    include_str!("jauges.css"),
+    include_str!("bandeau.css")
+);
 
 /// Script de la page d'état, un fichier par carte, réunis dans cet ordre.
 ///
@@ -23,6 +28,7 @@ pub(super) const SCRIPT: &str = concat!(
     include_str!("js/cartes.js"),
     include_str!("js/regulateur.js"),
     include_str!("js/compte-plafonds.js"),
+    include_str!("js/compte-allure.js"),
     include_str!("js/compte.js"),
     include_str!("js/reglages.js"),
     include_str!("js/fenetres.js"),

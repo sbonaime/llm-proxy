@@ -1,0 +1,39 @@
+/* Barres continues de l'allure, dans la carte compte. La piste porte les zones
+   de couleur, le niveau les découvre. Une échelle en part du plafond entre les
+   deux barres d'un modèle. */
+.jauge { margin: 0.3rem 0 0; }
+.jauge.dessous { margin: 0 0 0.5rem; }
+.jauge .titre {
+  display: flex; gap: 0.4em;
+  color: var(--attenue); font-size: 0.72rem; font-variant-numeric: tabular-nums;
+}
+.piste {
+  position: relative; height: 8px;
+  background: var(--trait); border-radius: 2px; overflow: hidden;
+}
+/* Cinq zones, sur les graduations : 25, 50, 75 et 90 %. La première s'arrête
+   au seuil du lissage quand la piste en porte un. */
+.niveau {
+  position: absolute; inset: 0;
+  background: linear-gradient(to right, var(--quota-a) 0 var(--seuil, 25%),
+                              var(--quota-b) var(--seuil, 25%) 50%,
+                              var(--quota-c) 50% 75%, var(--quota-d) 75% 90%,
+                              var(--quota-e) 90% 100%);
+  /* La barre glisse sur tout l'écart entre deux relevés. */
+  transition: clip-path 1s linear;
+}
+/* Le total réel de la minute, celui que compte Albert. */
+.piste .reel {
+  position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%);
+  background: var(--texte); transition: left 1s linear;
+}
+.reperes {
+  position: relative; height: 1.3em;
+  color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;
+}
+.reperes span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.reperes span:first-child { transform: none; }
+.reperes span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: reduce) {
+  .niveau, .piste .reel { transition: none; }
+}

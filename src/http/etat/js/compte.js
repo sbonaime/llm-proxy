@@ -70,92 +70,13 @@ const CAUSES_SPREADER = ["fenêtre TPM pleine", "fenêtre RPM pleine", "lissage"
 
 /* Le régulateur retient-il ce modèle, au portillon ou en fin de réponse ? */
 function retenueDuModele(enCours, modele) {
-  return (enCours || []).some(function (a) {
-    return a.modele === modele
-      && (a.nature === "portillon"
-          || (a.nature === "spreader" && CAUSES_SPREADER.includes(a.cause)));
-  });
-}
-
-/* Valeurs dessinées au relevé précédent, par modèle puis par champ. */
-const AFFICHE = {};
-
-/* Ce que la barre montre : à la montée, le quart de l'écart à chaque relevé,
-   un au moins, le réel dès qu'il reste moins d'un vingtième du plafond ; à la
-   descente, le réel. */
-function valeurAffichee(modele, champ, reel, plafond) {
-  const entree = AFFICHE[modele] || (AFFICHE[modele] = {});
-  const avant = entree[champ];
-  let affiche = reel;
-  if (plafond && avant != null && reel > avant) {
-    const milieu = avant + Math.max(1, Math.round((reel - avant) / 4));
-    affiche = reel - milieu < plafond / 20 ? reel : milieu;
-  }
-  entree[champ] = affiche;
-  return affiche;
-}
-
-/* Oublie les modèles qui ne sont plus dessinés ; sans liste, oublie tout. */
-function oublierAffiche(modelesVus) {
-  Object.keys(AFFICHE).forEach(function (modele) {
-    if (!modelesVus || !modelesVus.includes(modele)) {
-      delete AFFICHE[modele];
+  return (enCours || []).some(function (attente) {
+    if (attente.modele !== modele) {
+      return false;
     }
+    return attente.nature === "portillon"
+      || (attente.nature === "spreader" && CAUSES_SPREADER.includes(attente.cause));
   });
-}
-
-/* Les deux grandeurs dont on suit l'allure. */
-const GRANDEUR_TPM = { sigle: "TPM", unite: "jetons" };
-const GRANDEUR_RPM = { sigle: "RPM", unite: "requêtes" };
-
-/* L'allure à afficher : l'inertie des barres à la montée, depuis zéro quand le
-   modèle apparaît. */
-function allureAffichee(modele, grandeur, allure, plafond) {
-  const champ = "allure_" + grandeur.sigle;
-  const vue = AFFICHE[modele] || (AFFICHE[modele] = {});
-  if (vue[champ] == null) {
-    vue[champ] = 0;
-  }
-  return valeurAffichee(modele, champ, allure, plafond);
-}
-
-/* L'échelle en part du plafond, commune aux deux barres d'un modèle. */
-function echelleAllure() {
-  return '<div class="reperes">' + [0, 25, 50, 75, 100].map(function (part) {
-    return '<span style="left:' + part + '%">' + part + " %</span>";
-  }).join("") + "</div>";
-}
-
-/* Barre continue de l'allure d'un modèle, avec un trait au total réel de la
-   minute (`reel`), celui que compte Albert. Titre sous la barre avec `dessous`.
-   `seuil` : seuil du lissage, en %. */
-function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
-  if (!plafond) {
-    return "";
-  }
-  const trait = reel > 0
-    ? '<span class="reel" data-modele="' + texte(modele) + ":" + grandeur.sigle
-      + ':reel" style="left:' + Math.min(100, (reel / plafond) * 100).toFixed(1) + '%"></span>'
-    : "";
-  const affichee = allureAffichee(modele, grandeur, allure, plafond);
-  /* Au-delà du plafond la barre reste pleine, le chiffre dit le réel. */
-  const vide = (100 - Math.min(100, (affichee / plafond) * 100)).toFixed(1);
-  const titre = '<div class="titre"><span class="grandeur">'
-    + grandeur.sigle + '</span><span class="mesure">' + nombreCourt(affichee) + " / "
-    + nombreCourt(plafond) + "</span></div>";
-  const lissage = seuil ? "lissage au-delà de " + seuil + " %" : "";
-  /* Avec un seuil, la première zone de couleur s'arrête à lui. */
-  const piste = '<div class="piste' + (seuil ? ' lisse" style="--seuil:' + seuil + '%' : "")
-    + '"><div class="niveau" data-modele="' + texte(modele) + ":"
-    + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>'
-    + trait + "</div>";
-  return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
-    + grandeur.sigle + " de " + texte(modele)
-    + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
-    + ", " + nombre(reel || 0) + " dans la minute" + (seuil ? ", " + lissage : "") + '"'
-    + ' title="Trait : total réel de la minute.'
-    + (seuil ? " Lissage au-delà de " + seuil + " %." : "") + '"'
-    + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
 
 /* Des rangées étiquetées, une par limite. `limites` donne le sigle, ce qui est
@@ -180,20 +101,28 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
   const tpm = tpmDuModele(plafonds, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
 
-  /* Un point gris devant le modèle, le feu quand le régulateur le retient.
-     Sans plafond, la rangée éteinte tient la place de la barre. */
-  return ligne(retenue ? "warn" : "calme", retenue ? "🚦" : "●", fenetre.modele, "",
-               nombre(fenetre.jetons_minute) + " jetons · "
-                 + nombre(fenetre.requetes_minute) + " requête(s)",
-               "Fenêtre glissante de 60 s")
-    + barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
-                  fenetre.jetons_minute, tpm, false, lissage)
-    + rangeesLimites(tpm ? [] : [["TPM", 0, null]], aligne)
-    /* Une échelle pour les deux barres, entre elles. */
-    + (tpm || rpm ? echelleAllure() : "")
-    + barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
-                  fenetre.requetes_minute, rpm, true)
-    + rangeesLimites(rpm ? [] : [["RPM", 0, null]], aligne);
+  /* Un point gris devant le modèle, le feu quand le régulateur le retient. */
+  const niveau = retenue ? "warn" : "calme";
+  const icone = retenue ? "🚦" : "●";
+  const entete = ligne(niveau, icone, fenetre.modele, "",
+                       nombre(fenetre.jetons_minute) + " jetons · "
+                         + nombre(fenetre.requetes_minute) + " requête(s)",
+                       "Fenêtre glissante de 60 s");
+
+  /* Sans plafond, la rangée éteinte tient la place de la barre. */
+  let barreTpm = rangeesLimites([["TPM", 0, null]], aligne);
+  if (tpm) {
+    barreTpm = barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
+                           fenetre.jetons_minute, tpm, false, lissage);
+  }
+  let barreRpm = rangeesLimites([["RPM", 0, null]], aligne);
+  if (rpm) {
+    barreRpm = barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
+                           fenetre.requetes_minute, rpm, true);
+  }
+  /* Une échelle pour les deux barres, entre elles. */
+  const echelle = tpm || rpm ? echelleAllure() : "";
+  return entete + barreTpm + echelle + barreRpm;
 }
 
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du
@@ -279,7 +208,9 @@ function minutesTriees(etat, plafonds) {
   /* L'allure a sa liste : elle dure plus longtemps que la fenêtre. */
   const allures = etat.sluicer.allures || [];
   minutes.forEach(function (minute) {
-    const allure = allures.find(function (a) { return a.modele === minute.modele; });
+    const allure = allures.find(function (candidate) {
+      return candidate.modele === minute.modele;
+    });
     minute.allure_minute = allure ? allure.allure_minute : 0;
     minute.allure_requetes = allure ? allure.allure_requetes : 0;
   });

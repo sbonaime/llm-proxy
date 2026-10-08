@@ -47,7 +47,7 @@ pub(crate) struct AllureModele {
     pub allure_requetes: u64,
 }
 
-/// Sous ce seuil en jetons, et sans requête à montrer, l'allure ne se lit plus.
+/// Seuil sous lequel l'allure en jetons ne se lit plus.
 const ALLURE_NEGLIGEABLE: u64 = 500;
 
 /// Les fenêtres de quota, une par nom canonique de modèle.

@@ -275,7 +275,7 @@ body {
   color: var(--attenue); font-size: 0.72rem; font-variant-numeric: tabular-nums;
 }
 .piste {
-  position: relative; height: 14px;
+  position: relative; height: 8px;
   background: var(--trait); border-radius: 2px; overflow: hidden;
 }
 .niveau {

@@ -296,7 +296,8 @@ body {
 }
 .piste .seuil {
   position: absolute; top: 0; bottom: 0; left: var(--seuil); width: 2px;
-  background: var(--texte);
+  /* Un gris un peu plus foncé que la piste. */
+  background: color-mix(in srgb, var(--trait), black 35%);
 }
 .reperes {
   position: relative; height: 1.3em;

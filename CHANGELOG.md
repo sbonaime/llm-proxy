@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : deux cadrans par modèle actif, jetons et appels par minute, gradués jusqu'au plafond et en pourcentage. L'aiguille monte à chaque requête, avec inertie, et redescend ensuite. Un témoin s'allume quand le régulateur retient. Liste `allures` dans `/status`.
+- Page d'état : deux cadrans par modèle actif, jetons et requêtes par minute, gradués jusqu'au plafond et en pourcentage. L'aiguille monte à chaque requête, avec inertie, et redescend ensuite. Un témoin s'allume quand le régulateur retient. Liste `allures` dans `/status`.
 
 ### Corrigé
 - Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : seul un outil déclaré par la requête passe. Une réponse dont tous les appels sont écartés finit en `stop`.

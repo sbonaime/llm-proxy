@@ -151,7 +151,7 @@ const retenueRpm = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
                                        portillon("RPM", 0, 20)));
 assert.deepStrictEqual(retenueRpm.rpm, [3, 1, 16]);
 assert.deepStrictEqual(retenueRpm.tpm, [16, 0, 4]);
-assert.match(retenueRpm.rpmHtml, /title="retenue RPM : 20 s, 1 appel sort"/);
+assert.match(retenueRpm.rpmHtml, /title="retenue RPM : 20 s, 1 requête sort"/);
 assert.ok(!retenueRpm.tpmHtml.includes("title="));
 
 /* Sans retenue : la rangée de master, sans marque ni infobulle. */
@@ -283,9 +283,9 @@ function paire(retenue) {
 }
 const [cadranJetons, cadranAppels] = paire(null);
 assert.match(cadranJetons, />123K jetons\/min</);
-assert.match(cadranAppels, />50 appels\/min</);
+assert.match(cadranAppels, />50 requêtes\/min</);
 assert.match(cadranAppels, /rotate\(0deg\)/);
-assert.match(cadranAppels, /aria-label="RPM de deepseek-v4-flash : 50 appels par minute, plafond 100/);
+assert.match(cadranAppels, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100/);
 const [jetonsRetenus, appelsRetenus] = paire(portillon("RPM", 1, 9));
 assert.match(jetonsRetenus, /régulateur en veille/);
 assert.match(appelsRetenus, /class="cadran regule".*régulateur actif : RPM, 9 s/);

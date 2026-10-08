@@ -166,7 +166,7 @@ function pointDuCadran(p, r) {
 
 /* Les deux grandeurs qui ont un cadran. */
 const CADRAN_TPM = { sigle: "TPM", unite: "jetons" };
-const CADRAN_RPM = { sigle: "RPM", unite: "appels" };
+const CADRAN_RPM = { sigle: "RPM", unite: "requêtes" };
 
 /* Cadran d'un modèle pour une grandeur : l'aiguille suit l'allure, l'échelle va
    jusqu'au plafond. Le témoin s'allume quand la retenue porte sur elle. */
@@ -223,8 +223,8 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
     + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
 }
 
-/* Les deux cadrans d'un modèle, jetons à gauche, appels à droite. Une retenue
-   RPM allume celui des appels, toute autre celui des jetons. */
+/* Les deux cadrans d'un modèle, jetons à gauche, requêtes à droite. Une retenue
+   RPM allume celui des requêtes, toute autre celui des jetons. */
 function cadrans(fenetre, tpm, rpm, retenue) {
   const surRpm = retenue && retenue.cause === "RPM";
   const paire = cadranAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
@@ -274,7 +274,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   }
   const marqueRpm = cause === "RPM"
     ? marqueRetenue(retenue, requetes, rpm, 1,
-                    "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 appel sort")
+                    "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 requête sort")
     : null;
 
   /* Aucun pourcentage : les deux barres le disent. Le niveau, lui, suit la
@@ -282,7 +282,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
      en danger. */
   return ligne(niveau, "⏱", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
-                 + nombre(fenetre.requetes_minute) + " appel(s)",
+                 + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
     + cadrans(fenetre, tpm, rpm, retenue)
     + rangeesLimites([

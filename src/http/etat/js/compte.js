@@ -261,8 +261,8 @@ function barreAllure(modele, grandeur, allure, plafond) {
     + '<div class="reperes">' + parts + "</div></div>";
 }
 
-/* Le cadran des requêtes d'un modèle. Celui des jetons est retiré : son allure
-   est passée dans la barre TPM. Seul, il s'allume pour toute retenue. */
+/* Le cadran des requêtes d'un modèle. Plus appelé : les deux allures sont
+   passées dans les barres. Gardé avec `cadranAllure` pour y revenir. */
 function cadrans(fenetre, rpm, retenue) {
   /* Ancienne paire, jetons à gauche, une retenue RPM n'allumant que le sien :
   const surRpm = retenue && retenue.cause === "RPM";
@@ -298,13 +298,12 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
-  /* La barre RPM monte avec inertie ; texte et infobulles gardent le réel. */
+  /* Anciennes barres en segments, sur le total de la minute. Pendant une
+     retenue elles marquaient le bloc qui sortira ou, pour un lissage, la place
+     du tour suivant. Le cadran des requêtes venait avant elles.
+  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
   const requetes = valeurAffichee(fenetre.modele, "requetes", fenetre.requetes_minute, rpm);
   const cause = retenue ? retenue.cause : "";
-
-  /* Ancienne barre TPM : le total de la minute, avec le bloc qui sortira
-     pendant une retenue ou, pour un lissage, la place du tour suivant.
-  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
   let marqueTpm = null;
   if (cause === "TPM") {
     marqueTpm = marqueRetenue(retenue, jetons, tpm, fenetre.jetons_liberes || 0,
@@ -313,27 +312,24 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   } else if (cause === "lissage") {
     marqueTpm = marqueLissage(retenue, fenetre, tpm);
   }
-  Sa rangée : ["TPM", jetons, tpm, marqueTpm], */
   const marqueRpm = cause === "RPM"
     ? marqueRetenue(retenue, requetes, rpm, 1,
                     "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 requête sort")
     : null;
+  Dans le retour : cadrans(fenetre, rpm, retenue) puis
+  rangeesLimites([["TPM", jetons, tpm, marqueTpm], ["RPM", requetes, rpm, marqueRpm]], aligne) */
 
-  /* Aucun pourcentage : les deux barres le disent. Le niveau, lui, suit la
-     plus chargée des deux limites, c'est ce qui attire l'oeil sur le modèle
-     en danger. */
+  /* Le niveau suit la plus chargée des deux limites, c'est ce qui attire l'oeil
+     sur le modèle en danger. Les deux barres suivent l'allure ; sans plafond,
+     la rangée éteinte d'avant tient leur place. */
   return ligne(niveau, "⏱", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    + cadrans(fenetre, rpm, retenue)
-    /* La barre TPM suit l'allure, comme le faisait le cadran des jetons. En
-       vingt segments, c'était la rangée ["TPM", allure, tpm, null]. */
     + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm)
-    /* Sans plafond TPM, la rangée éteinte d'avant tient la place de la barre. */
-    + rangeesLimites((tpm ? [] : [["TPM", 0, null, null]]).concat([
-      ["RPM", requetes, rpm, marqueRpm],
-    ]), aligne);
+    + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
+    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm)
+    + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
 }
 
 /* La ligne du jour d'un modèle. Le modèle en clé : c'est lui le sujet, "du

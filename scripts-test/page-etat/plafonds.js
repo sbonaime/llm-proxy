@@ -156,6 +156,17 @@ for (const retenue of [null, portillon("TPM", 10, 20), portillon("RPM", 0, 20)])
   assert.strictEqual(barres.rpm, 50);
   assert.ok(!(barres.tpmHtml + barres.rpmHtml).includes("title="));
 }
+/* Le titre de la barre que le régulateur retient passe au jaune. */
+function regules(retenue) {
+  const barres = barresApresInertie(retenue);
+  return [barres.tpmHtml, barres.rpmHtml].map(function (jauge) {
+    return jauge.includes('class="titre regule"');
+  });
+}
+assert.deepStrictEqual(regules(null), [false, false]);
+assert.deepStrictEqual(regules(portillon("TPM", 10, 20)), [true, false]);
+assert.deepStrictEqual(regules(portillon("RPM", 0, 20)), [false, true]);
+assert.deepStrictEqual(regules({ cause: "lissage", depuis_secs: 1, reste_secs: 5 }), [true, false]);
 /* Anciennes barres en segments, sur le total de la minute (fenetreSortie).
    TPM : 16 allumés, dont 3 sortants pendant une retenue TPM de 30 000 jetons.
    RPM : 4 allumés, dont 1 sortant pendant une retenue RPM, avec l'infobulle

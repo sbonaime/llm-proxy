@@ -234,8 +234,9 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
 }
 
 /* Barre continue de l'allure d'un modèle, graduée en part du plafond. Le titre
-   donne l'allure et le plafond. Elle glisse d'un relevé au suivant. */
-function barreAllure(modele, grandeur, allure, plafond) {
+   donne l'allure et le plafond, en jaune quand le régulateur retient sur elle.
+   Elle glisse d'un relevé au suivant. */
+function barreAllure(modele, grandeur, allure, plafond, regule) {
   if (!plafond) {
     return "";
   }
@@ -255,7 +256,8 @@ function barreAllure(modele, grandeur, allure, plafond) {
   }).join("");
   return '<div class="jauge" role="img" aria-label="' + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
-    + '"><div class="titre"><span class="grandeur">' + grandeur.sigle
+    + (regule ? ", régulé" : "")
+    + '"><div class="titre' + (regule ? " regule" : "") + '"><span class="grandeur">' + grandeur.sigle
     + '</span><span class="mesure">' + nombreCourt(affichee) + " / " + nombreCourt(plafond)
     + '</span></div><div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div></div>'
@@ -323,13 +325,17 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   /* Le niveau suit la plus chargée des deux limites, c'est ce qui attire l'oeil
      sur le modèle en danger. Les deux barres suivent l'allure ; sans plafond,
      la rangée éteinte d'avant tient leur place. */
+  const regule = retenue ? retenue.cause : "";
   return ligne(niveau, "⏱", fenetre.modele, "",
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm)
+    /* Un lissage porte sur les jetons. */
+    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
+                  regule === "TPM" || regule === "lissage")
     + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
-    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm)
+    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
+                  regule === "RPM")
     + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
 }
 

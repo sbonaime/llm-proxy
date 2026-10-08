@@ -135,8 +135,8 @@ function portillon(cause, depuis, reste) {
            depuis_secs: depuis, reste_secs: reste };
 }
 
-/* Retenue ou non, les deux barres suivent l'allure et ne portent aucune
-   marque : 123 000 sur 246 000 et 50 sur 100, la moitié chacune. */
+/* Retenue ou non, les deux barres suivent l'allure : 123 000 sur 246 000 et
+   50 sur 100, la moitié chacune. */
 function spreader(cause, depuis, reste) {
   return { modele: "deepseek-v4-flash", nature: "spreader", cause: cause,
            depuis_secs: depuis, reste_secs: reste };
@@ -154,8 +154,19 @@ for (const retenue of [null, portillon("TPM", 10, 20), portillon("RPM", 0, 20)])
   const barres = barresApresInertie(retenue);
   assert.strictEqual(barres.tpm, 50);
   assert.strictEqual(barres.rpm, 50);
-  assert.ok(!(barres.tpmHtml + barres.rpmHtml).includes("title="));
+  /* L'infobulle ne parle pas de la retenue : elle est la même dans les trois cas. */
+  assert.ok(!(barres.tpmHtml + barres.rpmHtml).includes("retenue"));
 }
+/* Un trait marque le total réel de la minute, celui que compte Albert : 186 000
+   jetons sur 246 000, 20 requêtes sur 100. La barre, elle, suit l'allure. */
+const reels = barresApresInertie(null);
+assert.match(reels.tpmHtml,
+             /class="reel" data-modele="deepseek-v4-flash:TPM:reel" style="left:75\.6%"/);
+assert.match(reels.rpmHtml,
+             /class="reel" data-modele="deepseek-v4-flash:RPM:reel" style="left:20\.0%"/);
+/* Rien dans la minute : pas de trait. */
+assert.ok(!ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 0, requetes_minute: 0 },
+                       plafondsSortie, false, null).includes('class="reel"'));
 /* Un point devant le modèle, le feu quand le régulateur le retient. Le titre
    des barres ne change plus de couleur. */
 function icone(retenue) {
@@ -246,7 +257,7 @@ const jaugeRpm = barresApresInertie(null).rpmHtml;
 assert.ok(!jaugeRpm.includes(">20</span>"));
 assert.match(jaugeRpm, /class="piste".*class="titre/);
 assert.match(jaugeRpm, /class="grandeur">RPM<\/span><span class="mesure">50 \/ 100</);
-assert.match(jaugeRpm, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100"/);
+assert.match(jaugeRpm, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100, 20 dans la minute"/);
 /* Sans plafond RPM, une seule barre ; et plus aucun cadran. Leurs tests sont
    sur la branche feat/deux-cadrans. */
 const sansRpm = ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 100000,

@@ -299,6 +299,11 @@ body {
   /* Un gris un peu plus foncé que la piste. */
   background: color-mix(in srgb, var(--trait), black 35%);
 }
+/* Le total réel de la minute, celui que compte Albert. */
+.piste .reel {
+  position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%);
+  background: var(--texte); transition: left 1s linear;
+}
 .reperes {
   position: relative; height: 1.3em;
   color: var(--attenue); font-size: 0.65rem; font-variant-numeric: tabular-nums;
@@ -307,7 +312,7 @@ body {
 .reperes span:first-child { transform: none; }
 .reperes span:last-child { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) {
-  .niveau { transition: none; }
+  .niveau, .piste .reel { transition: none; }
 }
 
 /* La ligne de retenue du régulateur : la barre prend la place du complément. */

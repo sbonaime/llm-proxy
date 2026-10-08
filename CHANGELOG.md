@@ -8,7 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : deux barres continues suivent l'allure de chaque modèle actif, en jetons et en requêtes par minute.
+- Page d'état : deux barres continues suivent l'allure de chaque modèle actif, en jetons et en requêtes par minute. Un trait y marque le total réel de la minute.
 - Page d'état : un feu 🚦 remplace le point devant le modèle que le régulateur retient. Un repère et un changement de couleur marquent le seuil du lissage.
 - Page d'état : la carte du régulateur s'ouvre sur son état, son décompte et ses interventions.
 - Liste `allures` dans `/status`.

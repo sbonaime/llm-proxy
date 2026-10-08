@@ -245,12 +245,17 @@ function echelleAllure() {
   }).join("") + "</div>";
 }
 
-/* Barre continue de l'allure d'un modèle. Titre sous la barre avec `dessous`.
-   `seuil` : repère du lissage, en %. */
-function barreAllure(modele, grandeur, allure, plafond, dessous, seuil) {
+/* Barre continue de l'allure d'un modèle, avec un trait au total réel de la
+   minute (`reel`), celui que compte Albert. Titre sous la barre avec `dessous`.
+   `seuil` : seuil du lissage, en %. */
+function barreAllure(modele, grandeur, allure, reel, plafond, dessous, seuil) {
   if (!plafond) {
     return "";
   }
+  const trait = reel > 0
+    ? '<span class="reel" data-modele="' + texte(modele) + ":" + grandeur.sigle
+      + ':reel" style="left:' + Math.min(100, (reel / plafond) * 100).toFixed(1) + '%"></span>'
+    : "";
   const affichee = allureAffichee(modele, grandeur, allure, plafond);
   /* Au-delà du plafond la barre reste pleine, le chiffre dit le réel. */
   const vide = (100 - Math.min(100, (affichee / plafond) * 100)).toFixed(1);
@@ -269,12 +274,13 @@ function barreAllure(modele, grandeur, allure, plafond, dessous, seuil) {
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>'
     /* Repère du seuil, retiré pour un essai :
     + (seuil ? '<span class="seuil"></span>' : "") */
-    + "</div>";
+    + trait + "</div>";
   return '<div class="jauge' + (dessous ? " dessous" : "") + '" role="img" aria-label="'
     + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
-    + (seuil ? ", " + lissage : "") + '"'
-    + (seuil ? ' title="Au-delà de ' + seuil + ' %, le régulateur étale les requêtes"' : "")
+    + ", " + nombre(reel || 0) + " dans la minute" + (seuil ? ", " + lissage : "") + '"'
+    + ' title="Barre : allure. Trait : total de la minute, celui que compte Albert.'
+    + (seuil ? " Au-delà de " + seuil + " %, le régulateur étale les requêtes." : "") + '"'
     + ">" + (dessous ? piste + titre : titre + piste) + "</div>";
 }
 
@@ -341,11 +347,13 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm, false, lissage)
+    + barreAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0,
+                  fenetre.jetons_minute, tpm, false, lissage)
     + rangeesLimites(tpm ? [] : [["TPM", 0, null, null]], aligne)
     /* Une échelle pour les deux barres, entre elles. */
     + (tpm || rpm ? echelleAllure() : "")
-    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm, true)
+    + barreAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0,
+                  fenetre.requetes_minute, rpm, true)
     + rangeesLimites(rpm ? [] : [["RPM", 0, null, null]], aligne);
 }
 

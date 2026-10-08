@@ -308,11 +308,12 @@ assert.deepStrictEqual(cles, ["minute", "jour", "plafonds"]);
 Les quatre limites d'un modèle sous sa ligne du jour, étiquetées et dans
 l'ordre. Les numérateurs de la minute viennent de la fenêtre du régulateur.
 */
-afficherCompte({
+const quatreLimites = {
   ...base,
   sluicer: {
     ...base.sluicer,
     fenetres: [{ modele: "m", jetons_minute: 123000, requetes_minute: 25 }],
+    allures: [{ modele: "m", allure_minute: 123000, allure_requetes: 25 }],
     plafonds: {
       ...base.sluicer.plafonds,
       compte_aligne: true,
@@ -321,7 +322,11 @@ afficherCompte({
     },
     journee: [{ modele: "m", requetes: 100, jetons: 1000, rpd: 1000, tpd: 20000 }],
   },
-});
+};
+/* Seize relevés : la barre TPM suit l'allure, son inertie est passée. */
+for (let releve = 0; releve < 16; releve += 1) {
+  afficherCompte(quatreLimites);
+}
 const etiquettes = [...cartes.compte.innerHTML.matchAll(/class="grandeur">([A-Z]{3})</g)]
   .map(function (trouve) { return trouve[1]; });
 assert.deepStrictEqual(etiquettes, ["TPM", "RPM", "RPD", "TPD"]);
@@ -399,12 +404,13 @@ et le niveau de la ligne suit : 90 % du TPM passe en rouge.
 */
 cartes.compte.innerHTML = "";
 oublierAffiche();
-afficherCompte({
+const minuteChargee = {
   ...base,
   modeles: [{ modele: "m" }],
   sluicer: {
     ...base.sluicer,
     fenetres: [{ modele: "m", jetons_minute: 90, requetes_minute: 1 }],
+    allures: [{ modele: "m", allure_minute: 90, allure_requetes: 1 }],
     plafonds: {
       ...base.sluicer.plafonds,
       compte_aligne: true,
@@ -412,9 +418,12 @@ afficherCompte({
     },
     journee: [],
   },
-});
-/* La barre porte la part, sans chiffre : 90 % du TPM, soit 18 segments sur
-   20. C'est le seul endroit où l'occupation de la minute se lit. */
+};
+for (let releve = 0; releve < 16; releve += 1) {
+  afficherCompte(minuteChargee);
+}
+/* La barre porte l'allure, sans chiffre : 90 % du TPM, soit 18 segments sur
+   20, une fois l'inertie passée. */
 const tpm = cartes.compte.innerHTML.match(/TPM<\/span><span class="segments">(.*?)<\/span><\/span>/);
 assert.strictEqual((tpm[1].match(/allume/g) || []).length, 18);
 assert.match(cartes.compte.innerHTML, /niv err[^>]*>⏱/);

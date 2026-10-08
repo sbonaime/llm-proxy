@@ -164,9 +164,20 @@ function pointDuCadran(p, r) {
   return (80 + r * Math.cos(angle)).toFixed(1) + " " + (74 - r * Math.sin(angle)).toFixed(1);
 }
 
-/* Les deux grandeurs qui ont un cadran. */
+/* Les deux grandeurs dont on suit l'allure. */
 const CADRAN_TPM = { sigle: "TPM", unite: "jetons" };
 const CADRAN_RPM = { sigle: "RPM", unite: "requêtes" };
+
+/* L'allure à afficher : l'inertie des barres à la montée, depuis zéro quand le
+   modèle apparaît. */
+function allureAffichee(modele, grandeur, allure, plafond) {
+  const champ = "allure_" + grandeur.sigle;
+  const vue = AFFICHE[modele] || (AFFICHE[modele] = {});
+  if (vue[champ] == null) {
+    vue[champ] = 0;
+  }
+  return valeurAffichee(modele, champ, allure, plafond);
+}
 
 /* Cadran d'un modèle pour une grandeur : l'aiguille suit l'allure, l'échelle va
    jusqu'au plafond. Le témoin s'allume quand la retenue porte sur elle. */
@@ -200,13 +211,7 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
       + '"/><text class="part" x="' + x + '" y="' + y + '">' + part + " %</text>";
   }).join("");
 
-  /* La montée a l'inertie des barres, depuis zéro quand le cadran apparaît. */
-  const champ = "allure_" + grandeur.sigle;
-  const vue = AFFICHE[modele] || (AFFICHE[modele] = {});
-  if (vue[champ] == null) {
-    vue[champ] = 0;
-  }
-  const affichee = valeurAffichee(modele, champ, allure, tpm);
+  const affichee = allureAffichee(modele, grandeur, allure, tpm);
   /* Au-delà du plafond l'aiguille reste en butée, le chiffre dit le réel. */
   const angle = Number((-90 + 180 * Math.min(1, affichee / tpm)).toFixed(1));
   const temoin = retenue
@@ -223,14 +228,17 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
     + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
 }
 
-/* Les deux cadrans d'un modèle, jetons à gauche, requêtes à droite. Une retenue
-   RPM allume celui des requêtes, toute autre celui des jetons. */
-function cadrans(fenetre, tpm, rpm, retenue) {
+/* Le cadran des requêtes d'un modèle. Celui des jetons est retiré : son allure
+   est passée dans la barre TPM. Seul, il s'allume pour toute retenue. */
+function cadrans(fenetre, rpm, retenue) {
+  /* Ancienne paire, jetons à gauche, une retenue RPM n'allumant que le sien :
   const surRpm = retenue && retenue.cause === "RPM";
   const paire = cadranAllure(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm,
                              surRpm ? null : retenue)
     + cadranAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
-                   surRpm ? retenue : null);
+                   surRpm ? retenue : null); */
+  const paire = cadranAllure(fenetre.modele, CADRAN_RPM, fenetre.allure_requetes || 0, rpm,
+                             retenue);
   return paire ? '<div class="cadrans">' + paire + "</div>" : "";
 }
 
@@ -257,13 +265,15 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   const occupee = partMinute(fenetre, plafonds);
   const [niveau] = occupee < 0 ? ["info"] : paliersQuota(occupee);
 
-  /* Les barres montent avec inertie ; texte et infobulles gardent le réel. */
-  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
+  /* La barre TPM suit l'allure, comme le faisait le cadran des jetons. */
+  const allure = allureAffichee(fenetre.modele, CADRAN_TPM, fenetre.allure_minute || 0, tpm);
+  /* La barre RPM monte avec inertie ; texte et infobulles gardent le réel. */
   const requetes = valeurAffichee(fenetre.modele, "requetes", fenetre.requetes_minute, rpm);
-
-  /* Pendant une retenue, la rangée concernée montre le bloc qui sortira ou,
-     pour un lissage, la place du tour suivant. */
   const cause = retenue ? retenue.cause : "";
+
+  /* Ancienne barre TPM : le total de la minute, avec le bloc qui sortira
+     pendant une retenue ou, pour un lissage, la place du tour suivant.
+  const jetons = valeurAffichee(fenetre.modele, "jetons", fenetre.jetons_minute, tpm);
   let marqueTpm = null;
   if (cause === "TPM") {
     marqueTpm = marqueRetenue(retenue, jetons, tpm, fenetre.jetons_liberes || 0,
@@ -272,6 +282,7 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
   } else if (cause === "lissage") {
     marqueTpm = marqueLissage(retenue, fenetre, tpm);
   }
+  Sa rangée : ["TPM", jetons, tpm, marqueTpm], */
   const marqueRpm = cause === "RPM"
     ? marqueRetenue(retenue, requetes, rpm, 1,
                     "retenue RPM : " + duree(retenue.reste_secs, true) + ", 1 requête sort")
@@ -284,9 +295,9 @@ function ligneMinute(fenetre, plafonds, aligne, retenue) {
                nombre(fenetre.jetons_minute) + " jetons · "
                  + nombre(fenetre.requetes_minute) + " requête(s)",
                "Fenêtre glissante de 60 s")
-    + cadrans(fenetre, tpm, rpm, retenue)
+    + cadrans(fenetre, rpm, retenue)
     + rangeesLimites([
-      ["TPM", jetons, tpm, marqueTpm],
+      ["TPM", allure, tpm, null],
       ["RPM", requetes, rpm, marqueRpm],
     ], aligne);
 }

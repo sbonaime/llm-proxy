@@ -135,30 +135,33 @@ function portillon(cause, depuis, reste) {
            depuis_secs: depuis, reste_secs: reste };
 }
 
-/* Retenue TPM depuis 10 s, 20 s restantes. 186 000 sur 246 000 : 16 allumés ;
-   30 000 qui sortent : ceil(2,44) = 3 segments ; progression 1/3 : 1 vidé.
-   13 pleins, 2 sortants, 5 éteints dont le vidé. La RPM, 20 sur 100, reste à 4. */
+/* Retenue TPM depuis 10 s, 20 s restantes. La barre TPM suit l'allure et ne
+   porte plus de marque. La RPM, 20 sur 100, reste à 4. */
 const retenueTpm = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
                                        portillon("TPM", 10, 20)));
-assert.deepStrictEqual(retenueTpm.tpm, [13, 2, 5]);
 assert.deepStrictEqual(retenueTpm.rpm, [4, 0, 16]);
-assert.match(retenueTpm.tpmHtml, /title="retenue TPM : 20 s, 30\s000 jetons sortent"/);
+assert.ok(!retenueTpm.tpmHtml.includes("title="));
 assert.ok(!retenueTpm.rpmHtml.includes("title="));
+/* Ancienne barre TPM : 186 000 sur 246 000, 16 allumés ; 30 000 qui sortent,
+   3 segments ; progression 1/3 : 1 vidé. 13 pleins, 2 sortants, 5 éteints.
+assert.deepStrictEqual(retenueTpm.tpm, [13, 2, 5]);
+assert.match(retenueTpm.tpmHtml, /title="retenue TPM : 20 s, 30\s000 jetons sortent"/); */
 
 /* Retenue RPM qui commence : 1 appel sur 100, ceil(0,2) = 1 segment, rien de
    vidé. La TPM reste sans marque. */
 const retenueRpm = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
                                        portillon("RPM", 0, 20)));
 assert.deepStrictEqual(retenueRpm.rpm, [3, 1, 16]);
-assert.deepStrictEqual(retenueRpm.tpm, [16, 0, 4]);
 assert.match(retenueRpm.rpmHtml, /title="retenue RPM : 20 s, 1 requête sort"/);
 assert.ok(!retenueRpm.tpmHtml.includes("title="));
 
-/* Sans retenue : la rangée de master, sans marque ni infobulle. */
+/* Sans retenue : aucune marque ni infobulle. */
 const calme = rangees(ligneMinute(fenetreSortie, plafondsSortie, false, null));
-assert.deepStrictEqual(calme.tpm, [16, 0, 4]);
 assert.deepStrictEqual(calme.rpm, [4, 0, 16]);
 assert.ok(!(calme.tpmHtml + calme.rpmHtml).includes("retenue"));
+/* Ancienne barre TPM, 16 allumés avec ou sans retenue RPM :
+assert.deepStrictEqual(retenueRpm.tpm, [16, 0, 4]);
+assert.deepStrictEqual(calme.tpm, [16, 0, 4]); */
 
 /* Le spreader sur fenêtre pleine marque comme le portillon. */
 function spreader(cause, depuis, reste) {
@@ -167,31 +170,31 @@ function spreader(cause, depuis, reste) {
 }
 const fenetrePleine = rangees(ligneMinute(fenetreSortie, plafondsSortie, false,
   retenueDuModele([spreader("fenêtre TPM pleine", 10, 20)], "deepseek-v4-flash")));
-assert.deepStrictEqual(fenetrePleine.tpm, [13, 2, 5]);
 assert.deepStrictEqual(fenetrePleine.rpm, [4, 0, 16]);
-assert.match(fenetrePleine.tpmHtml, /title="retenue TPM : 20 s/);
+/* Ancienne barre TPM :
+assert.deepStrictEqual(fenetrePleine.tpm, [13, 2, 5]);
+assert.match(fenetrePleine.tpmHtml, /title="retenue TPM : 20 s/); */
 
-/* Lissage, cas relevé sur 8080 : 133 880 sur 246 000, 11 allumés ; retenue de
-   20 s, budget 112 120, plus ancienne entrée à 24 s plus les 8 s écoulées :
-   tour suivant estimé à 20 × 112 120 / 32 = 70 075 jetons, ceil(5,70) = 6
-   segments ; progression 0,4 : 2 gagnés. 11 pleins, 2 gagnés, 7 éteints. */
+/* Lissage : la barre RPM ne porte aucune marque. */
 const fenetreLissage = {
   modele: "deepseek-v4-flash", jetons_minute: 133880, requetes_minute: 2,
   liberation_secs: 24, jetons_liberes: 66884,
 };
 const lissage = rangees(ligneMinute(fenetreLissage, plafondsSortie, false,
   retenueDuModele([spreader("lissage", 8, 12)], "deepseek-v4-flash")));
+assert.deepStrictEqual(lissage.rpm, [1, 0, 19]);
+assert.ok(!lissage.rpmHtml.includes("title="));
+/* Ancienne barre TPM, cas relevé sur 8080 : 133 880 sur 246 000, 11 allumés ;
+   tour suivant estimé à 70 075 jetons, 6 segments ; progression 0,4 : 2 gagnés.
+   Sans liberation_secs, aucune marque.
 assert.deepStrictEqual(lissage.tpm, [11, 2, 7]);
 assert.strictEqual((lissage.tpmHtml.match(/ allume gagne"/g) || []).length, 2);
 assert.match(lissage.tpmHtml, /title="lissage : 12 s, tour suivant estimé à 70\s075 jetons"/);
-assert.deepStrictEqual(lissage.rpm, [1, 0, 19]);
-assert.ok(!lissage.rpmHtml.includes("title="));
-/* Sans liberation_secs, rien à estimer : aucune marque. */
 const { liberation_secs: _, ...sansLiberation } = fenetreLissage;
 const lissageAveugle = rangees(ligneMinute(sansLiberation, plafondsSortie, false,
   retenueDuModele([spreader("lissage", 8, 12)], "deepseek-v4-flash")));
 assert.deepStrictEqual(lissageAveugle.tpm, [11, 0, 9]);
-assert.ok(!lissageAveugle.tpmHtml.includes("title="));
+assert.ok(!lissageAveugle.tpmHtml.includes("title=")); */
 
 /* Portillon et spreader sont ramenés au même objet, la plus ancienne attente
    d'abord ; un autre modèle ne compte pas. */
@@ -203,37 +206,43 @@ assert.deepStrictEqual(retenueDuModele([spreader("fenêtre RPM pleine", 3, 9)], 
                        { cause: "RPM", depuis_secs: 3, reste_secs: 9 });
 assert.strictEqual(retenueDuModele([portillon("TPM", 2, 8)], "autre"), null);
 
-/* Inertie à la montée, un quart de l'écart par relevé, sur 246 000 (un
-   segment = 12 300). De 100 000 (9 segments) à 200 000 (17) en huit relevés.
-   Descente à 50 000 : 5 tout de suite. */
+/* La barre TPM suit l'allure : elle part de zéro, monte d'un quart de l'écart
+   par relevé et descend sans délai. Un segment vaut 12 300 jetons. */
 oublierAffiche();
-function segmentsTpm(jetons) {
-  return rangees(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: jetons,
-                               requetes_minute: 20 }, plafondsSortie, false, null)).tpm[0];
+function segmentsTpm(allure) {
+  return rangees(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
+                               allure_minute: allure, requetes_minute: 20 },
+                             plafondsSortie, false, null)).tpm[0];
 }
+assert.deepStrictEqual([200000, 200000, 200000, 50000].map(segmentsTpm), [5, 8, 10, 5]);
+/* Le texte garde le total de la minute. */
+assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
+                           requetes_minute: 20 }, plafondsSortie, false, null),
+             /200\s000 jetons/);
+/* Un modèle qui n'est plus dessiné est oublié : il repart de zéro. */
+oublierAffiche(["autre"]);
+assert.strictEqual(segmentsTpm(200000), 5);
+oublierAffiche();
+/* Ancienne barre TPM, sur jetons_minute : de 100 000 (9 segments) à 200 000
+   (17) en huit relevés, descente à 50 000 immédiate, et sans inertie après
+   un oubli.
 assert.deepStrictEqual(
   [100000, 200000, 200000, 200000, 200000, 200000, 200000, 200000, 200000, 50000]
     .map(segmentsTpm),
   [9, 11, 12, 13, 14, 15, 15, 16, 17, 5]);
-/* Le texte garde le réel. */
-assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
-                           requetes_minute: 20 }, plafondsSortie, false, null),
-             /200\s000 jetons/);
-/* Un modèle qui n'est plus dessiné est oublié : il repart sans inertie. */
 segmentsTpm(50000);
 oublierAffiche(["autre"]);
-assert.strictEqual(segmentsTpm(200000), 17);
-oublierAffiche();
+assert.strictEqual(segmentsTpm(200000), 17); */
 
-/* Le cadran de l'allure : l'aiguille part de -90° à l'arrêt, atteint +90° au
+/* Le cadran des requêtes : l'aiguille part de -90° à l'arrêt, atteint +90° au
    plafond et y reste en butée. Gradué de 0 au plafond, par pas ronds. */
 function cadran(allure, retenue, plafonds) {
   oublierAffiche();
   /* Seize relevés : l'inertie de montée est passée. */
   let html = "";
   for (let releve = 0; releve < 16; releve += 1) {
-    html = ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
-                         allure_minute: allure, requetes_minute: 1 },
+    html = ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 100000,
+                         requetes_minute: 20, allure_requetes: allure },
                        plafonds || plafondsSortie, false, retenue || null);
   }
   return html;
@@ -241,67 +250,50 @@ function cadran(allure, retenue, plafonds) {
 function angle(allure) {
   return Number(cadran(allure).match(/rotate\((-?[\d.]+)deg\)/)[1]);
 }
-assert.deepStrictEqual([0, 123000, 246000, 400000].map(angle), [-90, 0, 90, 90]);
+assert.deepStrictEqual([0, 50, 100, 200].map(angle), [-90, 0, 90, 90]);
 assert.deepStrictEqual(
   cadran(0).match(/class="grade"[^>]*>[^<]+/g).map(function (grade) {
     return grade.replace(/.*>/, "");
   }),
-  ["0", "50K", "100K", "150K", "200K", "246K"]);
+  ["0", "20", "40", "60", "80", "100"]);
 /* Seconde échelle, en part du plafond. */
 assert.deepStrictEqual(
   cadran(0).match(/class="part"[^>]*>[^<]+/g).map(function (part) {
     return part.replace(/.*>/, "");
   }),
   ["0 %", "25 %", "50 %", "75 %", "100 %"]);
-assert.match(cadran(123000),
-             /aria-label="TPM de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
-/* La mesure est en K comme les graduations. À l'arrêt l'aiguille est à zéro,
-   même fenêtre pleine. */
-assert.match(cadran(123000), />123K jetons\/min</);
-assert.match(cadran(236158), />236,2K jetons\/min</);
-assert.match(cadran(400000), />400K jetons\/min</);
-assert.match(cadran(0), />0 jetons\/min</);
-/* Sans plafond TPM connu, rien à graduer : pas de cadran. */
-assert.ok(!cadran(1000, null, { ...plafondsSortie, tpm: null }).includes("cadran"));
-/* Le témoin du régulateur : en veille au repos, allumé pendant une retenue. */
-assert.match(cadran(123000), /class="cadran".*régulateur en veille/);
-assert.match(cadran(240000, portillon("TPM", 10, 20)),
+assert.match(cadran(50),
+             /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100/);
+assert.match(cadran(50), />50 requêtes\/min</);
+assert.match(cadran(200), />200 requêtes\/min</);
+assert.match(cadran(0), />0 requêtes\/min</);
+/* Un seul cadran : celui des jetons est retiré. */
+assert.strictEqual((cadran(50).match(/<svg/g) || []).length, 1);
+/* Sans plafond RPM connu, rien à graduer : pas de cadran. */
+assert.ok(!cadran(10, null, { ...plafondsSortie, rpm: [] }).includes("cadran"));
+/* Le témoin du régulateur : en veille au repos, allumé pour toute retenue. */
+assert.match(cadran(50), /class="cadran".*régulateur en veille/);
+assert.match(cadran(50, portillon("RPM", 10, 20)),
+             /class="cadran regule".*régulateur actif : RPM, 20 s/);
+assert.match(cadran(50, portillon("TPM", 10, 20)),
              /class="cadran regule".*régulateur actif : TPM, 20 s/);
 /* La retenue ne force rien : l'aiguille suit l'allure que donne le serveur. */
-assert.match(cadran(200000, portillon("TPM", 20, 0)), />200K jetons\/min</);
-/* Second cadran, celui des appels, quand le modèle a un plafond RPM. Une
-   retenue RPM allume le sien, pas celui des jetons. */
-function paire(retenue) {
-  oublierAffiche();
-  let html = "";
-  for (let releve = 0; releve < 16; releve += 1) {
-    html = ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 100000, requetes_minute: 20,
-                         allure_minute: 123000, allure_requetes: 50 },
-                       plafondsSortie, false, retenue);
-  }
-  return html.split("<svg").slice(1);
-}
-const [cadranJetons, cadranAppels] = paire(null);
-assert.match(cadranJetons, />123K jetons\/min</);
-assert.match(cadranAppels, />50 requêtes\/min</);
-assert.match(cadranAppels, /rotate\(0deg\)/);
-assert.match(cadranAppels, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100/);
-const [jetonsRetenus, appelsRetenus] = paire(portillon("RPM", 1, 9));
-assert.match(jetonsRetenus, /régulateur en veille/);
-assert.match(appelsRetenus, /class="cadran regule".*régulateur actif : RPM, 9 s/);
+assert.match(cadran(80, portillon("RPM", 20, 0)), />80 requêtes\/min</);
+/* Ancien cadran des jetons, sur un plafond de 246 000 : gradué 0, 50K, 100K,
+   150K, 200K, 246K ; 123 000 à la verticale ; mesure en K ("236,2K
+   jetons/min") ; en veille pendant une retenue RPM, quand la paire existait. */
 /* La montée a l'inertie des barres, un quart de l'écart par relevé ; la
    descente est immédiate. */
 oublierAffiche();
 function mesure(allure) {
-  return ligneMinute({ modele: "openweight-code", jetons_minute: 200000,
-                       allure_minute: allure, requetes_minute: 1 },
+  return ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 100000,
+                       requetes_minute: 20, allure_requetes: allure },
                      plafondsSortie, false, null).match(/class="mesure"[^>]*>([^ ]+)/)[1];
 }
-assert.deepStrictEqual([0, 200000, 200000, 200000, 20000].map(mesure),
-                       ["0", "50K", "87,5K", "115,6K", "20K"]);
+assert.deepStrictEqual([0, 80, 80, 80, 8].map(mesure), ["0", "20", "35", "46", "8"]);
 /* Un cadran qui apparaît part de zéro, sans saut. */
 oublierAffiche();
-assert.strictEqual(mesure(200000), "50K");
+assert.strictEqual(mesure(80), "20");
 /* Fenêtre vidée depuis une minute : la ligne reste et garde l'allure de la
    liste, au lieu de tomber à zéro. */
 minutesTriees({
@@ -320,5 +312,6 @@ assert.strictEqual(sansFenetre[0].allure_requetes, 3);
 /* Un plafond qui ne tombe pas rond : le dernier pas trop près du bout saute. */
 assert.strictEqual(pasDuCadran(246000), 50000);
 assert.strictEqual(pasDuCadran(1000000), 200000);
-assert.ok(!cadran(0, null, { ...plafondsSortie, tpm: { valeur: 256000 } }).includes(">250K<"));
+const rpm128 = [{ modele: "deepseek-v4-flash", valeur: 128 }];
+assert.ok(!cadran(0, null, { ...plafondsSortie, rpm: rpm128 }).includes(">120<"));
 oublierAffiche();

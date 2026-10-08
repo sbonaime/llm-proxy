@@ -190,6 +190,15 @@ function cadranTpm(modele, allure, tpm, retenue) {
       + '"/><text class="grade" x="' + x + '" y="' + y + '">' + nombreCourt(valeur) + "</text>";
   }).join("");
 
+  /* Seconde échelle, à l'intérieur de l'arc : la part du plafond. Les deux
+     bouts sont remontés pour ne pas passer sous l'aiguille. */
+  const parts = [0, 25, 50, 75, 100].map(function (part) {
+    const p = part / 100;
+    const [x, y] = pointDuCadran(Math.min(0.94, Math.max(0.06, p)), 36).split(" ");
+    return '<path class="trait" d="M ' + pointDuCadran(p, 42) + " L " + pointDuCadran(p, 46)
+      + '"/><text class="part" x="' + x + '" y="' + y + '">' + part + " %</text>";
+  }).join("");
+
   /* Pendant une retenue l'aiguille descend à zéro, atteint à la fin. La
      montée a l'inertie des barres. */
   const cible = retenue ? Math.round(allure * (1 - progressionRetenue(retenue))) : allure;
@@ -201,7 +210,7 @@ function cadranTpm(modele, allure, tpm, retenue) {
     : "régulateur en veille";
   return '<svg class="cadran' + (retenue ? " regule" : "") + '" viewBox="0 0 160 104" role="img"'
     + ' aria-label="Allure de ' + texte(modele) + " : " + nombre(affichee)
-    + " jetons par minute, plafond " + nombre(tpm) + ", " + temoin + '">' + zones + echelle
+    + " jetons par minute, plafond " + nombre(tpm) + ", " + temoin + '">' + zones + echelle + parts
     + '<line class="aiguille" data-modele="' + texte(modele) + '" x1="80" y1="74" x2="80" y2="30"'
     + ' style="transform:rotate(' + angle + 'deg)"/><circle class="pivot" cx="80" cy="74" r="3"/>'
     + '<text class="mesure" x="80" y="91">' + nombreCourt(affichee) + " jetons/min</text>"

@@ -242,6 +242,12 @@ assert.deepStrictEqual(
     return grade.replace(/.*>/, "");
   }),
   ["0", "50K", "100K", "150K", "200K", "246K"]);
+/* Seconde échelle, en part du plafond. */
+assert.deepStrictEqual(
+  cadran(0).match(/class="part"[^>]*>[^<]+/g).map(function (part) {
+    return part.replace(/.*>/, "");
+  }),
+  ["0 %", "25 %", "50 %", "75 %", "100 %"]);
 assert.match(cadran(123000),
              /aria-label="Allure de openweight-code : 123\s000 jetons par minute, plafond 246\s000/);
 /* La mesure est en K comme les graduations. À l'arrêt l'aiguille est à zéro,

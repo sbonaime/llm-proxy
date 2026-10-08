@@ -64,19 +64,41 @@ function ligneAttente(groupe) {
      "fenêtre RPM (ou TPM) pleine" pour la réponse, qui ne sont pas des plafonds. */
   const prefixe = groupe.nature === "spreader" ? "" : "plafond ";
   const cause = groupe.cause ? prefixe + texte(groupe.cause) + ", " : "";
-  /* Requêtes et réponses ont leur décompte au bout de la barre de retenue. */
+  /* Requêtes et réponses ont leur décompte sur la ligne de régulation. */
   const decompte = NATURES_BARRE.includes(groupe.nature) ? "" : fourchette(groupe.min, groupe.max);
   return ligne("warn", ICONE_ATTENTE[groupe.nature] || "⏳", cle, decompte,
                compte + cause + texte(groupe.modele), groupe.nature);
 }
 
-/* La barre des retenues, toujours là : elle monte au début d'une retenue puis
-   se vide jusqu'au relâchement ; grise quand rien n'est retenu. Plusieurs
-   retenues : la plus longue. La panne en est exclue, elle seule n'a pas de fin
-   connue ; la reprise a son cooldown. */
+/* Les retenues dont la ligne de régulation porte le décompte. La panne en est
+   exclue, elle seule n'a pas de fin connue ; la reprise a son cooldown. */
 const NATURES_BARRE = ["spreader", "portillon", "reprise"];
 
-/* La barre monte avant de se vider : un quart de la retenue, 3 s au plus. */
+/* La ligne du régulateur, toujours là. Feu orange et décompte de la plus
+   longue retenue quand il retient, puis ses interventions depuis le démarrage
+   et les 429 tombés derrière. */
+function ligneRegulation(groupes, compteurs) {
+  const restes = groupes.filter(function (groupe) {
+    return NATURES_BARRE.includes(groupe.nature) && groupe.depuis + groupe.max > 0;
+  }).map(function (groupe) {
+    return groupe.max;
+  });
+  const retient = restes.length > 0;
+  const interventions = compteurs.portillon + compteurs.spreader;
+  const essuyes = compteurs.refus_apres_retenue;
+  /* Court : le complément se coupe au-delà d'une vingtaine de caractères. */
+  const bilan = interventions === 0
+    ? "aucune intervention"
+    : nombre(interventions) + " fois, "
+      + (essuyes > 0 ? nombre(essuyes) + " refus 429" : "aucun 429");
+  return ligne(retient ? "warn" : "ok", "🚦", "régulation",
+               retient ? duree(Math.max.apply(null, restes), true) : "au repos", bilan,
+               "Interventions : requêtes retenues et réponses différées");
+}
+
+/* Ancienne barre de régulation, plus appelée : `ligneRegulation` la remplace.
+   Gardée pour y revenir, avec `MONTEE_SECS` et `adoucir`.
+   Elle monte avant de se vider : un quart de la retenue, 3 s au plus. */
 const MONTEE_SECS = 3;
 
 /* Courbe en S : la barre ralentit en arrivant plein ou vide. */
@@ -174,15 +196,10 @@ function afficherSluicer(etat) {
                     + pannePartout.tentatives + " tentative(s), reprise en cours");
   }
 
+  /* Le feu d'abord, puis ce qu'il retient. Avant, la ligne "✅ aucune retenue"
+     au repos et `barreRetenue(groupes)` après les attentes. */
   const groupes = grouperAttentes(sluicer.en_cours);
-  if (groupes.length === 0) {
-    /* Valeur vide : la page se rafraîchit chaque seconde. */
-    html += ligne("ok", "✅", "aucune retenue", "", "");
-  } else {
-    html += groupes.map(ligneAttente).join("");
-  }
-  /* Sous l'état de l'instant, qu'elle illustre, avant les compteurs. */
-  html += barreRetenue(groupes);
+  html += ligneRegulation(groupes, sluicer.compteurs) + groupes.map(ligneAttente).join("");
 
   html += lignesCumulees(sluicer.compteurs, etat.fonctionnement_cumule_secs);
 

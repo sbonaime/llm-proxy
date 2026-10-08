@@ -17,7 +17,7 @@ afficherSluicer({
     }],
   },
 });
-/* Le décompte n'est qu'au bout de la barre, pas sur la ligne de l'attente. */
+/* Le décompte n'est que sur la ligne de régulation, pas sur celle de l'attente. */
 assert.match(cartes.sluicer.innerHTML, /réponse différée<\/span><span class="val"><\/span>/);
 assert.strictEqual((cartes.sluicer.innerHTML.match(/9 s/g) || []).length, 1);
 assert.match(cartes.sluicer.innerHTML, /réponse différée</);
@@ -28,14 +28,11 @@ assert.match(cartes.sluicer.innerHTML, /lissage, deepseek-v4-flash/);
 assert.ok(!cartes.sluicer.innerHTML.includes("31 s"));
 /* Le mot technique reste consultable sans occuper la ligne. */
 assert.match(cartes.sluicer.innerHTML, /title="spreader"/);
-/* La barre de la réponse retenue se vide en ralentissant : il reste 9 s sur 40,
-   elle est pleine à 14,9 %. */
-assert.match(cartes.sluicer.innerHTML, /inset\(0 85\.1% 0 0\)/);
-/* Un lissage : la barre est bleue. */
-assert.match(cartes.sluicer.innerHTML, /class="niveau lissage"/);
-/* Une ligne comme les autres : icône, libellé, barre continue, décompte au bout. */
+/* La ligne de régulation ouvre la carte : feu orange et décompte quand elle
+   retient. La barre n'est plus dessinée, ses tests sont dans le commit 19303f2. */
 assert.match(cartes.sluicer.innerHTML,
-             /<div class="ligne retenue"><span class="niv warn icone moyen">🚦<\/span><span class="cle">régulation<\/span><span class="piste">.*<\/span><span class="val">9 s<\/span><\/div>/);
+             /^<div class="ligne"><span class="niv warn icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val">9 s<\/span>/);
+assert.ok(!cartes.sluicer.innerHTML.includes('class="piste"'));
 
 /*
 13 quinquies. Une rafale se replie en une ligne par nature et par modèle.
@@ -61,28 +58,13 @@ afficherSluicer({
 assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente/);
 /* La clé dit déjà "requêtes" : le complément ne le répète pas. */
 assert.match(cartes.sluicer.innerHTML, /<span class="suffixe">deepseek-v4-flash<\/span>/);
-/* Un seul décompte, celui de la plus longue, au bout de la barre. */
+/* Un seul décompte, celui de la plus longue, sur la ligne de régulation. */
 assert.match(cartes.sluicer.innerHTML, /24 requêtes en attente<\/span><span class="val"><\/span>/);
-assert.match(cartes.sluicer.innerHTML, /<span class="val">1 min 3 s<\/span><\/div>/);
+assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val">1 min 3 s<\/span>/);
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
-/* Une requête retenue avant envoi remplit aussi la barre, en montant d'abord :
-   1 s sur 3 de montée, 25,9 %. */
-assert.match(cartes.sluicer.innerHTML, /inset\(0 74\.1% 0 0\)/);
-/* Un plafond bloque : la barre garde l'orange, sans la classe du lissage. */
-assert.match(cartes.sluicer.innerHTML, /class="niveau" /);
 
-/* Au bout des 3 s de montée, la barre est pleine. */
-afficherSluicer({
-  ...base,
-  sluicer: {
-    ...base.sluicer,
-    en_cours: [{ modele: "m", nature: "portillon", depuis_secs: 3, reste_secs: 61 }],
-  },
-});
-assert.match(cartes.sluicer.innerHTML, /inset\(0 0\.0% 0 0\)/);
-
-/* Rien de retenu ou seulement une panne sans fin connue : la barre reste, grise. */
+/* Rien de retenu ou seulement une panne sans fin connue : feu vert, au repos. */
 afficherSluicer({
   ...base,
   sluicer: {
@@ -90,9 +72,21 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "panne", depuis_secs: 5, reste_secs: 30 }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /inset\(0 100\.0% 0 0\)/);
-assert.match(cartes.sluicer.innerHTML, /class="niveau" /);
-assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle">régulation<\/span>.*<span class="val">0<\/span><\/div>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val">au repos<\/span>/);
+
+/* Elle dit aussi ce que le régulateur a fait : ses interventions depuis le
+   démarrage et les 429 tombés derrière. */
+function bilanRegulation(compteurs) {
+  afficherSluicer({
+    ...base,
+    sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, ...compteurs } },
+  });
+  return cartes.sluicer.innerHTML.match(/au repos<\/span><span class="suffixe">([^<]*)</)[1];
+}
+assert.strictEqual(bilanRegulation({}), "aucune intervention");
+const seize = { portillon: 4, portillon_rpm: 0, portillon_tpm: 4, spreader: 12 };
+assert.strictEqual(bilanRegulation(seize), "16 fois, aucun 429");
+assert.strictEqual(bilanRegulation({ ...seize, refus_apres_retenue: 2 }), "16 fois, 2 refus 429");
 
 /*
 13 sexies bis. Le portillon dit quel plafond freine et deux causes ne se

@@ -82,10 +82,8 @@ assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inco
 
 /* 13 quater. Rien en attente : la carte le dit au lieu de rester vide. */
 afficherSluicer(base);
-assert.match(cartes.sluicer.innerHTML, /aucune retenue/);
+assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val">au repos<\/span>/);
 assert.ok(!cartes.sluicer.innerHTML.includes("partent sans délai"));
-/* La valeur reste vide : le rafraîchissement dit déjà que c'est l'instant. */
-assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
 /* Les compteurs cumulent depuis le démarrage, ce qu'un seul intertitre dit. */
 for (const libelle of ["requêtes retenues", "reprises après 429", "reprises sur panne", "réponses différées"]) {
@@ -132,7 +130,7 @@ assert.match(cartes.sluicer.innerHTML, /6 min/);
 /* La panne passe avant l'état des retenues. */
 assert.ok(
   cartes.sluicer.innerHTML.indexOf("Albert injoignable")
-    < cartes.sluicer.innerHTML.indexOf("aucune retenue"),
+    < cartes.sluicer.innerHTML.indexOf("régulation"),
   "la ligne de panne devrait ouvrir la carte"
 );
 

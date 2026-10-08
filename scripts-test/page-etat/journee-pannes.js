@@ -84,6 +84,18 @@ assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inco
 afficherSluicer(base);
 assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val">au repos<\/span>/);
 assert.ok(!cartes.sluicer.innerHTML.includes("partent sans délai"));
+/* Une rangée même au repos : sans elle, la carte saute quand une attente arrive. */
+assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);
+const rangeesAuRepos = cartes.sluicer.innerHTML.split('class="ligne"').length;
+afficherSluicer({
+  ...base,
+  sluicer: {
+    ...base.sluicer,
+    en_cours: [{ modele: "m", nature: "spreader", cause: "lissage", depuis_secs: 1, reste_secs: 5 }],
+  },
+});
+assert.strictEqual(cartes.sluicer.innerHTML.split('class="ligne"').length, rangeesAuRepos);
+afficherSluicer(base);
 assert.match(cartes["note-sluicer"].textContent, /Aucune conversation suivie/);
 /* Les compteurs cumulent depuis le démarrage, ce qu'un seul intertitre dit. */
 for (const libelle of ["requêtes retenues", "reprises après 429", "reprises sur panne", "réponses différées"]) {

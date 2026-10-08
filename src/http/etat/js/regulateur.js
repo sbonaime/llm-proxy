@@ -196,10 +196,13 @@ function afficherSluicer(etat) {
                     + pannePartout.tentatives + " tentative(s), reprise en cours");
   }
 
-  /* Le feu d'abord, puis ce qu'il retient. Avant, la ligne "✅ aucune retenue"
-     au repos et `barreRetenue(groupes)` après les attentes. */
+  /* Le feu d'abord, puis ce qu'il retient. Une ligne même au repos : sans
+     elle, la carte saute quand une attente arrive. */
   const groupes = grouperAttentes(sluicer.en_cours);
-  html += ligneRegulation(groupes, sluicer.compteurs) + groupes.map(ligneAttente).join("");
+  html += ligneRegulation(groupes, sluicer.compteurs)
+    + (groupes.length === 0
+      ? ligne("ok", "✅", "aucune retenue", "", "")
+      : groupes.map(ligneAttente).join(""));
 
   html += lignesCumulees(sluicer.compteurs, etat.fonctionnement_cumule_secs);
 

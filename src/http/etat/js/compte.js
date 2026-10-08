@@ -233,8 +233,8 @@ function cadranAllure(modele, grandeur, allure, tpm, retenue) {
     + '/min</text><text class="temoin" x="80" y="101">' + temoin + "</text></svg>";
 }
 
-/* Barre continue de l'allure d'un modèle, graduée en valeur au-dessus et en
-   part du plafond en dessous. Elle glisse d'un relevé au suivant. */
+/* Barre continue de l'allure d'un modèle, graduée en part du plafond. Le titre
+   donne l'allure et le plafond. Elle glisse d'un relevé au suivant. */
 function barreAllure(modele, grandeur, allure, plafond) {
   if (!plafond) {
     return "";
@@ -245,18 +245,19 @@ function barreAllure(modele, grandeur, allure, plafond) {
   const repere = function (part, libelle) {
     return '<span style="left:' + (part * 100).toFixed(1) + '%">' + libelle + "</span>";
   };
+  /* Repères en valeur, retirés pour gagner une rangée ; ils se plaçaient dans
+     un '<div class="reperes">' au-dessus de la piste :
   const valeurs = gradesDuCadran(plafond).map(function (valeur) {
     return repere(valeur / plafond, nombreCourt(valeur));
-  }).join("");
+  }).join(""); */
   const parts = [0, 25, 50, 75, 100].map(function (part) {
     return repere(part / 100, part + " %");
   }).join("");
   return '<div class="jauge" role="img" aria-label="' + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
     + '"><div class="titre"><span class="grandeur">' + grandeur.sigle
-    + '</span><span class="mesure">' + nombreCourt(affichee)
-    + '</span></div><div class="reperes">' + valeurs
-    + '</div><div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
+    + '</span><span class="mesure">' + nombreCourt(affichee) + " / " + nombreCourt(plafond)
+    + '</span></div><div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div></div>'
     + '<div class="reperes">' + parts + "</div></div>";
 }

@@ -268,7 +268,7 @@ body {
 }
 
 /* Barre continue de l'allure. La piste porte les trois zones, le niveau les
-   découvre ; repères en valeur au-dessus, en part du plafond en dessous. */
+   découvre ; repères en part du plafond en dessous. */
 .jauge { margin: 0.3rem 0 0.5rem; }
 .jauge .titre {
   display: flex; gap: 0.4em;

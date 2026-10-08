@@ -191,7 +191,7 @@ for (let releve = 0; releve < 16; releve += 1) {
 for (const repere of ["0", "50K", "100K", "150K", "200K", "246K", "25 %", "100 %"]) {
   assert.ok(jauge.includes(">" + repere + "</span>"), "repère " + repere);
 }
-assert.match(jauge, /class="mesure">300K jetons\/min</);
+assert.match(jauge, /class="grandeur">TPM<\/span><span class="mesure">300K</);
 assert.match(jauge, /inset\(0 0\.0% 0 0\)/);
 /* Le texte garde le total de la minute. */
 assert.match(ligneMinute({ modele: "deepseek-v4-flash", jetons_minute: 200000,
@@ -211,12 +211,12 @@ function partRpm(allure) {
                              plafondsSortie, false, null)).rpm;
 }
 assert.deepStrictEqual([80, 80, 80, 8].map(partRpm), [20, 35, 46, 8]);
-/* Graduée de 0 à 100 et en part du plafond, mesure en requêtes par minute. */
+/* Graduée de 0 à 100 et en part du plafond, mesure à côté du sigle. */
 const jaugeRpm = barresApresInertie(null).rpmHtml;
 for (const repere of ["0", "20", "40", "60", "80", "100", "50 %"]) {
   assert.ok(jaugeRpm.includes(">" + repere + "</span>"), "repère " + repere);
 }
-assert.match(jaugeRpm, /class="mesure">50 requêtes\/min</);
+assert.match(jaugeRpm, /class="grandeur">RPM<\/span><span class="mesure">50</);
 assert.match(jaugeRpm, /aria-label="RPM de deepseek-v4-flash : 50 requêtes par minute, plafond 100"/);
 /* Sans plafond RPM, une seule barre ; et plus aucun cadran. Leurs tests sont
    sur la branche feat/deux-cadrans. */

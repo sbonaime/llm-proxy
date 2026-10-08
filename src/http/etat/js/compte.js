@@ -254,8 +254,8 @@ function barreAllure(modele, grandeur, allure, plafond) {
   return '<div class="jauge" role="img" aria-label="' + grandeur.sigle + " de " + texte(modele)
     + " : " + nombre(affichee) + " " + grandeur.unite + " par minute, plafond " + nombre(plafond)
     + '"><div class="titre"><span class="grandeur">' + grandeur.sigle
-    + '</span><span class="mesure">' + nombreCourt(affichee) + " " + grandeur.unite
-    + '/min</span></div><div class="reperes">' + valeurs
+    + '</span><span class="mesure">' + nombreCourt(affichee)
+    + '</span></div><div class="reperes">' + valeurs
     + '</div><div class="piste"><div class="niveau" data-modele="' + texte(modele) + ":"
     + grandeur.sigle + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div></div>'
     + '<div class="reperes">' + parts + "</div></div>";

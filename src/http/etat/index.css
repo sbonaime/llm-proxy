@@ -270,9 +270,10 @@ body {
 /* Barre continue de l'allure. La piste porte les trois zones, le niveau les
    découvre ; repères en valeur au-dessus, en part du plafond en dessous. */
 .jauge { margin: 0.3rem 0 0.5rem; }
-.jauge .titre { display: flex; justify-content: space-between; align-items: baseline; }
-.jauge .grandeur { color: var(--attenue); font-size: 0.72rem; }
-.jauge .mesure { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.jauge .titre {
+  display: flex; gap: 0.4em;
+  color: var(--attenue); font-size: 0.72rem; font-variant-numeric: tabular-nums;
+}
 .piste {
   position: relative; height: 14px;
   background: var(--trait); border-radius: 2px; overflow: hidden;

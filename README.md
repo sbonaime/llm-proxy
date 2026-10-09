@@ -35,7 +35,7 @@ clients OpenAI ou Anthropic et l'API Albert (Etalab).
   "fontSize": "14px"
 }}}%%
 flowchart TD
-    cli["Client OpenAI<br/>Vibe, OpenCode, QwenCode, Hermes, Camille..."]
+    cli["Client OpenAI<br/>Crush, OpenCode, QwenCode, Hermes, Vibe..."]
     web["Client Web OpenAI<br/>(CORS)"]
     claude["Client Anthropic<br/>Claude Code"]
     rag["Client RAG<br/>embeddings, rerank, collections"]
@@ -96,7 +96,7 @@ style Out fill:#cccccc,stroke:#9ca3af,stroke-width:1px,color:#1a1a2e
 Un agent fonctionne derrière le proxy si :
 
 - il parle OpenAI, Anthropic ou l'API Responses, comme Claude Code, Crush,
-  OpenCode, DBeaver, Camille, albert-atelier, Hermes ou Goose. Le proxy ne sert
+  OpenCode, DBeaver, albert-atelier, Hermes ou Goose. Le proxy ne sert
   pas un client au protocole natif d'Ollama ou de Gemini ;
 - il pointe sur `http://127.0.0.1:8080/v1` (SDK OpenAI) ou
   `http://127.0.0.1:8080` (SDK Anthropic). Le proxy remplace sa clé Albert par

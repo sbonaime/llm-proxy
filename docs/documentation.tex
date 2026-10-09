@@ -264,6 +264,8 @@ Claude Code envoie ses tâches de fond en Haiku : titre de conversation, résum�
 
 Attention : \verb|actif| et \verb|coupe| posent \verb|chat_template_kwargs.thinking| dans la requête. \verb|openweight-small| et \verb|openweight-medium| le refusent par un 400, leur tokenizer Mistral ne connaissant pas ce champ. D'où le réglage par palier : \verb|herite| reprend la politique générale, une valeur explicite ne vaut que pour son palier.
 
+Le nom de cette clé appartient au gabarit du modèle et non à l'API. \verb|deepseek-v4-flash| reconnaît \verb|thinking|, mais \verb|gemma-4-31b-it| attend \verb|enable_thinking| et ignore l'autre en silence : \verb|actif| n'active pas son raisonnement (mesuré le 9 octobre 2026).
+
 Dans l'autre sens, le proxy relaie au client le raisonnement d'Albert, champ \verb|reasoning| ou \verb|reasoning_content| selon le moteur : bloc \verb|thinking| devant la réponse sur \verb|/v1/messages|, champ tel quel sur \verb|/v1/chat/completions|. Celui des tours précédents ne repart pas vers Albert, dont l'API n'a pas de champ pour le recevoir.
 
 %

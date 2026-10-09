@@ -11,6 +11,9 @@
   - Le proxy ne renvoie pas à Albert le raisonnement des tours précédents : son API n'a aucun champ pour le recevoir. L'API DeepSeek suit la même convention et écarte elle-même le raisonnement qu'on lui renvoie.
   - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
   - Le proxy écarte de la requête les outils serveur d'Anthropic (`web_search`, `bash`, `text_editor`, `code_execution`), faute d'équivalent chez Albert : l'infrastructure d'Anthropic les exécute, pas le client, qui les envoie donc sans schéma. Le proxy compte chaque retrait sous l'étiquette `outil_serveur_ignore` et retire aussi `tool_choice` s'il ne reste aucun outil. La recherche web de Claude Code ne cherche rien : le modèle répond de mémoire.
+- **Nom de la clé de raisonnement, mesuré le 9 octobre 2026** : le proxy pose `chat_template_kwargs.thinking`, que `deepseek-v4-flash` reconnaît. Le gabarit de `gemma-4-31b-it` attend `enable_thinking` et ignore `thinking` en silence : `REASONING_POLICY=actif` n'active donc pas son raisonnement. Le nom de la clé appartient au gabarit du modèle, pas à l'API.
+- **Un `reasoning_effort` du client l'emporte sur `thinking: false`** : mesuré le 9 octobre 2026 sur `deepseek-v4-flash`, le modèle raisonne malgré la coupure.
+- **Le raisonnement consomme `max_tokens` sans être compté** : mesuré le 9 octobre 2026 sur `deepseek-v4-flash` et `gemma-4-31b-it`, une réponse en raisonnement épuise le budget de sortie, rend un `content` vide et déclare `completion_tokens: 0`. Le journal du proxy donne le nombre de caractères produits, qui compte le raisonnement, d'où l'écart avec les jetons annoncés.
 
 ## Appeler les endpoints utilitaires
 

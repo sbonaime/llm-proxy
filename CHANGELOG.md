@@ -15,7 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `scripts-test/clients.sh` passe avant chaque release : les clients installés sur le poste doivent recevoir un appel à un outil qu'ils ne connaissent pas et poursuivre leur tour.
 
 ### Corrigé
-- Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : un appel qui accompagne du texte ne passe que vers un outil déclaré par la requête. Seul dans la réponse, il passe : le client répond que l'outil n'existe pas et le modèle se reprend. Une réponse dont tous les appels sont écartés finit en `stop`.
+- Un appel d'outil écrit en texte n'est converti en vrai appel que vers un outil déclaré par la requête : un exemple cité reste du texte. Une réponse dont tous les appels sont écartés finit en `stop`.
 - En flux, le proxy comptait les jetons d'entrée de vLLM, de 11 à 46 % au-dessus de ceux d'Albert : il retenait pour rien. Le régulateur prend le compte d'Albert ; le `usage` relayé garde celui de vLLM, ce que le modèle a lu.
 - Une requête retenue avant l'envoi n'attend plus une seconde fois en fin de réponse.
 - Une réponse coupée par `max_tokens` garde son motif de fin `length` quand ses appels d'outils sont écartés.

@@ -2,8 +2,8 @@
 """
 Nom du fichier : faux-albert.py
 Description : Faux Albert pour clients.sh. À une requête qui déclare des
-    outils, il répond par un appel à un outil que le client ne connaît pas,
-    seul et sans texte.
+    outils, il répond par une phrase d'annonce puis un appel à un outil que
+    le client ne connaît pas.
 Auteur : O. Booklage
 Date : Octobre 2026
 Licence : MIT
@@ -21,6 +21,8 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 OUTIL_ABSENT = "outil_absent_du_client"
+# Un modèle annonce souvent son appel par une phrase.
+ANNONCE = "Lisons le fichier :\n\n"
 MODELES = ["openweight-code", "openweight-small", "openweight-medium",
            "openweight-large"]
 USAGE = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
@@ -36,7 +38,7 @@ def choisir(corps):
         return "suite", {"content": "Essai terminé."}
     appel = {"index": 0, "id": "call_essai0001", "type": "function",
              "function": {"name": OUTIL_ABSENT, "arguments": "{}"}}
-    return "appel", {"content": None, "tool_calls": [appel]}
+    return "appel", {"content": ANNONCE, "tool_calls": [appel]}
 
 
 def modeles():

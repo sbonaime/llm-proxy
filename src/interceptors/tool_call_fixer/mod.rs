@@ -119,7 +119,7 @@ fn corriger(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> 
 }
 
 /// Le texte d'un message, quelle que soit sa forme, `None` s'il est vide.
-pub(super) fn texte_du_message(contenu: &Option<MessageContent>) -> Option<&str> {
+fn texte_du_message(contenu: &Option<MessageContent>) -> Option<&str> {
     let texte = match contenu.as_ref()? {
         MessageContent::Text(texte) => texte.as_str(),
         MessageContent::Parts(parts) => parts.iter().find_map(|p| p.text.as_deref())?,

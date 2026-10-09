@@ -115,9 +115,9 @@ modèles, un chat, un embeddings, un rerank, routes du compte.
 
 `./scripts-test/clients.sh [BINAIRE] [CLIENT...]` passe avant chaque release,
 lancé par `releases.sh`. Il fait tourner les clients installés sur le poste
-contre un faux Albert, qui répond par un appel à un outil que le client ne
-connaît pas. Le client doit recevoir cet appel et poursuivre son tour : le
-proxy ne l'écarte pas. Aucun jeton consommé, le proxy en service n'est pas
+contre un faux Albert, qui répond par une phrase puis un appel à un outil que
+le client ne connaît pas. Le client doit recevoir cet appel et poursuivre son
+tour : le proxy ne l'écarte pas. Aucun jeton consommé, le proxy en service n'est pas
 touché.
 
 Un script par client dans `scripts-test/clients/`, du nom de sa page dans

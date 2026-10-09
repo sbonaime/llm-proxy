@@ -179,33 +179,13 @@ fn invalid_chars_rejected() {
     }
 }
 
-/// vLLM sort en appel natif un exemple cité par le modèle : l'outil n'est pas
-/// déclaré, l'appel part et la réponse finit en texte.
+/// Un appel vers un outil non déclaré passe, avec ou sans phrase d'annonce :
+/// le client répond que l'outil n'existe pas et le modèle se reprend.
+/// L'écarter arrêtait l'agent.
 #[test]
-fn un_appel_natif_hors_des_outils_declares_est_ecarte() {
-    let outils = ["bash".to_string()];
-    let reponse = make_response(
-        Some(vec![make_tool_call("call_1", "write_file")]),
-        Some("Voici un exemple."),
-    );
-
-    let interception = ToolCallSanitizerInterceptor::new()
-        .intercept_avec_outils(reponse, &outils)
-        .unwrap();
-
-    let choix = &interception.reponse.choices[0];
-    assert!(choix.message.tool_calls.is_none());
-    assert_eq!(choix.finish_reason.as_deref(), Some("stop"));
-    assert!(choix.message.content.is_some());
-    assert_eq!(interception.corrections, ["noms_outils_ecartes"]);
-}
-
-/// Seul dans la réponse, l'appel est voulu par le modèle : il passe et le
-/// client répond lui-même que l'outil n'existe pas.
-#[test]
-fn un_appel_non_declare_sans_texte_passe() {
+fn un_appel_natif_hors_des_outils_declares_passe() {
     let outils = ["shell".to_string()];
-    for texte in [None, Some(""), Some("\n")] {
+    for texte in [None, Some("Examinons le fichier README :\n\n")] {
         let reponse = make_response(Some(vec![make_tool_call("call_1", "read")]), texte);
 
         let interception = ToolCallSanitizerInterceptor::new()

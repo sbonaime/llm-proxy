@@ -20,6 +20,20 @@ fn paliers_de_test() -> PaliersRepli {
 }
 
 #[test]
+fn les_modeles_vises_sont_rendus_sans_doublon() {
+    assert_eq!(
+        paliers_de_test().modeles(),
+        vec![
+            "openweight-large",
+            "openweight-small",
+            "openweight-medium",
+            "openweight-code"
+        ],
+        "openweight-small sert deux paliers, il ne compte qu'une fois"
+    );
+}
+
+#[test]
 fn palier_reconnu_dans_un_identifiant_date() {
     let paliers = paliers_de_test();
     assert_eq!(

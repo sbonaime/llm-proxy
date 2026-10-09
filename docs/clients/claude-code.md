@@ -92,7 +92,7 @@ Claude Code affiche toujours ses modèles Claude natifs (Fable, Opus, Sonnet,
 Haiku...) dans son sélecteur `/model`, en plus des modèles Albert
 découverts. Sans passthrough, choisir l'un de ces modèles Claude ne bloque
 pas la session : le proxy redirige la requête vers le modèle Albert de repli
-(`ALBERT_FALLBACK_MODEL`, défaut `openweight-medium`) et le journalise.
+(`ALBERT_FALLBACK_MODEL`, défaut `openweight-large`) et le journalise.
 
 Ce repli se règle aussi palier par palier, avec `ALBERT_FALLBACK_HAIKU`,
 `ALBERT_FALLBACK_SONNET`, `ALBERT_FALLBACK_OPUS` et `ALBERT_FALLBACK_FABLE`.

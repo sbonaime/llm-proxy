@@ -12,10 +12,8 @@ use std::sync::{Arc, Mutex};
 
 /// Les efforts connus, du plus faible au plus fort.
 ///
-/// L'ordre et la liste sont ceux que vLLM cite dans son refus, relevé le
-/// 2026-10-09 sur `deepseek-v4-flash` : `'none', 'minimal', 'low', 'medium',
-/// 'high', 'xhigh' or 'max'`. Une valeur absente d'ici est retirée de la liste
-/// apprise, donc jamais proposée en remplacement.
+/// Liste relevée dans un refus vLLM le 2026-10-09 sur `deepseek-v4-flash`. Une
+/// valeur absente d'ici est retirée de ce que le proxy apprend.
 const ECHELLE: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 /// Valeurs admises par modèle, apprises des refus d'Albert.
@@ -42,8 +40,7 @@ impl EffortsAdmis {
 
     /// Oublie ce qui a été appris sous ces noms.
     ///
-    /// Appelé quand un alias change de modèle amont : les valeurs admises
-    /// dépendent du moteur, et rien ne dit que le nouveau soit du même.
+    /// Les valeurs admises dépendent du moteur, qui change avec le modèle.
     pub(super) fn oublier(&self, modeles: &[String]) {
         if modeles.is_empty() {
             return;

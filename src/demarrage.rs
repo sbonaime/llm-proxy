@@ -62,6 +62,40 @@ pub fn poursuivre_apres_arguments() -> bool {
     }
 }
 
+/// Signale les paliers qui visent un modèle qu'Albert ne déclare pas.
+///
+/// Sans ce contrôle, un alias retiré du catalogue ne se voit qu'au premier 404.
+fn verifier_paliers(backend: &AlbertBackend, paliers: &crate::paliers::PaliersRepli) {
+    let connus = backend.instantane_fenetres();
+    if connus.is_empty() {
+        return; // Rien à comparer : /v1/models dit déjà qu'Albert n'a pas répondu.
+    }
+
+    let declares: Vec<&str> = connus
+        .iter()
+        .flat_map(|modele| {
+            std::iter::once(modele.nom.as_str())
+                .chain(modele.autres_noms.iter().map(String::as_str))
+        })
+        .collect();
+
+    for modele in paliers.modeles() {
+        if !declares.contains(&modele) {
+            tracing::warn!(
+                "⚠  Palier réglé sur {}, qu'Albert ne déclare pas : 404 au \
+                 premier appel. Modèles servis : {}",
+                modele,
+                connus
+                    .iter()
+                    .filter(|m| m.conversation)
+                    .map(|m| m.nom.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+}
+
 /// Monte les backends et le pipeline de correction, puis rend l'état partagé par
 /// tous les handlers.
 pub async fn construire_etat(config: &Config) -> Result<AppState> {
@@ -70,6 +104,9 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     // Précharge les fenêtres de contexte des modèles, pour le pourcentage de
     // contexte dans les logs. Non bloquant : un échec ne coûte que ce chiffre.
     backend.warm_context_lengths().await;
+
+    // La liste chargée, on peut dire si un palier vise un modèle disparu.
+    verifier_paliers(&backend, &config.paliers);
 
     // Relève les plafonds du compte, puis toutes les six heures.
     backend.surveiller_plafonds();

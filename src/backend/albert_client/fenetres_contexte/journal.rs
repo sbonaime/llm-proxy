@@ -37,12 +37,10 @@ pub(super) fn journaliser_rechargement(
     );
 }
 
-/// Les alias dont le modèle amont a changé, avec les identifiants d'avant et
-/// d'après.
+/// Les alias dont le modèle amont a changé.
 ///
-/// Albert réaffecte un alias stable à un autre modèle sans changer son nom ni
-/// forcément sa fenêtre déclarée : la comparaison porte donc sur les autres
-/// noms, identifiant complet compris, et non sur la fenêtre.
+/// La comparaison porte sur les autres noms, pas sur la fenêtre : Albert
+/// réaffecte un alias sans changer ce qu'il déclare.
 pub(super) fn reaffectes(avant: &[ModeleDeclare], apres: &[ModeleDeclare]) -> Vec<Reaffectation> {
     let mut changes = Vec::new();
 

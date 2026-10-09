@@ -194,9 +194,7 @@ impl TableFenetres {
     /// Remplace la table par les fenêtres annoncées, chaque modèle inscrit
     /// sous son identifiant et sous chacun de ses alias.
     ///
-    /// Rend les noms sous lesquels le modèle précédent a pu être appris, quand
-    /// un alias change de modèle amont : l'appelant oublie ce que le trafic
-    /// avait retenu de l'ancien.
+    /// Rend les noms à oublier quand un alias change de modèle amont.
     pub(super) fn remplir(&self, modeles: Vec<ModelEntry>) -> Vec<String> {
         let Ok(mut etat) = self.etat.lock() else {
             return Vec::new();

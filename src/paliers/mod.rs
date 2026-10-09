@@ -16,6 +16,11 @@
 use crate::config::env_ou_defaut;
 use std::env;
 
+/// Modèle de repli par défaut, quand `ALBERT_FALLBACK_MODEL` est absent.
+///
+/// `openweight-medium` n'appelait pas les outils au banc du 9 octobre 2026.
+const MODELE_REPLI: &str = "openweight-large";
+
 /// Politique de raisonnement appliquée aux requêtes d'un palier.
 ///
 /// Trois faits distincts se cachent derrière "le raisonnement est actif" : qui
@@ -116,7 +121,7 @@ impl PaliersRepli {
     /// lecture de l'environnement.
     pub fn from_env() -> Self {
         let defaut = Palier {
-            modele: env_ou_defaut("ALBERT_FALLBACK_MODEL", "openweight-medium"),
+            modele: env_ou_defaut("ALBERT_FALLBACK_MODEL", MODELE_REPLI),
             raisonnement: Raisonnement::depuis_env("REASONING_POLICY", Raisonnement::Defaut),
         };
 
@@ -159,6 +164,23 @@ impl PaliersRepli {
     /// ne lui emprunte que la politique de raisonnement racine.
     pub fn defaut(&self) -> &Palier {
         &self.defaut
+    }
+
+    /// Les modèles visés, sans doublon.
+    pub fn modeles(&self) -> Vec<&str> {
+        let mut vus: Vec<&str> = Vec::new();
+        for palier in [
+            &self.defaut,
+            &self.fable,
+            &self.opus,
+            &self.sonnet,
+            &self.haiku,
+        ] {
+            if !vus.contains(&palier.modele.as_str()) {
+                vus.push(&palier.modele);
+            }
+        }
+        vus
     }
 }
 

@@ -50,7 +50,7 @@ impl AlbertBackend {
                 // occupent leur rang dans les quotas du compte.
                 self.sluicer
                     .declarer_modeles(fenetres_contexte::noms_par_creation(&modeles));
-                self.fenetres.remplir(modeles);
+                self.efforts.oublier(&self.fenetres.remplir(modeles));
             }
             Err(e) => tracing::warn!("Impossible de charger les fenêtres de contexte : {:#}", e),
         }

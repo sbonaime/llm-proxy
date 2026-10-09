@@ -49,6 +49,48 @@ fn le_plancher_survit_au_rechargement() {
     );
 }
 
+/// Albert réaffecte un alias stable à un autre modèle amont, en gardant son
+/// nom et sa fenêtre déclarée. Le plancher mesuré sur le précédent ne prouve
+/// plus rien et doit disparaître, sans quoi il primerait sur le refus du
+/// nouveau et laisserait annoncer une fenêtre qu'il ne sert pas.
+#[test]
+fn un_alias_qui_change_de_modele_perd_son_plancher() {
+    let table = table_qwen();
+    table.observer("openweight-code", 126_098);
+
+    let oublis = table.remplir(vec![ModelEntry {
+        id: "deepseek-ai/DeepSeek-V4-Flash-0731".to_string(),
+        model_type: "text-generation".to_string(),
+        aliases: vec!["openweight-code".to_string()],
+        max_context_length: Some(262_144),
+        created: 0,
+    }]);
+
+    assert_eq!(
+        oublis,
+        vec![
+            "openweight-code".to_string(),
+            "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string()
+        ],
+        "l'alias et l'ancien identifiant sont à oublier"
+    );
+    assert_eq!(
+        table.corriger("openweight-code", refus_minime(131_072)),
+        Some(131_072),
+        "sans plancher, le refus du nouveau modèle fait seul la fenêtre"
+    );
+}
+
+/// Un rechargement à l'identique ne doit rien faire oublier : c'est le cas
+/// courant, toutes les heures.
+#[test]
+fn un_rechargement_a_l_identique_n_oublie_rien() {
+    let table = table_qwen();
+    table.observer("openweight-code", 126_098);
+
+    assert!(table.remplir(vec![entree_qwen()]).is_empty());
+}
+
 /// Une requête acceptée plus grande que la fenêtre courante la relève, sinon
 /// l'occupation dépasserait 100 %.
 #[test]

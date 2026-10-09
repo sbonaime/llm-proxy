@@ -37,6 +37,46 @@ pub(super) fn journaliser_rechargement(
     );
 }
 
+/// Les alias dont le modèle amont a changé, avec les identifiants d'avant et
+/// d'après.
+///
+/// Albert réaffecte un alias stable à un autre modèle sans changer son nom ni
+/// forcément sa fenêtre déclarée : la comparaison porte donc sur les autres
+/// noms, identifiant complet compris, et non sur la fenêtre.
+pub(super) fn reaffectes(avant: &[ModeleDeclare], apres: &[ModeleDeclare]) -> Vec<Reaffectation> {
+    let mut changes = Vec::new();
+
+    for modele in apres {
+        let Some(ancien) = avant.iter().find(|ancien| ancien.nom == modele.nom) else {
+            continue;
+        };
+        let (anciens, nouveaux) = (tries(&ancien.autres_noms), tries(&modele.autres_noms));
+        if anciens != nouveaux {
+            changes.push(Reaffectation {
+                alias: modele.nom.clone(),
+                anciens,
+                nouveaux,
+            });
+        }
+    }
+
+    changes
+}
+
+/// Un alias stable passé d'un modèle amont à un autre.
+pub(super) struct Reaffectation {
+    pub alias: String,
+    pub anciens: Vec<String>,
+    pub nouveaux: Vec<String>,
+}
+
+/// Les noms d'un modèle, triés : `/v1/models` ne garantit pas leur ordre.
+fn tries(noms: &[String]) -> Vec<String> {
+    let mut tries = noms.to_vec();
+    tries.sort();
+    tries
+}
+
 /// Les changements entre deux chargements, un par ligne, `true` en tête pour
 /// ceux qui méritent une alerte.
 pub(super) fn ecarts(

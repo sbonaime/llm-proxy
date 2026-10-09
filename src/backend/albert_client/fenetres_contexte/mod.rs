@@ -16,7 +16,7 @@ mod planchers;
 mod refus;
 #[cfg(test)]
 use journal::ecarts;
-use journal::journaliser_rechargement;
+use journal::{journaliser_rechargement, reaffectes};
 pub(super) use refus::{entree_citee, fenetre_citee, max_tokens_cite};
 
 use crate::models::openai::ModelEntry;
@@ -193,9 +193,13 @@ impl TableFenetres {
 
     /// Remplace la table par les fenêtres annoncées, chaque modèle inscrit
     /// sous son identifiant et sous chacun de ses alias.
-    pub(super) fn remplir(&self, modeles: Vec<ModelEntry>) {
+    ///
+    /// Rend les noms sous lesquels le modèle précédent a pu être appris, quand
+    /// un alias change de modèle amont : l'appelant oublie ce que le trafic
+    /// avait retenu de l'ancien.
+    pub(super) fn remplir(&self, modeles: Vec<ModelEntry>) -> Vec<String> {
         let Ok(mut etat) = self.etat.lock() else {
-            return;
+            return Vec::new();
         };
 
         // Une liste vide n'est pas une réponse : une passerelle la renvoie en
@@ -203,7 +207,7 @@ impl TableFenetres {
         // abouti figerait la table vide, sans plus aucune reprise.
         if modeles.is_empty() {
             tracing::warn!("Albert déclare zéro modèle, table de contexte inchangée.");
-            return;
+            return Vec::new();
         }
 
         etat.table.clear();
@@ -215,9 +219,29 @@ impl TableFenetres {
         etat.modeles
             .sort_by(|a, b| b.fenetre.cmp(&a.fenetre).then(a.nom.cmp(&b.nom)));
         etat.charge_le = Some(Instant::now());
+
+        // Avant `recaler_planchers`, qui ramènerait sur l'alias un plancher
+        // encore rangé sous l'identifiant du modèle précédent.
+        let mut oublis = Vec::new();
+        for change in reaffectes(&precedents, &etat.modeles) {
+            tracing::warn!(
+                "📊 {} ne désigne plus le même modèle : {} -> {}. \
+                 Plancher et efforts appris oubliés.",
+                change.alias,
+                change.anciens.join(", "),
+                change.nouveaux.join(", ")
+            );
+            oublis.push(change.alias);
+            oublis.extend(change.anciens);
+        }
+        for nom in &oublis {
+            etat.planchers.remove(nom);
+        }
         etat.recaler_planchers();
 
         journaliser_rechargement(&precedents, &corriges, &etat.modeles);
+
+        oublis
     }
 
     /// Périme la table, pour les tests.

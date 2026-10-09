@@ -35,6 +35,21 @@ impl EffortsAdmis {
         true
     }
 
+    /// Oublie ce qui a été appris sous ces noms.
+    ///
+    /// Appelé quand un alias change de modèle amont : les valeurs admises
+    /// dépendent du moteur, et rien ne dit que le nouveau soit du même.
+    pub(super) fn oublier(&self, modeles: &[String]) {
+        if modeles.is_empty() {
+            return;
+        }
+        if let Ok(mut table) = self.table.lock() {
+            for modele in modeles {
+                table.remove(modele);
+            }
+        }
+    }
+
     /// Remplace un effort que le modèle refuse par la valeur admise la plus
     /// proche. Vrai si la requête a changé.
     pub(super) fn ajuster(&self, requete: &mut ChatCompletionRequest) -> bool {

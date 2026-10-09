@@ -9,12 +9,15 @@
 //! OpenAI. Un nom hors de cette forme est forcément corrompu, pas de faux
 //! positif possible.
 //!
-//! Un appel vers un outil que la requête ne déclare pas est écarté aussi :
-//! vLLM sort en appel natif un exemple que le modèle ne faisait que citer.
+//! Un appel vers un outil que la requête ne déclare pas est écarté aussi quand
+//! il accompagne du texte : vLLM sort en appel natif un exemple que le modèle
+//! ne faisait que citer. Seul dans la réponse, il passe : le client répond
+//! que l'outil n'existe pas et le modèle se reprend.
 //!
 //! Si tous les appels d'un choix sont écartés, `finish_reason` passe à `stop` ;
 //! sans texte, le proxy en remet un.
 
+use crate::interceptors::tool_call_fixer::texte_du_message;
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, Choice, MessageContent};
 use anyhow::Result;
@@ -68,7 +71,8 @@ impl ResponseInterceptor for ToolCallSanitizerInterceptor {
 
 impl ToolCallSanitizerInterceptor {
     /// Écarte les appels natifs au nom corrompu et, quand `outils` est connu,
-    /// ceux qui visent un outil que la requête ne déclare pas.
+    /// ceux qui visent un outil que la requête ne déclare pas, sauf dans une
+    /// réponse sans texte.
     fn filtrer(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> Interception {
         let mut corrections: Vec<&'static str> = Vec::new();
 
@@ -76,6 +80,9 @@ impl ToolCallSanitizerInterceptor {
             let Some(tool_calls) = choice.message.tool_calls.take() else {
                 continue;
             };
+            let a_du_texte = texte_du_message(&choice.message.content)
+                .is_some_and(|texte| !texte.trim().is_empty());
+            let outils = outils.filter(|_| a_du_texte);
 
             let total_before = tool_calls.len();
             let valid: Vec<_> = tool_calls

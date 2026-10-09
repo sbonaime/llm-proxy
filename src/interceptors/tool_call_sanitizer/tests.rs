@@ -200,6 +200,25 @@ fn un_appel_natif_hors_des_outils_declares_est_ecarte() {
     assert_eq!(interception.corrections, ["noms_outils_ecartes"]);
 }
 
+/// Seul dans la réponse, l'appel est voulu par le modèle : il passe et le
+/// client répond lui-même que l'outil n'existe pas.
+#[test]
+fn un_appel_non_declare_sans_texte_passe() {
+    let outils = ["shell".to_string()];
+    for texte in [None, Some(""), Some("\n")] {
+        let reponse = make_response(Some(vec![make_tool_call("call_1", "read")]), texte);
+
+        let interception = ToolCallSanitizerInterceptor::new()
+            .intercept_avec_outils(reponse, &outils)
+            .unwrap();
+
+        let choix = &interception.reponse.choices[0];
+        assert_eq!(choix.message.tool_calls.as_ref().map(Vec::len), Some(1));
+        assert_eq!(choix.finish_reason.as_deref(), Some("tool_calls"));
+        assert!(interception.corrections.is_empty(), "{texte:?}");
+    }
+}
+
 #[test]
 fn un_appel_natif_a_un_outil_declare_passe() {
     let outils = ["bash".to_string()];

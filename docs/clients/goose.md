@@ -45,6 +45,25 @@ goose session --model deepseek-v4-flash
 
 Pour toutes les sessions : `model` sous `providers.openai`.
 
+## Faire confirmer les écritures
+
+Par défaut Goose agit sans demander. Avec `openweight-code` c'est risqué : le
+modèle appelle un outil `read` que Goose n'a pas, reçoit
+`Tool 'read' was not advertised` et peut alors récrire le fichier avec `write`
+au lieu de le lire. Vu le 9 octobre 2026 : un `README.md` remplacé par un texte
+inventé.
+
+Pour que Goose demande avant d'écrire, dans `~/.config/goose/config.yaml` :
+
+```yaml
+GOOSE_MODE: approve
+```
+
+Mesuré avec `approve` et `smart_approve` : `write` attend une confirmation. La
+variable d'environnement `GOOSE_MODE` fait de même pour une session. Sous ces
+modes, `goose run` s'arrête sur le premier outil à confirmer, faute de
+terminal pour répondre.
+
 ## À savoir
 
 - Chaque tour envoie deux requêtes : la conversation et une courte d'environ

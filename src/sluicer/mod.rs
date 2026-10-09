@@ -285,7 +285,6 @@ impl Sluicer {
         completion_tokens: u32,
         jetons_caches: u32,
     ) {
-        signaler_premier_cache(place.modele(), prompt_tokens, jetons_caches);
         let total = self
             .fenetres
             .confirmer(place.modele(), place.id(), prompt_tokens);
@@ -304,7 +303,7 @@ impl Sluicer {
         }
 
         tracing::debug!(
-            "🔮 {} : {} jetons prédits, {} comptés dont {} en cache ({} octets)",
+            "🔮 {} : {} jetons prédits, {} comptés, {} en cache ({} octets)",
             place.modele(),
             place.jetons(),
             prompt_tokens,
@@ -376,7 +375,8 @@ static CACHE_DEJA_VU: AtomicBool = AtomicBool::new(false);
 
 /// Écrit une ligne de journal la première fois qu'Albert rapporte des jetons
 /// en cache. La fenêtre les compte quand même : Albert les facture encore.
-fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) {
+/// Les deux nombres viennent du même `usage`, sinon le cache dépasse l'entrée.
+pub(crate) fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) {
     if jetons_caches == 0 {
         return;
     }

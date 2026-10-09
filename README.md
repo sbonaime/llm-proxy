@@ -204,7 +204,7 @@ Sur Nix, voir [docs/nix.md](docs/nix.md).
 ## Licence
 
 Licence Ouverte 2.0 (Etalab). Texte complet dans [LICENSE.md](LICENSE.md) et
-sur <https://www.etalab.gouv.fr/licence-ouverte-open-licence/>.
+sur <https://www.data.gouv.fr/pages/legal/licences/etalab-2.0>.
 
 ## Remerciements
 

@@ -11,7 +11,12 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// Les efforts connus, du plus faible au plus fort.
-const ECHELLE: [&str; 6] = ["none", "minimal", "low", "medium", "high", "xhigh"];
+///
+/// L'ordre et la liste sont ceux que vLLM cite dans son refus, relevé le
+/// 2026-10-09 sur `deepseek-v4-flash` : `'none', 'minimal', 'low', 'medium',
+/// 'high', 'xhigh' or 'max'`. Une valeur absente d'ici est retirée de la liste
+/// apprise, donc jamais proposée en remplacement.
+const ECHELLE: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 
 /// Valeurs admises par modèle, apprises des refus d'Albert.
 ///
@@ -149,6 +154,26 @@ mod tests {
         assert_eq!(
             valeurs_admises(REFUS_MISTRAL),
             Some(vec!["none".into(), "high".into()])
+        );
+    }
+
+    /// Le refus que vLLM renvoie vraiment, relevé sur `deepseek-v4-flash` le
+    /// 2026-10-09. Sans `max` dans l'échelle, la liste apprise s'arrêtait à
+    /// `xhigh` et le dernier cran du modèle restait hors d'atteinte.
+    #[test]
+    fn lit_les_sept_crans_que_vllm_cite() {
+        let refus = r#"Erreur HTTP 400 Bad Request depuis Albert API: {"detail":{"error":{"message":"1 validation error:\n {'type': 'literal_error', 'loc': ('body', 'reasoning_effort'), 'msg': \"Input should be 'none', 'minimal', 'low', 'medium', 'high', 'xhigh' or 'max'\", 'input': 'zzz'"#;
+        assert_eq!(
+            valeurs_admises(refus),
+            Some(vec![
+                "none".into(),
+                "minimal".into(),
+                "low".into(),
+                "medium".into(),
+                "high".into(),
+                "xhigh".into(),
+                "max".into()
+            ])
         );
     }
 

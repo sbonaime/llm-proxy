@@ -12,6 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : un feu 🚦 remplace le point devant le modèle que le régulateur retient. Un changement de couleur marque le seuil du lissage.
 - Page d'état : la carte du régulateur s'ouvre sur son état, son décompte et ses interventions.
 - Liste `allures` dans `/status`.
+- `scripts-test/clients.sh` passe avant chaque release : les clients installés sur le poste doivent recevoir un appel à un outil qu'ils ne connaissent pas et poursuivre leur tour.
 
 ### Corrigé
 - Un exemple d'appel d'outil cité dans une réponse n'est plus pris pour un vrai appel, qu'il vienne du texte ou d'Albert : un appel qui accompagne du texte ne passe que vers un outil déclaré par la requête. Seul dans la réponse, il passe : le client répond que l'outil n'existe pas et le modèle se reprend. Une réponse dont tous les appels sont écartés finit en `stop`.

@@ -295,7 +295,9 @@ Pas repris du tout :
 
 ## Référencement dans la documentation d'Albert
 
-`guides/ide.md` de `betagouv/doc.albert-api` recommande llm-proxy pour Pi.
+`guides/code.md` de `betagouv/doc.albert-api` recommande llm-proxy pour Pi.
+Le fichier s'appelait `guides/ide.md` jusqu'à début octobre 2026 ; la citation a
+survécu au renommage.
 
 Trois erreurs signalées sur Tchap le 2026-09-18 : une route `/v1/completions`
 que le proxy n'a pas, un lien vers `pi.md` seul au lieu du dossier,

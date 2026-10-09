@@ -339,7 +339,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 
 Cinq d'entre eux portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'alias court de \verb|deepseek-v4-flash-0731|, un modèle servi à titre expérimental.
 
-\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute, retire ou renomme des modèles, un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Le proxy relit la liste chaque heure et dit dans le journal quel modèle a disparu ou est apparu. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) et sa nature (champ \verb|model_type|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models} ou la page des modèles d'Albert, \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}.
+\textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute, retire ou renomme des modèles, un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Le proxy relit la liste chaque heure et dit dans le journal quel modèle a disparu ou est apparu. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) et sa nature (champ \verb|model_type|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models} ou la page des modèles d'Albert, \url{https://guides.ia.numerique.gouv.fr/albert-api/modeles/available-models}.
 
 La fenêtre déclarée côté client doit correspondre à celle du modèle chez Albert. Trop grande, le client ne compacte pas l'historique à temps et Albert rejette la requête en 400.
 
@@ -885,7 +885,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item Dépôt du projet : \url{https://codeberg.org/jbousquie/llm-proxy}
 \item API Albert (Etalab), référence Swagger : \url{https://albert.api.etalab.gouv.fr/docs}
 \item Création d'une clé API Albert : \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/}
-\item Modèles d'Albert : \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/modeles/}
+\item Modèles d'Albert : \url{https://guides.ia.numerique.gouv.fr/albert-api/modeles/available-models}
 \item OpenAI, \emph{Chat Completions} : \url{https://platform.openai.com/docs/api-reference/chat}
 \item OpenAI, \emph{Responses} : \url{https://platform.openai.com/docs/api-reference/responses}
 \item Anthropic, \emph{Messages} : \url{https://docs.anthropic.com/en/api/messages}

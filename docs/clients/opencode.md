@@ -72,4 +72,4 @@ sans `model_type` reste dans la liste.
 
 ## Connexion directe
 
-L'équipe Albert publie sa propre [configuration OpenCode](https://guides.ia.numerique.gouv.fr/albert-api/guides/ide) pour se connecter sans `llm-proxy`.
+L'équipe Albert publie sa propre [configuration OpenCode](https://guides.ia.numerique.gouv.fr/albert-api/guides/code) pour se connecter sans `llm-proxy`.

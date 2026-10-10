@@ -6,13 +6,15 @@ ralenti. L'un sert à décider de garder le proxy, l'autre à ne pas lui imputer
 une lenteur d'Albert. Tous deux doivent rester justes, y compris quand la
 réponse honnête est "le direct aurait suffi".
 
-Aucune dépendance : `node scripts-test/test_page_etat.js`. Le script de la
+Aucune dépendance : `node scripts-test/avant-commit/page-etat.js`. Le script de la
 page est chargé tel quel, avec un DOM réduit à ce qu'il touche.
 
 Les cartes se vérifient dans page-etat/, un fichier chacune, chargés ici dans
 l'ordre où ils l'étaient quand tout tenait en un seul fichier : plusieurs cas
 s'appuient sur ce que le précédent a laissé dans le faux DOM.
 */
+
+console.log("Vérifie les jugements de la page d'état. Durée : moins d'une seconde.");
 
 const { total } = require("./page-etat/commun");
 

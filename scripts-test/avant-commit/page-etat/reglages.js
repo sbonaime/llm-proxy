@@ -9,7 +9,7 @@ const ecouteurs = {};
 document.addEventListener = (type, f) => { (ecouteurs[type] = ecouteurs[type] || []).push(f); };
 document.documentElement = { style: {} };
 (0, eval)(fs.readFileSync(
-  path.join(__dirname, "..", "..", "src", "http", "etat", "bandeau.js"), "utf8"));
+  path.join(__dirname, "..", "..", "..", "src", "http", "etat", "bandeau.js"), "utf8"));
 
 function cliquerBascule() {
   ecouteurs.click.forEach((f) => f({ target: { id: "bascule" } }));

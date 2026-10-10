@@ -54,7 +54,7 @@ const REJET_ALBERT = [
 ];
 /* tool_calls_vides_retires en est sorti le 2026-09-04 : les six modèles
    acceptent `tool_calls: []`, trois passes chacun, relevé dans
-   scripts-test/contournements-albert/resultats/. Le retrait reste utile par
+   scripts-test/utilite-proxy/resultats/. Le retrait reste utile par
    prudence, mais il n'évite plus de 400. */
 
 /* Refusées par le tokenizer Mistral, acceptées ailleurs : mesuré le 2026-09-02,

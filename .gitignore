@@ -28,7 +28,7 @@ docs/*.fls
 # Réponses brutes des mesures de contournements : 460 Ko par passage, qui
 # grossissent à chaque rejeu. Le résumé et le relevé CSV restent versionnés,
 # la ROADMAP les cite et le motif de chaque refus figure dans le résumé.
-/scripts-test/contournements-albert/resultats/*/passe-*/
+/scripts-test/utilite-proxy/resultats/*/passe-*/
 
 # VScode perso
 .vscode/settings.json

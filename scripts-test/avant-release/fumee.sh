@@ -14,7 +14,7 @@
 #
 set -euo pipefail
 
-RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 URL="${1:-http://127.0.0.1:8080}"
 VERSION="${2:-$(grep -m1 '^version' "$RACINE/Cargo.toml" | sed -E 's/.*"([^"]+)".*/\1/')}"
 CORPS="$(mktemp)"
@@ -45,6 +45,8 @@ controler() {
 }
 
 echo "Fumée sur $URL, version attendue $VERSION"
+echo "Contrôle un proxy installé : version, pages, modèles, chat, embeddings, rerank."
+echo "Durée : environ 10 secondes."
 
 controler "/status et version" 200 "$(appeler "$URL/status")" "d['proxy']['version'] == '$VERSION'"
 # compte_depuis n'existe que si le proxy reprend etat.json, donc sous

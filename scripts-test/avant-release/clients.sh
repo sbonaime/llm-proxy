@@ -5,7 +5,7 @@
 # À passer avant chaque release. N'appelle ni Albert ni le proxy en service :
 # le script lance un faux Albert et un proxy d'essai sur deux ports à lui.
 #
-# Un script par client dans scripts-test/clients/, du nom de sa page dans
+# Un script par client dans scripts-test/avant-release/clients/, du nom de sa page dans
 # docs/clients/. Il reçoit l'URL du proxy d'essai et la consigne, tourne dans
 # un dossier vide et sort en 77 si le client n'est pas installé.
 #
@@ -19,7 +19,7 @@
 #
 set -euo pipefail
 
-RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 BINAIRE="$(realpath "${1:-$RACINE/target/release/llm-proxy}")"
 shift || true
 PORT_ALBERT="${PORT_ALBERT:-8091}"
@@ -42,7 +42,7 @@ attendre() {
     return 1
 }
 
-python3 "$RACINE/scripts-test/clients/faux-albert.py" "$PORT_ALBERT" "$JOURNAL" &
+python3 "$RACINE/scripts-test/avant-release/clients/faux-albert.py" "$PORT_ALBERT" "$JOURNAL" &
 # Avant le proxy, qui lit modèles et plafonds à son démarrage.
 attendre "http://127.0.0.1:$PORT_ALBERT/v1/models"
 
@@ -53,6 +53,9 @@ printf '%s\n' "ALBERT_API_KEY=essai" "ALBERT_API_URL=http://127.0.0.1:$PORT_ALBE
 ( cd "$TRAVAIL/proxy" && exec "$BINAIRE" ) > "$TRAVAIL/proxy.log" 2>&1 &
 attendre "$URL/v1/models" || { cat "$TRAVAIL/proxy.log" >&2; exit 1; }
 echo "Clients sur $BINAIRE"
+echo "Lance chaque client du poste contre un faux Albert : il doit recevoir un"
+echo "appel à un outil inconnu et poursuivre son tour."
+echo "Durée : $DELAI_CLIENT secondes au plus par client."
 
 VERIFIES=0
 ECHECS=0
@@ -64,7 +67,7 @@ echec() {
     ECHECS=$((ECHECS + 1))
 }
 
-for script in "$RACINE"/scripts-test/clients/*.sh; do
+for script in "$RACINE"/scripts-test/avant-release/clients/*.sh; do
     nom="$(basename "$script" .sh)"
     [ $# -eq 0 ] || [[ " $* " == *" $nom "* ]] || continue
 

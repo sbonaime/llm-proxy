@@ -13,7 +13,7 @@
 #
 set -uo pipefail
 
-RACINE="$(cd "$(dirname "$0")/.." && pwd)"
+RACINE="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$RACINE"
 
 RAPIDE=0
@@ -41,7 +41,7 @@ bloquant() {
 # déjà dans .gitignore). Le script s'exclut lui-même : il cite les
 # caractères qu'il recherche.
 fichiers_verifies() {
-    git ls-files -- "$@" | grep -v '^scripts-test/qualite\.sh$'
+    git ls-files -- "$@" | grep -v '^scripts-test/avant-commit/qualite\.sh$'
 }
 
 # Sous-ensemble .rs/.js de fichiers_verifies, pour les greps sur les
@@ -85,6 +85,12 @@ grep_avertissement() {
 }
 
 echo "Qualité sur $RACINE"
+echo "Vérifie fmt, clippy, les tests et le style. Ne corrige rien."
+if [ "$RAPIDE" -eq 1 ]; then
+    echo "Durée : quelques secondes."
+else
+    echo "Durée : environ 30 secondes, davantage si le code Rust a changé."
+fi
 
 if [ "$RAPIDE" -eq 0 ]; then
     bloquant "cargo fmt --check" cargo fmt --check
@@ -94,7 +100,7 @@ if [ "$RAPIDE" -eq 0 ]; then
     # que par les tests, invisibles à --all-targets.
     bloquant "cargo clippy --bin llm-proxy" cargo clippy --bin llm-proxy --locked -- -D warnings
     bloquant "cargo test" cargo test --locked
-    bloquant "node scripts-test/test_page_etat.js" node scripts-test/test_page_etat.js
+    bloquant "node scripts-test/avant-commit/page-etat.js" node scripts-test/avant-commit/page-etat.js
 else
     echo "-- --rapide : greps seulement --"
 fi

@@ -38,11 +38,9 @@ cargo test       # tests unitaires et d'intégration
 Codeberg n'exécute aucune intégration continue (pas d'Actions) : lancez donc
 impérativement `cargo build` et `cargo test` en local avant d'ouvrir une pull
 request, rien ne les vérifiera automatiquement. Des scripts de test manuels sont
-aussi fournis : `./scripts-test/test_proxy.sh` et
-`./scripts-test/test_proxy_wellformed.sh` (voir
-[docs/tests.md](docs/tests.md)).
+aussi fournis, listés dans [scripts-test/README.md](scripts-test/README.md).
 
-`./scripts-test/qualite.sh` enchaîne fmt, clippy (avec et sans les tests),
+`./scripts-test/avant-commit/qualite.sh` enchaîne fmt, clippy (avec et sans les tests),
 les tests, les tests JS de la page d'état et des vérifications de style
 (panic-safety hors tests, ponctuation, longueur des commentaires) ; il ne
 corrige rien, lancez-le avant de commiter. `--rapide` saute les commandes

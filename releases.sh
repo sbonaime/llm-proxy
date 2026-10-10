@@ -130,7 +130,7 @@ echo "-- Tests --"
 echo "-- Build Linux x86_64 (natif) --"
 ( cd "$WT" && cargo build --release --locked )
 echo "-- Clients du poste --"
-"$WT/scripts-test/clients.sh" "$WT/target/release/llm-proxy"
+"$WT/scripts-test/avant-release/clients.sh" "$WT/target/release/llm-proxy"
 echo "-- Build Windows x86_64 (cross mingw) --"
 ( cd "$WT" && cargo build --release --target "$WIN_TARGET" --locked )
 

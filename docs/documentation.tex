@@ -879,6 +879,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item[SSE] \emph{Server-Sent Events}. Protocole HTTP de streaming unidirectionnel par lequel le proxy renvoie la réponse au client.
 \item[Tokenizer] Composant qui découpe le texte en jetons pour un modèle donné et dont dépendent les champs acceptés par le moteur.
 \item[Tool call] Appel d'outil : demande, émise par le modèle, d'exécuter une fonction structurée (écrire un fichier, lancer une commande).
+\item[vLLM] Serveur d'inférence libre qui exécute un modèle, derrière la passerelle d'une API comme Albert. Il valide les messages avec le tokenizer du modèle, d'où des refus qui varient d'un modèle à l'autre.
 \end{description}
 
 \newpage
@@ -889,6 +890,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item Dépôt du projet : \url{https://codeberg.org/jbousquie/llm-proxy}
 \item API Albert (Etalab), référence Swagger : \url{https://albert.api.etalab.gouv.fr/docs}
 \item Serveur de l'API Albert, code source : \url{https://github.com/etalab-ia/OpenGateLLM}
+\item vLLM (serveur d'inférence) : \url{https://github.com/vllm-project/vllm}
 \item Création d'une clé API Albert : \url{https://ia.numerique.gouv.fr/outils-ia/albert-api/}
 \item Modèles d'Albert : \url{https://guides.ia.numerique.gouv.fr/albert-api/modeles/available-models}
 \item OpenAI, \emph{Chat Completions} : \url{https://platform.openai.com/docs/api-reference/chat}

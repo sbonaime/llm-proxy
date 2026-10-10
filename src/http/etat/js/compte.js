@@ -31,15 +31,6 @@ function part(consomme, quota) {
   return quota ? Math.round((consomme / quota) * 100) : -1;
 }
 
-/* La charge d'une ligne : la plus occupée de ses deux limites. Le tri s'y fie,
-   sinon un modèle à 48 sur 50 RPM passait pour tranquille parce que ses
-   jetons, eux, étaient bas. */
-function partMinute(fenetre, plafonds) {
-  return Math.max(
-    part(fenetre.jetons_minute, tpmDuModele(plafonds, fenetre.modele)),
-    part(fenetre.requetes_minute, valeurDuModele(plafonds.rpm, fenetre.modele)));
-}
-
 function partJour(conso) {
   return Math.max(part(conso.requetes, conso.rpd), part(conso.jetons, conso.tpd));
 }
@@ -175,7 +166,8 @@ const OUBLI_MODELE_MS = 5 * 60 * 1000;
 
 /* Dernier instant où chaque modèle a consommé quelque chose. En mémoire et non
    en localStorage : au rechargement, la carte repart comme au lancement, avec
-   les seuls modèles qui travaillent. */
+   les seuls modèles qui travaillent. L'ordre des clés est celui de mise en
+   route : c'est l'ordre des lignes. */
 const derniereActivite = new Map();
 
 /* Les modèles assez récents pour garder leur ligne. */
@@ -186,7 +178,12 @@ function fenetresActives(fenetres, maintenant) {
       return true;
     }
     const vue = derniereActivite.get(fenetre.modele);
-    return vue !== undefined && maintenant - vue < OUBLI_MODELE_MS;
+    if (vue !== undefined && maintenant - vue < OUBLI_MODELE_MS) {
+      return true;
+    }
+    /* Oublié : s'il retravaille, il reprend une ligne en bas. */
+    derniereActivite.delete(fenetre.modele);
+    return false;
   });
 }
 
@@ -199,10 +196,10 @@ function resumeCharge(titre, lignes) {
   return titre + " : " + lignes.length + " modèle(s)";
 }
 
-/* La minute : tout modèle qui a travaillé récemment, le plus chargé en
-   tête. Les jetons départagent avant le nom, deux parts arrondies pareil
-   pouvant couvrir une fenêtre vide et une fenêtre chargée. */
-function minutesTriees(etat, plafonds) {
+/* La minute : tout modèle qui a travaillé récemment, dans l'ordre de mise en
+   route. Triées par charge, les lignes se doublaient et les barres semblaient
+   sauter. */
+function minutesTriees(etat) {
   const minutes = fenetresActives(
     fenetresSuivies(etat.sluicer.fenetres || [], etat.modeles || []), Date.now());
   /* L'allure a sa liste : elle dure plus longtemps que la fenêtre. */
@@ -214,10 +211,9 @@ function minutesTriees(etat, plafonds) {
     minute.allure_minute = allure ? allure.allure_minute : 0;
     minute.allure_requetes = allure ? allure.allure_requetes : 0;
   });
+  const rangs = Array.from(derniereActivite.keys());
   minutes.sort(function (premiere, seconde) {
-    return partMinute(seconde, plafonds) - partMinute(premiere, plafonds)
-      || seconde.jetons_minute - premiere.jetons_minute
-      || premiere.modele.localeCompare(seconde.modele);
+    return rangs.indexOf(premiere.modele) - rangs.indexOf(seconde.modele);
   });
   return minutes;
 }
@@ -239,7 +235,7 @@ function contenuCompte(etat) {
   const sluicer = etat.sluicer;
   const plafonds = sluicer.plafonds;
   const aligne = plafonds.compte_aligne;
-  const minutes = minutesTriees(etat, plafonds);
+  const minutes = minutesTriees(etat);
   const consommes = consommationsTriees(sluicer.journee);
   /* Le spreader coupé, le lissage l'est aussi. */
   const lissage = etat.config && etat.config.spreader ? etat.config.lissage : 0;

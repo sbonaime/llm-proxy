@@ -436,8 +436,8 @@ assert.match(cartes.compte.innerHTML, /inset\(0 10\.0% 0 0\)/);
 assert.match(cartes.compte.innerHTML, /niv calme[^>]*>●/);
 
 /*
-Le pli de la minute se trie comme celui du jour : le modèle le plus près de
-son TPM ouvre la liste et nomme le résumé.
+Le pli de la minute garde l'ordre de mise en route : le premier modèle vu
+ouvre la liste, même si le suivant est plus chargé.
 */
 cartes.compte.innerHTML = "";
 afficherCompte({
@@ -461,8 +461,8 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /<summary>minute : 2 modèle\(s\)<\/summary>/);
-assert.ok(cartes.compte.innerHTML.indexOf(">charge<") < cartes.compte.innerHTML.indexOf(">calme<"),
-          "le modèle le plus chargé devrait ouvrir le pli");
+assert.ok(cartes.compte.innerHTML.indexOf(">calme<") < cartes.compte.innerHTML.indexOf(">charge<"),
+          "le premier modèle mis en route devrait ouvrir le pli");
 
 /*
 Un modèle qui ne consomme plus garde sa ligne un moment, puis la perd : la

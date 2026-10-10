@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.24.0] - 2026-10-10
 
 ### Ajouté
 - Page d'état : deux barres continues suivent l'allure de chaque modèle actif, en jetons et en requêtes par minute. Un trait y marque le total réel de la minute.
@@ -14,12 +14,19 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Liste `allures` dans `/status`.
 - `scripts-test/clients.sh` passe avant chaque release : les clients installés sur le poste doivent recevoir un appel à un outil qu'ils ne connaissent pas et poursuivre leur tour.
 
+### Modifié
+- Le repli par défaut passe d'`openweight-medium` à `openweight-large` : `openweight-medium` n'appelait pas les outils. Au démarrage, le journal nomme un palier réglé sur un modèle qu'Albert ne déclare pas.
+
 ### Corrigé
 - Un appel d'outil écrit en texte n'est converti en vrai appel que vers un outil déclaré par la requête : un exemple cité reste du texte. Une réponse dont tous les appels sont écartés finit en `stop`.
 - En flux, le proxy comptait les jetons d'entrée de vLLM, de 11 à 46 % au-dessus de ceux d'Albert : il retenait pour rien. Le régulateur prend le compte d'Albert ; le `usage` relayé garde celui de vLLM, ce que le modèle a lu.
 - Une requête retenue avant l'envoi n'attend plus une seconde fois en fin de réponse.
 - Une réponse coupée par `max_tokens` garde son motif de fin `length` quand ses appels d'outils sont écartés.
 - Sous Windows, le proxy pouvait planter au démarrage juste après un redémarrage de la machine.
+- `reasoning_effort` : le cran `max` manquait à l'échelle, le dernier cran d'un modèle restait hors d'atteinte.
+- Quand Albert réaffecte un alias à un autre modèle, le proxy oublie le plancher de fenêtre et les efforts appris sur le précédent.
+- Page d'état : un modèle demandé par un alias n'avait pas son feu.
+- Journal : le cache annoncé pouvait dépasser l'entrée ("23808 jetons en cache sur 8171"). Les deux chiffres viennent du même compte.
 
 ## [0.23.0] - 2026-10-07
 

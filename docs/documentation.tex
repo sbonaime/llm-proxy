@@ -871,6 +871,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item[Fenêtre de contexte] Nombre maximal de jetons qu'un modèle accepte en entrée, historique compris.
 \item[Intercepteur] Maillon du pipeline qui transforme une réponse avant de la rendre au client.
 \item[Jeton] \emph{Token}. Unité de découpage du texte par le modèle, de l'ordre de quatre caractères en français. Sert d'unité de facturation et de quota.
+\item[mistral-common] Bibliothèque de Mistral qui prépare les messages pour ses modèles. Elle impose l'ordre des rôles et un identifiant d'outil de neuf caractères alphanumériques.
 \item[Modèle open-weight] Modèle dont les poids sont publiés, ce qu'Albert héberge et sert.
 \item[OTLP] \emph{OpenTelemetry Protocol}. Protocole d'export des traces vers un collecteur d'observabilité.
 \item[Passthrough] Relais direct d'une requête vers un backend sans traduction, utilisé pour joindre l'API Anthropic sur les modèles Claude.
@@ -891,6 +892,7 @@ La vérification de version appelle un tiers, la forge Codeberg : requête \verb
 \item API Albert (Etalab), référence Swagger : \url{https://albert.api.etalab.gouv.fr/docs}
 \item Serveur de l'API Albert, code source : \url{https://github.com/etalab-ia/OpenGateLLM}
 \item vLLM (serveur d'inférence) : \url{https://github.com/vllm-project/vllm}
+\item mistral-common (préparation des messages des modèles Mistral) : \url{https://github.com/mistralai/mistral-common}
 \item Modèles d'Albert : \url{https://guides.ia.numerique.gouv.fr/albert-api/modeles/available-models}
 \item OpenAI, \emph{Chat Completions} : \url{https://platform.openai.com/docs/api-reference/chat}
 \item OpenAI, \emph{Responses} : \url{https://platform.openai.com/docs/api-reference/responses}

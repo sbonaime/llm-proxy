@@ -285,12 +285,14 @@ if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
 fi
 git push "$REMOTE" "$TAG"
 
-# --- Notes de release : section du CHANGELOG.md (au commit cible) + pied de page ---
-FOOTER="Archives compilées localement (Rust stable), chacune contenant l'exécutable, la documentation PDF, le .env.example et la licence : llm-proxy-linux-x86_64_v$VERSION.tar.gz (Linux glibc x86_64), llm-proxy-windows-x86_64_v$VERSION.zip (Windows x86_64, cross-compilé mingw-w64)"
+# --- Notes de release : notes de la version (au commit cible) + section Archives ---
+CIBLES="Linux x86_64 et Windows x86_64"
 if [ -f "dist/llm-proxy-linux-aarch64_v$VERSION.tar.gz" ]; then
-    FOOTER="$FOOTER, llm-proxy-linux-aarch64_v$VERSION.tar.gz (Linux glibc ARM64, compilé nativement)"
+    CIBLES="Linux x86_64, Linux ARM64 (Raspberry Pi OS, Debian aarch64) et Windows x86_64"
 fi
-FOOTER="$FOOTER et SHA256SUMS (vérifiable avec sha256sum -c SHA256SUMS)."
+FOOTER="### Archives
+
+$CIBLES. Chacune contient l'exécutable, la documentation PDF de la version, le \`.env.example\` et la licence. Les empreintes sont dans \`SHA256SUMS\`."
 # Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main
 # pour cette version, s'il existe : le CHANGELOG documente le dépôt, avec le
 # pourquoi et les mesures, alors qu'une note de version s'adresse à quelqu'un
@@ -308,7 +310,7 @@ else
 fi
 
 if [ -n "$SECTION" ]; then
-    NOTE="$(printf '%s\n\n---\n\n%s' "$SECTION" "$FOOTER")"
+    NOTE="$(printf '%s\n\n%s' "$SECTION" "$FOOTER")"
 else
     echo "AVERTISSEMENT : ni $NOTES_DIR/$TAG.md ni section [$VERSION] dans CHANGELOG.md, notes minimales." >&2
     NOTE="$FOOTER"

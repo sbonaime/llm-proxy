@@ -8,11 +8,13 @@ n'ont pas le même lecteur : le CHANGELOG documente le dépôt, avec le pourquoi
 les mesures, alors qu'une note de version s'adresse à quelqu'un qui se demande
 s'il doit changer de binaire.
 
-D'où quelques règles, dont `v0.5.0.md` est un exemple :
+D'où quelques règles, dont `v0.24.0.md` est un exemple :
 
 - une vingtaine de lignes, pas davantage ;
-- les changements de comportement en tête, sous un titre qui les annonce ;
+- trois sections au plus, dans cet ordre : `### Modifications`,
+  `### Nouveautés`, `### Corrections` ;
+- les changements de comportement sous `### Modifications` ;
 - une ligne par nouveauté, ce qu'elle apporte plutôt que comment elle marche ;
 - rien sur l'organisation interne du code ni sur la documentation du dépôt, sauf
   si le lecteur en tire quelque chose ;
-- pas de pied de page sur les binaires : le script l'ajoute lui-même.
+- pas de section sur les binaires : le script ajoute `### Archives` lui-même.

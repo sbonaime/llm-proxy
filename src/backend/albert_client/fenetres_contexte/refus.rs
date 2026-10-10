@@ -4,9 +4,11 @@
 //! valent sont dans `docs/notes-techniques.md`.
 
 /// Ce qui précède la vraie fenêtre : "context length is only 128000 tokens".
+/// vLLM l'écrit dans ses deux refus de fenêtre, au 2026-10-10.
 const AMORCE_FENETRE_REFUSEE: &str = "context length is ";
 
-/// Ce qui encadre le `max_tokens` de la requête refusée.
+/// Ce qui encadre le `max_tokens` de la requête refusée. Absent de vLLM au
+/// 2026-10-10.
 const AMORCE_SORTIE_DEMANDEE: &str = "requested ";
 const SUITE_SORTIE_DEMANDEE: &str = " output tokens";
 

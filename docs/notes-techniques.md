@@ -167,6 +167,11 @@ only 128000 tokens`. Sur `openweight-large`, un refus qui ne cite aucune
 fenêtre, `max_tokens must be at least 1, got -3830`. Le troisième n'est pas
 rattrapable : la valeur ne s'y déduirait que par soustraction.
 
+Code de vLLM lu le 2026-10-10 : deux refus de fenêtre, en jetons ou en
+caractères, tous deux en `maximum context length is N tokens`. `at least` n'y
+est écrit que si l'entrée a été tronquée. `requested N output tokens` n'y est
+plus.
+
 Le libellé Mistral, lui, donne l'entrée exacte : `You passed 139117 input
 tokens`. Le proxy la lit pour juger si le refus prouve une fenêtre plus étroite
 que déclarée. Sur le libellé vLLM, il se rabat sur le plus grand compte accepté,

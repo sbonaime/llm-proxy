@@ -34,10 +34,10 @@ MODELES=(
 )
 
 # Réglages par défaut, tous surchargeables en option.
-# L'attente entre requêtes tient le plafond de 10 requêtes par minute
-# d'openweight-large, le plus bas du compte.
+# L'attente tient le plafond de 10 requêtes par minute d'openweight-large :
+# 7 s sur un seul modèle, 1 s quand les modèles alternent.
 passes=3
-attente_requete=7
+attente_requete=""
 attente_passe=0
 proxy="http://127.0.0.1:8080"
 
@@ -53,7 +53,8 @@ afficher_aide() {
 Usage : mesurer.sh [options]
 
   --passes N            nombre de passes (défaut : 3)
-  --attente-requete S   secondes entre deux requêtes (défaut : 7)
+  --attente-requete S   secondes entre deux requêtes (défaut : 1, ou 7
+                        sur un seul modèle)
   --attente-passe S     secondes entre deux passes (défaut : 0)
   --modele NOM          ne mesurer que ce modèle, répétable
   --proxy URL           proxy à comparer (défaut : http://127.0.0.1:8080)
@@ -82,6 +83,10 @@ analyser_options() {
   done
   if [ ${#modeles_demandes[@]} -gt 0 ]; then
     MODELES=("${modeles_demandes[@]}")
+  fi
+  if [ -z "${attente_requete}" ]; then
+    attente_requete=1
+    if [ ${#MODELES[@]} -eq 1 ]; then attente_requete=7; fi
   fi
 }
 
@@ -134,11 +139,13 @@ jouer_une_passe() {
   local numero="$1" dossier_passe="$2" releve="$3"
   mkdir -p "${dossier_passe}"
 
-  for modele in "${MODELES[@]}"; do
-    printf '  %s%-18s%s' "${gris}" "${modele}" "${neutre}"
-    for fichier_cas in "${DOSSIER}"/cas/*.json; do
-      local cas voie code sortie
-      cas="$(basename "${fichier_cas}" .json)"
+  # Un cas sur tous les modèles, puis le suivant : deux requêtes au même
+  # modèle sont ainsi espacées.
+  for fichier_cas in "${DOSSIER}"/cas/*.json; do
+    local cas modele voie code sortie
+    cas="$(basename "${fichier_cas}" .json)"
+    printf '  %s%-26s%s' "${gris}" "${cas}" "${neutre}"
+    for modele in "${MODELES[@]}"; do
       for voie in direct proxy; do
         sortie="${dossier_passe}/${modele}__${cas}__${voie}.json"
         code="$(envoyer_cas "${fichier_cas}" "${modele}" "${voie}" "${sortie}")"
@@ -308,10 +315,10 @@ main() {
   mkdir -p "${dossier_resultats}"
   echo "cas;modele;voie;code_http" > "${releve}"
 
-  # Trois secondes par réponse, relevées le 2026-10-10.
+  # Deux secondes par réponse, relevées le 2026-10-11.
   local fichiers_cas=("${DOSSIER}"/cas/*.json)
   local requetes=$((${#fichiers_cas[@]} * ${#MODELES[@]} * passes * 2))
-  local minutes=$(((requetes * (attente_requete + 3) + 59) / 60))
+  local minutes=$(((requetes * (attente_requete + 2) + 59) / 60))
 
   echo "Mesure des contournements d'Albert"
   echo "  Envoie chaque cas en direct puis par le proxy et dit, par modèle,"

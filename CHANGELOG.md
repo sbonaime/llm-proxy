@@ -15,7 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `scripts-test/clients.sh` passe avant chaque release : les clients installés sur le poste doivent recevoir un appel à un outil qu'ils ne connaissent pas et poursuivre leur tour.
 
 ### Modifié
-- Le repli par défaut passe d'`openweight-medium` à `openweight-large` : `openweight-medium` n'appelait pas les outils. Au démarrage, le journal nomme un palier réglé sur un modèle qu'Albert ne déclare pas.
+- Le repli par défaut passe d'`openweight-medium` à `openweight-large` : `openweight-medium` n'appelait pas les outils. Au démarrage, le journal signale une variable `ALBERT_FALLBACK_*` réglée sur un modèle qui n'existe pas ou qui n'existe plus.
 
 ### Corrigé
 - Un appel d'outil écrit en texte n'est converti en vrai appel que vers un outil déclaré par la requête : un exemple cité reste du texte. Une réponse dont tous les appels sont écartés finit en `stop`.
@@ -23,7 +23,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Une requête retenue avant l'envoi n'attend plus une seconde fois en fin de réponse.
 - Une réponse coupée par `max_tokens` garde son motif de fin `length` quand ses appels d'outils sont écartés.
 - Sous Windows, le proxy pouvait planter au démarrage juste après un redémarrage de la machine.
-- `reasoning_effort` : le cran `max` manquait à l'échelle, le dernier cran d'un modèle restait hors d'atteinte.
+- `reasoning_effort` : le niveau `max` manquait à l'échelle, le dernier niveau d'un modèle restait hors d'atteinte.
 - Quand Albert réaffecte un alias à un autre modèle, le proxy oublie le plancher de fenêtre et les efforts appris sur le précédent.
 - Page d'état : un modèle demandé par un alias n'avait pas son feu.
 - Journal : le cache annoncé pouvait dépasser l'entrée ("23808 jetons en cache sur 8171"). Les deux chiffres viennent du même compte.

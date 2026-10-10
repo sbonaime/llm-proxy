@@ -34,7 +34,7 @@ MODELES=(
 )
 
 # Réglages par défaut, tous surchargeables en option.
-# L'attente tient le plafond de 10 requêtes par minute d'openweight-large :
+# L'attente tient sous le plafond de requêtes par minute le plus bas du compte :
 # 7 s sur un seul modèle, 1 s quand les modèles alternent.
 passes=3
 attente_requete=""

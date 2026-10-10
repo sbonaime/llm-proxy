@@ -33,8 +33,11 @@
   </section>
 
   <section class="flux">
-    <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
-    <div class="corps" id="clients"></div>
+    <header class="prefixe" id="entete-fenetres" title="models"><b>modèles</b>: fenêtres réellement servies</header>
+    <div class="corps" id="fenetres"></div>
+    <p class="commentaire">Les lignes pâles : relayés sans correction ni
+    traduction, régulés sauf la transcription. La pastille <i>tools</i> apparaît
+    dès qu'un modèle a appelé un outil.</p>
   </section>
  </div>
 
@@ -56,6 +59,11 @@
     <p class="commentaire" id="note-modeles"></p>
   </section>
 
+  <section class="flux">
+    <header class="prefixe" title="clients"><b>agents</b>: appels et corrections, par agent</header>
+    <div class="corps" id="clients"></div>
+  </section>
+
   <section class="flux" id="carte-retry" hidden>
     <header class="prefixe" title="retry"><b>refus d'Albert</b>: attentes, abandons et cooldowns</header>
     <div class="corps" id="retry"></div>
@@ -67,14 +75,6 @@
   <section class="flux">
     <header class="prefixe"><b>compte</b>: limites et consommation</header>
     <div class="corps" id="compte"></div>
-  </section>
-
-  <section class="flux">
-    <header class="prefixe" id="entete-fenetres" title="models"><b>modèles</b>: fenêtres réellement servies</header>
-    <div class="corps" id="fenetres"></div>
-    <p class="commentaire">Les lignes pâles : relayés sans correction ni
-    traduction, régulés sauf la transcription. La pastille <i>tools</i> apparaît
-    dès qu'un modèle a appelé un outil.</p>
   </section>
  </div>
 </div>

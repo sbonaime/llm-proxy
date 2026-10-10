@@ -15,6 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - `tool_calls: []` n'est plus retiré par défaut. `RETRAIT_TOOL_CALLS_VIDES=true` le rétablit.
 - `scripts-test/` est rangé par moment d'usage, avec un README.
+- Page d'état : la carte des modèles passe sous le régulateur, celle des agents sous les appels aboutis.
 
 ## [0.24.0] - 2026-10-10
 

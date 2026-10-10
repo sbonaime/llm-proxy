@@ -45,8 +45,12 @@ fn test_sanitize_message_empty_tool_calls() {
         reasoning: None,
         reasoning_content: None,
     };
-    let sanitized = sanitize_message(msg);
+    let sanitized = sanitize_message(msg.clone(), true);
     assert!(sanitized.tool_calls.is_none());
+
+    // Réglage coupé, le tableau vide part tel quel.
+    let intact = sanitize_message(msg, false);
+    assert_eq!(intact.tool_calls.map(|appels| appels.len()), Some(0));
 }
 
 #[test]
@@ -60,7 +64,7 @@ fn test_sanitize_message_long_tool_call_id() {
         reasoning: None,
         reasoning_content: None,
     };
-    let sanitized = sanitize_message(msg);
+    let sanitized = sanitize_message(msg, false);
     assert_eq!(sanitized.tool_call_id.unwrap().len(), 9);
 }
 

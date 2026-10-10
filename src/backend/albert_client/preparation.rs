@@ -42,11 +42,12 @@ pub(super) fn preparer_corps(
     url: &str,
     mode: Mode,
     plafond_max_tokens: u32,
+    retirer_tool_calls_vides: bool,
 ) -> Result<CorpsPrepare> {
     request.stream = Some(mode == Mode::Flux);
     regler_stream_options(request, mode);
 
-    let mut corrections = adapter_messages(request);
+    let mut corrections = adapter_messages(request, retirer_tool_calls_vides);
     corrections.extend(ajuster_outils(request));
     corrections.extend(borner_max_tokens(request, plafond_max_tokens));
 
@@ -91,18 +92,24 @@ fn regler_stream_options(request: &mut ChatCompletionRequest, mode: Mode) {
 /// Nettoie les champs qu'Albert refuse, replie les `system` en cours de
 /// conversation et pontifie les enchaînements `tool` interdits. Rend les
 /// étiquettes de correction, observées autour de chaque étape.
-fn adapter_messages(request: &mut ChatCompletionRequest) -> Vec<&'static str> {
+fn adapter_messages(
+    request: &mut ChatCompletionRequest,
+    retirer_tool_calls_vides: bool,
+) -> Vec<&'static str> {
     let mut corrections: Vec<&'static str> = Vec::new();
     let messages = std::mem::take(&mut request.messages);
 
-    if messages.iter().any(a_des_tool_calls_vides) {
+    if retirer_tool_calls_vides && messages.iter().any(a_des_tool_calls_vides) {
         corrections.push("tool_calls_vides_retires");
     }
     if messages.iter().any(a_des_identifiants_a_conformer) {
         corrections.push("identifiants_conformes");
     }
 
-    let nettoyes: Vec<_> = messages.into_iter().map(sanitize_message).collect();
+    let nettoyes: Vec<_> = messages
+        .into_iter()
+        .map(|message| sanitize_message(message, retirer_tool_calls_vides))
+        .collect();
     let avant_repli = nettoyes.len();
 
     let replies = fold_inline_system(nettoyes);

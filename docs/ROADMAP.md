@@ -106,6 +106,8 @@ supprimer : le catalogue change. On garde et on rejoue le script.
   modèles l'acceptent, elle n'évite donc plus de 400 et sort de `REJET_ALBERT`.
   Mais le catalogue bouge et le prochain modèle peut la redemander : cinq
   lignes inertes valent mieux qu'un 400 chez un utilisateur.
+  Revu le 2026-10-10 : toujours acceptée par les six modèles, elle passe
+  derrière `RETRAIT_TOOL_CALLS_VIDES`, coupée par défaut.
 
 ### Identifiants d'outil : la règle et ce qu'elle a corrigé
 
@@ -124,7 +126,7 @@ les entrées refusées changent de sortie.
 Mesuré sur medium et small, mêmes verdicts : `123456789` et
 `call_0Ouv...123456789` passent, `c1`, `abcdefgh` et `abc-defgh` sont refusés.
 Les quatre autres modèles n'ont pas ce filtre. Les trois refus se rejouent,
-cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
+cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
 
 - [x] Réparation du JSON des arguments : ne pas supprimer. Décidé le
   2026-09-04. L'entrée mélangeait deux mécanismes.
@@ -138,7 +140,7 @@ cas 06, 07 et 08 de `scripts-test/contournements-albert/`.
   produisent le défaut sont justement ceux qu'on n'observe pas. Le coût est
   asymétrique, cinq lignes inertes contre un appel d'outil cassé en silence.
 
-- [x] Script de mesure posé dans `scripts-test/contournements-albert/` : huit
+- [x] Script de mesure posé dans `scripts-test/utilite-proxy/` : huit
   cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
   Albert change ses modèles, "accepté aujourd'hui" se périme.
 
@@ -189,7 +191,7 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
 
 - [x] Couvrir toute l'API Albert : embeddings et rerank par le régulateur,
   collections, documents, chunks et search relayés tels quels (PR 64, 65).
-  Vérifié avec Camille pour le chat et le rerank, avec `scripts-test/fumee.sh`
+  Vérifié avec Camille pour le chat et le rerank, avec `scripts-test/avant-release/fumee.sh`
   pour les embeddings et `GET /v1/collections`.
 - [x] Essayer le dépôt d'un document et une recherche via le proxy : fait à la
   main le 2026-09-13. Création de collection, dépôt multipart, liste, recherche,
@@ -329,4 +331,4 @@ l'interface sans passer en 2.0. Pas avant :
 - [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
 - [ ] Dater la section `[Non publié]` du CHANGELOG.
-- [ ] Passer `scripts-test/fumee.sh` après l'installation du binaire.
+- [ ] Passer `scripts-test/avant-release/fumee.sh` après l'installation du binaire.

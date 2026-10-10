@@ -37,6 +37,7 @@ impl AlbertBackend {
             &url,
             Mode::Complet,
             self.config.max_tokens_plafond,
+            self.config.retrait_tool_calls_vides,
         )?;
 
         // Corrections et requête sont comptées avant l'appel, qu'Albert
@@ -103,6 +104,7 @@ impl AlbertBackend {
             &url,
             Mode::Flux,
             self.config.max_tokens_plafond,
+            self.config.retrait_tool_calls_vides,
         )?;
 
         self.metriques.enregistrer_requete_traitee();

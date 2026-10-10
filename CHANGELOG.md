@@ -5,6 +5,17 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+- `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
+- Page d'état : la carte config montre ces deux réglages.
+- `scripts-test/utilite-proxy/` : chaque cas part en direct puis par le proxy, pour savoir si une correction sert encore.
+
+### Modifié
+- `tool_calls: []` n'est plus retiré par défaut. `RETRAIT_TOOL_CALLS_VIDES=true` le rétablit.
+- `scripts-test/` est rangé par moment d'usage, avec un README.
+
 ## [0.24.0] - 2026-10-10
 
 ### Ajouté

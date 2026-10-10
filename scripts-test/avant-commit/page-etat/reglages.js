@@ -33,14 +33,16 @@ afficherConfig(
     ecoute: "127.0.0.1:8080", flux: true, prefixe_modeles: true, passthrough: false,
     jeton_api: false, repli_defaut: "openweight-medium", raisonnement: "defaut",
     timeout_secs: 300, lissage: 25, spreader: true, reprise_panne_secs: 60,
+    correction_appels_texte: true, retrait_tool_calls_vides: false,
     fichier: "~/.env",
   },
   { retry_actif: true },
 );
 /* Écoute locale : pas de ligne, la barre d'adresse le dit déjà. */
 assert.ok(!cartes.config.innerHTML.includes("écoute"));
-/* Un seul réglage coupé, le passthrough : il passe sous le pli. */
-assert.match(cartes.config.innerHTML, /<summary>1 réglage coupé<\/summary>/);
+/* Deux réglages coupés, passthrough et retrait des tool_calls vides. */
+assert.match(cartes.config.innerHTML, /<summary>2 réglages coupés<\/summary>/);
+assert.match(cartes.config.innerHTML, /appels d'outil écrits dans le texte.*convertis/);
 assert.match(cartes.config.innerHTML, /puis toutes les 60 s sur panne/);
 
 /*
@@ -61,7 +63,7 @@ la page est servie sur la boucle locale, elle seule peut le signaler.
 */
 assert.match(cartes.config.innerHTML, /^<div class="ligne"><span class="niv warn[^>]*>🌐/);
 assert.match(cartes.config.innerHTML, /ouvert sur le réseau, la clé Albert avec/);
-assert.match(cartes.config.innerHTML, /<summary>5 réglages coupés<\/summary>/);
+assert.match(cartes.config.innerHTML, /<summary>7 réglages coupés<\/summary>/);
 
 /*
 22 ter. Même adresse, jeton exigé : une installation correcte, pas une

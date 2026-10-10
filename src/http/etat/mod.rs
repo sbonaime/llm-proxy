@@ -118,6 +118,8 @@ fn config_en_json(state: &AppState) -> serde_json::Value {
         "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
         "plafond_max_tokens": state.backend.max_tokens_plafond(),
         "etat_persistant": state.backend.etat_persistant(),
+        "retrait_tool_calls_vides": state.backend.retrait_tool_calls_vides(),
+        "correction_appels_texte": state.backend.correction_appels_texte(),
         // Réglage à portée de sécurité : hors de la boucle locale, le proxy
         // sert la clé Albert à qui atteint le port.
         "ecoute": state.backend.ecoute(),

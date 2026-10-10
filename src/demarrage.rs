@@ -22,6 +22,24 @@ use tracing::info;
 /// se ferme jamais et de finir en SIGKILL.
 const GRACE_SHUTDOWN_SECS: u64 = 10;
 
+/// Monte les intercepteurs de réponse.
+///
+/// L'ordre compte : le fixer convertit les appels d'outil écrits dans le texte,
+/// le sanitizer filtre les noms corrompus, y compris ceux que le fixer vient de
+/// produire ; la réparation d'arguments ne travaille que sur ce qui reste.
+fn construire_pipeline(corriger_appels_texte: bool) -> InterceptorPipeline {
+    let mut pipeline = InterceptorPipeline::new();
+    if corriger_appels_texte {
+        pipeline = pipeline.add(ToolCallFixerInterceptor::new());
+    } else {
+        // ponytail: en flux, le portillon retient encore ce texte jusqu'à la fin.
+        info!("🔧 Correction des appels d'outil écrits dans le texte coupée");
+    }
+    pipeline
+        .add(ToolCallSanitizerInterceptor::new())
+        .add(ToolCallArgsRepairInterceptor::new())
+}
+
 /// Ligne de version, celle de la bannière de démarrage.
 fn ligne_version() -> String {
     format!(
@@ -111,15 +129,7 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     // Relève les plafonds du compte, puis toutes les six heures.
     backend.surveiller_plafonds();
 
-    // L'ordre compte : le fixer convertit les tool_calls XML en JSON, le
-    // sanitizer filtre les noms corrompus, y compris ceux que le fixer vient de
-    // produire ; la réparation d'arguments ne travaille que sur ce qui reste.
-    let pipeline = Arc::new(
-        InterceptorPipeline::new()
-            .add(ToolCallFixerInterceptor::new())
-            .add(ToolCallSanitizerInterceptor::new())
-            .add(ToolCallArgsRepairInterceptor::new()),
-    );
+    let pipeline = Arc::new(construire_pipeline(config.correction_appels_texte));
 
     if config.stream_enabled {
         info!("🌊 Relais du flux activé : les réponses partent au fil de l'eau");
@@ -258,6 +268,35 @@ async fn signal_extinction() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn la_correction_des_appels_texte_se_coupe() {
+        let reponse = || -> crate::models::openai::ChatCompletionResponse {
+            serde_json::from_value(serde_json::json!({
+                "id": "x", "object": "chat.completion", "created": 1, "model": "m",
+                "choices": [{
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": "<tool_call>\n<function=lire>\n</function>\n</tool_call>"
+                    },
+                    "finish_reason": "stop"
+                }]
+            }))
+            .expect("réponse de test")
+        };
+        let outils = ["lire".to_string()];
+
+        let corrigee = super::construire_pipeline(true)
+            .apply(reponse(), &outils)
+            .expect("pipeline");
+        assert!(corrigee.reponse.choices[0].message.tool_calls.is_some());
+
+        let intacte = super::construire_pipeline(false)
+            .apply(reponse(), &outils)
+            .expect("pipeline");
+        assert!(intacte.reponse.choices[0].message.tool_calls.is_none());
+    }
+
     /// L'annonce des routes est écrite à la main et trois routes y ont déjà
     /// manqué. Les deux côtés sont donc lus à la source, faute de pouvoir
     /// énumérer les routes d'un `Router` axum.

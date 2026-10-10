@@ -39,6 +39,8 @@ fn config(serveur: &MockServer) -> Config {
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
         etat_persistant: false,
+        retrait_tool_calls_vides: false,
+        correction_appels_texte: true,
     }
 }
 

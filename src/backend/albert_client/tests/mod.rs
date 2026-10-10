@@ -88,6 +88,8 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
         etat_persistant: false,
+        retrait_tool_calls_vides: false,
+        correction_appels_texte: true,
     }
 }
 
@@ -158,6 +160,8 @@ fn test_backend_creation() {
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
         etat_persistant: false,
+        retrait_tool_calls_vides: false,
+        correction_appels_texte: true,
     };
 
     let backend = AlbertBackend::new(config);

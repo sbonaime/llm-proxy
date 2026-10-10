@@ -137,6 +137,16 @@ impl AlbertBackend {
         self.config.etat_persistant
     }
 
+    /// Vrai si les `tool_calls` vides sont retirés avant l'envoi.
+    pub fn retrait_tool_calls_vides(&self) -> bool {
+        self.config.retrait_tool_calls_vides
+    }
+
+    /// Vrai si les appels d'outil écrits dans le texte sont convertis.
+    pub fn correction_appels_texte(&self) -> bool {
+        self.config.correction_appels_texte
+    }
+
     /// La fenêtre de la minute, pour `fenetre.json`.
     pub(crate) fn exporter_fenetres(&self) -> Vec<crate::sluicer::FenetreExportee> {
         self.sluicer.exporter_fenetres()

@@ -223,6 +223,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
 \verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models|, requis par Claude Code & \verb|false| \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
+\verb|CORRECTION_APPELS_OUTIL_TEXTE| & Convertir en \verb|tool_calls| un appel d'outil écrit dans le texte, en XML ou en \verb|[TOOL_CALLS]| & \verb|true| \\
 \verb|ETAT_PERSISTANT| & Conserver les compteurs de la page d'état au redémarrage, dans \verb|etat.json| & \verb|false| \\
 \verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & \emph{vide} \\
 \verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans \verb|max_tokens| n'est pas touchée & \verb|16384| \\
@@ -236,6 +237,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|REASONING_|\textit{palier} & Politique du palier ou \verb|herite| & \verb|herite| \\
 \verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
+\verb|RETRAIT_TOOL_CALLS_VIDES| & Retirer un tableau \verb|tool_calls| vide avant l'envoi à Albert & \verb|false| \\
 \verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 et sur les pannes 502/503 & \verb|true| \\
 \verb|RETRY_PANNE_INTERVALLE_SECS| & Intervalle des reprises sur panne une fois le backoff épuisé, en secondes & \verb|60| \\
 \verb|RUST_LOG| & Niveau de verbosité des journaux console & \verb|info| \\
@@ -409,7 +411,7 @@ L'API Albert attend des requêtes bien formées. Un client en mode agent en prod
 
 \begin{itemize}
 \item \textbf{Ordre des rôles} : un message \verb|user| qui suit un résultat d'outil est refusé (\texttt{400 Unexpected role 'user' after role 'tool'}), alors que la séquence arrive dès qu'on écrit une instruction après un tour d'outil. \verb|bridge_tool_to_user| glisse à cette frontière un message \verb|assistant| réduit à une espace.
-\item \textbf{Identifiants et champs vides} : \verb|sanitize_message| raccourcit les identifiants de tool calls trop longs et supprime les tableaux \verb|tool_calls| vides, également refusés.
+\item \textbf{Identifiants et champs vides} : \verb|sanitize_message| réécrit les identifiants de tool calls non conformes. Sous \verb|RETRAIT_TOOL_CALLS_VIDES=true|, il supprime aussi les tableaux \verb|tool_calls| vides ; les six modèles les acceptent depuis le 2026-09-04.
 \item \textbf{Messages système repliés} : \verb|fold_inline_system| replie dans un message voisin tout message \verb|system| situé en cours de conversation, par exemple un \verb|<system-reminder>| inséré par Claude Code, Albert n'acceptant ce rôle qu'en tête.
 \item \textbf{Tableau d'outils vide} : \verb|tools: []|, que Claude Code envoie sur ses requêtes auxiliaires, est refusé en 400 (\verb|`tools` must not be an empty array|). La fonction \verb|ajuster_outils| le retire, avec la stratégie d'appel qui n'a plus d'objet.
 \item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même.
@@ -751,7 +753,7 @@ Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| 
 \item la conversion SSE des deux protocoles.
 \end{itemize}
 
-Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Des scripts de bout en bout accompagnent le dépôt dans \verb|scripts-test/| : \verb|test_proxy.sh| pour la correction d'une réponse XML, \verb|test_proxy_wellformed.sh| pour le passthrough d'une réponse déjà correcte, \verb|fumee.sh| pour contrôler un proxy installé contre l'Albert réel. \verb|surveiller-api.py| compare chaque jour les routes d'Albert au relevé de la veille et prévient quand elles changent. \verb|test_page_etat.js| vérifie les jugements de la page d'état, sous \verb|node| et sans dépendance ; il imprime le nombre de vérifications passées. Les scripts bash portent \verb|set -euo pipefail| : ils s'arrêtent à la première commande en échec.
+Les tests d'intégration s'appuient sur un serveur HTTP simulé (\verb|wiremock|). Des scripts accompagnent le dépôt dans \verb|scripts-test/|, rangés par moment d'usage. \verb|utilite-proxy/appel-outil.sh| et \verb|utilite-proxy/mesurer.sh| envoient la même requête à Albert en direct puis par le proxy, et disent sur combien de modèles une correction est nécessaire. \verb|avant-release/fumee.sh| contrôle un proxy installé contre l'Albert réel. \verb|veille/surveiller-api.py| compare chaque jour les routes d'Albert au relevé de la veille et prévient quand elles changent. \verb|avant-commit/page-etat.js| vérifie les jugements de la page d'état, sous \verb|node| et sans dépendance ; il imprime le nombre de vérifications passées. Les scripts bash portent \verb|set -euo pipefail| : ils s'arrêtent à la première commande en échec.
 
 Deux règles de forme, vérifiées à la relecture : 200 lignes de code par fichier au plus et un en-tête de module en tête de chaque fichier. Un fichier trop long est découpé par responsabilité, au besoin dans un sous-répertoire.
 

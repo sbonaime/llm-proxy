@@ -194,6 +194,13 @@ pub struct Config {
     /// démarrage à l'autre, dans `etat.json`. Défaut false : les compteurs
     /// repartent de zéro à chaque démarrage.
     pub etat_persistant: bool,
+
+    /// `RETRAIT_TOOL_CALLS_VIDES` : retirer un `tool_calls: []`. Défaut false.
+    pub retrait_tool_calls_vides: bool,
+
+    /// `CORRECTION_APPELS_OUTIL_TEXTE` : convertir un appel d'outil écrit
+    /// dans le texte. Défaut true.
+    pub correction_appels_texte: bool,
 }
 
 impl Config {
@@ -250,6 +257,8 @@ impl Config {
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
             max_tokens_plafond: parse_jetons_env("MAX_TOKENS_PLAFOND", 16384),
             etat_persistant: parse_bool_env("ETAT_PERSISTANT", false),
+            retrait_tool_calls_vides: parse_bool_env("RETRAIT_TOOL_CALLS_VIDES", false),
+            correction_appels_texte: parse_bool_env("CORRECTION_APPELS_OUTIL_TEXTE", true),
         })
     }
 

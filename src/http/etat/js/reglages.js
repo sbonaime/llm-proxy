@@ -229,4 +229,10 @@ function rangerInterrupteurs(config, backend, actifs, coupes) {
   ranger(config.passthrough, ligne("info", "↪️", "passthrough", oui(config.passthrough)));
   ranger(config.prefixe_modeles,
          ligne("info", "🏷️", "préfixe anthropic", oui(config.prefixe_modeles)));
+  ranger(config.correction_appels_texte,
+         ligne("info", "🔧", "appels d'outil écrits dans le texte",
+               config.correction_appels_texte ? "convertis" : "laissés"));
+  ranger(config.retrait_tool_calls_vides,
+         ligne("info", "🧹", "tool_calls vides",
+               config.retrait_tool_calls_vides ? "retirés" : "laissés"));
 }

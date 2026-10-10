@@ -53,7 +53,7 @@ pub(super) fn a_des_identifiants_a_conformer(msg: &Message) -> bool {
     dans_les_appels || dans_la_reference
 }
 
-/// Vrai si ce message porte un `tool_calls` vide, qu'Albert refuse.
+/// Vrai si ce message porte un `tool_calls` vide.
 pub(super) fn a_des_tool_calls_vides(msg: &Message) -> bool {
     msg.tool_calls
         .as_ref()
@@ -63,15 +63,12 @@ pub(super) fn a_des_tool_calls_vides(msg: &Message) -> bool {
 /// Nettoie un message avant envoi à l'API Albert.
 ///
 /// Corrections appliquées :
-/// - `tool_calls: []` vide → supprimé (champ absent)
+/// - `tool_calls: []` vide → supprimé si `retirer_tool_calls_vides`
 /// - `tool_calls[].id` non conforme → remplacé par neuf caractères
 /// - `tool_call_id` non conforme → remplacé par neuf caractères
-pub(super) fn sanitize_message(mut msg: Message) -> Message {
-    // Supprimer tool_calls vide
-    if let Some(ref tcs) = msg.tool_calls {
-        if tcs.is_empty() {
-            msg.tool_calls = None;
-        }
+pub(super) fn sanitize_message(mut msg: Message, retirer_tool_calls_vides: bool) -> Message {
+    if retirer_tool_calls_vides && a_des_tool_calls_vides(&msg) {
+        msg.tool_calls = None;
     }
 
     // Conformer les IDs de tool calls individuels

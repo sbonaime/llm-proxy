@@ -39,6 +39,8 @@ fn corps_de_reference() -> CorpsStatus {
             "timeout_secs": 0,
             "plafond_max_tokens": 0,
             "etat_persistant": false,
+            "retrait_tool_calls_vides": false,
+            "correction_appels_texte": false,
             "spreader": false,
             "lissage": 0,
         }),

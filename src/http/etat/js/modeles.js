@@ -116,7 +116,8 @@ function iconeVerdict(modele, verdict) {
   if (verdict === "err") {
     return "🔴";
   }
-  if (verdict === "warn") {
+  /* La tortue suit le nom du modèle, voir `ligneModele`. */
+  if (verdict === "warn" && !ralenti(modele)) {
     return iconeDebit(modele) || "⚠️";
   }
   return "";
@@ -126,7 +127,9 @@ function iconeVerdict(modele, verdict) {
    porte les critères, que la ligne résume d'une couleur. */
 function ligneModele(modele) {
   const verdict = verdictModele(modele);
-  const entete = ligne(verdict, iconeVerdict(modele, verdict), modele.modele,
+  /* Après le nom, la tortue reste visible à côté du 🔴 d'une panne. */
+  const nom = modele.modele + (ralenti(modele) ? " 🐢" : "");
+  const entete = ligne(verdict, iconeVerdict(modele, verdict), nom,
                        nombre(modele.requetes),
                        complementsModele(modele).join(" · ") || null);
   return '<details class="modele" data-cle="' + texte(modele.modele) + '">'

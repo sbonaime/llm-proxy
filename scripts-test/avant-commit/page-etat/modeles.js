@@ -18,7 +18,9 @@ assert.match(cartes["note-modeles"].textContent, /openweight-code débite 2 jeto
 /* La comparaison reste dans la note, pas sur la ligne, qui n'a pas la place. */
 assert.doesNotMatch(cartes.modeles.innerHTML, /au lieu de/);
 assert.doesNotMatch(cartes["note-modeles"].textContent, /openweight-medium/);
-assert.match(cartes.modeles.innerHTML, /🐢/);
+/* La tortue suit le nom du modèle, elle n'ouvre plus la ligne. */
+assert.match(cartes.modeles.innerHTML, /class="cle">openweight-code 🐢</);
+assert.doesNotMatch(cartes.modeles.innerHTML, /class="niv[^>]*>🐢/);
 
 /*
 6. Un modèle lent par nature n'est pas un modèle ralenti : la comparaison

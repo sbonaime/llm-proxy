@@ -33,7 +33,7 @@ fn reponse_avec_entree(prompt_tokens: u32) -> ChatCompletionResponse {
 async fn jetons_en_fenetre(jetons_factures: Option<u32>) -> u64 {
     let backend =
         AlbertBackend::new(config_vers("http://127.0.0.1:1/v1")).expect("backend de test");
-    let place = backend.sluicer.attendre_sa_place("m", 100, 1).await;
+    let place = backend.sluicer.attendre_sa_place("m", "test", 100, 1).await;
     backend.journaliser(
         "m",
         "client",

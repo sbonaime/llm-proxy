@@ -225,7 +225,10 @@ impl AlbertBackend {
         // La place est prise dans la fenêtre avant l'envoi et n'en sort qu'à la
         // purge, une minute plus tard : la requête a coûté son volume à Albert
         // quel que soit son sort.
-        let place = self.sluicer.attendre_sa_place(canonique, octets, cle).await;
+        let place = self
+            .sluicer
+            .attendre_sa_place(canonique, client, octets, cle)
+            .await;
 
         let resultat = self
             .envoyer(http, url, body, &user_agent, modele, canonique, &place)

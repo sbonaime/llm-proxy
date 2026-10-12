@@ -6,8 +6,13 @@
 use super::attentes::{GardeAttente, Nature};
 use super::fenetre::Reservation;
 use super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
+use super::tour::Ticket;
 use super::{Sluicer, MARGE_FENETRE, TOURS_PLACE_MAX};
 use std::time::Duration;
+
+/// Attente d'une requête qui cède son tour, si personne ne la réveille : un
+/// peu plus que [`MARGE_FENETRE`], le retard de celle qui passe devant.
+const CEDER: Duration = Duration::from_secs(4);
 
 /// Octets de corps par jeton, majorés : le ratio mesuré est de 4
 /// (`RATIO_INITIAL`), 6 laisse une marge. `octets / 6` sous-estime donc le
@@ -81,12 +86,32 @@ impl Sluicer {
         (plancher > limite).then_some((plancher, limite))
     }
 
+    /// Vrai si aucune requête passant devant celle-ci ne tiendrait dans la
+    /// fenêtre : la place qui se libère est alors pour elle.
+    fn a_son_tour(&self, nom: &str, ticket: &Ticket) -> bool {
+        !self
+            .tours
+            .devant(nom, ticket.id())
+            .into_iter()
+            .any(|predits| self.attentes(nom, predits, None) == (None, None))
+    }
+
     /// Retient la requête tant qu'une fenêtre est pleine, puis prend sa place.
+    /// Quand plusieurs clients attendent, ils passent chacun leur tour.
     ///
     /// Vérification et réservation sous le même verrou : la place n'est jamais
     /// prise sur un calcul vieilli par le sommeil.
-    pub async fn attendre_sa_place(&self, nom: &str, octets: usize, cle: u64) -> Reservation {
+    pub async fn attendre_sa_place(
+        &self,
+        nom: &str,
+        client: &str,
+        octets: usize,
+        cle: u64,
+    ) -> Reservation {
         let predits = self.prediction.predire(cle, nom, octets);
+        let mut ticket = self
+            .tours
+            .inscrire(nom, client, predits, self.reveil.clone());
 
         // Plus grosse que le quota d'une minute, la requête a peu de chances
         // d'aboutir : attendre ne lui rendrait pas de place. Elle part quand
@@ -118,20 +143,38 @@ impl Sluicer {
             tokio::pin!(reveil);
             reveil.as_mut().enable();
 
-            let (requetes, jetons) = match self.tenter_place(nom, predits, octets, cle) {
+            // Hors de son tour, la requête calcule son attente sans prendre de
+            // place.
+            let a_son_tour = self.a_son_tour(nom, &ticket);
+            let essai = if a_son_tour {
+                self.tenter_place(nom, predits, octets, cle)
+            } else {
+                Err(self.attentes(nom, predits, None))
+            };
+            let (requetes, jetons) = match essai {
                 Ok(mut place) => {
                     if garde.is_some() {
                         place.marquer_attente(debut.elapsed());
                     }
+                    ticket.servi();
                     return place;
                 }
                 Err(attentes) => attentes,
             };
 
-            // L'échec pose au moins une des deux attentes ; sans elle il n'y a
-            // rien à attendre et la boucle tournerait à vide.
-            let Some(attente) = requetes.max(jetons) else {
-                break;
+            let attente = match requetes.max(jetons) {
+                Some(attente) => attente,
+                // Rien à attendre de la fenêtre : la requête part.
+                None if a_son_tour => break,
+                // La place revient à une requête passée devant, qui réveille
+                // en partant.
+                None => {
+                    tokio::select! {
+                        _ = tokio::time::sleep(CEDER) => tour += 1,
+                        _ = &mut reveil => {}
+                    }
+                    continue;
+                }
             };
 
             // Les deux seuils valent la même chose ; celui de la fenêtre qui
@@ -174,6 +217,7 @@ impl Sluicer {
         if garde.is_some() {
             place.marquer_attente(debut.elapsed());
         }
+        ticket.servi();
         place
     }
 }

@@ -19,6 +19,7 @@ mod plafonds;
 mod portillon;
 mod prediction;
 mod spreader;
+mod tour;
 
 #[cfg(test)]
 mod tests;
@@ -49,6 +50,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::Notify;
+use tour::Tours;
 
 /// Marge ajoutée à toute attente calculée sur la fenêtre.
 ///
@@ -86,8 +88,11 @@ pub struct Sluicer {
     registre: Attentes,
     /// Ce que la journée a consommé, pour voir venir un quota journalier.
     journee: Journee,
-    /// Réveille les requêtes retenues quand la fenêtre se corrige.
+    /// Réveille les requêtes retenues quand la fenêtre se corrige ou qu'une
+    /// d'elles quitte la file.
     reveil: Arc<Notify>,
+    /// Le tour de rôle entre les clients qui attendent.
+    tours: Tours,
 }
 
 impl Sluicer {
@@ -149,6 +154,7 @@ impl Sluicer {
             registre: Attentes::default(),
             journee: Journee::new(client, url_base, cle),
             reveil: Arc::new(Notify::new()),
+            tours: Tours::default(),
         }
     }
 

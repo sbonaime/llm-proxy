@@ -40,7 +40,7 @@ WIN_TARGET="x86_64-pc-windows-gnu"
 ARM64_STAGING="dist-arm64/llm-proxy"   # binaire aarch64 rapatrié, voir en-tête
 ARM64_HOST="pi4"                       # machine de compilation aarch64, vide pour ne pas compiler
 ARM64_CLONE="~/Documents/CodeBerg/llm-proxy"   # clone permanent sur $ARM64_HOST
-NOTES_DIR="docs/notes-de-version"      # notes rédigées à la main, une par tag
+NOTES_DIR="docs/notes-de-version"      # notes rédigées à la main, facultatives
 
 # Se placer à la racine du dépôt (le script y est versionné).
 cd "$(dirname "$0")"
@@ -294,10 +294,8 @@ FOOTER="### Archives
 
 $CIBLES. Chacune contient l'exécutable, la documentation PDF de la version, le \`.env.example\` et la licence. Les empreintes sont dans \`SHA256SUMS\`."
 # Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main
-# pour cette version, s'il existe : le CHANGELOG documente le dépôt, avec le
-# pourquoi et les mesures, alors qu'une note de version s'adresse à quelqu'un
-# qui se demande s'il doit changer de binaire. Recopier l'un dans l'autre donne
-# des notes interminables. À défaut, la section du CHANGELOG, comme avant.
+# pour cette version, s'il existe : il sert quand la section du CHANGELOG est
+# trop longue. À défaut, la section du CHANGELOG, le cas courant.
 NOTES_MANUELLES="$WT/$NOTES_DIR/$TAG.md"
 if [ -f "$NOTES_MANUELLES" ]; then
     SECTION="$(cat "$NOTES_MANUELLES")"

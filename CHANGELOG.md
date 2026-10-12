@@ -15,6 +15,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - `tool_calls: []` n'est plus retiré par défaut. `RETRAIT_TOOL_CALLS_VIDES=true` le rétablit.
 - `scripts-test/` est rangé par moment d'usage, avec un README.
+- Notes de version : la section du CHANGELOG redevient la source courante. Une note à la main dans `docs/notes-de-version/` ne s'écrit plus que si cette section est trop longue.
 - Page d'état : la carte des modèles passe sous le régulateur, celle des agents sous les appels aboutis.
 - Page d'état : dans la carte compte, les modèles gardent leur ordre de mise en route au lieu d'être triés par charge.
 - Page d'état : la tortue d'un modèle ralenti suit son nom et reste visible à côté du 🔴.

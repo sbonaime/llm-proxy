@@ -192,8 +192,7 @@ Sur Nix, voir [docs/nix.md](docs/nix.md).
 - Lancement à l'ouverture de session : [service systemd](services/service_linux.md)
   sous Linux, [Planificateur de tâches](services/autostart_windows.md) sous
   Windows.
-- Historique dans [CHANGELOG.md](CHANGELOG.md), une note par version publiée
-  dans [docs/notes-de-version/](docs/notes-de-version/).
+- Historique et notes de version dans [CHANGELOG.md](CHANGELOG.md).
 - [CONTRIBUTING.md](CONTRIBUTING.md) pour contribuer.
 
 ## Auteurs

@@ -87,6 +87,10 @@ Ajoutez une entrée sous la section `## [Non publié]` du
 [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/) (rubriques Ajouté,
 Modifié, Corrigé, Documentation...).
 
+Une ligne par changement : cette section devient les notes de la version
+publiée. Quand un comportement change, la ligne dit ce que l'utilisateur doit
+régler pour garder l'ancien.
+
 ## Publication d'une release (mainteneurs)
 
 Codeberg n'exécute pas d'Actions : rien n'est compilé ni publié
@@ -100,10 +104,10 @@ Windows) contenant l'exécutable, `docs/documentation.pdf`, `.env.example` et
 page de garde est comparée à celle gravée dans chaque exécutable : il faut
 donc l'avoir recompilé et commité, sans quoi le script refuse de publier.
 
-Les notes de version se rédigent à la main dans `docs/notes-de-version/<TAG>.md`,
-une vingtaine de lignes à destination de qui se demande s'il doit changer de
-binaire ; le README de ce dossier en donne les règles. Sans ce fichier, le script
-recopie la section du CHANGELOG, ce qui produit des notes bien trop longues.
+Les notes de version sont la section de la version dans le CHANGELOG. Si elle
+est trop longue, écrivez une note à la main dans
+`docs/notes-de-version/<TAG>.md` : le script la préfère, le README de ce
+dossier en donne les règles.
 
 ## Licence
 

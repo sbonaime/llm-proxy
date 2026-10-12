@@ -157,6 +157,13 @@ impl AlbertBackend {
             .enregistrer_outils(nom.as_deref().unwrap_or(modele_demande));
     }
 
+    /// Compte un flux interrompu en cours de réponse, sous le nom canonique.
+    pub fn compter_flux_coupe(&self, modele_demande: &str) {
+        let nom = self.fenetres.nom_canonique(modele_demande);
+        self.metriques
+            .enregistrer_flux_coupe(nom.as_deref().unwrap_or(modele_demande));
+    }
+
     /// Résout la fenêtre de contexte du modèle et journalise le coût de l'appel.
     ///
     /// Chaque appel abouti est aussi l'occasion de recharger la table, si elle

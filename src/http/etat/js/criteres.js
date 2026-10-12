@@ -198,6 +198,40 @@ function histogrammeDispo(heures) {
     + "</figcaption></figure>";
 }
 
+/* Le ruban des derniers échanges avec Albert : une pastille chacun, le plus
+   récent à droite. */
+const RUBAN_PLACES = 50;
+const RUBAN_CLASSE = { abouti: "", refus: "c", coupe: "d", panne: "panne" };
+const RUBAN_LIBELLE = { abouti: "abouti", refus: "refus 429", coupe: "flux coupé", panne: "panne" };
+
+/* La légende ne compte que ce qui a mal tourné. */
+function legendeRuban(ruban) {
+  const ecarts = ["refus", "panne", "coupe"].map(function (issue) {
+    const combien = ruban.filter(function (vue) { return vue === issue; }).length;
+    return combien > 0 ? combien + " " + RUBAN_LIBELLE[issue] : "";
+  }).filter(Boolean);
+  return "échanges récents : " + ruban.length + " · "
+    + (ecarts.length === 0 ? "tous aboutis" : ecarts.join(", "));
+}
+
+/* Les places libres restent vides, à gauche : la largeur ne bouge pas. */
+function rubanAppels(ruban) {
+  if (ruban.length === 0) {
+    return "";
+  }
+  const pastilles = [];
+  for (let place = ruban.length; place < RUBAN_PLACES; place += 1) {
+    pastilles.push('<span class="vide"></span>');
+  }
+  ruban.forEach(function (issue) {
+    pastilles.push('<span class="' + RUBAN_CLASSE[issue] + '" title="'
+      + RUBAN_LIBELLE[issue] + '"></span>');
+  });
+  return '<figure class="courbe"><div class="barres ruban" aria-hidden="true">'
+    + pastilles.join("") + "</div><figcaption>" + texte(legendeRuban(ruban))
+    + "</figcaption></figure>";
+}
+
 /* Le début d'une panne à l'horloge locale : "12 oct. 14 h 02". */
 function momentIncident(debutUnix) {
   const date = new Date(debutUnix * 1000);
@@ -206,9 +240,8 @@ function momentIncident(debutUnix) {
     + " h " + String(date.getMinutes()).padStart(2, "0");
 }
 
-/* Une panne du journal : quand, combien de temps, sur quoi. La durée va du
-   premier au dernier refus, un refus seul n'en a pas. Un 502 vient du frontal
-   et touche tout Albert. Motif et tentatives sont dans l'infobulle de la date. */
+/* Une panne du journal. Un refus seul n'a pas de durée, un 502 touche tout
+   Albert. Motif et tentatives sont dans l'infobulle. */
 function ligneIncident(incident) {
   const cible = incident.statut === 502 ? "tout Albert" : texte(incident.modele);
   return ligne("info", "🔌", momentIncident(incident.debut_unix),
@@ -217,8 +250,7 @@ function ligneIncident(incident) {
                incident.motif + " · " + nombre(incident.tentatives) + " tentative(s)");
 }
 
-/* Le journal des pannes, la plus récente en tête. Rien tant qu'Albert n'est
-   pas tombé : la carte ne montre que ce qui s'est passé. */
+/* Le journal des pannes, la plus récente en tête. */
 function pliIncidents(incidents) {
   if (incidents.length === 0) {
     return "";
@@ -229,10 +261,12 @@ function pliIncidents(incidents) {
              incidents.map(ligneIncident).join(""));
 }
 
-/* Le pli d'un modèle : sa disponibilité, son histogramme, puis ses critères. */
+/* Le pli d'un modèle : sa disponibilité, son histogramme, son ruban, puis ses
+   critères. */
 function criteresDeplies(modele) {
   const dispo = modele.dispo || {};
   return ligneDisponibilite(dispo)
     + histogrammeDispo(dispo.heures || [])
+    + rubanAppels(modele.ruban || [])
     + criteresModele(modele).map(ligneCritere).join("");
 }

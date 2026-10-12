@@ -27,10 +27,13 @@ pub use instantane::Instantane;
 
 use compteurs::Compteurs;
 use disponibilite::{heure_courante, Disponibilite};
-use modeles::{AppelAlbert, StatsModele};
-use std::collections::HashMap;
+use modeles::{AppelAlbert, Issue, StatsModele};
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+
+/// Pastilles gardées par modèle dans le ruban de la page d'état.
+const RUBAN_MAX: usize = 50;
 
 /// Longueur maximale retenue d'un `User-Agent`, en caractères.
 pub const LONGUEUR_CLIENT_MAX: usize = 60;
@@ -140,6 +143,21 @@ pub(crate) struct Etat {
     /// glissante. `default` : un `etat.json` d'avant s'y relit.
     #[serde(default)]
     disponibilite: HashMap<String, Disponibilite>,
+
+    /// Derniers échanges de chaque modèle, le plus ancien en tête.
+    #[serde(skip)]
+    rubans: HashMap<String, VecDeque<Issue>>,
+}
+
+impl Etat {
+    /// Ajoute une pastille au ruban du modèle, la plus ancienne sortant.
+    fn noter_issue(&mut self, modele: &str, issue: Issue) {
+        let ruban = self.rubans.entry(modele.to_string()).or_default();
+        ruban.push_back(issue);
+        while ruban.len() > RUBAN_MAX {
+            ruban.pop_front();
+        }
+    }
 }
 
 impl Metriques {
@@ -202,6 +220,7 @@ impl Metriques {
                 .entry(appel.modele.to_string())
                 .or_default()
                 .noter_abouti(heure_courante());
+            etat.noter_issue(appel.modele, Issue::Abouti);
 
             let cle = cle_client(&etat.clients, appel.client);
             etat.clients
@@ -287,6 +306,7 @@ impl Metriques {
                 .entry(modele.to_string())
                 .or_default()
                 .noter_panne(heure_courante());
+            etat.noter_issue(modele, Issue::Panne);
         });
     }
 
@@ -302,7 +322,13 @@ impl Metriques {
                 .entry(modele.to_string())
                 .or_default()
                 .noter_refus(heure_courante());
+            etat.noter_issue(modele, Issue::Refus);
         });
+    }
+
+    /// Note un flux interrompu en cours de réponse, pour le ruban.
+    pub fn enregistrer_flux_coupe(&self, modele: &str) {
+        self.modifier(|etat, _| etat.noter_issue(modele, Issue::Coupe));
     }
 
     /// Note une erreur renvoyée au client, sous son statut HTTP.

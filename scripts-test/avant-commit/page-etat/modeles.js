@@ -198,6 +198,27 @@ afficherModeles([], pannes);
 assert.match(cartes.modeles.innerHTML, /Aucun appel.*data-cle="incidents"/);
 
 /*
+10 undecies. Le ruban du pli : une pastille par échange, cinquante places, les
+    libres à gauche. La légende ne compte que ce qui a mal tourné.
+*/
+const rubane = modele("openweight-large", 38, 40);
+rubane.ruban = ["abouti", "refus", "abouti", "panne", "coupe", "abouti"];
+afficherModeles([rubane]);
+const ruban = cartes.modeles.innerHTML.split('class="barres ruban"')[1].split("</div>")[0];
+assert.strictEqual((ruban.match(/<span/g) || []).length, 50);
+assert.strictEqual((ruban.match(/class="vide"/g) || []).length, 44);
+assert.match(ruban, /class="c" title="refus 429"><\/span><span class="" title="abouti">/);
+assert.match(ruban, /class="panne" title="panne"><\/span><span class="d" title="flux coupé">/);
+assert.match(cartes.modeles.innerHTML,
+             /échanges récents : 6 · 1 refus 429, 1 panne, 1 flux coupé/);
+rubane.ruban = ["abouti", "abouti"];
+afficherModeles([rubane]);
+assert.match(cartes.modeles.innerHTML, /échanges récents : 2 · tous aboutis/);
+/* Sans échange connu, pas de cadre vide. */
+afficherModeles([modele("openweight-code", 30, 31)]);
+assert.doesNotMatch(cartes.modeles.innerHTML, /barres ruban/);
+
+/*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */

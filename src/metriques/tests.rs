@@ -217,3 +217,57 @@ fn la_disponibilite_suit_le_modele_jusqu_a_la_vue() {
         "la panne du voisin ne le touche pas"
     );
 }
+
+/// Le ruban d'un modèle, tel que la vue le rend.
+fn ruban_de(metriques: &Metriques, modele: &str) -> Vec<Issue> {
+    metriques
+        .instantane()
+        .modeles
+        .into_iter()
+        .find(|ligne| ligne.modele == modele)
+        .map(|ligne| ligne.ruban)
+        .unwrap_or_default()
+}
+
+#[test]
+fn le_ruban_garde_les_echanges_dans_l_ordre() {
+    let metriques = Metriques::new();
+    metriques.enregistrer_appel(appel("openweight-large"));
+    metriques.enregistrer_requete_refusee("openweight-large");
+    metriques.enregistrer_requete_en_panne("openweight-large");
+    metriques.enregistrer_flux_coupe("openweight-large");
+    metriques.enregistrer_appel(appel("openweight-code"));
+
+    assert_eq!(
+        ruban_de(&metriques, "openweight-large"),
+        vec![Issue::Abouti, Issue::Refus, Issue::Panne, Issue::Coupe]
+    );
+    assert_eq!(ruban_de(&metriques, "openweight-code"), vec![Issue::Abouti]);
+}
+
+#[test]
+fn le_ruban_ne_garde_que_les_derniers_echanges() {
+    let metriques = Metriques::new();
+    metriques.enregistrer_requete_en_panne("m");
+    for _ in 0..RUBAN_MAX {
+        metriques.enregistrer_appel(appel("m"));
+    }
+
+    let ruban = ruban_de(&metriques, "m");
+    assert_eq!(ruban.len(), RUBAN_MAX);
+    assert!(
+        !ruban.contains(&Issue::Panne),
+        "la plus ancienne est sortie"
+    );
+}
+
+/// La page lit ces quatre mots : les changer la casserait sans bruit.
+#[test]
+fn les_issues_du_ruban_portent_leur_nom_en_json() {
+    let noms = serde_json::to_value([Issue::Abouti, Issue::Refus, Issue::Panne, Issue::Coupe])
+        .expect("JSON");
+    assert_eq!(
+        noms,
+        serde_json::json!(["abouti", "refus", "panne", "coupe"])
+    );
+}

@@ -22,6 +22,19 @@ use std::time::{Duration, Instant};
 /// interrogé deux fois passerait pour ralenti à la moindre réponse laborieuse.
 const APPELS_MIN_REFERENCE: u64 = 5;
 
+/// Le sort d'un échange avec Albert, pour le ruban de la page d'état.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Issue {
+    Abouti,
+    /// Refusé en 429.
+    Refus,
+    /// Tombé sur un 502 ou un 503.
+    Panne,
+    /// Flux interrompu en cours de réponse.
+    Coupe,
+}
+
 /// Un appel abouti à Albert, tel que le backend le rapporte.
 pub struct AppelAlbert<'a> {
     pub modele: &'a str,
@@ -121,6 +134,8 @@ pub struct InstantaneModele {
     /// coup par `Metriques::instantane` : elle est tenue par modèle, hors des
     /// compteurs que cette structure agrège, les clients n'en ayant pas.
     pub dispo: InstantaneDispo,
+    /// Derniers échanges avec Albert, le plus ancien en tête.
+    pub ruban: Vec<Issue>,
 }
 
 /// Instantané d'un client, pour la page d'état.
@@ -247,6 +262,7 @@ impl StatsModele {
             latence_p95_ms: centile(&durees, 95),
             reponses_outils: self.reponses_outils,
             dispo: InstantaneDispo::default(),
+            ruban: Vec::new(),
         }
     }
 

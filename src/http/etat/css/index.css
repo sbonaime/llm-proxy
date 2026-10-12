@@ -268,6 +268,8 @@ body {
 .courbe .barres span.vide { background: none; min-height: 0; }
 /* Une heure où une requête est tombée sur une panne d'Albert. */
 .courbe .barres span.panne { background: var(--erreur); }
+/* Le ruban des derniers échanges : des pastilles de même hauteur. */
+.courbe .barres.ruban { height: 14px; align-items: stretch; }
 /* Les cinq tranches servent aux deux : l'histogramme du quota et les rangées de
    segments. */
 .courbe .barres span.a { background: var(--quota-a); }

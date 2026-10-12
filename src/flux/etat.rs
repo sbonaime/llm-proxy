@@ -282,6 +282,9 @@ impl<E: Emetteur> EtatFlux<E> {
             .backend
             .metriques()
             .enregistrer_erreur_client(StatusCode::BAD_GATEWAY.as_u16(), false);
+        self.contexte
+            .backend
+            .compter_flux_coupe(&self.contexte.modele_demande);
         self.emetteur.rendre(Evenement::Erreur(message))
     }
 }

@@ -92,6 +92,9 @@ impl Metriques {
             if let Some(dispo) = dispos.remove(&ligne.modele) {
                 ligne.dispo = dispo;
             }
+            if let Some(ruban) = etat.rubans.get(&ligne.modele) {
+                ligne.ruban = ruban.iter().copied().collect();
+            }
         }
         modeles.sort_by_key(|ligne| std::cmp::Reverse(ligne.requetes));
 

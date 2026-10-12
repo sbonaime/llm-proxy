@@ -8,13 +8,30 @@
 //! reste d'Albert répond ; seul un 502 du frontal les concerne tous et la page
 //! le déduit du statut.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Statut d'un frontal qui n'a pas joint son backend : la panne dépasse alors
 /// le modèle appelé.
 pub const STATUT_FRONTAL: u16 = 502;
+
+/// Nombre de pannes gardées au journal.
+const INCIDENTS_GARDES: usize = 20;
+
+/// Une panne du journal, telle que `etat.json` et la page la lisent.
+#[derive(Debug, PartialEq, Eq, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Incident {
+    pub modele: String,
+    pub statut: u16,
+    pub motif: String,
+    /// Premier refus, en secondes depuis l'époque.
+    pub debut_unix: u64,
+    /// Du premier au dernier refus : ce que le proxy a vu. L'heure du retour
+    /// d'Albert, il ne la connaît pas s'il ne rappelle pas.
+    pub duree_secs: u64,
+    pub tentatives: u32,
+}
 
 /// La panne d'un modèle, telle que la page d'état la lira.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -42,6 +59,9 @@ struct Panne {
     statut: u16,
     motif: String,
     debut: Instant,
+    debut_unix: u64,
+    /// Dernier refus reçu.
+    dernier: Instant,
     tentatives: u32,
 }
 
@@ -65,6 +85,8 @@ pub struct SanteBackend {
     /// Dernière réponse obtenue, par modèle. Sans expiration : le proxy n'a
     /// rien de plus frais à dire et effacer laisserait croire à un changement.
     reponses: Arc<Mutex<HashMap<String, Instant>>>,
+    /// Les pannes terminées, la plus ancienne en tête.
+    passees: Arc<Mutex<VecDeque<Incident>>>,
 }
 
 impl SanteBackend {
@@ -84,15 +106,19 @@ impl SanteBackend {
             Some(courante) => {
                 courante.statut = statut;
                 courante.motif = motif.to_string();
+                courante.dernier = Instant::now();
                 courante.tentatives = courante.tentatives.saturating_add(1);
             }
             None => {
+                let maintenant = Instant::now();
                 pannes.insert(
                     modele.to_string(),
                     Panne {
                         statut,
                         motif: motif.to_string(),
-                        debut: Instant::now(),
+                        debut: maintenant,
+                        debut_unix: maintenant_unix(),
+                        dernier: maintenant,
                         tentatives: 1,
                     },
                 );
@@ -103,11 +129,57 @@ impl SanteBackend {
     /// Note qu'Albert a répondu sur ce modèle. N'importe quelle réponse compte,
     /// refus compris : un 429 vient de son application, donc il est debout.
     pub fn noter_reponse(&self, modele: &str) {
-        if let Ok(mut pannes) = self.pannes.lock() {
-            pannes.remove(modele);
+        // Le verrou des pannes est rendu avant de prendre celui du journal.
+        let terminee = self
+            .pannes
+            .lock()
+            .ok()
+            .and_then(|mut pannes| pannes.remove(modele));
+        if let Some(panne) = terminee {
+            self.archiver(incident(modele, &panne));
         }
         if let Ok(mut reponses) = self.reponses.lock() {
             reponses.insert(modele.to_string(), Instant::now());
+        }
+    }
+
+    /// Range une panne terminée, en oubliant la plus ancienne au-delà du compte.
+    fn archiver(&self, termine: Incident) {
+        let Ok(mut passees) = self.passees.lock() else {
+            return;
+        };
+        passees.push_back(termine);
+        while passees.len() > INCIDENTS_GARDES {
+            passees.pop_front();
+        }
+    }
+
+    /// Les dernières pannes, la plus récente en tête. Celles en cours y sont :
+    /// un arrêt du proxy les ferait sinon oublier.
+    pub fn incidents(&self) -> Vec<Incident> {
+        let mut tous: Vec<Incident> = self
+            .passees
+            .lock()
+            .map(|passees| passees.iter().cloned().collect())
+            .unwrap_or_default();
+        if let Ok(pannes) = self.pannes.lock() {
+            tous.extend(pannes.iter().map(|(modele, panne)| incident(modele, panne)));
+        }
+
+        tous.sort_by(|a, b| {
+            b.debut_unix
+                .cmp(&a.debut_unix)
+                .then(a.modele.cmp(&b.modele))
+        });
+        tous.truncate(INCIDENTS_GARDES);
+        tous
+    }
+
+    /// Repose le journal lu dans `etat.json`.
+    pub fn reprendre_incidents(&self, mut lus: Vec<Incident>) {
+        lus.sort_by_key(|lu| lu.debut_unix);
+        if let Ok(mut passees) = self.passees.lock() {
+            *passees = lus.into();
         }
     }
 
@@ -159,6 +231,24 @@ fn vue(modele: &str, panne: &Panne) -> VueSante {
         depuis: panne.debut.elapsed(),
         tentatives: panne.tentatives,
     }
+}
+
+fn incident(modele: &str, panne: &Panne) -> Incident {
+    Incident {
+        modele: modele.to_string(),
+        statut: panne.statut,
+        motif: panne.motif.clone(),
+        debut_unix: panne.debut_unix,
+        duree_secs: panne.dernier.duration_since(panne.debut).as_secs(),
+        tentatives: panne.tentatives,
+    }
+}
+
+/// Secondes depuis l'époque, 0 si l'horloge est antérieure.
+fn maintenant_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |ecart| ecart.as_secs())
 }
 
 #[cfg(test)]
@@ -296,5 +386,68 @@ mod tests {
 
         let modeles: Vec<String> = sante.instantane().into_iter().map(|v| v.modele).collect();
         assert_eq!(modeles, vec!["deepseek-v4-flash", "openweight-medium"]);
+    }
+
+    fn passe(modele: &str, debut_unix: u64) -> Incident {
+        Incident {
+            modele: modele.to_string(),
+            statut: 503,
+            motif: "indisponible".to_string(),
+            debut_unix,
+            duree_secs: 30,
+            tentatives: 4,
+        }
+    }
+
+    /// La panne terminée reste au journal, une seule fois.
+    #[test]
+    fn une_panne_terminee_reste_au_journal() {
+        let sante = SanteBackend::new();
+        sante.noter_panne("m", 503, "indisponible");
+        sante.noter_panne("m", 502, "Bad Gateway");
+        sante.noter_reponse("m");
+        sante.noter_reponse("m");
+
+        let journal = sante.incidents();
+        assert_eq!(journal.len(), 1);
+        let vu = journal.first().expect("une panne au journal");
+        assert_eq!(
+            (vu.modele.as_str(), vu.statut, vu.tentatives),
+            ("m", 502, 2)
+        );
+        assert_eq!(vu.motif, "Bad Gateway");
+        assert!(vu.debut_unix > 0);
+    }
+
+    /// Sans cela, une panne jamais suivie d'une réponse disparaît à l'arrêt.
+    #[test]
+    fn une_panne_en_cours_est_deja_au_journal() {
+        let sante = SanteBackend::new();
+        sante.noter_panne("m", 503, "indisponible");
+
+        assert_eq!(sante.incidents().len(), 1);
+    }
+
+    #[test]
+    fn le_journal_ne_garde_que_les_dernieres_pannes() {
+        let sante = SanteBackend::new();
+        sante.reprendre_incidents((1..=25).rev().map(|rang| passe("m", rang)).collect());
+        sante.noter_panne("m", 503, "indisponible");
+        sante.noter_reponse("m");
+
+        let debuts: Vec<u64> = sante.incidents().iter().map(|vu| vu.debut_unix).collect();
+        assert_eq!(debuts.len(), INCIDENTS_GARDES);
+        // La nouvelle en tête, puis les plus récentes des reprises.
+        assert_eq!(debuts.get(1), Some(&25));
+        assert_eq!(debuts.last(), Some(&7));
+    }
+
+    #[test]
+    fn un_incident_fait_l_aller_retour_en_json() {
+        let avant = passe("openweight-large", 1_760_000_000);
+        let texte = serde_json::to_string(&avant).expect("JSON");
+        let apres: Incident = serde_json::from_str(&texte).expect("relecture");
+
+        assert_eq!(avant, apres);
     }
 }

@@ -40,10 +40,19 @@ fn les_cumuls_font_l_aller_retour() {
         fonctionnement_secs: 120,
         metriques: avant.sauvegarde().expect("cumuls"),
         retenues,
+        incidents: vec![Incident {
+            modele: "openweight-large".to_string(),
+            statut: 503,
+            motif: "indisponible".to_string(),
+            debut_unix: 1_760_000_000,
+            duree_secs: 90,
+            tentatives: 5,
+        }],
     };
     ecrire(&chemin, &persistant).expect("écriture");
 
     let lu = charger(&chemin);
+    assert_eq!(lu.incidents, persistant.incidents);
     let relues = serde_json::to_value(&lu.retenues).expect("compteurs");
     assert_eq!(relues["portillon"], 3);
     let apres = Metriques::new();

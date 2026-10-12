@@ -150,15 +150,16 @@ function noteEnnuis(ennuis) {
   return phrases.join(", ") + ".";
 }
 
-function afficherModeles(modeles) {
+function afficherModeles(modeles, incidents) {
   const cible = document.getElementById("modeles");
   const note = document.getElementById("note-modeles");
+  const journal = pliIncidents(incidents || []);
   if (modeles.length === 0) {
-    ecrire(cible, "innerHTML", vide(phrase("Aucun appel " + libelleDepuis)));
+    ecrire(cible, "innerHTML", vide(phrase("Aucun appel " + libelleDepuis)) + journal);
     ecrire(note, "textContent", "");
     return;
   }
-  ecrire(cible, "innerHTML", modeles.map(ligneModele).join(""));
+  ecrire(cible, "innerHTML", modeles.map(ligneModele).join("") + journal);
 
   const ennuis = modeles.filter(function (modele) {
     return ralenti(modele) || irregulier(modele);

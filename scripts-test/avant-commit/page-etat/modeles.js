@@ -170,6 +170,34 @@ assert.match(cartes["note-modeles"].textContent, /débite 40 caractères\/s cont
 assert.doesNotMatch(cartes.modeles.innerHTML, /creux/);
 
 /*
+10 decies. Le journal des pannes : un pli sous les modèles, la plus récente en
+    tête, rien du tout tant qu'Albert n'est pas tombé.
+*/
+afficherModeles([sain]);
+assert.doesNotMatch(cartes.modeles.innerHTML, /data-cle="incidents"/);
+const pannes = [
+  { modele: "openweight-large", statut: 502, motif: "Bad Gateway",
+    debut_unix: 1760270520, duree_secs: 200, tentatives: 12 },
+  { modele: "<b>m</b>", statut: 503, motif: 'modèle "en" panne',
+    debut_unix: 1760184000, duree_secs: 0, tentatives: 1 },
+];
+afficherModeles([sain], pannes);
+assert.match(cartes.modeles.innerHTML,
+             /<summary>pannes vues : 2, dernière le \d{1,2}\s\S+ \d{2} h \d{2}<\/summary>/);
+/* Un 502 vient du frontal : la ligne nomme tout Albert, pas le modèle appelé. */
+assert.match(cartes.modeles.innerHTML,
+             /<span class="val">3 min 20 s<\/span><span class="suffixe">tout Albert · 502</);
+assert.match(cartes.modeles.innerHTML, /title="Bad Gateway · 12 tentative\(s\)"/);
+/* Un refus seul n'a pas de durée. Le nom vient du client : il est échappé,
+   comme le motif de l'infobulle. */
+assert.match(cartes.modeles.innerHTML,
+             /<span class="val"><\/span><span class="suffixe">&lt;b&gt;m&lt;\/b&gt; · 503</);
+assert.match(cartes.modeles.innerHTML, /title="modèle &quot;en&quot; panne · 1 tentative\(s\)"/);
+/* Sans aucun modèle appelé, le journal reste lisible. */
+afficherModeles([], pannes);
+assert.match(cartes.modeles.innerHTML, /Aucun appel.*data-cle="incidents"/);
+
+/*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */

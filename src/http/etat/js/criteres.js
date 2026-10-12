@@ -198,6 +198,37 @@ function histogrammeDispo(heures) {
     + "</figcaption></figure>";
 }
 
+/* Le début d'une panne à l'horloge locale : "12 oct. 14 h 02". */
+function momentIncident(debutUnix) {
+  const date = new Date(debutUnix * 1000);
+  return date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })
+    + " " + String(date.getHours()).padStart(2, "0")
+    + " h " + String(date.getMinutes()).padStart(2, "0");
+}
+
+/* Une panne du journal : quand, combien de temps, sur quoi. La durée va du
+   premier au dernier refus, un refus seul n'en a pas. Un 502 vient du frontal
+   et touche tout Albert. Motif et tentatives sont dans l'infobulle de la date. */
+function ligneIncident(incident) {
+  const cible = incident.statut === 502 ? "tout Albert" : texte(incident.modele);
+  return ligne("info", "🔌", momentIncident(incident.debut_unix),
+               incident.duree_secs > 0 ? duree(incident.duree_secs, true) : "",
+               cible + " · " + incident.statut,
+               incident.motif + " · " + nombre(incident.tentatives) + " tentative(s)");
+}
+
+/* Le journal des pannes, la plus récente en tête. Rien tant qu'Albert n'est
+   pas tombé : la carte ne montre que ce qui s'est passé. */
+function pliIncidents(incidents) {
+  if (incidents.length === 0) {
+    return "";
+  }
+  return pli("incidents",
+             "pannes vues : " + incidents.length + ", dernière le "
+               + momentIncident(incidents[0].debut_unix),
+             incidents.map(ligneIncident).join(""));
+}
+
 /* Le pli d'un modèle : sa disponibilité, son histogramme, puis ses critères. */
 function criteresDeplies(modele) {
   const dispo = modele.dispo || {};

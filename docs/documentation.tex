@@ -657,6 +657,8 @@ Un appel n'est compté que s'il a abouti, c'est-à-dire si Albert a renvoyé un 
 
 Chaque modèle se déplie sur six critères jugés, dans l'esprit de la page de statut d'Albert : p95 sous dix secondes, débit conforme à l'ordinaire du modèle, débit régulier, contexte sous 90\,\%, aucune panne sur vingt-quatre heures, refus 429 sous 5\,\%. Un critère sans mesure reste gris : le proxy observe le trafic qui passe et ne sonde pas Albert, donc un modèle au repos n'est ni sain ni en panne. Le pli porte aussi la disponibilité des vingt-quatre heures et des sept jours, part des requêtes n'ayant rencontré aucune panne, puis un histogramme d'une barre par heure, rouge là où une requête est tombée. Les heures sans relevé y restent vides plutôt que dessinées à zéro : trafic nul ou machine éteinte, le proxy n'en sait rien. Ces compteurs horaires ne survivent au redémarrage qu'avec \verb|ETAT_PERSISTANT|.
 
+Sous les modèles, un pli garde les vingt dernières pannes d'Albert : leur début, leur durée et le modèle touché (tout Albert pour un 502). La durée va du premier au dernier refus reçu : le proxy ne sait pas quand Albert est revenu s'il ne l'a pas rappelé. Ce journal suit lui aussi \verb|ETAT_PERSISTANT|.
+
 La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.carbon|. Le proxy les cumule sans les recalculer et indique sur combien d'appels porte le cumul : tous n'en portent pas.
 
 Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. Elle demande \verb|GET /v1/me/usage| une fois par minute et additionne les totaux par jour qu'Albert rend.

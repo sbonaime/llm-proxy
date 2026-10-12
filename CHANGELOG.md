@@ -10,6 +10,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
 - Page d'état : la carte config montre ces deux réglages.
+- Page d'état : la carte des appels aboutis garde les vingt dernières pannes d'Albert dans un pli, avec leur heure, leur durée et le modèle touché. Sous `ETAT_PERSISTANT=true`, elles survivent au redémarrage.
+- Liste `incidents` dans `/status`, sous `backend`.
 - `scripts-test/utilite-proxy/` : chaque cas part en direct puis par le proxy, pour savoir si une correction sert encore.
 
 ### Modifié

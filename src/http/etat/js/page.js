@@ -65,7 +65,7 @@ function afficher(etat) {
   /* La fenêtre du régulateur, pas les métriques : c'est sur elle que le proxy
      retient et elle imite le comptage d'Albert à l'admission. */
   afficherQuota(etat.sluicer ? etat.sluicer.fenetres : [], etat.modeles);
-  afficherModeles(etat.modeles);
+  afficherModeles(etat.modeles, etat.backend && etat.backend.incidents);
   afficherClients(etat.clients);
   afficherCorrections(etat);
   afficherTraduction(etat);

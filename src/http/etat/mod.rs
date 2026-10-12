@@ -97,6 +97,8 @@ fn backend_en_json(state: &AppState) -> serde_json::Value {
             .iter()
             .find(|panne| panne.touche_tout_albert())
             .map(panne_en_json),
+        // Les vingt dernières pannes, la plus récente en tête.
+        "incidents": state.backend.incidents(),
     })
 }
 

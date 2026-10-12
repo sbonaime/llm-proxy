@@ -90,6 +90,16 @@ impl AlbertBackend {
         self.sante.instantane()
     }
 
+    /// Les dernières pannes d'Albert, pour la page d'état et `etat.json`.
+    pub fn incidents(&self) -> Vec<crate::backend::sante::Incident> {
+        self.sante.incidents()
+    }
+
+    /// Repose les pannes lues au démarrage.
+    pub(crate) fn reprendre_incidents(&self, lus: Vec<crate::backend::sante::Incident>) {
+        self.sante.reprendre_incidents(lus);
+    }
+
     /// Modèles qui ont déjà répondu et depuis quand, pour la page d'état.
     pub fn instantane_reponses(&self) -> Vec<crate::backend::sante::VueReponse> {
         self.sante.reponses()

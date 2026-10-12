@@ -9,6 +9,7 @@
 //! proxy relancé en pleine rafale repart aveugle et récolte des 429.
 
 use crate::backend::albert_client::AlbertBackend;
+use crate::backend::sante::Incident;
 use crate::metriques;
 use crate::sluicer::{CompteursRetenues, FenetreExportee, FENETRE_QUOTA};
 use std::path::{Path, PathBuf};
@@ -42,6 +43,9 @@ struct Persistant {
     fonctionnement_secs: u64,
     metriques: metriques::Etat,
     retenues: CompteursRetenues,
+    /// `default` : un `etat.json` d'avant s'y relit.
+    #[serde(default)]
+    incidents: Vec<Incident>,
 }
 
 /// Ce que la lecture a trouvé.
@@ -81,6 +85,7 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
 
     let lu = charger(&chemin);
     backend.reprendre_retenues(lu.retenues);
+    backend.reprendre_incidents(lu.incidents);
     let anterieur = Duration::from_secs(lu.fonctionnement_secs);
     backend
         .metriques()
@@ -93,8 +98,9 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
         loop {
             tokio::time::sleep(PERIODE_ECRITURE).await;
             // Le temps de fonctionnement bouge toujours : seuls les cumuls décident.
-            let cumuls = sauvegarde(&tache)
-                .and_then(|p| serde_json::to_string(&(&p.metriques, &p.retenues)).ok());
+            let cumuls = sauvegarde(&tache).and_then(|p| {
+                serde_json::to_string(&(&p.metriques, &p.retenues, &p.incidents)).ok()
+            });
             if cumuls.is_some() && cumuls != derniere {
                 ecrire_ou_signaler(&tache, &cible);
                 derniere = cumuls;
@@ -178,6 +184,7 @@ fn sauvegarde(backend: &AlbertBackend) -> Option<Persistant> {
         fonctionnement_secs: metriques.fonctionnement_cumule().as_secs(),
         metriques: metriques.sauvegarde()?,
         retenues: backend.compteurs_retenues(),
+        incidents: backend.incidents(),
     })
 }
 
@@ -214,6 +221,7 @@ fn charger(chemin: &Path) -> Persistant {
         fonctionnement_secs: 0,
         metriques: Default::default(),
         retenues: Default::default(),
+        incidents: Vec::new(),
     };
     if let Err(erreur) = ecrire(chemin, &neuf) {
         let chemin = chemin.display();

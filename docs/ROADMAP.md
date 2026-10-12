@@ -222,13 +222,18 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   2026-10-12. Mesuré au banc avant : la place libérée allait à une requête
   retenue au hasard, pas à la plus ancienne. Un agent en rafale en prenait
   donc la plupart.
-- [ ] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
+- [x] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
   PDF joint, router une image vers un modèle vision d'Albert, remettre le
   résultat dans le prompt. Mesure préalable faite le 2026-09-13 : vision et OCR
   passent par le chat, `/v1/ocr` n'a pas besoin d'être relayé.
-- [ ] albert-atelier entièrement derrière le proxy : son `api_base` pointe
-  encore sur Albert en direct.
-- [ ] Tenir un client qui envoie plus vite que le quota. Observé le 2026-09-16
+  Mesuré le 2026-10-12 : un modèle sans vision ignore l'image en silence et
+  répond 200. Un PDF est refusé en 400, en `file` comme en `image_url`.
+  Livré le même jour : le texte des PDF. Écarté : le relais des images vers
+  un modèle qui voit. Appeler un modèle de sa propre initiative n'est pas le
+  rôle du proxy, l'outil `ocr` du LLM-Kit s'en charge et lit aussi les scans.
+- [x] albert-atelier derrière le proxy : son `api_base` vise le proxy depuis le
+  2026-09-13.
+- [x] Tenir un client qui envoie plus vite que le quota. Observé le 2026-09-16
   avec open-code-review sur 127 fichiers : huit sous-tâches simultanées à
   83 000 jetons chacune, fenêtre montée à 850 % du TPM, 171 refus remontés au
   client sur 498 requêtes. Le portillon réserve sur une estimation d'avant
@@ -243,21 +248,15 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   `~/Nextcloud/AI/open-code-review/`. Livré côté proxy le 17 septembre 2026 :
   une requête dont le plancher (octets nets / 6, images base64 déduites)
   dépasse déjà le TPM du modèle est refusée en 400 avant l'envoi, sans
-  réserver de place ni passer par la reprise. Reste ouvert : la zone grise
-  entre ce plancher et l'estimation de `prediction.rs` (0,25 jeton par octet,
-  qui peut se tromper) est toujours relancée vers Albert et retombe sur son
-  429 ; seul l'avertissement 📏 la signale. Ne pas s'appuyer sur la fenêtre de
+  réserver de place ni passer par la reprise. Depuis le 2026-10-12, une
+  requête sous ce plancher mais estimée au-dessus du TPM ne part qu'une fois :
+  le 429 d'Albert devient un 400, sans reprise. Ne pas s'appuyer sur la fenêtre de
   contexte du modèle pour resserrer ce refus : elle est parfois déclarée au
   double de ce qu'Albert sert.
 
-  Prédiction faussée par les images : `predire` (src/sluicer/prediction.rs)
-  compte les octets bruts du corps, images en base64 comprises. Une image de
-  1 Mo est estimée à environ 260 000 jetons : elle déclenche l'avertissement
-  📏 et réserve toute la fenêtre une minute, alors qu'Albert la compte bien
-  moins. Pas mesuré : aucune requête avec image dans le journal à ce jour, à
-  mesurer sur un appel réel avant de corriger. Piste : donner à la prédiction
-  les octets nets, comme le fait le refus en 400 ; le ratio s'apprend sur les
-  octets bruts, l'apprentissage est à revoir en même temps.
+  Images : corrigé le 2026-10-12, la prédiction part des octets nets. Mesuré le
+  même jour : Albert ne compte pas une image en base64 et rend même zéro jeton
+  d'entrée dès que le contenu d'un message est une liste de parties.
 
 ## Page de statut d'Albert : ce qui reste à en reprendre
 
@@ -271,13 +270,9 @@ par modèle dans le pli de la carte des appels aboutis, avec le seuil de p95 à
 24 dernières heures nourri par les seaux de `src/metriques/disponibilite.rs`.
 
 Repris le 2026-10-12 : le journal des vingt dernières pannes (gardé dans
-`etat.json`), le ruban des cinquante derniers échanges par modèle (en mémoire)
-et le temps de réponse moyen par heure.
-
-- [ ] Ranger refus et pannes sous le nom canonique du modèle, comme les
-  réussites. Appelé par un autre nom, un modèle ne les voit pas sur sa ligne.
-- [ ] Grouper les modèles par famille dans la carte, comme Gatus groupe ses
-  sondes. Cosmétique, mais c'est ce qui rend sa page lisible d'un coup d'oeil.
+`etat.json`), le ruban des cinquante derniers échanges par modèle (en mémoire),
+le temps de réponse moyen par heure. Les modèles sont rangés par famille dès
+que la carte en compte deux.
 
 Écartés le 2026-09-23, à rouvrir si la carte reste plate à l'usage : les
 rangées de segments sous les critères chiffrés (p95, contexte, refus) et la

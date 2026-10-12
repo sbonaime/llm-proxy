@@ -8,6 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Un PDF joint à une conversation part sous forme de texte : Albert refuse le fichier lui-même. Vaut pour la partie `file` d'OpenAI et le bloc `document` d'Anthropic. Un PDF scanné, sans texte, reste illisible.
 - `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
 - Page d'état : la carte config montre ces deux réglages.
 - Page d'état : les vingt dernières pannes d'Albert, dans un pli de la carte des appels aboutis. `ETAT_PERSISTANT=true` les garde au redémarrage.
@@ -19,6 +20,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `scripts-test/utilite-proxy/` : chaque cas part en direct puis par le proxy, pour savoir si une correction sert encore.
 
 ### Modifié
+- Une requête estimée au-dessus du quota d'une minute ne part qu'une fois : si Albert la refuse sur les jetons, le proxy répond 400 sans la relancer.
+- Page d'état : la carte des appels aboutis range ses modèles par famille dès qu'elle en compte deux.
 - Régulateur : les clients qui attendent la même fenêtre passent chacun leur tour. La rafale d'un agent ne passe plus devant la requête d'un autre.
 - Journal : des arguments d'outil irréparables sortent avec l'erreur du parseur et le texte autour du défaut.
 - `tool_calls: []` n'est plus retiré par défaut. `RETRAIT_TOOL_CALLS_VIDES=true` le rétablit.
@@ -27,6 +30,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : la carte des modèles passe sous le régulateur, au-dessus de celle des agents.
 - Page d'état : dans la carte compte, les modèles gardent leur ordre de mise en route au lieu d'être triés par charge.
 - Page d'état : la tortue d'un modèle ralenti suit son nom et reste visible à côté du 🔴.
+
+### Corrigé
+- Refus, pannes et cooldowns d'un modèle appelé par un autre nom rejoignent sa ligne, sous son nom canonique.
+- Une image en base64 ne gonfle plus le coût prédit d'une requête : le régulateur ne réserve que la place de son texte.
 
 ## [0.24.0] - 2026-10-10
 

@@ -59,6 +59,9 @@ toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
   de jetons est évalué (usage du moteur ou ratio de mots) et comment le cache
   pèsera sur le TPM. La prédiction au départ en dépend, pas seulement la
   confirmation.
+- [ ] Signaler à Etalab : `usage.prompt_tokens` vaut zéro dès que le contenu
+  d'un message est une liste de parties, même du texte seul. Mesuré le
+  2026-10-12 sur quatre modèles.
 
 ## Liste des modèles
 
@@ -144,6 +147,9 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
   Albert change ses modèles, "accepté aujourd'hui" se périme.
   Rejoué le 2026-10-12, trois passes : mêmes refus sur medium et small. Le
   cas 09 n'a provoqué aucun appel écrit en texte, ce point n'est pas remesuré.
+- [ ] Remplacer le cas 09 par un scénario qui provoque un appel écrit en texte.
+- [ ] `appel-outil.sh` : contrôler la clé au départ et dire d'où elle vient,
+  comme `mesurer.sh`.
 
 ### Arguments irréparables vus avec Cherry Studio
 
@@ -334,4 +340,6 @@ l'interface sans passer en 2.0. Pas avant :
 - [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
 - [ ] Dater la section `[Non publié]` du CHANGELOG.
+- [ ] Trancher trois lignes de la section `[0.24.0]` du CHANGELOG : seuil du
+  lissage, cache, feu d'un alias.
 - [ ] Passer `scripts-test/avant-release/fumee.sh` après l'installation du binaire.

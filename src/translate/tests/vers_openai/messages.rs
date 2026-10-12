@@ -137,35 +137,3 @@ fn tool_result_avec_blocs_extrait_le_texte() {
         _ => panic!("Contenu texte attendu"),
     }
 }
-
-/// Claude Code joint un PDF en bloc `document` : il part en partie `file`,
-/// que le backend remplacera par son texte.
-#[test]
-fn un_document_pdf_devient_une_partie_file() {
-    let req = requete_anthropic(
-        r#"{
-            "model": "albert-large",
-            "max_tokens": 50,
-            "messages": [{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "Résume."},
-                    {"type": "document", "source": {"type": "base64",
-                     "media_type": "application/pdf", "data": "QUJD"}}
-                ]
-            }]
-        }"#,
-    );
-
-    let traduite = anthropic_to_openai(req, Raisonnement::Defaut).unwrap();
-
-    assert!(traduite.pertes.is_empty(), "{:?}", traduite.pertes);
-    let Some(oai::MessageContent::Parts(parties)) = &traduite.requete.messages[0].content else {
-        panic!("Contenu en parties attendu");
-    };
-    let fichier = parties[1].file.as_ref().expect("partie file");
-    assert_eq!(
-        fichier.file_data.as_deref(),
-        Some("data:application/pdf;base64,QUJD")
-    );
-}

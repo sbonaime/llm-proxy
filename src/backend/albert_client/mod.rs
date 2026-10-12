@@ -21,7 +21,6 @@ mod effort;
 mod envoi;
 mod fenetres_contexte;
 mod message_sanitize;
-mod pieces_jointes;
 mod preparation;
 mod routes;
 mod vues;

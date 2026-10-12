@@ -10,11 +10,17 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
 - Page d'état : la carte config montre ces deux réglages.
-- Page d'état : la carte des appels aboutis garde les vingt dernières pannes d'Albert dans un pli, avec leur heure, leur durée et le modèle touché. Sous `ETAT_PERSISTANT=true`, elles survivent au redémarrage.
+- Page d'état : les vingt dernières pannes d'Albert, dans un pli de la carte des appels aboutis. `ETAT_PERSISTANT=true` les garde au redémarrage.
 - Liste `incidents` dans `/status`, sous `backend`.
+- Page d'état : le pli d'un modèle montre ses cinquante derniers échanges, une pastille chacun : abouti, refus 429, panne ou flux coupé.
+- Liste `ruban` dans `/status`, pour chaque modèle.
+- Page d'état : le pli d'un modèle trace son temps de réponse moyen, heure par heure sur vingt-quatre heures.
+- `/status` : durée moyenne et durée la plus longue de chaque heure, par modèle.
 - `scripts-test/utilite-proxy/` : chaque cas part en direct puis par le proxy, pour savoir si une correction sert encore.
 
 ### Modifié
+- Régulateur : les clients qui attendent la même fenêtre passent chacun leur tour. La rafale d'un agent ne passe plus devant la requête d'un autre.
+- Journal : des arguments d'outil irréparables sortent avec l'erreur du parseur et le texte autour du défaut.
 - `tool_calls: []` n'est plus retiré par défaut. `RETRAIT_TOOL_CALLS_VIDES=true` le rétablit.
 - `scripts-test/` est rangé par moment d'usage, avec un README.
 - Notes de version : la section du CHANGELOG redevient la source courante. Une note à la main dans `docs/notes-de-version/` ne s'écrit plus que si cette section est trop longue.

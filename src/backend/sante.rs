@@ -27,8 +27,7 @@ pub struct Incident {
     pub motif: String,
     /// Premier refus, en secondes depuis l'époque.
     pub debut_unix: u64,
-    /// Du premier au dernier refus : ce que le proxy a vu. L'heure du retour
-    /// d'Albert, il ne la connaît pas s'il ne rappelle pas.
+    /// Du premier au dernier refus reçu.
     pub duree_secs: u64,
     pub tentatives: u32,
 }

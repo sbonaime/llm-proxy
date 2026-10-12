@@ -157,9 +157,12 @@ modèle écrit un script multiligne et des chemins Windows : un saut de ligne
 réel dans une chaîne ou un échappement invalide comme `\U` dans `C:\Users`.
 Les deux s'échappent sans rien deviner.
 
-- [ ] Capturer une charge utile complète. Le `WARN` n'imprime qu'un aperçu
-      tronqué : sans elle, le défaut n'est pas classé.
-- [ ] Classer le défaut, puis décider si la réparation l'absorbe.
+Depuis le 2026-10-12, le `WARN` donne l'erreur du parseur et le texte autour
+du défaut. Huit essais en direct sur openweight-large le même jour : défaut
+non reproduit.
+
+- [ ] Classer le défaut à sa prochaine occurrence, puis décider si la
+      réparation l'absorbe.
 
 ### D'où viennent les journaux et ce qu'ils ne voient pas
 
@@ -215,9 +218,10 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   régulateur, pour donner l'accès sans donner sa clé. Impose de traiter
   l'exposition réseau et TLS : une version à part.
   Écartée le 13 septembre 2026 : un proxy par poste, pas de proxy partagé.
-- [ ] Équité entre clients : le régulateur sert dans l'ordre d'arrivée, une
-  rafale d'un agent bloque l'autre. Un tour de rôle par client. Mesure au banc
-  avec deux clients.
+- [x] Équité entre clients : un tour de rôle par client au portillon, livré le
+  2026-10-12. Mesuré au banc avant : la place libérée allait à une requête
+  retenue au hasard, pas à la plus ancienne. Un agent en rafale en prenait
+  donc la plupart.
 - [ ] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
   PDF joint, router une image vers un modèle vision d'Albert, remettre le
   résultat dans le prompt. Mesure préalable faite le 2026-09-13 : vision et OCR
@@ -266,16 +270,12 @@ par modèle dans le pli de la carte des appels aboutis, avec le seuil de p95 à
 10 s emprunté tel quel à Gatus ; et l'historique par heure, un histogramme des
 24 dernières heures nourri par les seaux de `src/metriques/disponibilite.rs`.
 
-Repris le 2026-10-12 : le journal des pannes, vingt entrées dans un pli de la
-même carte, gardées dans `etat.json`. La durée va du premier au dernier refus :
-le proxy ne sonde pas, il ne sait pas quand Albert est revenu.
+Repris le 2026-10-12 : le journal des vingt dernières pannes (gardé dans
+`etat.json`), le ruban des cinquante derniers échanges par modèle (en mémoire)
+et le temps de réponse moyen par heure.
 
-- [ ] Ruban des derniers appels par modèle, une pastille par appel : abouti,
-  429, panne, coupé. Cinquante en mémoire, rien à persister. Une pastille vaut
-  un vrai appel, là où Gatus montre un ping de trois jetons.
-- [ ] Latences dans les seaux horaires, pour que la courbe des temps de réponse
-  survive à la fermeture de l'onglet. Aujourd'hui p50 et p95 ne portent que sur
-  la dernière minute.
+- [ ] Ranger refus et pannes sous le nom canonique du modèle, comme les
+  réussites. Appelé par un autre nom, un modèle ne les voit pas sur sa ligne.
 - [ ] Grouper les modèles par famille dans la carte, comme Gatus groupe ses
   sondes. Cosmétique, mais c'est ce qui rend sa page lisible d'un coup d'oeil.
 

@@ -256,6 +256,12 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   Images : corrigé le 2026-10-12, la prédiction part des octets nets. Mesuré le
   même jour : Albert ne compte pas une image en base64 et rend même zéro jeton
   d'entrée dès que le contenu d'un message est une liste de parties.
+- [ ] Reprendre une requête dont l'envoi échoue avant toute réponse, connexion
+  coupée ou refusée, au lieu de rendre un 500. Vu le 2026-10-12 en coupant le
+  VPN : jcode relance seul, Crush lâche la connexion sans erreur. À décider :
+  le nombre de tentatives, les délais dépassés à exclure, le double comptage
+  dans la fenêtre si Albert a déjà reçu la requête. Ne vaut qu'avant le
+  premier octet rendu au client.
 
 ## Page de statut d'Albert : ce qui reste à en reprendre
 

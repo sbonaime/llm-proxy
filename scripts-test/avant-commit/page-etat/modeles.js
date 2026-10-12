@@ -245,6 +245,20 @@ afficherModeles([coupe]);
 assert.doesNotMatch(cartes.modeles.innerHTML, /barres latence/);
 
 /*
+10 terdecies. Les familles : un intertitre dès que la carte en compte deux, le
+    modèle seul de son nom allant sous "autres".
+*/
+afficherModeles([modele("openweight-large", 38, 40), modele("deepseek-v4-flash", 9, 40),
+                 modele("openweight-code", 30, 31)]);
+const familles = [...cartes.modeles.innerHTML.matchAll(/<p class="rien">([^<]+)<\/p>|data-cle="([^"]+)"/g)]
+  .map(function (trouve) { return trouve[1] || trouve[2]; });
+assert.deepStrictEqual(familles, ["openweight", "openweight-large", "openweight-code",
+                                  "autres", "deepseek-v4-flash"]);
+/* Une seule famille : aucun intertitre. */
+afficherModeles([modele("openweight-large", 38, 40), modele("openweight-code", 30, 31)]);
+assert.doesNotMatch(cartes.modeles.innerHTML, /class="rien"/);
+
+/*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */

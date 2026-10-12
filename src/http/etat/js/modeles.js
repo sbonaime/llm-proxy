@@ -150,6 +150,33 @@ function noteEnnuis(ennuis) {
   return phrases.join(", ") + ".";
 }
 
+/* La famille d'un modèle : le début de son nom s'il le partage avec un autre
+   modèle de la carte, "autres" sinon. */
+function familleDe(nom, noms) {
+  const debut = nom.split("-")[0];
+  const voisins = noms.filter(function (autre) { return autre.split("-")[0] === debut; });
+  return voisins.length > 1 ? debut : "autres";
+}
+
+/* Les lignes rangées par famille, chacune sous son intertitre. Avec une seule
+   famille, la carte reste telle quelle. */
+function lignesParFamille(modeles) {
+  const noms = modeles.map(function (modele) { return modele.modele; });
+  const familles = [];
+  modeles.forEach(function (modele) {
+    const nom = familleDe(modele.modele, noms);
+    let famille = familles.find(function (connue) { return connue.nom === nom; });
+    if (!famille) {
+      famille = { nom: nom, lignes: [] };
+      familles.push(famille);
+    }
+    famille.lignes.push(ligneModele(modele));
+  });
+  return familles.map(function (famille) {
+    return (familles.length > 1 ? vide(famille.nom) : "") + famille.lignes.join("");
+  }).join("");
+}
+
 function afficherModeles(modeles, incidents) {
   const cible = document.getElementById("modeles");
   const note = document.getElementById("note-modeles");
@@ -159,7 +186,7 @@ function afficherModeles(modeles, incidents) {
     ecrire(note, "textContent", "");
     return;
   }
-  ecrire(cible, "innerHTML", modeles.map(ligneModele).join("") + journal);
+  ecrire(cible, "innerHTML", lignesParFamille(modeles) + journal);
 
   const ennuis = modeles.filter(function (modele) {
     return ralenti(modele) || irregulier(modele);

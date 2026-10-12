@@ -199,8 +199,8 @@ impl AlbertBackend {
         // conversation, mieux que d'une division de la taille du corps.
         let cle = sluicer::empreinte_conversation(canonique, client, messages);
 
-        // Le plancher ignore le poids des images base64 : elles gonflent le
-        // corps sans rapport avec leur coût réel en jetons.
+        // Plancher et prédiction ignorent le poids des images base64 : Albert
+        // ne les compte pas (mesuré le 2026-10-12).
         let octets_nets = octets.saturating_sub(octets_binaires(messages));
         if let Some((plancher, limite)) = self.sluicer.depassement_du_quota(canonique, octets_nets)
         {
@@ -227,7 +227,7 @@ impl AlbertBackend {
         // quel que soit son sort.
         let place = self
             .sluicer
-            .attendre_sa_place(canonique, client, octets, cle)
+            .attendre_sa_place(canonique, client, octets_nets, cle)
             .await;
 
         let resultat = self

@@ -69,6 +69,38 @@ async fn une_image_base64_est_retranchee_du_plancher() {
     );
 }
 
+/// Albert ne compte pas l'image : la place réservée ne porte que sur le texte,
+/// 100 000 octets nets et non les 3 000 000 du corps.
+#[tokio::test]
+async fn une_image_base64_ne_pese_pas_dans_la_place_reservee() {
+    let backend = backend_avec_tpm(246_000);
+    let image = message_avec_image(format!("data:image/png;base64,{}", "A".repeat(2_899_990)));
+    let corps = Bytes::from(vec![b'x'; 3_000_000]);
+
+    let _ = backend
+        .appeler_albert(
+            &Client::new(),
+            "http://127.0.0.1:1/v1",
+            corps,
+            "m",
+            "test",
+            &[image],
+        )
+        .await;
+
+    let instantane = backend.sluicer.instantane();
+    let reserve = instantane
+        .fenetres
+        .iter()
+        .find(|fenetre| fenetre.charge.modele == "m")
+        .map(|fenetre| fenetre.charge.jetons);
+    assert!(
+        reserve.is_some_and(|jetons| jetons < 30_000),
+        "attendu environ 26 000 jetons, reçu {:?}",
+        reserve
+    );
+}
+
 #[tokio::test]
 async fn le_meme_corps_sans_image_est_refuse() {
     let backend = backend_avec_tpm(246_000);

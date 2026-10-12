@@ -49,6 +49,19 @@ pub struct ContentPart {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_url: Option<ImageUrl>,
+    /// Fichier joint, partie de type `file`. Albert la refuse : le proxy la
+    /// remplace par le texte du PDF avant l'envoi.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<FichierJoint>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FichierJoint {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filename: Option<String>,
+    /// Le contenu en data URI, `data:application/pdf;base64,...`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_data: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

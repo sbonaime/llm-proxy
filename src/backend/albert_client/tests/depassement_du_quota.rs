@@ -28,6 +28,7 @@ fn message_avec_image(url: String) -> Message {
             part_type: "image_url".to_string(),
             text: None,
             image_url: Some(ImageUrl { url, detail: None }),
+            file: None,
         }])),
         tool_calls: None,
         tool_call_id: None,

@@ -48,6 +48,12 @@ nu-ansi-term = "0.50"
 # Configuration
 dotenvy = "0.15"
 
+# Texte des PDF joints à une conversation : Albert les refuse tous.
+pdf-extract = "0.12"
+# Décodage des pièces jointes en data URI. Déjà dans l'arbre via reqwest,
+# déclarée ici parce que le code s'en sert directement.
+base64 = "0.22"
+
 # Utilitaires
 anyhow = "1.0"
 uuid = { version = "1.0", features = ["v4"] }

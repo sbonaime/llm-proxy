@@ -192,9 +192,10 @@ pub enum ContentBlock {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         signature: Option<String>,
     },
-    /// Bloc de type non modélisé (par ex. `document` ou une image à source non
-    /// gérée). Accepté pour ne pas faire échouer la désérialisation de toute la
-    /// requête, puis ignoré lors de la traduction.
+    /// Document joint, un PDF en base64 ou du texte (entrée uniquement).
+    Document { source: ImageSource },
+    /// Bloc de type non modélisé. Accepté pour ne pas faire échouer la
+    /// désérialisation de toute la requête, puis ignoré lors de la traduction.
     #[serde(other)]
     Unknown,
 }

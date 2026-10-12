@@ -78,6 +78,9 @@ fn compter_caracteres_bloc(bloc: &ContentBlock) -> usize {
         ContentBlock::Text { text } => text.chars().count(),
         ContentBlock::ToolUse { input, .. } => input.to_string().chars().count(),
         ContentBlock::ToolResult { content, .. } => content.to_string().chars().count(),
-        ContentBlock::Image { .. } | ContentBlock::Thinking { .. } | ContentBlock::Unknown => 0,
+        ContentBlock::Image { .. }
+        | ContentBlock::Document { .. }
+        | ContentBlock::Thinking { .. }
+        | ContentBlock::Unknown => 0,
     }
 }

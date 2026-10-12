@@ -87,6 +87,10 @@ fn trier_blocs(blocs: Vec<ant::ContentBlock>, pertes: &mut Vec<&'static str>) ->
                     None => noter(pertes, "image_inexploitable"),
                 }
             }
+            ant::ContentBlock::Document { source } => match document_openai(source) {
+                Some(partie) => trie.images.push(partie),
+                None => noter(pertes, "bloc_non_modelise"),
+            },
             ant::ContentBlock::ToolUse { id, name, input } => {
                 trie.appels_outils
                     .push(appel_outil_openai(id, name, &input));
@@ -133,6 +137,7 @@ pub(super) fn construire_contenu(
             part_type: "text".to_string(),
             text: Some(texte),
             image_url: None,
+            file: None,
         });
     }
     parties.extend(images);
@@ -185,6 +190,29 @@ pub(super) fn appel_outil_openai(
     }
 }
 
+/// Convertit un document Anthropic en partie OpenAI : du texte tel quel, un
+/// PDF en partie `file`, que le backend lira avant l'envoi.
+pub(super) fn document_openai(source: ant::ImageSource) -> Option<oai::ContentPart> {
+    let (media_type, data) = (source.media_type?, source.data?);
+    if source.source_type == "text" {
+        return Some(oai::ContentPart {
+            part_type: "text".to_string(),
+            text: Some(data),
+            image_url: None,
+            file: None,
+        });
+    }
+    Some(oai::ContentPart {
+        part_type: "file".to_string(),
+        text: None,
+        image_url: None,
+        file: Some(oai::FichierJoint {
+            filename: None,
+            file_data: Some(format!("data:{};base64,{}", media_type, data)),
+        }),
+    })
+}
+
 /// Convertit une image Anthropic en partie image OpenAI ou `None` si la source
 /// n'est pas exploitable.
 ///
@@ -200,5 +228,6 @@ pub(super) fn image_openai(source: ant::ImageSource) -> Option<oai::ContentPart>
         part_type: "image_url".to_string(),
         text: None,
         image_url: Some(oai::ImageUrl { url, detail: None }),
+        file: None,
     })
 }

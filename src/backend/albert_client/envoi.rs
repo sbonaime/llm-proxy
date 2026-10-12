@@ -5,6 +5,7 @@
 //! diffère ce qu'ils rendent, une réponse désérialisée ou la réponse HTTP dont
 //! le corps reste à lire.
 
+use super::pieces_jointes::lire_les_fichiers;
 use super::preparation::{preparer_corps, Mode};
 use super::AlbertBackend;
 use crate::backend::retry;
@@ -30,6 +31,7 @@ impl AlbertBackend {
         mut request: ChatCompletionRequest,
         client: &str,
     ) -> Result<ChatCompletionResponse> {
+        lire_les_fichiers(&mut request).await;
         let url = self.config.albert_completions_url();
         self.efforts.ajuster(&mut request);
         let prepare = preparer_corps(
@@ -97,6 +99,7 @@ impl AlbertBackend {
         mut request: ChatCompletionRequest,
         client: &str,
     ) -> Result<(reqwest::Response, Reservation)> {
+        lire_les_fichiers(&mut request).await;
         let url = self.config.albert_completions_url();
         self.efforts.ajuster(&mut request);
         let prepare = preparer_corps(

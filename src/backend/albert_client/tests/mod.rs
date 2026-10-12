@@ -20,6 +20,7 @@ mod max_tokens;
 mod messages;
 mod nom_canonique;
 mod outils;
+mod pieces_jointes;
 mod reprise_fenetres;
 mod retenue_spreader;
 

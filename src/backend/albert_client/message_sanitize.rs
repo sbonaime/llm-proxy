@@ -233,5 +233,6 @@ fn partie_texte(texte: &str) -> crate::models::openai::ContentPart {
         part_type: "text".to_string(),
         text: Some(texte.to_string()),
         image_url: None,
+        file: None,
     }
 }

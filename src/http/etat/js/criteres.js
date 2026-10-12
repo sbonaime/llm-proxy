@@ -198,6 +198,41 @@ function histogrammeDispo(heures) {
     + "</figcaption></figure>";
 }
 
+/* Le temps de réponse moyen d'une heure. Orange à partir du seuil du p95. */
+function barreLatence(heure, pic) {
+  if (!heure || !mesuree(heure.latence_ms)) {
+    return '<span class="vide"></span>';
+  }
+  const hauteur = Math.max(2, Math.round((heure.latence_ms / pic) * 100));
+  return '<span class="' + (heure.latence_ms >= SEUIL_P95_MS ? "d" : "")
+    + '" style="height:' + hauteur + '%" title="' + heureDuRang(heure.rang) + " : "
+    + secondes(heure.latence_ms) + " en moyenne, " + secondes(heure.latence_max_ms)
+    + ' au pire"></span>';
+}
+
+/* Les mêmes vingt-quatre heures que l'histogramme du dessus, l'heure la plus
+   lente donnant l'échelle. */
+function histogrammeLatence(heures) {
+  const mesurees = heures.filter(function (heure) { return mesuree(heure.latence_ms); });
+  if (mesurees.length === 0) {
+    return "";
+  }
+  const lente = mesurees.reduce(function (pire, heure) {
+    return heure.latence_ms > pire.latence_ms ? heure : pire;
+  });
+  const parRang = {};
+  heures.forEach(function (heure) { parRang[heure.rang] = heure; });
+  const barres = [];
+  for (let rang = 0; rang < DISPO_BARRES; rang += 1) {
+    barres.push(barreLatence(parRang[rang], lente.latence_ms || 1));
+  }
+  return '<figure class="courbe"><div class="barres latence" aria-hidden="true">'
+    + barres.join("") + "</div><figcaption>"
+    + texte("temps de réponse moyen · au plus " + secondes(lente.latence_ms)
+            + " à " + heureDuRang(lente.rang))
+    + "</figcaption></figure>";
+}
+
 /* Le ruban des derniers échanges avec Albert : une pastille chacun, le plus
    récent à droite. */
 const RUBAN_PLACES = 50;
@@ -261,12 +296,13 @@ function pliIncidents(incidents) {
              incidents.map(ligneIncident).join(""));
 }
 
-/* Le pli d'un modèle : sa disponibilité, son histogramme, son ruban, puis ses
-   critères. */
+/* Le pli d'un modèle : sa disponibilité, ses deux histogrammes, son ruban,
+   puis ses critères. */
 function criteresDeplies(modele) {
   const dispo = modele.dispo || {};
   return ligneDisponibilite(dispo)
     + histogrammeDispo(dispo.heures || [])
+    + histogrammeLatence(dispo.heures || [])
     + rubanAppels(modele.ruban || [])
     + criteresModele(modele).map(ligneCritere).join("");
 }

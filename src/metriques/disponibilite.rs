@@ -47,6 +47,14 @@ struct Seau {
     pannes: u64,
     /// Requêtes refusées en 429, comptées une fois chacune elles aussi.
     refus: u64,
+    /// Durées des requêtes abouties : leur nombre, leur somme et la plus
+    /// longue, en millisecondes. `default` : un `etat.json` d'avant s'y relit.
+    #[serde(default)]
+    durees: u64,
+    #[serde(default)]
+    duree_ms: u64,
+    #[serde(default)]
+    duree_max_ms: u64,
 }
 
 /// Historique d'un modèle, un seau par heure où il a servi.
@@ -84,6 +92,15 @@ impl Disponibilite {
     pub(super) fn noter_abouti(&mut self, heure: u64) {
         if let Some(seau) = self.seau(heure) {
             seau.aboutis += 1;
+        }
+    }
+
+    /// Note la durée d'une requête aboutie, en millisecondes.
+    pub(super) fn noter_duree(&mut self, heure: u64, duree_ms: u64) {
+        if let Some(seau) = self.seau(heure) {
+            seau.durees += 1;
+            seau.duree_ms += duree_ms;
+            seau.duree_max_ms = seau.duree_max_ms.max(duree_ms);
         }
     }
 
@@ -131,6 +148,8 @@ impl Disponibilite {
                     rang,
                     appels: seau.aboutis + seau.pannes,
                     pannes: seau.pannes,
+                    latence_ms: seau.duree_ms.checked_div(seau.durees),
+                    latence_max_ms: (seau.durees > 0).then_some(seau.duree_max_ms),
                 })
             })
             .collect()
@@ -193,6 +212,10 @@ pub struct HeureDispo {
     pub appels: u64,
     /// Celles qui ont rencontré une panne, ce que dit la couleur.
     pub pannes: u64,
+    /// Durée moyenne et durée la plus longue des requêtes abouties, `None`
+    /// sans mesure.
+    pub latence_ms: Option<u64>,
+    pub latence_max_ms: Option<u64>,
 }
 
 /// Part des requêtes n'ayant rencontré aucune panne, `None` sans mesure.
@@ -309,5 +332,38 @@ mod tests {
 
         assert_eq!(dispo.seaux.len(), SEAUX_MAX);
         assert_eq!(dispo.seaux[0].heure, HEURE + 10 * SEAU_SECS);
+    }
+
+    #[test]
+    fn chaque_heure_garde_sa_duree_moyenne_et_la_plus_longue() {
+        let mut dispo = Disponibilite::default();
+        dispo.noter_duree(HEURE - SEAU_SECS, 1000);
+        dispo.noter_duree(HEURE - SEAU_SECS, 5000);
+        dispo.noter_duree(HEURE, 800);
+
+        let heures = dispo.instantane(HEURE).heures;
+        assert_eq!(heures[0].latence_ms, Some(3000));
+        assert_eq!(heures[0].latence_max_ms, Some(5000));
+        assert_eq!(heures[1].latence_ms, Some(800));
+    }
+
+    /// Un seau d'avant, ou une heure de pannes seules : aucune durée affirmée.
+    #[test]
+    fn une_heure_sans_duree_n_en_affiche_pas() {
+        let mut dispo = Disponibilite::default();
+        dispo.noter_abouti(HEURE);
+
+        let heures = dispo.instantane(HEURE).heures;
+        assert_eq!(heures[0].latence_ms, None);
+        assert_eq!(heures[0].latence_max_ms, None);
+    }
+
+    #[test]
+    fn un_seau_ecrit_avant_les_durees_se_relit() {
+        let ancien = r#"{"seaux":[{"heure":3600,"aboutis":2,"pannes":0,"refus":0}]}"#;
+        let dispo: Disponibilite = serde_json::from_str(ancien).expect("relecture");
+
+        assert_eq!(dispo.seaux[0].aboutis, 2);
+        assert_eq!(dispo.seaux[0].durees, 0);
     }
 }

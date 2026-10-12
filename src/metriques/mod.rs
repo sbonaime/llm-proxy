@@ -216,10 +216,13 @@ impl Metriques {
                 .or_default()
                 .enregistrer(&appel, maintenant);
 
-            etat.disponibilite
+            let heure = heure_courante();
+            let dispo = etat
+                .disponibilite
                 .entry(appel.modele.to_string())
-                .or_default()
-                .noter_abouti(heure_courante());
+                .or_default();
+            dispo.noter_abouti(heure);
+            dispo.noter_duree(heure, appel.duree.as_millis() as u64);
             etat.noter_issue(appel.modele, Issue::Abouti);
 
             let cle = cle_client(&etat.clients, appel.client);

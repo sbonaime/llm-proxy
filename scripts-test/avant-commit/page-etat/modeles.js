@@ -219,6 +219,32 @@ afficherModeles([modele("openweight-code", 30, 31)]);
 assert.doesNotMatch(cartes.modeles.innerHTML, /barres ruban/);
 
 /*
+10 duodecies. Le temps de réponse par heure : l'heure la plus lente donne
+    l'échelle, orange passé dix secondes.
+*/
+const chrono = modele("openweight-large", 38, 40);
+chrono.dispo = dispo(100, 0, 0, 30);
+chrono.dispo.heures = [
+  { rang: 21, appels: 4, pannes: 0, latence_ms: 2000, latence_max_ms: 9000 },
+  { rang: 22, appels: 1, pannes: 1, latence_ms: null, latence_max_ms: null },
+  { rang: 23, appels: 6, pannes: 0, latence_ms: 12000, latence_max_ms: 40000 },
+];
+afficherModeles([chrono]);
+const latences = cartes.modeles.innerHTML.split('class="barres latence"')[1].split("</div>")[0];
+assert.strictEqual((latences.match(/<span/g) || []).length, 24);
+assert.match(latences,
+             /class="d" style="height:100%" title="\d\d h : 12\.0 s en moyenne, 40\.0 s au pire"/);
+assert.match(latences,
+             /class="" style="height:17%" title="\d\d h : 2\.0 s en moyenne, 9\.0 s au pire"/);
+/* Une heure de pannes seules n'a pas de durée : sa place reste vide. */
+assert.strictEqual((latences.match(/class="vide"/g) || []).length, 22);
+assert.match(cartes.modeles.innerHTML,
+             /temps de réponse moyen · au plus 12\.0 s à \d\d h/);
+/* Sans durée relevée, pas de second histogramme. */
+afficherModeles([coupe]);
+assert.doesNotMatch(cartes.modeles.innerHTML, /barres latence/);
+
+/*
 11. Carte clients : un glyphe par nombre, aucun mot d'unité, le kilojeton
     au-delà de dix mille pour ne pas ronger la ligne.
 */

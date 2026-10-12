@@ -11,6 +11,7 @@
 #   inutile     accepté en direct
 #   nécessaire  refusé en direct, accepté par le proxy
 #   sans effet  refusé des deux côtés
+#   à rejouer   ni accepté ni refusé : 401, 403, 429, 5xx ou coupure
 #
 # Un cas qui a un fichier .jq doit aussi satisfaire ce filtre.
 #
@@ -92,14 +93,30 @@ analyser_options() {
 
 
 # Charge ALBERT_API_URL et ALBERT_API_KEY depuis l'environnement, sinon
-# depuis le .env du dépôt. La clé n'est jamais affichée.
+# depuis le .env du dépôt. La clé n'est jamais affichée, sa provenance si.
 charger_configuration() {
+  origine_cle="l'environnement"
   if [ -z "${ALBERT_API_KEY:-}" ] && [ -f "${RACINE}/.env" ]; then
     # shellcheck disable=SC1091
     set -a; source "${RACINE}/.env"; set +a
+    origine_cle="${RACINE}/.env"
   fi
   : "${ALBERT_API_URL:?ALBERT_API_URL absent de l'environnement et du .env}"
   : "${ALBERT_API_KEY:?ALBERT_API_KEY absent de l'environnement et du .env}"
+}
+
+
+# Arrête la mesure si l'appel direct échoue : avec une clé refusée, aucun cas
+# ne se compare.
+verifier_cle() {
+  local code
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    -H "Authorization: Bearer ${ALBERT_API_KEY}" "${ALBERT_API_URL}/models" || true)"
+  if [ "${code}" != "200" ]; then
+    echo "Appel direct refusé : HTTP ${code} sur ${ALBERT_API_URL}/models." >&2
+    echo "Vérifier ALBERT_API_KEY, lue dans ${origine_cle}." >&2
+    exit 1
+  fi
 }
 
 
@@ -165,8 +182,8 @@ jouer_une_passe() {
 }
 
 
-# Compte acceptés, refusés et total d'une voie. Un 429 ou un 5xx n'est ni
-# l'un ni l'autre.
+# Compte acceptés, refusés et total d'une voie. Tout autre code, 403 ou 429
+# par exemple, n'est ni l'un ni l'autre.
 compter_codes() {
   local releve="$1" cas="$2" modele="$3" voie="$4"
   awk -F';' -v cas="${cas}" -v modele="${modele}" -v voie="${voie}" '
@@ -244,10 +261,11 @@ ecrire_resume() {
     echo "- inutile : accepté en direct."
     echo "- nécessaire : refusé en direct, accepté par le proxy."
     echo "- sans effet : refusé des deux côtés."
-    echo "- à rejouer : 429, 5xx ou coupure."
+    echo "- à rejouer : ni accepté ni refusé (401, 403, 429, 5xx ou coupure)."
     echo "- Utilité : modèles où la fonctionnalité est nécessaire. Un seul suffit"
     echo "  à la garder. Aucun : elle est inutile et peut devenir"
     echo "  optionnelle, ou sans effet si un modèle refuse des deux côtés."
+    echo "  Aucun et un modèle à rejouer : pas de conclusion."
     echo
     printf '| Cas |'
     for modele in "${MODELES[@]}"; do printf ' %s |' "${modele}"; done
@@ -256,18 +274,22 @@ ecrire_resume() {
     printf '%s\n' '---|'
 
     for fichier_cas in "${DOSSIER}"/cas/*.json; do
-      local cas verdict note utiles=0 sans_effet=0
+      local cas verdict note utiles=0 sans_effet=0 a_rejouer=0
       cas="$(basename "${fichier_cas}" .json)"
       printf '| `%s` |' "${cas}"
       for modele in "${MODELES[@]}"; do
         verdict="$(verdict_du_couple "${releve}" "${cas}" "${modele}")"
         if [ "${verdict}" = "nécessaire" ]; then utiles=$((utiles + 1)); fi
         if [ "${verdict}" = "sans effet" ]; then sans_effet=$((sans_effet + 1)); fi
+        if [ "${verdict}" = "à rejouer" ]; then a_rejouer=$((a_rejouer + 1)); fi
         printf ' %s |' "${verdict}"
       done
       note="fonctionnalité inutile"
       if [ "${utiles}" -gt 0 ]; then
         note="fonctionnalité nécessaire"
+      elif [ "${a_rejouer}" -gt 0 ]; then
+        # Un modèle non mesuré peut être celui qui la rend nécessaire.
+        note="à rejouer"
       elif [ "${sans_effet}" -gt 0 ]; then
         note="fonctionnalité sans effet"
       fi
@@ -304,6 +326,7 @@ ecrire_resume() {
 main() {
   analyser_options "$@"
   charger_configuration
+  verifier_cle
   curl -s -o /dev/null --max-time 5 "${proxy}/v1/models" \
     || { echo "Pas de proxy sur ${proxy}." >&2; exit 1; }
 
@@ -325,6 +348,7 @@ main() {
   echo "  si le contournement est nécessaire."
   echo "  ${#MODELES[@]} modèle(s), ${passes} passe(s), ${requetes} requêtes."
   echo "  Durée : environ ${minutes} minute(s)."
+  echo "  Clé Albert lue dans ${origine_cle}."
   echo "  Résultats dans ${dossier_resultats}"
   echo
 

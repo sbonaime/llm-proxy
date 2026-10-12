@@ -16,7 +16,7 @@
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::ChatCompletionResponse;
 use crate::utils::format_body_preview;
-use crate::utils::json_repair::{reparer, Reparation};
+use crate::utils::json_repair::{diagnostiquer, reparer, Reparation};
 use anyhow::Result;
 
 /// Longueur maximale (en caractères) des arguments repris dans les logs.
@@ -66,9 +66,12 @@ impl ResponseInterceptor for ToolCallArgsRepairInterceptor {
                             corrections.push("arguments_json_irreparables");
                         }
                         tracing::warn!(
-                            "⚠️ Arguments JSON irréparables pour {} (id={}), transmis tels quels : {}",
+                            "⚠️ Arguments JSON irréparables pour {} (id={}), transmis tels quels : \
+                             {} ({} octets). Début : {}",
                             tool_call.function.name,
                             tool_call.id,
+                            diagnostiquer(&tool_call.function.arguments),
+                            tool_call.function.arguments.len(),
                             format_body_preview(
                                 &tool_call.function.arguments,
                                 APERCU_ARGUMENTS_MAX_CHARS

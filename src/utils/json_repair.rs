@@ -68,6 +68,34 @@ pub fn reparer(brut: &str) -> Reparation {
     }
 }
 
+/// Octets montrés de part et d'autre du défaut.
+const CONTEXTE_DEFAUT: usize = 30;
+
+/// Dit pourquoi des arguments ne se lisent pas : l'erreur du parseur et le
+/// texte autour du défaut, échappé.
+pub fn diagnostiquer(brut: &str) -> String {
+    let Err(erreur) = serde_json::from_str::<Value>(brut) else {
+        return "JSON valide".to_string();
+    };
+
+    // serde_json compte les colonnes en octets, à partir de 1.
+    let debut_ligne: usize = brut
+        .split('\n')
+        .take(erreur.line().saturating_sub(1))
+        .map(|ligne| ligne.len() + 1)
+        .sum();
+    let position = (debut_ligne + erreur.column()).saturating_sub(1);
+
+    let autour: String = brut
+        .char_indices()
+        .filter(|(octet, _)| {
+            octet + CONTEXTE_DEFAUT >= position && *octet < position + CONTEXTE_DEFAUT
+        })
+        .map(|(_, caractere)| caractere)
+        .collect();
+    format!("{erreur}, autour de {autour:?}")
+}
+
 /// Ferme les chaînes et les structures restées ouvertes à la fin de l'entrée.
 ///
 /// N'enlève jamais de caractère, à une exception près : un antislash orphelin
@@ -277,5 +305,41 @@ mod tests {
     #[test]
     fn fermants_excedentaires_non_supprimes() {
         assert_eq!(equilibrer_structures(r#"{"a": 1}}"#), r#"{"a": 1}}"#);
+    }
+
+    /// Un saut de ligne réel se lit `\n` dans le diagnostic.
+    #[test]
+    fn le_diagnostic_montre_un_saut_de_ligne_reel() {
+        let brut = "{\"content\": \"import os\nprint(1)\"}";
+        assert_eq!(reparer(brut), Reparation::Echouee);
+
+        let diagnostic = diagnostiquer(brut);
+        assert!(diagnostic.contains("control character"), "{diagnostic}");
+        assert!(diagnostic.contains(r"import os\nprint(1)"), "{diagnostic}");
+    }
+
+    #[test]
+    fn le_diagnostic_montre_un_echappement_invalide() {
+        let brut = r#"{"path": "C:\Users\olivier"}"#;
+        assert_eq!(reparer(brut), Reparation::Echouee);
+
+        let diagnostic = diagnostiquer(brut);
+        assert!(diagnostic.contains("invalid escape"), "{diagnostic}");
+        assert!(diagnostic.contains(r"C:\\Users"), "{diagnostic}");
+    }
+
+    /// Le défaut est loin du début, derrière des accents.
+    #[test]
+    fn le_diagnostic_suit_le_defaut_dans_un_long_texte() {
+        let brut = format!(r#"{{"texte": "{}", "chemin": "D:\Été"}}"#, "é".repeat(500));
+
+        let diagnostic = diagnostiquer(&brut);
+        assert!(diagnostic.contains(r"D:\\"), "{diagnostic}");
+        assert!(diagnostic.len() < 300, "{diagnostic}");
+    }
+
+    #[test]
+    fn le_diagnostic_d_un_json_valide_le_dit() {
+        assert_eq!(diagnostiquer("{}"), "JSON valide");
     }
 }

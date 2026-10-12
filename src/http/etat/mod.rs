@@ -236,8 +236,8 @@ fn fenetre_en_json(
     pannes: &[VueSante],
     reponses: &[VueReponse],
 ) -> serde_json::Value {
-    // La santé retient le nom demandé, la table des fenêtres le nom
-    // canonique : un alias doit quand même allumer la pastille.
+    // Tant que la table n'est pas chargée, la santé retient le nom demandé :
+    // un alias doit quand même allumer la pastille.
     let porte_ce_nom =
         |nom: &str| nom == modele.nom || modele.autres_noms.iter().any(|autre| autre == nom);
 

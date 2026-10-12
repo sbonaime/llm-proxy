@@ -289,7 +289,9 @@ impl AlbertBackend {
             en_tetes,
             body,
             retry::SuiviModele {
-                model: modele,
+                // Le nom canonique : refus, pannes et cooldowns rejoignent la
+                // ligne où les réussites sont comptées.
+                model: canonique,
                 throttle: &self.throttle,
                 metriques: &self.metriques,
                 sante: &self.sante,

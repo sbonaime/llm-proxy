@@ -63,13 +63,12 @@ toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
 ## Liste des modèles
 
 Livré le 2026-10-07 : la liste est relue chaque heure, même sans trafic. Un
-modèle disparu sort en WARN.
+modèle disparu sort en WARN. Un alias réaffecté aussi, depuis le 2026-10-09.
 
 - [ ] Pannes courtes : la liste est relue chaque heure, le compte toutes les
   six heures. Une panne plus brève reste invisible, comme celle du 2026-10-07.
   Avant de resserrer, mesurer si `/v1/models` et `/v1/me/info` comptent dans
   les quotas.
-- [ ] Journaliser un changement d'alias : rien ne le dit aujourd'hui.
 
 ## Contournements d'Albert : lesquels servent encore
 
@@ -140,9 +139,11 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
   produisent le défaut sont justement ceux qu'on n'observe pas. Le coût est
   asymétrique, cinq lignes inertes contre un appel d'outil cassé en silence.
 
-- [x] Script de mesure posé dans `scripts-test/utilite-proxy/` : huit
+- [x] Script de mesure posé dans `scripts-test/utilite-proxy/` : neuf
   cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
   Albert change ses modèles, "accepté aujourd'hui" se périme.
+  Rejoué le 2026-10-12, trois passes : mêmes refus sur medium et small. Le
+  cas 09 n'a provoqué aucun appel écrit en texte, ce point n'est pas remesuré.
 
 ### Arguments irréparables vus avec Cherry Studio
 
@@ -265,11 +266,13 @@ par modèle dans le pli de la carte des appels aboutis, avec le seuil de p95 à
 10 s emprunté tel quel à Gatus ; et l'historique par heure, un histogramme des
 24 dernières heures nourri par les seaux de `src/metriques/disponibilite.rs`.
 
+Repris le 2026-10-12 : le journal des pannes, vingt entrées dans un pli de la
+même carte, gardées dans `etat.json`. La durée va du premier au dernier refus :
+le proxy ne sonde pas, il ne sait pas quand Albert est revenu.
+
 - [ ] Ruban des derniers appels par modèle, une pastille par appel : abouti,
   429, panne, coupé. Cinquante en mémoire, rien à persister. Une pastille vaut
   un vrai appel, là où Gatus montre un ping de trois jetons.
-- [ ] Journal d'incidents. `SanteBackend` voit les passages en panne et les
-  rétablissements, puis les jette. Garder les vingt derniers dans `etat.json`.
 - [ ] Latences dans les seaux horaires, pour que la courbe des temps de réponse
   survive à la fermeture de l'onglet. Aujourd'hui p50 et p95 ne portent que sur
   la dernière minute.

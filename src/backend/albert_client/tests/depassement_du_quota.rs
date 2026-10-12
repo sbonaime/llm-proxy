@@ -3,9 +3,12 @@
 use super::config_vers;
 use crate::backend::albert_client::AlbertBackend;
 use crate::backend::StatusHint;
+use crate::config::Config;
 use crate::models::openai::{ContentPart, ImageUrl, Message, MessageContent};
 use bytes::Bytes;
 use reqwest::Client;
+use serde_json::json;
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 /// Backend de test, adresse morte : un appel qui dépasse le refus local
 /// échoue vite (connexion refusée), sans jamais atteindre le réseau.
@@ -99,6 +102,52 @@ async fn une_image_base64_ne_pese_pas_dans_la_place_reservee() {
         "attendu environ 26 000 jetons, reçu {:?}",
         reserve
     );
+}
+
+/// Estimée au-dessus du quota mais sous le plancher : elle part une fois et le
+/// 429 d'Albert devient un 400, sans reprise.
+#[tokio::test]
+async fn une_requete_estimee_hors_quota_ne_part_qu_une_fois() {
+    let server = MockServer::start().await;
+    Mock::given(wiremock::matchers::method("POST"))
+        .respond_with(ResponseTemplate::new(429).set_body_json(
+            json!({ "detail": "2000 input tokens per minute exceeded (remaining: 0)." }),
+        ))
+        .mount(&server)
+        .await;
+    let url = crate::utils::joindre_url(&server.uri(), "v1");
+    let config = Config {
+        retry_enabled: true,
+        ..config_vers(&url)
+    };
+    let backend = AlbertBackend::new(config).expect("backend de test");
+    backend
+        .sluicer
+        .apprendre_du_refus("m", "2000 input tokens per minute exceeded");
+
+    // 9 000 octets : plancher 1 500 jetons, estimation 2 362.
+    let corps = Bytes::from(vec![b'x'; 9_000]);
+    let resultat = backend
+        .appeler_albert(
+            &Client::new(),
+            &format!("{url}/chat/completions"),
+            corps,
+            "m",
+            "test",
+            &[],
+        )
+        .await;
+
+    let erreur = resultat.err().expect("Albert refuse la requête");
+    assert!(est_refus_local_400(&erreur), "erreur reçue : {:#}", erreur);
+    let envois = server
+        .received_requests()
+        .await
+        .expect("requêtes reçues")
+        .iter()
+        .filter(|requete| requete.url.path() == "/v1/chat/completions")
+        .count();
+    assert_eq!(envois, 1, "la requête a été relancée");
 }
 
 #[tokio::test]

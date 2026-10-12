@@ -81,7 +81,7 @@ pub(super) async fn traiter_429(
 
     // Le corps est rendu ici et nulle part ailleurs : une reprise réussie le
     // perd et le plafond qu'il cite ne s'apprenait donc jamais.
-    (suivi.sur_refus)(&body);
+    let sans_espoir = (suivi.sur_refus)(&body);
 
     let (decision, kind) = classify_429(retry_after.as_deref(), &body, attempt + backoff_offset);
 
@@ -93,6 +93,22 @@ pub(super) async fn traiter_429(
         suivi.metriques.enregistrer_requete_refusee(suivi.model);
     }
     let detail = extract_detail(&body).unwrap_or_else(|| body.trim().to_string());
+
+    // Plus grosse que le quota d'une minute : chaque reprise brûlerait la
+    // fenêtre sans plus de chance d'aboutir.
+    if sans_espoir {
+        tracing::warn!(
+            "🚫 {} : requête plus grosse que le quota d'une minute, refusée sans reprise",
+            suivi.model
+        );
+        return Err(
+            anyhow::Error::new(crate::backend::StatusHint::finalise(400, None)).context(format!(
+                "Requête estimée au-dessus du quota d'une minute, refusée par Albert ({}). \
+                 Réduire le contexte envoyé.",
+                detail
+            )),
+        );
+    }
 
     let refus = Refus429 {
         kind,

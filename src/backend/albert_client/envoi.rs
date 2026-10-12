@@ -274,6 +274,7 @@ impl AlbertBackend {
             self.corriger_fenetre_apres_refus(modele, corps);
             self.sluicer.apprendre_du_refus(canonique, corps);
             self.sluicer.noter_refus(place, corps);
+            self.sluicer.sans_espoir(place, corps)
         };
 
         // La reprise attend la fenêtre plutôt qu'un backoff aveugle quand

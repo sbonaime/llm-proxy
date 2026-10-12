@@ -56,11 +56,12 @@ pub struct SuiviModele<'a> {
     /// trafic. Écrit à chaque panne, effacé dès qu'Albert répond.
     pub sante: &'a crate::backend::sante::SanteBackend,
     /// Appelé avec le corps de chaque 429, reprises absorbées comprises. C'est
-    /// la seule occasion de lire un plafond que seul le refus nomme.
+    /// la seule occasion de lire un plafond que seul le refus nomme. Rend vrai
+    /// si relancer ne sert à rien : la requête est alors abandonnée en 400.
     ///
     /// `Sync` pour que le futur reste `Send` : il traverse les `await` de la
     /// boucle et axum exige un handler `Send`.
-    pub sur_refus: &'a (dyn Fn(&str) + Sync),
+    pub sur_refus: &'a (dyn Fn(&str) -> bool + Sync),
     /// Temps qu'il reste à attendre avant que la fenêtre de quota rouvre.
     /// Réévalué à chaque refus : le backoff seul renvoie la requête vers un
     /// 429 certain quand la fenêtre est encore pleine.

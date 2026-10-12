@@ -33,7 +33,9 @@ fn sans_attente() -> Option<std::time::Duration> {
 }
 
 /// Rien à faire d'un corps de panne : il ne cite aucun plafond.
-fn sans_refus(_corps: &str) {}
+fn sans_refus(_corps: &str) -> bool {
+    false
+}
 
 /// Le registre d'un sluicer isolé : la reprise y inscrit son sommeil, personne
 /// ne le relit ici.

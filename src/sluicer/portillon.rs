@@ -86,6 +86,16 @@ impl Sluicer {
         (plancher > limite).then_some((plancher, limite))
     }
 
+    /// Vrai si relancer ne sert à rien : Albert refuse sur les jetons et la
+    /// requête est estimée plus grosse que le quota d'une minute.
+    pub fn sans_espoir(&self, place: &Reservation, refus: &str) -> bool {
+        super::plafonds::tpm_cite(refus).is_some()
+            && self
+                .plafonds
+                .tpm_de(place.modele())
+                .is_some_and(|limite| place.jetons() as u64 > limite)
+    }
+
     /// Vrai si aucune requête passant devant celle-ci ne tiendrait dans la
     /// fenêtre : la place qui se libère est alors pour elle.
     fn a_son_tour(&self, nom: &str, ticket: &Ticket) -> bool {

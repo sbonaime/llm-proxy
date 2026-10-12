@@ -341,7 +341,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 
 \verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que ses modèles multimodaux : il transcrit une image et, sur du texte seul, recopie l'entrée.
 
-Albert refuse tout PDF joint à une conversation, en 400. Le proxy en extrait le texte, qui prend sa place dans le message ; un PDF scanné, sans texte, reste illisible. Une image, elle, part telle quelle : un modèle sans vision l'ignore en silence et répond quand même.
+Le proxy ne lit pas les pièces jointes. Albert refuse tout PDF joint à une conversation, en 400. Une image part telle quelle : un modèle sans vision l'ignore en silence et répond quand même. Pour lire un PDF ou une image, passer par un outil d'OCR côté agent.
 
 Cinq d'entre eux portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'alias court de \verb|deepseek-v4-flash-0731|, un modèle servi à titre expérimental.
 

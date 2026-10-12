@@ -8,7 +8,6 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Un PDF joint à une conversation part sous forme de texte : Albert refuse le fichier lui-même. Vaut pour la partie `file` d'OpenAI et le bloc `document` d'Anthropic. Un PDF scanné, sans texte, reste illisible.
 - `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
 - Page d'état : la carte config montre ces deux réglages.
 - Page d'état : les vingt dernières pannes d'Albert, dans un pli de la carte des appels aboutis. `ETAT_PERSISTANT=true` les garde au redémarrage.

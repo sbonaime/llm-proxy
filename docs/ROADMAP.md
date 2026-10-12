@@ -222,15 +222,14 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   2026-10-12. Mesuré au banc avant : la place libérée allait à une requête
   retenue au hasard, pas à la plus ancienne. Un agent en rafale en prenait
   donc la plupart.
-- [x] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
+- [-] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
   PDF joint, router une image vers un modèle vision d'Albert, remettre le
   résultat dans le prompt. Mesure préalable faite le 2026-09-13 : vision et OCR
   passent par le chat, `/v1/ocr` n'a pas besoin d'être relayé.
   Mesuré le 2026-10-12 : un modèle sans vision ignore l'image en silence et
   répond 200. Un PDF est refusé en 400, en `file` comme en `image_url`.
-  Livré le même jour : le texte des PDF. Écarté : le relais des images vers
-  un modèle qui voit. Appeler un modèle de sa propre initiative n'est pas le
-  rôle du proxy, l'outil `ocr` du LLM-Kit s'en charge et lit aussi les scans.
+  Écartée le même jour : lire une pièce jointe n'est pas le rôle du proxy.
+  L'outil `ocr` du LLM-Kit s'en charge, scans compris.
 - [x] albert-atelier derrière le proxy : son `api_base` vise le proxy depuis le
   2026-09-13.
 - [x] Tenir un client qui envoie plus vite que le quota. Observé le 2026-09-16

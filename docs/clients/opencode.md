@@ -5,7 +5,7 @@
 > une configuration testée à une date donnée et peut être obsolète quand vous
 > le lisez.
 
-Testé avec OpenCode 1.18.29 le 5 septembre 2026.
+Testé avec OpenCode 2.0.28 le 13 octobre 2026.
 
 ## Déclarer llm-proxy
 
@@ -36,6 +36,8 @@ Ouvrez `~/.config/opencode/opencode.json` et ajoutez dans l'objet `provider` :
 ...
 ```
 
+OpenCode 2 lit ce format, qui est celui de la version 1.
+
 L'exemple déclare deux modèles et prend `openweight-large` par défaut. Laissez `apiKey` vide : `llm-proxy` détient la clé de l'API Albert. Si le proxy porte `PROXY_API_KEY`, mettez-y ce jeton. OpenCode accepte `"{file:/chemin/du/jeton}"` et `"{env:VARIABLE}"`, ce qui évite d'écrire le jeton dans le fichier. Le plugin de découverte envoie le même `apiKey` que le provider.
 
 ## Découvrir les modèles automatiquement
@@ -45,15 +47,19 @@ OpenCode ne découvre pas les modèles seul : le plugin `clients/opencode/albert
 ```bash
 mkdir -p ~/.config/opencode/plugin
 cp clients/opencode/albert-modeles.js ~/.config/opencode/plugin/
+opencode reload
 ```
 
-OpenCode lit le plugin et la configuration au démarrage : relancez-le après les avoir modifiés. Le plugin vise le provider nommé dans sa constante `PROVIDER`, à changer si le vôtre ne s'appelle pas `llm-proxy`. Si `llm-proxy` ne répond pas, OpenCode démarre avec les seuls modèles déclarés.
+OpenCode 2 tourne en service d'arrière-plan : `opencode reload` lui fait relire le plugin et la configuration après chaque modification. Le plugin vise le provider nommé dans sa constante `PROVIDER`, à changer si le vôtre ne s'appelle pas `llm-proxy`. Si `llm-proxy` ne répond pas, OpenCode démarre avec les seuls modèles déclarés.
+
+OpenCode 2 refuse le plugin écrit pour la version 1. Pour OpenCode 1, prenez [celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js).
 
 Pour vérifier, listez les modèles du provider :
 
 ```bash
-$ opencode models llm-proxy
+$ opencode models | grep llm-proxy
 llm-proxy/deepseek-v4-flash
+llm-proxy/gemma-4-31b-it
 llm-proxy/openweight-code
 llm-proxy/openweight-large
 llm-proxy/openweight-medium

@@ -3,12 +3,15 @@
  * Ajoute au provider llm-proxy les modèles Albert annoncés par GET /v1/models,
  * qu'OpenCode ne sait pas découvrir seul sur un provider openai-compatible.
  *
- * A copier dans ~/.config/opencode/plugin/, relancer OpenCode ensuite.
+ * À copier dans ~/.config/opencode/plugin/, puis lancer `opencode reload`.
+ * Version pour OpenCode 2 : l'API des plugins de la v1 n'y est plus chargée.
  *
  * Auteur : O. Booklage
  * Date : Juillet 2026
  * Licence : CC BY-SA 4.0
  */
+
+import { Model, Provider } from "@opencode/plugin";
 
 /* Nom du provider à compléter, tel qu'il figure dans opencode.json. */
 const PROVIDER = "llm-proxy";
@@ -58,7 +61,7 @@ function saitConverser(entree) {
   return TYPES_CONVERSATION.includes(entree.model_type);
 }
 
-/* Une entrée de /v1/models vers le couple [alias, modèle OpenCode]. */
+/* Une entrée de /v1/models vers le couple [alias, valeurs découvertes]. */
 function versModeleOpenCode(entree) {
   const identifiant = entree.id ?? "";
   /*
@@ -76,7 +79,6 @@ function versModeleOpenCode(entree) {
     alias,
     {
       name: entree.display_name ?? alias,
-      tool_call: true,
       limit: {
         context: fenetre,
         output: Math.min(SORTIE_MAX, fenetre),
@@ -85,55 +87,74 @@ function versModeleOpenCode(entree) {
   ];
 }
 
-export const AlbertModeles = async () => {
-  return {
-    async config(config) {
-      const provider = config.provider?.[PROVIDER];
-      if (!provider) {
-        /* Nommer les providers déclarés : le plus souvent celui du proxy
-           porte un autre nom et il suffit de corriger PROVIDER. */
-        const declares = Object.keys(config.provider || {}).join(", ") || "aucun";
-        console.error(
-          `[albert-modeles] provider "${PROVIDER}" absent de la configuration (déclarés : ${declares}), découverte ignorée.`,
-        );
-        return;
-      }
+/*
+Reporte les valeurs découvertes sur le modèle, sans écraser ce qui a été écrit
+à la main dans opencode.json.
+ponytail: un champ est tenu pour écrit à la main dès qu'il diffère du défaut
+d'OpenCode ; une valeur déclarée égale au défaut sera donc remplacée.
+*/
+function completer(modele, decouvert) {
+  const defaut = Model.Info.default(
+    Provider.ID.make(modele.providerID),
+    Model.ID.make(modele.id),
+  );
 
-      const baseUrl = provider.options?.baseURL;
-      if (!baseUrl) {
-        console.error(
-          `[albert-modeles] provider "${PROVIDER}" sans baseURL, découverte ignorée.`,
-        );
-        return;
-      }
+  if (modele.name === defaut.name) {
+    modele.name = decouvert.name;
+  }
+  if (modele.limit.context === defaut.limit.context) {
+    modele.limit.context = decouvert.limit.context;
+  }
+  if (modele.limit.output === defaut.limit.output) {
+    modele.limit.output = decouvert.limit.output;
+  }
+}
 
+export default {
+  id: "albert-modeles",
+
+  async setup(ctx) {
+    /* Couples [alias, valeurs découvertes], vide tant que le proxy n'a pas répondu. */
+    let decouverts = [];
+    let decouverteLancee = false;
+
+    async function decouvrir(baseUrl, jeton) {
+      const entrees = await lireModelesDuProxy(baseUrl, jeton);
+      decouverts = entrees.filter(saitConverser).map(versModeleOpenCode);
+      if (decouverts.length > 0) {
+        /* Fait rejouer le transform ci-dessous, cette fois avec les modèles. */
+        await ctx.model.reload();
+      }
+    }
+
+    /*
+    Un transform est synchrone et rejoué à chaque changement du registre. Le
+    provider n'y est visible qu'une fois la configuration chargée, donc après
+    setup : c'est le premier passage qui lance la découverte et le suivant qui
+    l'applique.
+    */
+    await ctx.model.transform(function (editor) {
       /* OpenCode a déjà substitué {file:...} ou {env:...} ici. */
-      const entrees = await lireModelesDuProxy(baseUrl, provider.options?.apiKey);
-      if (entrees.length === 0) {
+      const reglages = editor.provider.get(PROVIDER)?.provider.settings;
+      if (!reglages?.baseURL) {
         return;
       }
 
-      /*
-      Fusion champ par champ, pas modèle par modèle : une entrée écrite à la
-      main peut n'ajouter que `reasoning: true` sans perdre le reste.
-      */
-      const decouverts = Object.fromEntries(
-        entrees.filter(saitConverser).map(versModeleOpenCode),
-      );
-      const declares = provider.models ?? {};
-      const fusionnes = {};
-
-      for (const [alias, decouvert] of Object.entries(decouverts)) {
-        fusionnes[alias] = { ...decouvert, ...(declares[alias] ?? {}) };
-      }
-      /* Un modèle déclaré mais absent de la découverte est gardé tel quel. */
-      for (const [alias, declare] of Object.entries(declares)) {
-        if (!fusionnes[alias]) {
-          fusionnes[alias] = declare;
-        }
+      if (!decouverteLancee) {
+        decouverteLancee = true;
+        decouvrir(reglages.baseURL, reglages.apiKey).catch(function (erreur) {
+          console.error(`[albert-modeles] découverte abandonnée : ${erreur.message}`);
+        });
+        return;
       }
 
-      provider.models = fusionnes;
-    },
-  };
+      /* update crée le modèle s'il n'est pas déclaré. Un modèle déclaré mais
+         absent de la découverte n'est pas touché. */
+      for (const [alias, decouvert] of decouverts) {
+        editor.update(PROVIDER, alias, function (modele) {
+          completer(modele, decouvert);
+        });
+      }
+    });
+  },
 };

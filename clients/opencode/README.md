@@ -8,8 +8,10 @@ lui, seuls les modèles écrits à la main dans `opencode.json` apparaissent dan
 ```bash
 mkdir -p ~/.config/opencode/plugin
 cp albert-modeles.js ~/.config/opencode/plugin/
+opencode reload
 ```
 
-Relancer OpenCode après la copie.
+Le fichier est écrit pour OpenCode 2. Pour OpenCode 1, prendre
+[celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js).
 
 Configuration détaillée : [docs/clients/opencode.md](../../docs/clients/opencode.md).

@@ -174,22 +174,43 @@ pub(super) fn ajuster_outils(request: &mut ChatCompletionRequest) -> Vec<&'stati
     Vec::new()
 }
 
-/// Ramène `max_tokens` au plafond quand le client demande plus.
+/// Ramène la sortie demandée au plafond quand le client demande plus.
 ///
 /// Albert compte la sortie demandée dans la fenêtre du modèle : les 32000 ou
 /// 64000 jetons que réclame Claude Code ne laissent plus de place à l'entrée,
 /// d'où un 400 `maximum context length`. Sans `max_tokens`, rien à borner :
 /// Albert ne réserve alors aucune sortie (mesuré le 16 septembre 2026).
+///
+/// `max_completion_tokens`, le nom qu'envoie OpenCode 2, est compté de la
+/// même façon (mesuré le 13 octobre 2026).
 fn borner_max_tokens(request: &mut ChatCompletionRequest, plafond: u32) -> Vec<&'static str> {
-    let Some(demande) = request.max_tokens else {
-        return Vec::new();
-    };
+    let mut rabote = false;
 
-    if demande <= plafond {
-        return Vec::new();
+    if let Some(demande) = request.max_tokens.filter(|demande| *demande > plafond) {
+        tracing::debug!("✂  max_tokens ramené de {} à {}", demande, plafond);
+        request.max_tokens = Some(plafond);
+        rabote = true;
     }
 
-    tracing::debug!("✂  max_tokens ramené de {} à {}", demande, plafond);
-    request.max_tokens = Some(plafond);
-    vec!["max_tokens_rabote"]
+    // Le type ne déclare pas ce champ : il arrive dans `extra`.
+    if let Some(valeur) = request.extra.get_mut("max_completion_tokens") {
+        if valeur
+            .as_u64()
+            .is_some_and(|demande| demande > u64::from(plafond))
+        {
+            tracing::debug!(
+                "✂  max_completion_tokens ramené de {} à {}",
+                valeur,
+                plafond
+            );
+            *valeur = plafond.into();
+            rabote = true;
+        }
+    }
+
+    if rabote {
+        vec!["max_tokens_rabote"]
+    } else {
+        Vec::new()
+    }
 }

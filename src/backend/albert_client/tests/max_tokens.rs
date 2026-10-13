@@ -3,7 +3,7 @@
 
 use super::{corps_transmis, msg_txt};
 use crate::models::openai::ChatCompletionRequest;
-use serde_json::Map;
+use serde_json::{json, Map};
 
 /// Requête minimale d'un tour utilisateur, avec le `max_tokens` donné.
 fn requete_avec_max_tokens(max_tokens: Option<u32>) -> ChatCompletionRequest {
@@ -41,4 +41,27 @@ async fn une_demande_sous_le_plafond_part_telle_quelle() {
 async fn une_requete_sans_max_tokens_reste_muette() {
     let corps = corps_transmis(requete_avec_max_tokens(None)).await;
     assert!(corps.get("max_tokens").is_none_or(|v| v.is_null()));
+}
+
+/// Requête qui demande sa sortie par `max_completion_tokens`, comme OpenCode 2.
+fn requete_avec_max_completion_tokens(demande: u32) -> ChatCompletionRequest {
+    let mut requete = requete_avec_max_tokens(None);
+    requete
+        .extra
+        .insert("max_completion_tokens".to_string(), json!(demande));
+    requete
+}
+
+/// Albert décompte `max_completion_tokens` de la fenêtre comme `max_tokens`
+/// (mesuré le 13 octobre 2026).
+#[tokio::test]
+async fn max_completion_tokens_au_dessus_du_plafond_est_rabote() {
+    let corps = corps_transmis(requete_avec_max_completion_tokens(32_768)).await;
+    assert_eq!(corps["max_completion_tokens"], 16_384);
+}
+
+#[tokio::test]
+async fn max_completion_tokens_sous_le_plafond_part_tel_quel() {
+    let corps = corps_transmis(requete_avec_max_completion_tokens(2_000)).await;
+    assert_eq!(corps["max_completion_tokens"], 2_000);
 }

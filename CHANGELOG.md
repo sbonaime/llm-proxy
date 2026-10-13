@@ -29,10 +29,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : la carte des modèles passe sous le régulateur, au-dessus de celle des agents.
 - Page d'état : dans la carte compte, les modèles gardent leur ordre de mise en route au lieu d'être triés par charge.
 - Page d'état : la tortue d'un modèle ralenti suit son nom et reste visible à côté du 🔴.
+- Greffon OpenCode : réécrit pour OpenCode 2, qui refuse celui de la version 1.
 
 ### Corrigé
 - Refus, pannes et cooldowns d'un modèle appelé par un autre nom rejoignent sa ligne, sous son nom canonique.
 - Une image en base64 ne gonfle plus le coût prédit d'une requête : le régulateur ne réserve que la place de son texte.
+- `MAX_TOKENS_PLAFOND` borne aussi `max_completion_tokens`, le champ par lequel OpenCode 2 demande sa sortie.
 
 ## [0.24.0] - 2026-10-10
 

@@ -226,7 +226,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|CORRECTION_APPELS_OUTIL_TEXTE| & Convertir en \verb|tool_calls| un appel d'outil écrit dans le texte, en XML ou en \verb|[TOOL_CALLS]| & \verb|true| \\
 \verb|ETAT_PERSISTANT| & Conserver les compteurs de la page d'état au redémarrage, dans \verb|etat.json| & \verb|false| \\
 \verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & \emph{vide} \\
-\verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans \verb|max_tokens| n'est pas touchée & \verb|16384| \\
+\verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| ou du \verb|max_completion_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans l'un ni l'autre n'est pas touchée & \verb|16384| \\
 \verb|OTLP_ENABLED| & Export des traces vers un collecteur OpenTelemetry & \verb|false| \\
 \verb|OTLP_ENDPOINT| & URL du collecteur OpenTelemetry & \url{http://127.0.0.1:4318/v1/traces} \\
 \verb|PASSTHROUGH_ENABLED| & Relais direct des requêtes \verb|/v1/messages| vers l'API Anthropic & \verb|false| \\
@@ -418,7 +418,7 @@ L'API Albert attend des requêtes bien formées. Un client en mode agent en prod
 \item \textbf{Tableau d'outils vide} : \verb|tools: []|, que Claude Code envoie sur ses requêtes auxiliaires, est refusé en 400 (\verb|`tools` must not be an empty array|). La fonction \verb|ajuster_outils| le retire, avec la stratégie d'appel qui n'a plus d'objet.
 \item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même.
 \item \textbf{Outils sans stratégie} : pas d'erreur ici, mais privé de \verb|tool_choice|, un modèle répond souvent par du texte au lieu d'appeler l'outil. Le proxy écrit donc \verb|"auto"|, la valeur que la spécification OpenAI donne déjà par défaut en présence d'outils.
-\item \textbf{Sortie demandée trop large} : Albert retranche \verb|max_tokens| de la fenêtre du modèle avant d'y loger l'entrée, si bien que les 32000 ou 64000 jetons réclamés par Claude Code laissent à peine la moitié de \verb|deepseek-v4-flash| au contexte, d'où des refus \verb|400 maximum context length| en fin de longue session. \verb|borner_max_tokens| ramène la demande à \verb|MAX_TOKENS_PLAFOND|, 16384 par défaut. Sans \verb|max_tokens|, Albert ne réserve rien et le proxy ne touche à rien (mesuré le 16 septembre 2026).
+\item \textbf{Sortie demandée trop large} : Albert retranche \verb|max_tokens| de la fenêtre du modèle avant d'y loger l'entrée, si bien que les 32000 ou 64000 jetons réclamés par Claude Code laissent à peine la moitié de \verb|deepseek-v4-flash| au contexte, d'où des refus \verb|400 maximum context length| en fin de longue session. \verb|borner_max_tokens| ramène la demande à \verb|MAX_TOKENS_PLAFOND|, 16384 par défaut. Sans \verb|max_tokens|, Albert ne réserve rien et le proxy ne touche à rien (mesuré le 16 septembre 2026). \verb|max_completion_tokens|, que demande OpenCode 2, est compté et borné de la même façon (mesuré le 13 octobre 2026).
 \item \textbf{Effort de raisonnement refusé} : les valeurs de \verb|reasoning_effort| admises changent selon le modèle, \verb|openweight-large| refuse \verb|none| et \verb|openweight-small| refuse \verb|low|. Sur un tel refus, le proxy lit la liste dans le message d'Albert, relance une fois avec la valeur la plus proche et la retient pour ce modèle.
 \end{itemize}
 

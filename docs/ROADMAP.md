@@ -317,7 +317,9 @@ que le proxy n'a pas, un lien vers `pi.md` seul au lieu du dossier,
 `/v1/completions` ne sera pas implémentée : Albert ne la sert pas et le FIM
 demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
 
-- [ ] Proposer la PR si le signalement reste sans suite.
+- [x] Proposer la PR si le signalement reste sans suite : PR 9 ouverte le
+  2026-10-13, avec deux erreurs de plus (`thinkingFormat` de Pi, lien des
+  clés en 404).
 - [ ] Dire dans le README ce qu'on s'engage à maintenir.
 
 ## Version 1.0.0

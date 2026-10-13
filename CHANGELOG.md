@@ -35,6 +35,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Refus, pannes et cooldowns d'un modèle appelé par un autre nom rejoignent sa ligne, sous son nom canonique.
 - Une image en base64 ne gonfle plus le coût prédit d'une requête : le régulateur ne réserve que la place de son texte.
 - `MAX_TOKENS_PLAFOND` borne aussi `max_completion_tokens`, le champ par lequel OpenCode 2 demande sa sortie.
+- Greffon OpenCode : une découverte des modèles qui échoue est retentée, sans attendre `opencode reload`.
 
 ## [0.24.0] - 2026-10-10
 

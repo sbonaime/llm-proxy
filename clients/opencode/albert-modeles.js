@@ -124,6 +124,9 @@ export default {
       if (decouverts.length > 0) {
         /* Fait rejouer le transform ci-dessous, cette fois avec les modèles. */
         await ctx.model.reload();
+      } else {
+        /* Rien trouvé : le passage suivant retentera. */
+        decouverteLancee = false;
       }
     }
 

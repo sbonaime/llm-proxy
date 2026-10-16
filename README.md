@@ -153,8 +153,8 @@ ce fichier, proxy arrêté.
    décompressez-la.
 3. Dans le dossier obtenu, copiez `.env.example` en `.env` et collez votre clé
    sur la ligne `ALBERT_API_KEY=`.
-4. Lancez le proxy depuis ce dossier : `./llm-proxy` sous Linux,
-   `llm-proxy.exe` sous Windows. Le terminal affiche
+4. Lancez le proxy depuis ce dossier, où il cherche son `.env` : `./llm-proxy`
+   sous Linux, `llm-proxy.exe` sous Windows. Le terminal affiche
    `Serveur démarré sur http://127.0.0.1:8080`.
 
 Il reste à [brancher votre agent](#brancher-un-agent).

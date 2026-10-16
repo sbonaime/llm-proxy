@@ -168,7 +168,7 @@ Le binaire est produit dans \verb|target/release/llm-proxy|.
 
 \subsection{Premier lancement}
 
-Créer un fichier \verb|.env| dans le répertoire du binaire, en partant du \verb|.env.example| fourni. Une seule variable est obligatoire :
+Créer un fichier \verb|.env| dans le répertoire depuis lequel on lancera le proxy, en partant du \verb|.env.example| fourni : le proxy le cherche dans le répertoire courant puis dans ses parents, pas à côté du binaire. Une seule variable est obligatoire :
 
 \begin{bash_code}
 ALBERT_API_KEY=votre_cle_api_ici

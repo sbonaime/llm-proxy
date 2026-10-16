@@ -19,7 +19,7 @@
 \newcommand{\sousTitre}{Brancher les agents et clients du marché sur les modèles de l'API Albert}
 % Version d'affichage sur deux lignes pour la page de titre (métadonnées : \sousTitre plat)
 \newcommand{\sousTitreAffiche}{Brancher les agents et clients du marché sur les modèles Albert}
-\newcommand{\version}{v0.24.0}
+\newcommand{\version}{v0.25.0}
 \newcommand{\auteur}{J. Bousquié ; O. Booklage}
 \newcommand{\projet}{LLM Proxy}
 
@@ -223,7 +223,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
 \verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models|, requis par Claude Code & \verb|false| \\
 \verb|ANTHROPIC_VERSION| & Valeur par défaut de l'en-tête \verb|anthropic-version| & \verb|2023-06-01| \\
-\verb|CORRECTION_APPELS_OUTIL_TEXTE| & Convertir en \verb|tool_calls| un appel d'outil écrit dans le texte, en XML ou en \verb|[TOOL_CALLS]| & \verb|true| \\
+\verb|CORRECTION_APPELS_OUTIL_TEXTE| & Convertir en \verb|tool_calls| un appel d'outil écrit dans le texte, en XML, en \verb|[TOOL_CALLS]| ou en DSML & \verb|true| \\
 \verb|ETAT_PERSISTANT| & Conserver les compteurs de la page d'état au redémarrage, dans \verb|etat.json| & \verb|false| \\
 \verb|HTTPS_PROXY|, \verb|NO_PROXY| & Proxy sortant, lues par le client HTTP & \emph{vide} \\
 \verb|MAX_TOKENS_PLAFOND| & Plafond du \verb|max_tokens| ou du \verb|max_completion_tokens| transmis à Albert, qui le compte dans la fenêtre du modèle ; une requête sans l'un ni l'autre n'est pas touchée & \verb|16384| \\

@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.25.0] - 2026-10-16
 
 ### Ajouté
 - `CORRECTION_APPELS_OUTIL_TEXTE=false` coupe la conversion des appels d'outil écrits dans le texte.
@@ -36,6 +36,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Une image en base64 ne gonfle plus le coût prédit d'une requête : le régulateur ne réserve que la place de son texte.
 - `MAX_TOKENS_PLAFOND` borne aussi `max_completion_tokens`, le champ par lequel OpenCode 2 demande sa sortie.
 - Greffon OpenCode : une découverte des modèles qui échoue est retentée, sans attendre `opencode reload`.
+- Un appel d'outil que `deepseek-v4-flash` écrit dans le texte au format DSML devient un `tool_calls`, en flux comme hors flux (ticket 95). Contournement provisoire : vLLM le corrige à partir de sa version 0.30.
 
 ## [0.24.0] - 2026-10-10
 

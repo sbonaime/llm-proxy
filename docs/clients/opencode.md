@@ -52,7 +52,7 @@ opencode reload
 
 OpenCode 2 tourne en service d'arrière-plan : `opencode reload` lui fait relire le plugin et la configuration après chaque modification. Le plugin vise le provider nommé dans sa constante `PROVIDER`, à changer si le vôtre ne s'appelle pas `llm-proxy`. Si `llm-proxy` ne répond pas, OpenCode démarre avec les seuls modèles déclarés.
 
-OpenCode 2 refuse le plugin écrit pour la version 1. Pour OpenCode 1, prenez [celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js).
+OpenCode 2 refuse le plugin écrit pour la version 1. Pour OpenCode 1, prenez [celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js). La commande `opencode reload` n'existe pas en version 1 : relancez OpenCode après la copie.
 
 Pour vérifier, listez les modèles du provider :
 

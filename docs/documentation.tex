@@ -364,7 +364,7 @@ La fenêtre déclarée côté client doit correspondre à celle du modèle chez 
 \subsection{Les tool calls}
 \label{sec:corrections:toolcalls}
 
-Certains modèles d'Albert écrivent leur appel d'outil en texte dans le champ \verb|content|, au lieu du tableau \verb|tool_calls|. Le client ignore ce contenu et l'outil n'est jamais exécuté. Le proxy reconnaît trois variantes.
+Certains modèles d'Albert écrivent leur appel d'outil en texte dans le champ \verb|content|, au lieu du tableau \verb|tool_calls|. Le client ignore ce contenu et l'outil n'est jamais exécuté. Le proxy reconnaît quatre variantes.
 
 Les deux premières sont au format XML. La première encapsule la fonction dans une balise \verb|<tool_call>| :
 
@@ -403,6 +403,16 @@ Ce format diffère du format Mistral "officiel", qui est un tableau JSON de \ver
 \end{plain_code}
 
 Le parseur dédié (\code{src/utils/bracket_tool_call.rs}) le convertit vers la même structure que les variantes XML.
+
+La quatrième variante, vue avec \verb|deepseek-v4-flash|, est le format DSML de DeepSeek V4. vLLM le convertit d'ordinaire, mais avant sa version 0.30 il le laisse en texte quand la balise d'ouverture \verb!<|DSML|tool_calls>! manque ou est fausse. Les vraies balises portent la barre verticale pleine chasse (U+FF5C) ; la police de ce manuel ne l'ayant pas, l'exemple la remplace par \verb!|! :
+
+\begin{plain_code}
+<|DSML|invoke name="bash">
+<|DSML|parameter name="command" string="true">ls</|DSML|parameter>
+</|DSML|invoke>
+\end{plain_code}
+
+Le parseur (\code{src/utils/dsml_tool_call.rs}) ne lit que les blocs \verb|invoke| et ignore les balises \verb|tool_calls| qui les entourent, justes ou non. Il garde en chaîne JSON un paramètre marqué \verb|string="true"|, même s'il ressemble à un nombre. Ce contournement disparaîtra quand Albert passera à vLLM 0.30.
 
 Deux autres corrections portent sur les tool calls déjà structurés. La première écarte ceux dont le \verb|function.name| est inexploitable, fragments de prose ou balises. La seconde répare le champ \verb|arguments| quand ce n'est pas du JSON valide, cas d'une sortie tronquée ou d'une virgule en trop : elle ferme ce qui est ouvert et retire ce qui est en trop. Des arguments irréparables partent intacts, jamais remplacés par un objet vide.
 

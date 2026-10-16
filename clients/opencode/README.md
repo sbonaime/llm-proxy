@@ -12,6 +12,7 @@ opencode reload
 ```
 
 Le fichier est écrit pour OpenCode 2. Pour OpenCode 1, prendre
-[celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js).
+[celui de la version 0.24.0](https://codeberg.org/jbousquie/llm-proxy/src/tag/v0.24.0/clients/opencode/albert-modeles.js),
+puis relancer OpenCode : `opencode reload` n'existe pas en version 1.
 
 Configuration détaillée : [docs/clients/opencode.md](../../docs/clients/opencode.md).

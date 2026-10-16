@@ -82,12 +82,15 @@ body {
    laissait une rangée calée sur sa carte la plus haute. */
 .colonne { display: flex; flex-direction: column; gap: 0.75rem; }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }
-.flux > header {
+.flux > header, .flux > summary {
   padding: 0.45rem 0.75rem;
   background: var(--creux);
   border-bottom: 1px solid var(--trait);
   font-size: 0.85em;
 }
+/* L'en-tête d'une carte repliable : le triangle natif suffit à l'annoncer. */
+.flux > summary { cursor: pointer; }
+.flux:not([open]) > summary { border-bottom: none; }
 
 /* Pli de fin de liste : discret comme une ligne de repos, le triangle natif
    annonçant seul qu'il reste quelque chose dessous. */

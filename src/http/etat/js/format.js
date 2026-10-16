@@ -209,14 +209,49 @@ function ecrire(cible, propriete, valeur) {
   return true;
 }
 
+/* Les plis ouverts d'une carte avant le rechargement, null si rien n'est
+   gardé. Une liste vide dit que le lecteur a tout fermé. */
+function plisStockes(id) {
+  try {
+    const plis = JSON.parse(localStorage["plis-" + id] || "null");
+    return Array.isArray(plis) ? plis : null;
+  } catch (erreur) {
+    return null;
+  }
+}
+
+/* Les plis ouverts de la carte ; sans pli affiché, ceux gardés au stockage. */
+function plisOuverts(cible) {
+  if (cible.querySelectorAll("details").length === 0) {
+    return new Set(plisStockes(cible.id) || []);
+  }
+  return new Set(Array.from(cible.querySelectorAll("details[open]"), function (pli) {
+    return pli.dataset.cle;
+  }));
+}
+
+/* Un pli ouvert ou fermé réécrit la liste de sa carte. Un pli remplacé par le
+   relevé n'est plus dans une carte : son événement est ignoré. */
+function retenirPlis(evenement) {
+  const corps = evenement.target.closest(".corps");
+  if (!corps) {
+    return;
+  }
+  const ouverts = Array.from(corps.querySelectorAll("details[open]"), function (pli) {
+    return pli.dataset.cle;
+  });
+  try {
+    localStorage["plis-" + corps.id] = JSON.stringify(ouverts);
+  } catch (erreur) {
+    /* Les plis ne survivront pas au rechargement. */
+  }
+}
+
 /* Remplace le contenu d'une carte sans refermer ce qui est déplié. Les plis sont
    repérés par `data-cle` et non par leur position, qui suit le tri des lignes.
    Le fondu se rejoue plis rouverts : dans un pli fermé, il ne joue pas. */
 function remplacerHtml(cible, html) {
-  const ouverts = new Set();
-  cible.querySelectorAll("details[open]").forEach(function (pli) {
-    ouverts.add(pli.dataset.cle);
-  });
+  const ouverts = plisOuverts(cible);
   const avant = classesDesSegments(cible);
   const styles = stylesDesGlissants(cible);
   cible.innerHTML = html;

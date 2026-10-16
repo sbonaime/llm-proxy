@@ -5,6 +5,12 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+- Page d'état : chaque carte se replie par son en-tête. Modèles, agents et appels aboutis partent repliés.
+- Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.
+
 ## [0.25.0] - 2026-10-16
 
 ### Ajouté

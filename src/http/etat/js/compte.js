@@ -260,10 +260,10 @@ function afficherCompte(etat) {
   const html = contenuCompte(etat);
 
   /* Le relevé réécrit la carte dès qu'elle change : le pli doit survivre.
-     Au premier rendu, la carte est vide et personne n'a encore choisi : seule
-     la minute s'ouvre, c'est ce qui bouge. */
+     Au premier rendu, sans plis gardés d'une visite précédente : seule la
+     minute s'ouvre, c'est ce qui bouge. */
   const cible = document.getElementById("compte");
-  const premier = cible.innerHTML === "";
+  const premier = cible.innerHTML === "" && plisStockes(cible.id) === null;
   ecrire(cible, "innerHTML", html);
   if (premier) {
     cible.querySelectorAll("details").forEach(function (pli) {

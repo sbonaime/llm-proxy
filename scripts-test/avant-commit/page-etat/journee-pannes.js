@@ -396,6 +396,23 @@ afficherCompte(etatCompte);
 assert.strictEqual(pliDe("minute").open, false, "le pli refermé s'est rouvert");
 assert.strictEqual(pliDe("plafonds").open, true, "le pli ouvert s'est refermé");
 
+/* Au rechargement, les plis gardés l'emportent sur la minute ouverte d'office,
+   liste vide comprise. Un autre relevé à chaque fois : un contenu inchangé
+   n'est pas réécrit. */
+cartes.compte.innerHTML = "";
+localStorage["plis-compte"] = JSON.stringify(["jour"]);
+afficherCompte({
+  ...etatCompte,
+  sluicer: { ...etatCompte.sluicer, fenetres: [{ modele: "m", jetons_minute: 20, requetes_minute: 2 }] },
+});
+assert.strictEqual(pliDe("minute").open, false, "la minute s'est ouverte d'office");
+assert.strictEqual(pliDe("jour").open, true, "le pli gardé est resté fermé");
+cartes.compte.innerHTML = "";
+localStorage["plis-compte"] = "[]";
+afficherCompte(etatCompte);
+assert.strictEqual(pliDe("minute").open, false, "une liste vide doit tout laisser fermé");
+delete localStorage["plis-compte"];
+
 /* Appelé depuis le démarrage mais rien consommé aujourd'hui : dans la minute,
    pas dans le jour. */
 cartes.compte.innerHTML = "";

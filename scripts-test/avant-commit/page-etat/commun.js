@@ -100,6 +100,8 @@ const cartes = {};
 function carte(id) {
   if (!cartes[id]) {
     cartes[id] = carteFactice();
+    /* Les plis gardés au stockage sont rangés sous cet id. */
+    cartes[id].id = id;
   }
   return cartes[id];
 }

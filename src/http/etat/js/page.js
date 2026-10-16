@@ -118,11 +118,51 @@ function rafraichir() {
     });
 }
 
+/* Seul l'écart au HTML est stocké, sous l'id du corps de la carte : un
+   défaut changé dans le HTML s'applique alors aux navigateurs déjà venus. */
+function etatCarte(carte) {
+  return carte.open ? "ouverte" : "repliee";
+}
+
+function restaurerCartes() {
+  document.querySelectorAll("details.flux").forEach(function (carte) {
+    carte.dataset.defaut = etatCarte(carte);
+    try {
+      const garde = localStorage["carte-" + carte.querySelector(".corps").id];
+      if (garde) {
+        carte.open = garde === "ouverte";
+      }
+    } catch (erreur) {
+      /* Stockage indisponible : la carte garde son état du HTML. */
+    }
+  });
+}
+
+/* Le chargement déclenche toggle sur chaque carte ouverte : sans défaut
+   relevé, l'événement vient d'un pli intérieur ou précède la restauration. */
+function retenirCarte(evenement) {
+  const carte = evenement.target;
+  if (!carte.dataset.defaut) {
+    return;
+  }
+  const cle = "carte-" + carte.querySelector(".corps").id;
+  try {
+    if (etatCarte(carte) === carte.dataset.defaut) {
+      delete localStorage[cle];
+    } else {
+      localStorage[cle] = etatCarte(carte);
+    }
+  } catch (erreur) {
+    /* Le choix ne survivra pas au rechargement. */
+  }
+}
+
 /*
 Avant le premier relevé : l'historique du quota reprend là où la page
 précédente l'avait laissé, navigation entre les trois pages comprise.
 */
 quotaRestaurer(Date.now());
+restaurerCartes();
 /* Le seul tracé qui ne suive pas un point neuf : ensuite la courbe n'est
    redessinée qu'aux trente secondes, pour ne pas tuer l'infobulle au survol. */
 afficherCourbeQuota(PLAFOND);
@@ -153,3 +193,5 @@ document.addEventListener("visibilitychange", boucler);
    déclenche aussi toggle : une mesure de plus par pli ouvert, admise. */
 window.addEventListener("resize", marquerTronques);
 document.addEventListener("toggle", marquerTronques, true);
+document.addEventListener("toggle", retenirCarte, true);
+document.addEventListener("toggle", retenirPlis, true);

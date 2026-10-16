@@ -24,8 +24,8 @@
 
 <!-- "vue-" dans les ids : #bilan est déjà la carte gain. -->
 <!-- Trois colonnes : régulateur, quota et compte en tête, le reste dessous. -->
-<!-- Chaque carte se replie par son en-tête. Modèles, agents et appels aboutis
-     partent repliés ; page.js retient ensuite le choix du lecteur. -->
+<!-- Chaque carte se replie par son en-tête. Modèles et agents partent
+     repliés ; page.js retient ensuite le choix du lecteur. -->
 <div class="grille" id="vue-direct">
  <div class="colonne">
   <details class="flux" open>
@@ -60,7 +60,7 @@
     <p class="commentaire" id="part-compte"></p>
   </details>
 
-  <details class="flux">
+  <details class="flux" open>
     <summary class="prefixe" title="albert_send"><b>appels aboutis</b>: critères et disponibilité, par modèle</summary>
     <div class="corps" id="modeles"></div>
     <p class="commentaire" id="note-modeles"></p>

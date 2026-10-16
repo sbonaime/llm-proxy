@@ -28,5 +28,6 @@ cat > opencode.json <<EOF
 }
 EOF
 
-# --pure : sans le plugin de découverte, qui vise le proxy en service.
-opencode run --pure -m essai/openweight-code "$2"
+# --standalone : un serveur à lui, qui lit l'opencode.json de ce dossier.
+# OpenCode 2 n'a plus --pure.
+opencode run --standalone -m essai/openweight-code "$2"

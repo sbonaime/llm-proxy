@@ -1,14 +1,16 @@
 //! # Utilitaires transverses
 //!
 //! Fonctions et parseurs sans dépendance sur le reste du proxy :
-//! - [`xml_tool_call`] et [`bracket_tool_call`] : reconnaissance des appels
-//!   d'outils que certains modèles écrivent en texte au lieu du champ prévu ;
+//! - [`xml_tool_call`], [`bracket_tool_call`] et [`dsml_tool_call`] :
+//!   reconnaissance des appels d'outils que certains modèles écrivent en texte
+//!   au lieu du champ prévu ;
 //! - [`json_repair`] : réparation d'arguments JSON tronqués ou mal formés ;
 //! - [`joindre_url`] et [`format_body_preview`], définis ici, pour construire
 //!   une URL sans doubler les barres obliques et pour tronquer un corps de
 //!   requête dans un log sans couper au milieu d'un caractère UTF-8.
 
 pub mod bracket_tool_call;
+pub mod dsml_tool_call;
 pub mod json_repair;
 pub mod xml_tool_call;
 

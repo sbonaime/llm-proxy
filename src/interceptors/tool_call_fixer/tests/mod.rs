@@ -1,9 +1,11 @@
 //! Tests de l'intercepteur, un module par format d'appel d'outil mal formé.
 //!
 //! - [`xml`] : les deux variantes XML, avec et sans balise englobante ;
-//! - [`crochets`] : le format `[TOOL_CALLS]nom{...}`.
+//! - [`crochets`] : le format `[TOOL_CALLS]nom{...}` ;
+//! - [`dsml`] : le format DSML de DeepSeek.
 
 mod crochets;
+mod dsml;
 mod xml;
 
 use super::*;

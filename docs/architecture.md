@@ -58,7 +58,7 @@ style albert fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 
 Deux trajets, selon qu'Albert répond en flux ou d'un bloc. Le pipeline est le
 même des deux côtés : il lit le texte de la réponse, y reconnaît un appel
-d'outil écrit en XML ou après un marqueur `[TOOL_CALLS]` et le rend sous forme
+d'outil écrit en XML, en DSML ou après un marqueur `[TOOL_CALLS]` et le rend sous forme
 d'objet JSON, à la place que la spécification OpenAI lui donne. Le spreader
 intervient lui aussi des deux côtés, mais pas au même moment.
 
@@ -91,7 +91,7 @@ flowchart LR
 
     entiere_src(["Albert : réponse entière"])
     spreader_e["<strong>sluicer/spreader</strong><br/>retient la réponse entière,<br/>bornée par ce qui reste du budget"]
-    pipe_e["<strong>InterceptorPipeline</strong> (traits.rs)<br/>l'appel d'outil écrit dans le texte de la réponse<br/>devient un objet JSON tool_calls<br/>tool_call_fixer : balises XML tool_call et function,<br/>ou marqueur [TOOL_CALLS]<br/>tool_call_sanitizer : écarte les noms inexploitables<br/>tool_call_args_repair : répare les arguments tronqués"]
+    pipe_e["<strong>InterceptorPipeline</strong> (traits.rs)<br/>l'appel d'outil écrit dans le texte de la réponse<br/>devient un objet JSON tool_calls<br/>tool_call_fixer : balises XML tool_call et function,<br/>marqueur [TOOL_CALLS] ou balises DSML<br/>tool_call_sanitizer : écarte les noms inexploitables<br/>tool_call_args_repair : répare les arguments tronqués"]
     trad_anth_s["translate/<br/>OpenAI vers Anthropic"]
     trad_resp_s["translate/responses/<br/>OpenAI vers Responses"]
     sse_oai["streaming/openai/"]

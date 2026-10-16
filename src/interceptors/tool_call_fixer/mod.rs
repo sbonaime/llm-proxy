@@ -1,14 +1,16 @@
 //! # Correction des tool calls écrits dans le texte
 //!
-//! Trois formats rencontrés, convertis en JSON OpenAI :
+//! Quatre formats rencontrés, convertis en JSON OpenAI :
 //!
 //! ```text
 //! <tool_call><function=write_file><parameter=filename>toto.txt</parameter></function></tool_call>
 //! <function=write_file><parameter=filename>toto.txt</parameter></function>
 //! [TOOL_CALLS]terminal{"command": "date"}
+//! <｜DSML｜invoke name="bash"><｜DSML｜parameter name="command" string="true">ls</｜DSML｜parameter></｜DSML｜invoke>
 //! ```
 //!
-//! Le deuxième vient d'OpenCode, le troisième d'`openweight-medium`.
+//! Le deuxième vient d'OpenCode, le troisième d'`openweight-medium`, le
+//! quatrième de `deepseek-v4-flash`.
 //!
 //! La garde qui évite de se déclencher sur un format seulement cité entre
 //! backticks vit dans [`backtick`].
@@ -18,8 +20,9 @@ mod backtick;
 use crate::interceptors::traits::{Interception, ResponseInterceptor};
 use crate::models::openai::{ChatCompletionResponse, FunctionCall, MessageContent, ToolCall};
 use crate::utils::bracket_tool_call::{contains_bracket_tool_calls, parse_bracket_tool_calls};
+use crate::utils::dsml_tool_call::{contains_dsml_tool_calls, parse_dsml_tool_calls};
 use crate::utils::xml_tool_call::{
-    contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls,
+    contains_xml_tool_calls, parameters_to_json, parse_xml_tool_calls, ParsedToolCall,
 };
 use anyhow::Result;
 use backtick::strip_backtick_segments;
@@ -77,7 +80,7 @@ fn corriger(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> 
             continue;
         };
 
-        let Some((mut parsed_tool_calls, is_xml)) = analyser(content) else {
+        let Some((mut parsed_tool_calls, etiquette)) = analyser(content) else {
             continue;
         };
         if let Some(outils) = outils {
@@ -97,13 +100,8 @@ fn corriger(mut response: ChatCompletionResponse, outils: Option<&[String]>) -> 
             choice.message.content = None;
             choice.finish_reason = Some("tool_calls".to_string());
 
-            // Deux étiquettes distinctes : savoir lequel des deux formats
-            // mal formés Albert produit encore oriente le diagnostic.
-            let etiquette = if is_xml {
-                "tool_calls_xml"
-            } else {
-                "tool_calls_crochets"
-            };
+            // Une étiquette par format : savoir lequel Albert produit encore
+            // oriente le diagnostic.
             if !corrections.contains(&etiquette) {
                 corrections.push(etiquette);
             }
@@ -127,25 +125,32 @@ fn texte_du_message(contenu: &Option<MessageContent>) -> Option<&str> {
     (!texte.is_empty()).then_some(texte)
 }
 
-/// Reconnaît le format des tool calls écrits dans le texte et les parse ; rend
-/// aussi `true` si le format est XML. La détection ignore les segments entre
-/// backticks, un format cité en markdown ne doit rien déclencher.
-fn analyser(content: &str) -> Option<(Vec<crate::utils::xml_tool_call::ParsedToolCall>, bool)> {
-    let stripped = strip_backtick_segments(content);
-    let is_xml = contains_xml_tool_calls(&stripped);
-    if !is_xml && !contains_bracket_tool_calls(&stripped) {
-        return None;
-    }
+/// Signature commune des parseurs de format.
+type Parseur = fn(&str) -> Result<Vec<ParsedToolCall>>;
 
-    let format = if is_xml { "XML" } else { "[TOOL_CALLS]" };
+/// Reconnaît le format des tool calls écrits dans le texte et les parse ; rend
+/// aussi l'étiquette de correction du format. La détection ignore les
+/// segments entre backticks, un format cité en markdown ne doit rien déclencher.
+fn analyser(content: &str) -> Option<(Vec<ParsedToolCall>, &'static str)> {
+    let stripped = strip_backtick_segments(content);
+    let (format, etiquette, parser): (&str, &'static str, Parseur) =
+        if contains_xml_tool_calls(&stripped) {
+            ("XML", "tool_calls_xml", parse_xml_tool_calls)
+        } else if contains_bracket_tool_calls(&stripped) {
+            (
+                "[TOOL_CALLS]",
+                "tool_calls_crochets",
+                parse_bracket_tool_calls,
+            )
+        } else if contains_dsml_tool_calls(&stripped) {
+            ("DSML", "tool_calls_dsml", parse_dsml_tool_calls)
+        } else {
+            return None;
+        };
+
     tracing::debug!("Tool calls {format} détectés dans la réponse, correction en cours...");
 
-    let parse = if is_xml {
-        parse_xml_tool_calls(content)
-    } else {
-        parse_bracket_tool_calls(content)
-    };
-    let calls = match parse {
+    let calls = match parser(content) {
         Ok(calls) => calls,
         Err(e) => {
             tracing::warn!("Erreur lors du parsing des tool calls {format}: {e}");
@@ -153,12 +158,12 @@ fn analyser(content: &str) -> Option<(Vec<crate::utils::xml_tool_call::ParsedToo
         }
     };
 
-    (!calls.is_empty()).then_some((calls, is_xml))
+    (!calls.is_empty()).then_some((calls, etiquette))
 }
 
 /// Convertit les tool calls parsés au format OpenAI, en écartant ceux dont les
 /// paramètres ne se sérialisent pas.
-fn en_tool_calls(parses: Vec<crate::utils::xml_tool_call::ParsedToolCall>) -> Vec<ToolCall> {
+fn en_tool_calls(parses: Vec<ParsedToolCall>) -> Vec<ToolCall> {
     let mut tool_calls = Vec::new();
     for parsed in parses {
         let arguments = match parameters_to_json(&parsed.parameters) {

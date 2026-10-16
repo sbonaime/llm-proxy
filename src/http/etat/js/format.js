@@ -36,7 +36,8 @@ function plafondDe(modele) {
 /* Icônes reprises du journal du proxy : une ligne de la page se reconnaît à la
    même chose qu'une ligne de `journalctl`. */
 const ICONE_CORRECTION = {
-  tool_calls_xml: "🔧", tool_calls_crochets: "🔧", tool_choice_auto_ajoute: "🔧",
+  tool_calls_xml: "🔧", tool_calls_crochets: "🔧", tool_calls_dsml: "🔧",
+  tool_choice_auto_ajoute: "🔧",
   identifiants_conformes: "🔧", noms_outils_ecartes: "🧹",
   tool_calls_vides_retires: "🧹", outils_vides_retires: "🧹",
   tool_choice_orphelin_retire: "🧹", arguments_json_repares: "🩹",

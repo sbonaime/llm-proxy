@@ -14,10 +14,18 @@
 
 /// Ouvertures possibles d'un appel d'outil mal formé.
 ///
-/// Ce sont les marqueurs que reconnaissent [`crate::utils::xml_tool_call`] et
-/// [`crate::utils::bracket_tool_call`] : cette liste doit leur rester alignée,
-/// sinon un format rattrapé par l'intercepteur passerait le portillon en clair.
-const MARQUEURS: [&str; 3] = ["<tool_call>", "<function=", "[TOOL_CALLS]"];
+/// Ce sont les marqueurs que reconnaissent [`crate::utils::xml_tool_call`],
+/// [`crate::utils::bracket_tool_call`] et [`crate::utils::dsml_tool_call`] :
+/// cette liste doit leur rester alignée, sinon un format rattrapé par
+/// l'intercepteur passerait le portillon en clair. Un bloc DSML peut s'ouvrir
+/// sur une balise fermante, d'où ses deux marqueurs.
+const MARQUEURS: [&str; 5] = [
+    "<tool_call>",
+    "<function=",
+    "[TOOL_CALLS]",
+    "<｜DSML｜",
+    "</｜DSML｜",
+];
 
 /// Longueur du plus long suffixe pouvant amorcer un marqueur sans le compléter.
 const RETENUE_MAX: usize = 11;
@@ -47,11 +55,9 @@ pub(crate) fn longueur_emissible(texte: &str, depuis: usize) -> Verdict {
         return Verdict::Emettre(depuis.min(texte.len()));
     };
 
-    if let Some(position) = reste
-        .find(MARQUEURS[0])
-        .into_iter()
-        .chain(reste.find(MARQUEURS[1]))
-        .chain(reste.find(MARQUEURS[2]))
+    if let Some(position) = MARQUEURS
+        .iter()
+        .filter_map(|marqueur| reste.find(marqueur))
         .min()
     {
         return Verdict::Fermer(depuis + position);
@@ -99,7 +105,7 @@ mod tests {
     }
 
     /// Le chevron seul suffit à faire retenir : c'est le premier caractère de
-    /// deux des trois marqueurs.
+    /// quatre des cinq marqueurs.
     #[test]
     fn un_chevron_final_est_retenu() {
         assert_eq!(longueur_emissible("texte <", 0), Verdict::Emettre(6));
@@ -124,6 +130,24 @@ mod tests {
             longueur_emissible("[TOOL_CALLS]lire", 0),
             Verdict::Fermer(0)
         );
+    }
+
+    /// Ticket 95 : l'appel DSML peut s'ouvrir sur une balise fermante.
+    #[test]
+    fn un_appel_dsml_ferme_le_portillon() {
+        assert_eq!(
+            longueur_emissible("Je lis.\n</｜DSML｜tool_calls>", 0),
+            Verdict::Fermer(8)
+        );
+        assert_eq!(
+            longueur_emissible("<｜DSML｜invoke name=\"bash\">", 0),
+            Verdict::Fermer(0)
+        );
+    }
+
+    #[test]
+    fn une_amorce_dsml_est_retenue() {
+        assert_eq!(longueur_emissible("texte </｜DSML", 0), Verdict::Emettre(6));
     }
 
     /// La recherche part de la position déjà émise, mais un marqueur qui

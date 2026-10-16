@@ -65,7 +65,7 @@ La suite compte plus de trois cents tests et couvre :
 
 - la sérialisation et la désérialisation des structures OpenAI et Anthropic,
   y compris les écarts d'Albert à la spécification (`src/models/tests/`) ;
-- les parseurs de tool calls mal formés, XML et `[TOOL_CALLS]` et la réparation
+- les parseurs de tool calls mal formés, XML, `[TOOL_CALLS]` et DSML, et la réparation
   des arguments JSON tronqués (`src/utils/`) ;
 - le pipeline d'intercepteurs et chacun de ses trois maillons
   (`src/interceptors/`) ;

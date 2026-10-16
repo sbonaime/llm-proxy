@@ -81,13 +81,24 @@
  </div>
 </div>
 
+<!-- Colonnes explicites, comme la vue direct : sans elles, une carte repliée
+     déplaçait celles de la rangée suivante, selon le zoom. -->
 <div class="grille" id="vue-bilan" hidden>
+ <div class="colonne">
   <details class="flux" open>
     <summary class="prefixe" title="bilan"><b>gain</b>: ce que le proxy a évité</summary>
     <div class="corps" id="bilan"></div>
     <p class="commentaire" id="note-bilan"></p>
   </details>
 
+  <details class="flux" open>
+    <summary class="prefixe"><b>empreinte</b>: énergie et carbone du trafic servi</summary>
+    <div class="corps" id="empreinte"></div>
+    <p class="commentaire" id="note-empreinte"></p>
+  </details>
+ </div>
+
+ <div class="colonne">
   <details class="flux" open>
     <summary class="prefixe" title="pipeline"><b>correcteur</b>: corrections appliquées</summary>
     <div class="corps" id="corrections"></div>
@@ -104,17 +115,14 @@
     <summary class="prefixe" title="http"><b>routes</b>: requêtes par endpoint</summary>
     <div class="corps" id="endpoints"></div>
   </details>
+ </div>
 
+ <div class="colonne">
   <details class="flux" open>
     <summary class="prefixe" id="entete-config" title="config"><b>réglages du proxy</b></summary>
     <div class="corps" id="config"></div>
   </details>
-
-  <details class="flux" open>
-    <summary class="prefixe"><b>empreinte</b>: énergie et carbone du trafic servi</summary>
-    <div class="corps" id="empreinte"></div>
-    <p class="commentaire" id="note-empreinte"></p>
-  </details>
+ </div>
 </div>
 
 <!--PIED-->

@@ -78,7 +78,7 @@ body {
 }
 /* Sans ça, `display: grid` l'emporte sur `hidden`. */
 .grille[hidden] { display: none; }
-/* Vue direct : les cartes s'empilent dans leur colonne, sans le trou que
+/* Les deux vues : les cartes s'empilent dans leur colonne, sans le trou que
    laissait une rangée calée sur sa carte la plus haute. */
 .colonne { display: flex; flex-direction: column; gap: 0.75rem; }
 .flux { background: var(--surface); border: 1px solid var(--trait); border-radius: 3px; overflow: hidden; }

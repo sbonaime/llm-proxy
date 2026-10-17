@@ -20,18 +20,9 @@ use anyhow::{Context, Result};
 use bytes::Bytes;
 use refus::{
     decalage_backoff, erreur_statut_amont, refus_par_cooldown, traiter_429, traiter_panne_amont,
+    APERCU_ERREUR_MAX_CHARS,
 };
 use reqwest::{Client, Response, StatusCode};
-
-/// Longueur maximale (en caractères) du corps d'erreur amont repris dans le
-/// message d'erreur du proxy.
-///
-/// Albert renvoie ses erreurs de validation en y réinjectant la requête
-/// entière : sans troncature, une seule ligne de log pèse des dizaines de
-/// kilo-octets (tout le prompt système, tous les messages) et noie le motif
-/// réel du refus. Cette borne garde le motif, qui vient en tête du corps, et
-/// coupe le reste. Le corps complet reste accessible en `RUST_LOG=trace`.
-const APERCU_ERREUR_MAX_CHARS: usize = 400;
 
 /// Les deux en-têtes que le proxy pose lui-même sur l'appel à Albert.
 ///

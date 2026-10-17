@@ -99,12 +99,10 @@ impl AnthropicBackend {
             requete = requete.header("anthropic-beta", beta);
         }
 
-        let reponse = requete
+        requete
             .send()
             .await
-            .context("Erreur lors du passthrough vers l'API Anthropic")?;
-
-        Ok(reponse)
+            .context("Erreur lors du passthrough vers l'API Anthropic")
     }
 }
 

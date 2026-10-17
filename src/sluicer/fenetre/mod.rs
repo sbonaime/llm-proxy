@@ -235,17 +235,10 @@ impl Fenetres {
 
     /// Note des jetons comptés par Albert sans réservation à confirmer.
     pub(super) fn compte(&self, modele: &str, jetons: u32) {
-        if let Ok(mut modeles) = self.modeles.lock() {
-            modeles
-                .entry(modele.to_string())
-                .or_default()
-                .compte(jetons, Instant::now());
-        }
+        self.compte_a(modele, jetons, Instant::now());
     }
 
-    /// Note des jetons comptés à un instant donné, pour les tests de fenêtre.
-    /// La reprise du fichier passe par `importer`, qui écarte le périmé.
-    #[cfg(test)]
+    /// Note des jetons comptés à un instant donné.
     pub(super) fn compte_a(&self, modele: &str, jetons: u32, instant: Instant) {
         if let Ok(mut modeles) = self.modeles.lock() {
             modeles

@@ -57,29 +57,7 @@ struct Etat {
     /// Les attentes en cours, par identifiant.
     en_cours: HashMap<u64, Attente>,
     /// Attentes achevées, par nature, avec leur temps cumulé.
-    portillon: u64,
-    /// Le détail du portillon, par plafond qui a bloqué.
-    portillon_rpm: u64,
-    portillon_tpm: u64,
-    reprise: u64,
-    panne: u64,
-    spreader: u64,
-    total_ms: u64,
-    /// Le même cumul, séparé : l'attente avant l'envoi d'un côté, celle de la
-    /// reprise après un 429 de l'autre. Les comparer dit ce que la régulation
-    /// coûte et ce qu'elle remplace.
-    ms_retenue: u64,
-    ms_reprise: u64,
-    /// Requêtes qui ont attendu au portillon et ont pris un 429 quand même :
-    /// la preuve qu'un plafond appliqué est faux.
-    refus_apres_retenue: u64,
-    /// Temps réel pendant lequel au moins une requête attendait.
-    ///
-    /// Différent de `total_ms`, qui additionne les attentes simultanées : vingt
-    /// requêtes retenues une minute ensemble font vingt minutes cumulées pour
-    /// une minute d'horloge. C'est celui-ci qui se compare à la durée de vie du
-    /// proxy.
-    occupe_ms: u64,
+    compteurs: Compteurs,
     /// Début de la période d'occupation en cours, tant qu'une attente dure.
     occupe_depuis: Option<Instant>,
 }
@@ -126,7 +104,7 @@ impl Attentes {
     /// Note qu'un 429 est tombé sur une requête que le portillon avait retenue.
     pub(super) fn noter_refus_apres_retenue(&self) {
         if let Ok(mut etat) = self.etat.lock() {
-            etat.refus_apres_retenue += 1;
+            etat.compteurs.refus_apres_retenue += 1;
         }
     }
 
@@ -151,51 +129,41 @@ impl Attentes {
             return;
         };
         let duree = attente.debut.elapsed().as_millis() as u64;
-        etat.total_ms += duree;
+        etat.compteurs.total_ms += duree;
         match attente.nature {
-            Nature::Portillon | Nature::Spreader => etat.ms_retenue += duree,
-            Nature::Reprise => etat.ms_reprise += duree,
+            Nature::Portillon | Nature::Spreader => etat.compteurs.ms_retenue += duree,
+            Nature::Reprise => etat.compteurs.ms_reprise += duree,
             Nature::Panne => {}
         }
 
         // Dernière attente du lot : la période d'occupation se referme.
         if etat.en_cours.is_empty() {
             if let Some(depuis) = etat.occupe_depuis.take() {
-                etat.occupe_ms += depuis.elapsed().as_millis() as u64;
+                etat.compteurs.occupe_ms += depuis.elapsed().as_millis() as u64;
             }
         }
 
         match attente.nature {
             Nature::Portillon => {
-                etat.portillon += 1;
+                etat.compteurs.portillon += 1;
                 // Par plafond aussi : savoir lequel des deux freine vaut mieux
                 // qu'un total, les remèdes n'étant pas les mêmes.
                 if attente.cause == "RPM" {
-                    etat.portillon_rpm += 1;
+                    etat.compteurs.portillon_rpm += 1;
                 } else if attente.cause == "TPM" {
-                    etat.portillon_tpm += 1;
+                    etat.compteurs.portillon_tpm += 1;
                 }
             }
-            Nature::Reprise => etat.reprise += 1,
-            Nature::Panne => etat.panne += 1,
-            Nature::Spreader => etat.spreader += 1,
+            Nature::Reprise => etat.compteurs.reprise += 1,
+            Nature::Panne => etat.compteurs.panne += 1,
+            Nature::Spreader => etat.compteurs.spreader += 1,
         }
     }
 
     /// Reprend les compteurs lus dans `etat.json`.
     pub(super) fn reprendre(&self, lu: Compteurs) {
         if let Ok(mut etat) = self.etat.lock() {
-            etat.portillon = lu.portillon;
-            etat.portillon_rpm = lu.portillon_rpm;
-            etat.portillon_tpm = lu.portillon_tpm;
-            etat.reprise = lu.reprise;
-            etat.panne = lu.panne;
-            etat.spreader = lu.spreader;
-            etat.total_ms = lu.total_ms;
-            etat.ms_retenue = lu.ms_retenue;
-            etat.ms_reprise = lu.ms_reprise;
-            etat.refus_apres_retenue = lu.refus_apres_retenue;
-            etat.occupe_ms = lu.occupe_ms;
+            etat.compteurs = lu;
         }
     }
 
@@ -217,28 +185,12 @@ impl Attentes {
             })
             .collect();
         en_cours.sort_by_key(|a| std::cmp::Reverse(a.depuis));
-        (
-            en_cours,
-            Compteurs {
-                ms_retenue: etat.ms_retenue,
-                ms_reprise: etat.ms_reprise,
-                refus_apres_retenue: etat.refus_apres_retenue,
-                portillon: etat.portillon,
-                portillon_rpm: etat.portillon_rpm,
-                portillon_tpm: etat.portillon_tpm,
-                reprise: etat.reprise,
-                panne: etat.panne,
-                spreader: etat.spreader,
-                total_ms: etat.total_ms,
-                // La période en cours compte déjà : sans elle, une longue
-                // retenue ne paraîtrait qu'une fois terminée.
-                occupe_ms: etat.occupe_ms
-                    + etat
-                        .occupe_depuis
-                        .map(|depuis| depuis.elapsed().as_millis() as u64)
-                        .unwrap_or(0),
-            },
-        )
+        let mut compteurs = etat.compteurs.clone();
+        // On y ajoute la période en cours, pas encore refermée.
+        compteurs.occupe_ms += etat
+            .occupe_depuis
+            .map_or(0, |depuis| depuis.elapsed().as_millis() as u64);
+        (en_cours, compteurs)
     }
 }
 
@@ -255,6 +207,7 @@ pub(super) struct EnCours {
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Compteurs {
     pub(super) portillon: u64,
+    /// Le détail du portillon, par plafond qui a bloqué.
     pub(super) portillon_rpm: u64,
     pub(super) portillon_tpm: u64,
     pub(super) reprise: u64,
@@ -265,10 +218,11 @@ pub(crate) struct Compteurs {
     /// après un 429 de l'autre.
     pub(super) ms_retenue: u64,
     pub(super) ms_reprise: u64,
-    /// Requêtes retenues qui ont pris un 429 malgré tout.
+    /// Requêtes retenues qui ont pris un 429 malgré tout : la preuve qu'un
+    /// plafond appliqué est faux.
     pub(super) refus_apres_retenue: u64,
-    /// Temps réel où au moins une requête attendait, périodes simultanées
-    /// comptées une seule fois.
+    /// Temps où au moins une requête attendait, sans doubler les attentes
+    /// simultanées (contrairement à `total_ms`).
     pub(super) occupe_ms: u64,
 }
 

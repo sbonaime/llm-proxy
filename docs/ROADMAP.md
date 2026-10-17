@@ -156,13 +156,20 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
     six modèles, mais pas de code à part. Il fait partie de `conformer_id`,
     encore utile pour les cas 06, 07 et 08. Rien à couper.
   - Appel d'outil écrit en texte (cas 09) : 0 sur 6, mais le cas ne provoque
-    aucun appel en texte, donc non mesuré. Reste actif, variable
+    aucun appel en texte, donc non mesuré. Remplacé par les cas 10 (XML), 11
+    (crochets) et 12 (DSML), une passe le 2026-10-17 : le proxy convertit les
+    18 couples, Albert en direct n'en accepte que 6. Reste actif, variable
     `CORRECTION_APPELS_OUTIL_TEXTE` déjà là.
   - `chat_template_kwargs` (cas 05) : refusé des deux côtés, le proxy n'y
     change rien. Pas une correction.
-  - Reprise sur 429 : non mesurée par ce script, `RETRY_ENABLED` existe déjà.
-    Reste active.
-- [ ] Remplacer le cas 09 par un scénario qui provoque un appel écrit en texte.
+  - Reprise sur 429 : pas de cas dans `mesurer.sh`. Forcer un 429 coupe aussi
+    Crush et le pi4, qui partagent les plafonds du compte (50 requêtes par
+    minute sur large, 100 sur medium). Mesure passive : poser
+    `ETAT_PERSISTANT=true`, lire `reprise` dans l'état après une semaine. À 0,
+    couper par défaut avec `RETRY_ENABLED=false`, sans supprimer le code.
+- [x] Cas 10, 11 et 12 ajoutés pour provoquer un appel écrit en texte.
+- [ ] Rejouer les cas 10, 11 et 12 sur plusieurs passes : en direct,
+  deepseek-v4-flash a accepté les trois formats sur une passe.
 - [ ] `appel-outil.sh` : contrôler la clé au départ et dire d'où elle vient,
   comme `mesurer.sh`.
 

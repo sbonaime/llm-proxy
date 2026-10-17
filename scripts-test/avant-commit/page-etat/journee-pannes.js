@@ -82,7 +82,7 @@ assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inco
 
 /* 13 quater. Rien en attente : la carte le dit au lieu de rester vide. */
 afficherSluicer(base);
-assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val">au repos<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val"><\/span>/);
 assert.ok(!cartes.sluicer.innerHTML.includes("partent sans délai"));
 /* Une rangée même au repos : sans elle, la carte saute quand une attente arrive. */
 assert.match(cartes.sluicer.innerHTML, /aucune retenue<\/span><span class="val"><\/span>/);

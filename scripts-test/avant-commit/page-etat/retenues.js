@@ -64,7 +64,7 @@ assert.match(cartes.sluicer.innerHTML, /régulation<\/span><span class="val">1 m
 /* Une seule ligne, pas vingt-quatre. */
 assert.strictEqual((cartes.sluicer.innerHTML.match(/24 requêtes en attente/g) || []).length, 1);
 
-/* Rien de retenu ou seulement une panne sans fin connue : feu vert, au repos. */
+/* Rien de retenu ou seulement une panne sans fin connue : feu vert, sans décompte. */
 afficherSluicer({
   ...base,
   sluicer: {
@@ -72,10 +72,9 @@ afficherSluicer({
     en_cours: [{ modele: "m", nature: "panne", depuis_secs: 5, reste_secs: 30 }],
   },
 });
-assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val">au repos<\/span>/);
+assert.match(cartes.sluicer.innerHTML, /<span class="niv ok icone moyen">🚦<\/span><span class="cle"[^>]*>régulation<\/span><span class="val"><\/span>/);
 
-/* Une retenue à peine ouverte et presque finie compte quand même : la ligne ne
-   dit pas "au repos" au-dessus d'une attente. */
+/* Une retenue presque finie compte quand même : décompte et feu orange. */
 afficherSluicer({
   ...base,
   sluicer: {
@@ -92,7 +91,7 @@ function bilanRegulation(compteurs) {
     ...base,
     sluicer: { ...base.sluicer, compteurs: { ...base.sluicer.compteurs, ...compteurs } },
   });
-  return cartes.sluicer.innerHTML.match(/au repos<\/span><span class="suffixe">([^<]*)</)[1];
+  return cartes.sluicer.innerHTML.match(/régulation<\/span><span class="val"><\/span><span class="suffixe">([^<]*)</)[1];
 }
 assert.strictEqual(bilanRegulation({}), "aucune intervention");
 const seize = { portillon: 4, portillon_rpm: 0, portillon_tpm: 4, spreader: 12 };

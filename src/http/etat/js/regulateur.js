@@ -79,7 +79,7 @@ function ligneRegulation(groupes, compteurs) {
     return groupe.max;
   });
   let niveau = "ok";
-  let decompte = "au repos";
+  let decompte = "";
   if (restes.length > 0) {
     niveau = "warn";
     decompte = duree(Math.max.apply(null, restes), true);

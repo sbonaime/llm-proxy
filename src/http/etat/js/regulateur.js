@@ -87,7 +87,7 @@ function ligneRegulation(groupes, compteurs) {
 
   /* Court : le complément se coupe au-delà d'une vingtaine de caractères. */
   const interventions = compteurs.portillon + compteurs.spreader;
-  let bilan = "aucune intervention";
+  let bilan = "aucune";
   if (interventions > 0) {
     const essuyes = compteurs.refus_apres_retenue;
     const refus = essuyes > 0 ? nombre(essuyes) + " refus 429" : "aucun 429";

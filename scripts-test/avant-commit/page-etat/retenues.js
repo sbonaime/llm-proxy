@@ -93,7 +93,7 @@ function bilanRegulation(compteurs) {
   });
   return cartes.sluicer.innerHTML.match(/régulation<\/span><span class="val"><\/span><span class="suffixe">([^<]*)</)[1];
 }
-assert.strictEqual(bilanRegulation({}), "aucune intervention");
+assert.strictEqual(bilanRegulation({}), "aucune");
 const seize = { portillon: 4, portillon_rpm: 0, portillon_tpm: 4, spreader: 12 };
 assert.strictEqual(bilanRegulation(seize), "16 fois, aucun 429");
 assert.strictEqual(bilanRegulation({ ...seize, refus_apres_retenue: 2 }), "16 fois, 2 refus 429");

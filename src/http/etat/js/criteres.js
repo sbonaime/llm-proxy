@@ -178,14 +178,14 @@ function legendeDispo(heures, pic) {
 
 /* Une barre par heure de la journée. Le tracé est masqué aux lecteurs d'écran :
    les infobulles ne leur servent à rien et la légende dit l'essentiel. */
-function histogramme(heures, barre, legende) {
+function histogramme(heures, barre, legende, classes) {
   const parRang = {};
   heures.forEach(function (heure) { parRang[heure.rang] = heure; });
   const barres = [];
   for (let rang = 0; rang < DISPO_BARRES; rang += 1) {
     barres.push(barre(parRang[rang], rang));
   }
-  return '<figure class="courbe"><div class="barres" aria-hidden="true">'
+  return '<figure class="courbe"><div class="' + classes + '" aria-hidden="true">'
     + barres.join("") + "</div><figcaption>" + texte(legende)
     + "</figcaption></figure>";
 }
@@ -199,7 +199,7 @@ function histogrammeDispo(heures) {
   }, 0) || 1;
   return histogramme(heures, function (heure, rang) {
     return barreDispo(heure, rang, pic);
-  }, legendeDispo(heures, pic));
+  }, legendeDispo(heures, pic), "barres");
 }
 
 /* Le temps de réponse moyen d'une heure. Orange à partir du seuil du p95. */
@@ -227,7 +227,7 @@ function histogrammeLatence(heures) {
   return histogramme(heures, function (heure) {
     return barreLatence(heure, lente.latence_ms || 1);
   }, "temps de réponse moyen · au plus " + secondes(lente.latence_ms)
-    + " à " + heureDuRang(lente.rang));
+    + " à " + heureDuRang(lente.rang), "barres latence");
 }
 
 /* Le ruban des derniers échanges avec Albert : une pastille chacun, le plus

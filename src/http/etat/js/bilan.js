@@ -6,18 +6,15 @@ interventions et non des requêtes : une même requête peut en demander
 plusieurs, à l'aller comme au retour.
 */
 function comptesCorrections(corrections) {
+  const total = function (garde) { return somme(corrections.filter(garde)); };
   return {
-    rejets: somme(corrections.filter(function (correction) {
-      return REJET_ALBERT.indexOf(correction.nom) >= 0;
-    })),
-    tokenizer: somme(corrections.filter(function (correction) {
-      return REJET_TOKENIZER.indexOf(correction.nom) >= 0;
-    })),
-    redresses: somme(corrections.filter(function (correction) {
-      return REJET_ALBERT.indexOf(correction.nom) < 0
-        && REJET_TOKENIZER.indexOf(correction.nom) < 0
-        && ECHEC_PROXY.indexOf(correction.nom) < 0;
-    })),
+    rejets: total(function (c) { return REJET_ALBERT.indexOf(c.nom) >= 0; }),
+    tokenizer: total(function (c) { return REJET_TOKENIZER.indexOf(c.nom) >= 0; }),
+    redresses: total(function (c) {
+      return REJET_ALBERT.indexOf(c.nom) < 0
+        && REJET_TOKENIZER.indexOf(c.nom) < 0
+        && ECHEC_PROXY.indexOf(c.nom) < 0;
+    }),
   };
 }
 
@@ -69,13 +66,8 @@ function ligneAttenteMoyenne(compteurs) {
   }
   const ecart = mesure.parReprise - mesure.parRetenue;
   return ligne(ecart > 0 ? "ok" : "info", "⏱", "attente par requête",
-               secondesTexte(mesure.parRetenue),
-               "retenue, contre " + secondesTexte(mesure.parReprise) + " par reprise");
-}
-
-/* Une durée courte à la décimale : "0,8 s" plutôt que "1 s". */
-function secondesTexte(valeur) {
-  return valeur.toFixed(1).replace(".", ",") + " s";
+               decimale(mesure.parRetenue, 1) + " s",
+               "retenue, contre " + decimale(mesure.parReprise, 1) + " s par reprise");
 }
 
 /* Ce que la ligne 429 dit du sort des refus essuyés. */
@@ -137,7 +129,7 @@ function compteursRegulateur(etat) {
     return etat.sluicer.compteurs;
   }
   return { portillon: 0, spreader: 0, reprise: 0, ms_retenue: 0, ms_reprise: 0,
-           refus_apres_retenue: 0, reprise_palier_secs: 0 };
+           refus_apres_retenue: 0 };
 }
 
 /* Répond à "je branche mon agent en direct et tout va bien". Cinq raisons

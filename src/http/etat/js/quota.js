@@ -89,12 +89,13 @@ function verdictQuota(plusCharge) {
   const situation = texte(plusCharge.modele) + " à " + part + " % du plafond de "
     + nombre(plafond) + " jetons/min : " + resteQuota(plusCharge, plafond);
 
-  if (part >= 85) {
+  const [niveau] = paliersQuota(part);
+  if (niveau === "err") {
     return '<span class="niv err">🛑</span> ' + situation
       + " La prochaine requête de taille comparable franchit le quota :"
       + " Albert répondra 429.";
   }
-  if (part >= 60) {
+  if (niveau === "warn") {
     return '<span class="niv warn">⚠️</span> ' + situation
       + " Au rythme actuel, la marge se referme avant la fin de la minute.";
   }

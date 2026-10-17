@@ -176,6 +176,20 @@ function legendeDispo(heures, pic) {
     + (reste > 0 ? " et " + reste + " autres heures" : "");
 }
 
+/* Une barre par heure de la journée. Le tracé est masqué aux lecteurs d'écran :
+   les infobulles ne leur servent à rien et la légende dit l'essentiel. */
+function histogramme(heures, barre, legende) {
+  const parRang = {};
+  heures.forEach(function (heure) { parRang[heure.rang] = heure; });
+  const barres = [];
+  for (let rang = 0; rang < DISPO_BARRES; rang += 1) {
+    barres.push(barre(parRang[rang], rang));
+  }
+  return '<figure class="courbe"><div class="barres" aria-hidden="true">'
+    + barres.join("") + "</div><figcaption>" + texte(legende)
+    + "</figcaption></figure>";
+}
+
 function histogrammeDispo(heures) {
   if (heures.length === 0) {
     return "";
@@ -183,19 +197,9 @@ function histogrammeDispo(heures) {
   const pic = heures.reduce(function (haut, heure) {
     return Math.max(haut, heure.appels);
   }, 0) || 1;
-
-  const parRang = {};
-  heures.forEach(function (heure) { parRang[heure.rang] = heure; });
-  const barres = [];
-  for (let rang = 0; rang < DISPO_BARRES; rang += 1) {
-    barres.push(barreDispo(parRang[rang], rang, pic));
-  }
-
-  /* Le tracé est masqué aux lecteurs d'écran : les infobulles ne leur servent
-     à rien et la légende dit l'essentiel en texte. */
-  return '<figure class="courbe"><div class="barres" aria-hidden="true">'
-    + barres.join("") + "</div><figcaption>" + texte(legendeDispo(heures, pic))
-    + "</figcaption></figure>";
+  return histogramme(heures, function (heure, rang) {
+    return barreDispo(heure, rang, pic);
+  }, legendeDispo(heures, pic));
 }
 
 /* Le temps de réponse moyen d'une heure. Orange à partir du seuil du p95. */
@@ -220,17 +224,10 @@ function histogrammeLatence(heures) {
   const lente = mesurees.reduce(function (pire, heure) {
     return heure.latence_ms > pire.latence_ms ? heure : pire;
   });
-  const parRang = {};
-  heures.forEach(function (heure) { parRang[heure.rang] = heure; });
-  const barres = [];
-  for (let rang = 0; rang < DISPO_BARRES; rang += 1) {
-    barres.push(barreLatence(parRang[rang], lente.latence_ms || 1));
-  }
-  return '<figure class="courbe"><div class="barres latence" aria-hidden="true">'
-    + barres.join("") + "</div><figcaption>"
-    + texte("temps de réponse moyen · au plus " + secondes(lente.latence_ms)
-            + " à " + heureDuRang(lente.rang))
-    + "</figcaption></figure>";
+  return histogramme(heures, function (heure) {
+    return barreLatence(heure, lente.latence_ms || 1);
+  }, "temps de réponse moyen · au plus " + secondes(lente.latence_ms)
+    + " à " + heureDuRang(lente.rang));
 }
 
 /* Le ruban des derniers échanges avec Albert : une pastille chacun, le plus

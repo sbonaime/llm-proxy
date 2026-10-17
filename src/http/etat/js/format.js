@@ -378,13 +378,7 @@ function somme(compteurs) {
 }
 
 function chaleur(part) {
-  if (part >= 85) {
-    return "chaud";
-  }
-  if (part >= 60) {
-    return "tiede";
-  }
-  return "";
+  return { err: "chaud", warn: "tiede" }[paliersQuota(part)[0]] || "";
 }
 
 /* Vingt segments de 5 %, quatre par tranche de couleur. La teinte vient du rang

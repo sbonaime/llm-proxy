@@ -275,7 +275,6 @@ body {
 .courbe .barres.ruban { height: 14px; align-items: stretch; }
 /* Les cinq tranches servent aux deux : l'histogramme du quota et les rangées de
    segments. */
-.courbe .barres span.a { background: var(--quota-a); }
 .courbe .barres span.b { background: var(--quota-b); }
 .courbe .barres span.c { background: var(--quota-c); }
 .courbe .barres span.d { background: var(--quota-d); }

@@ -136,7 +136,7 @@ function notePrediction(prediction) {
   }
   const signe = prediction.derniere_ecart_pct >= 0 ? "+" : "";
   return suivies + "dernière requête : coût prédit à " + signe
-    + prediction.derniere_ecart_pct.toFixed(1).replace(".", ",") + " % du coût réel.";
+    + decimale(prediction.derniere_ecart_pct, 1) + " % du coût réel.";
 }
 
 function afficherSluicer(etat) {

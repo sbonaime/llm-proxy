@@ -46,16 +46,10 @@ function irregulier(modele) {
    "tps" : en français on y lit "temps", juste à côté des latences. Le débit
    est entier : sous un jeton par seconde il tombe à zéro, ce qui se lisait
    comme un modèle muet. */
-function debitTexte(parSeconde, unite) {
-  const suffixe = (unite || "j") + "/s";
-  return parSeconde === 0 ? "moins de 1 " + suffixe : parSeconde + " " + suffixe;
-}
-
-function debitPhrase(parSeconde, unite) {
-  const mot = unite === "c" ? "caractère" : "jeton";
-  return parSeconde === 0
-    ? "moins de 1 " + mot + "/s"
-    : parSeconde + " " + mot + "s/s";
+function debitTexte(parSeconde, unite, enToutesLettres) {
+  const mot = enToutesLettres ? (unite === "c" ? "caractère" : "jeton") : (unite || "j");
+  const pluriel = enToutesLettres && parSeconde !== 0 ? "s" : "";
+  return (parSeconde === 0 ? "moins de 1 " : parSeconde + " ") + mot + pluriel + "/s";
 }
 
 /* Le signe du débit, le plus grave d'abord. */
@@ -141,11 +135,11 @@ function noteEnnuis(ennuis) {
   const phrases = ennuis.map(function (modele) {
     if (ralenti(modele)) {
       const debit = debitDuMoment(modele);
-      return modele.modele + " débite " + debitPhrase(debit.minute, debit.unite)
+      return modele.modele + " débite " + debitTexte(debit.minute, debit.unite, true)
         + " contre " + debit.habituel + " d'ordinaire";
     }
     return modele.modele + " est irrégulier, jusqu'à "
-      + debitPhrase(modele.debit_creux, "j") + " sur un appel";
+      + debitTexte(modele.debit_creux, "j", true) + " sur un appel";
   });
   return phrases.join(", ") + ".";
 }

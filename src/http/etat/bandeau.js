@@ -62,12 +62,8 @@ puisque l'appel sort de la machine. L'accord n'est pas mémorisé, la question
 revient à chaque fois.
 */
 function boutonMaj() {
-  const bouton = document.createElement("button");
-  bouton.className = "onglet";
-  bouton.id = "maj";
-  bouton.type = "button";
+  const bouton = commande("maj", "màj ?");
   bouton.title = "Demander à Codeberg si une version plus récente est publiée";
-  bouton.textContent = "màj ?";
   return bouton;
 }
 

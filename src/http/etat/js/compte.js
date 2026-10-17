@@ -101,16 +101,12 @@ function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
                        "Fenêtre glissante de 60 s");
 
   /* Sans plafond, la rangée éteinte tient la place de la barre. */
-  let barreTpm = rangeesLimites([["TPM", 0, null]], aligne);
-  if (tpm) {
-    barreTpm = barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
-                           fenetre.jetons_minute, tpm, false, lissage);
-  }
-  let barreRpm = rangeesLimites([["RPM", 0, null]], aligne);
-  if (rpm) {
-    barreRpm = barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
-                           fenetre.requetes_minute, rpm, true);
-  }
+  const barreTpm = barreAllure(fenetre.modele, GRANDEUR_TPM, fenetre.allure_minute || 0,
+                               fenetre.jetons_minute, tpm, false, lissage)
+    || rangeesLimites([["TPM", 0, null]], aligne);
+  const barreRpm = barreAllure(fenetre.modele, GRANDEUR_RPM, fenetre.allure_requetes || 0,
+                               fenetre.requetes_minute, rpm, true)
+    || rangeesLimites([["RPM", 0, null]], aligne);
   /* Une échelle pour les deux barres, entre elles. */
   const echelle = tpm || rpm ? echelleAllure() : "";
   return entete + barreTpm + echelle + barreRpm;

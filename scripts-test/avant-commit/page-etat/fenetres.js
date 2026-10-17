@@ -78,6 +78,23 @@ assert.match(cartes.fenetres.innerHTML, /class="badge down"/);
 assert.doesNotMatch(cartes.fenetres.innerHTML, /class="badge online"/);
 
 /*
+Le feu reprend la couleur de `/health/models` ; un modèle sans couleur garde
+un rond vide pour l'alignement. Sans aucune couleur, pas de feu du tout.
+*/
+afficherFenetres([
+  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true, charge: "green" },
+  { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true, charge: "yellow" },
+  { modele: "openweight-medium", fenetre: 128000, autres_noms: [], conversation: true, charge: null },
+]);
+assert.match(cartes.fenetres.innerHTML, /class="niv ok[^"]*"><span class="pastille" title="Albert : aucune requête en attente">/);
+assert.match(cartes.fenetres.innerHTML, /class="niv warn[^"]*"><span class="pastille" title="Albert : des requêtes attendent">/);
+assert.match(cartes.fenetres.innerHTML, /class="niv calme[^"]*"><span class="pastille vide"/);
+afficherFenetres([
+  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true, charge: null },
+]);
+assert.doesNotMatch(cartes.fenetres.innerHTML, /class="niv/);
+
+/*
 Une fenêtre servie qui n'est pas celle annoncée passe en rouge, avec la
 valeur annoncée à côté. Vaut pour n'importe quel modèle, pas seulement celui
 où l'écart a été constaté.

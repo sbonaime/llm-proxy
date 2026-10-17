@@ -7,6 +7,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Page d'état : un feu devant chaque modèle de la carte des fenêtres donne sa couleur dans `GET /health/models` d'Albert, lue seulement quand la page est ouverte.
+- Champ `charge` dans `/status`, pour chaque modèle de `fenetres_contexte`.
+
 ### Modifié
 - Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.
 - Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.

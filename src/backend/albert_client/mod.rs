@@ -15,6 +15,7 @@
 //! fenêtre glissante et attente avant l'envoi.
 
 mod cache;
+mod charge;
 mod chargement;
 mod context_log;
 mod effort;
@@ -80,6 +81,8 @@ pub struct AlbertBackend {
     /// Quels modèles d'Albert sont tombés. La reprise sur panne absorbant les
     /// 502 et 503, c'est le seul endroit qui garde trace d'une panne en cours.
     sante: crate::backend::sante::SanteBackend,
+    /// Couleur de chaque modèle selon `/health/models`, pour la page d'état.
+    charge: charge::ChargeAlbert,
     /// Dossier du cache des embeddings et du rerank, posé au démarrage s'il y a un `.env`.
     cache: Arc<OnceLock<PathBuf>>,
     /// Valeurs de `reasoning_effort` admises par modèle, apprises des refus.
@@ -128,6 +131,7 @@ impl AlbertBackend {
             metriques,
             sluicer,
             sante: crate::backend::sante::SanteBackend::new(),
+            charge: charge::ChargeAlbert::default(),
             cache: Arc::default(),
             efforts: effort::EffortsAdmis::default(),
         })

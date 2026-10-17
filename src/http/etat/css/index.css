@@ -201,6 +201,14 @@ body {
 .ligne .badge.down { background: var(--erreur); }
 .ligne .badge.online { background: var(--ok); }
 
+/* Feu de `/health/models`, dans une case rétrécie pour ne pas décaler les noms. */
+.ligne .niv:has(> .pastille) { width: 0.7em; }
+.pastille {
+  display: inline-block; width: 0.55em; height: 0.55em; border-radius: 50%;
+  vertical-align: 0.05em; background: currentColor;
+}
+.pastille.vide { background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+
 /* Le curseur signale qu'une infobulle attend, sur les seuls textes coupés. */
 .ligne .cle[title], .ligne .suffixe[title] { cursor: help; }
 

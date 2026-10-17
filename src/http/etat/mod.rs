@@ -29,6 +29,7 @@ use axum::{
     Json,
 };
 use serde_json::json;
+use std::collections::HashMap;
 use std::net::SocketAddr;
 
 /// Renvoie la réponse de refus si le pair n'est pas sur l'interface locale, et
@@ -221,20 +222,23 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
 fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
     let pannes = state.backend.instantane_sante();
     let reponses = state.backend.instantane_reponses();
+    let charge = state.backend.charge_modeles();
 
     state
         .backend
         .instantane_fenetres()
         .into_iter()
-        .map(|modele| fenetre_en_json(modele, &pannes, &reponses))
+        .map(|modele| fenetre_en_json(modele, &pannes, &reponses, &charge))
         .collect()
 }
 
-/// Un modèle de la table, avec sa panne et sa dernière réponse s'il en a.
+/// Un modèle de la table, avec sa panne, sa dernière réponse et sa couleur
+/// chez Albert s'il en a.
 fn fenetre_en_json(
     modele: ModeleDeclare,
     pannes: &[VueSante],
     reponses: &[VueReponse],
+    charge: &HashMap<String, String>,
 ) -> serde_json::Value {
     // Tant que la table n'est pas chargée, la santé retient le nom demandé :
     // un alias doit quand même allumer la pastille.
@@ -245,6 +249,11 @@ fn fenetre_en_json(
     let reponse = reponses
         .iter()
         .find(|reponse| porte_ce_nom(&reponse.modele));
+    // Albert nomme ses modèles par le nom long, la table par l'alias court.
+    let couleur = charge
+        .iter()
+        .find(|(nom, _)| porte_ce_nom(nom))
+        .map(|(_, couleur)| couleur);
 
     json!({
         "modele": modele.nom,
@@ -257,6 +266,8 @@ fn fenetre_en_json(
         // Nul tant que le modèle n'a jamais été appelé : le proxy ne
         // sonde pas Albert et "inconnu" n'est pas "sain".
         "online": reponse.map(|vue| json!({ "depuis_secs": vue.depuis.as_secs() })),
+        // `green`, `yellow` ou `red` lu sur `/health/models` ; nul sans lecture.
+        "charge": couleur,
     })
 }
 

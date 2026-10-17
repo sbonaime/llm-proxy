@@ -6,6 +6,29 @@
    `openweight-medium`, le repli par défaut, passait sous le pli. */
 const FENETRES_VISIBLES = 5;
 
+/* La couleur que donne Albert sur `/health/models`, d'après la file de vLLM.
+   Son ADR QoS annonce `orange` à la place de `yellow`. */
+const CHARGE_ALBERT = {
+  green: ["ok", "Albert : aucune requête en attente"],
+  yellow: ["warn", "Albert : des requêtes attendent"],
+  orange: ["warn", "Albert : des requêtes attendent"],
+  red: ["err", "Albert : saturé ou injoignable"],
+};
+
+/* Le feu en tête de ligne. Un modèle sans couleur garde un rond vide quand
+   ses voisins en ont une, sinon les noms se décalent. */
+function feuCharge(fenetre, reserve) {
+  const charge = CHARGE_ALBERT[fenetre.charge];
+  if (charge) {
+    return { niveau: charge[0], marque: '<span class="pastille" title="' + charge[1] + '"></span>' };
+  }
+  if (reserve) {
+    return { niveau: "calme",
+             marque: '<span class="pastille vide" title="Albert ne donne pas de couleur"></span>' };
+  }
+  return { niveau: "", marque: "" };
+}
+
 /* La panne prime sur le vert : la fenêtre n'a plus d'intérêt tant qu'Albert ne
    répond pas. Un modèle jamais appelé ne porte aucune des deux, le proxy ne le
    sonde pas et "inconnu" n'est pas "sain". */
@@ -39,6 +62,9 @@ function suffixeFenetre(fenetre, ecart) {
    le nombre débordait du cadre. */
 function colonnesPastilles(fenetres, outils) {
   return {
+    charge: fenetres.some(function (fenetre) {
+      return CHARGE_ALBERT[fenetre.charge];
+    }),
     sante: fenetres.some(function (fenetre) {
       return fenetre.panne || fenetre.online;
     }),
@@ -82,8 +108,8 @@ function ligneFenetre(fenetre, outils, colonnes) {
     valeur += nombre(fenetre.fenetre);
   }
 
-  const niveau = fenetre.panne || ecart ? "err" : "ok";
-  const entete = ligne(niveau, "", fenetre.modele, valeur,
+  const feu = feuCharge(fenetre, colonnes.charge);
+  const entete = ligne(feu.niveau, feu.marque, fenetre.modele, valeur,
                        suffixeFenetre(fenetre, ecart));
 
   let corps = entete;

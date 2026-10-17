@@ -108,6 +108,7 @@ body {
   display: flex;
   align-items: baseline;
   gap: 0.3rem;
+  padding: 0;
   color: inherit;
   font-style: normal;
   font-size: 1em;

@@ -147,6 +147,21 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
   Albert change ses modèles, "accepté aujourd'hui" se périme.
   Rejoué le 2026-10-12, trois passes : mêmes refus sur medium et small. Le
   cas 09 n'a provoqué aucun appel écrit en texte, ce point n'est pas remesuré.
+- [ ] Fonctionnalités qui semblent inutiles, mesure du 2026-10-17 (six
+  modèles, trois passes). Règle : on ne retire rien, on les coupe par défaut
+  avec une variable du `.env`, au cas où Albert les redemanderait.
+  - [x] Retrait des `tool_calls` vides (cas 01) : acceptés par les six
+    modèles. Coupé par défaut, variable `RETRAIT_TOOL_CALLS_VIDES`.
+  - Identifiant d'outil de plus de neuf caractères (cas 02) : accepté par les
+    six modèles, mais pas de code à part. Il fait partie de `conformer_id`,
+    encore utile pour les cas 06, 07 et 08. Rien à couper.
+  - Appel d'outil écrit en texte (cas 09) : 0 sur 6, mais le cas ne provoque
+    aucun appel en texte, donc non mesuré. Reste actif, variable
+    `CORRECTION_APPELS_OUTIL_TEXTE` déjà là.
+  - `chat_template_kwargs` (cas 05) : refusé des deux côtés, le proxy n'y
+    change rien. Pas une correction.
+  - Reprise sur 429 : non mesurée par ce script, `RETRY_ENABLED` existe déjà.
+    Reste active.
 - [ ] Remplacer le cas 09 par un scénario qui provoque un appel écrit en texte.
 - [ ] `appel-outil.sh` : contrôler la clé au départ et dire d'où elle vient,
   comme `mesurer.sh`.

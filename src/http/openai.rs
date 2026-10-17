@@ -1,6 +1,6 @@
 //! Endpoint `/v1/chat/completions` (format OpenAI natif).
 
-use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
+use super::{relayer_flux, repondre_d_un_bloc, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::openai::ChatCompletionRequest;
 use crate::{flux, streaming::openai as sse_openai};
 use axum::{
@@ -9,7 +9,6 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use std::time::Instant;
 use tracing::info;
 
 /// Handler pour l'endpoint `/v1/chat/completions`.
@@ -56,52 +55,17 @@ async fn traiter_completions(
     // Chemin streamé : Albert est interrogé en flux et sa réponse relayée au
     // fil de l'eau. Les erreurs d'avant le premier octet remontent par `?`.
     if is_streaming && state.stream_enabled {
-        return relayer_flux(state, request, client).await;
+        let emetteur = flux::openai::EmetteurOpenAi::default();
+        return relayer_flux(state, request, client, emetteur, "OpenAI").await;
     }
-    repondre_d_un_bloc(state, request, client, is_streaming).await
-}
-
-/// Albert interrogé en flux, sa réponse relayée au fil de l'eau.
-async fn relayer_flux(
-    state: &AppState,
-    request: ChatCompletionRequest,
-    client: &str,
-) -> Result<Response, AppError> {
-    let modele_demande = request.model.clone();
-    let outils = request.noms_des_outils();
-    let debut = Instant::now();
-    let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
-    info!("🌊 Relais du flux SSE OpenAI");
-    Ok(flux::relayer(
-        reponse_amont,
-        flux::openai::EmetteurOpenAi::default(),
-        super::contexte_flux(
-            state,
-            modele_demande,
-            outils,
-            client.to_string(),
-            place,
-            debut,
-        ),
-    ))
-}
-
-/// Réponse entière d'Albert, rendue en JSON ou convertie en SSE.
-async fn repondre_d_un_bloc(
-    state: &AppState,
-    request: ChatCompletionRequest,
-    client: &str,
-    is_streaming: bool,
-) -> Result<Response, AppError> {
-    let corrected_response = run_core(state, request, client).await?;
-
-    if is_streaming {
-        info!("🌊 Conversion en format SSE OpenAI");
-        let sse_data = sse_openai::convert_to_sse(corrected_response)?;
-        info!("✅ Réponse SSE envoyée au client");
-        reponse_sse(sse_data)
-    } else {
-        info!("✅ Réponse JSON envoyée au client");
-        Ok(Json(corrected_response).into_response())
-    }
+    repondre_d_un_bloc(
+        state,
+        request,
+        client,
+        "OpenAI",
+        |reponse| Ok(sse_openai::convert_to_sse(reponse)?),
+        |reponse| Json(reponse).into_response(),
+        is_streaming,
+    )
+    .await
 }

@@ -87,8 +87,8 @@ pub(super) async fn status_handler(
 /// L'adresse d'Albert, la reprise 429 et une éventuelle panne générale.
 fn backend_en_json(state: &AppState) -> serde_json::Value {
     json!({
-        "url": state.backend.url_backend(),
-        "retry_actif": state.backend.retry_actif(),
+        "url": state.backend.config.albert_api_url,
+        "retry_actif": state.backend.config.retry_enabled,
         // Une panne du frontal touche tout Albert, pas seulement le modèle
         // sur lequel elle a été vue : elle mérite sa ligne à part.
         "panne": state
@@ -114,14 +114,14 @@ fn config_en_json(state: &AppState) -> serde_json::Value {
         "jeton_api": state.proxy_api_key.is_some(),
         "repli_defaut": state.paliers.defaut().modele,
         "raisonnement": state.paliers.defaut().raisonnement.to_string(),
-        "timeout_secs": state.backend.timeout_secs(),
-        "lissage": state.backend.spreader_lissage(),
-        "spreader": state.backend.spreader_actif(),
-        "reprise_panne_secs": state.backend.retry_panne_intervalle_secs(),
-        "plafond_max_tokens": state.backend.max_tokens_plafond(),
-        "etat_persistant": state.backend.etat_persistant(),
-        "retrait_tool_calls_vides": state.backend.retrait_tool_calls_vides(),
-        "correction_appels_texte": state.backend.correction_appels_texte(),
+        "timeout_secs": state.backend.config.albert_timeout_secs,
+        "lissage": state.backend.config.spreader_lissage,
+        "spreader": state.backend.config.spreader_enabled,
+        "reprise_panne_secs": state.backend.config.retry_panne_intervalle_secs,
+        "plafond_max_tokens": state.backend.config.max_tokens_plafond,
+        "etat_persistant": state.backend.config.etat_persistant,
+        "retrait_tool_calls_vides": state.backend.config.retrait_tool_calls_vides,
+        "correction_appels_texte": state.backend.config.correction_appels_texte,
         // Réglage à portée de sécurité : hors de la boucle locale, le proxy
         // sert la clé Albert à qui atteint le port.
         "ecoute": state.backend.ecoute(),

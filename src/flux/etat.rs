@@ -243,7 +243,7 @@ impl<E: Emetteur> EtatFlux<E> {
 
         // Émise comme du texte de l'assistant, une seule fois et sans passer
         // par l'accumulateur : elle ne fait pas partie de la réponse d'Albert.
-        match annonce_visible(self.contexte.backend.spreader_message(), reste) {
+        match annonce_visible(self.contexte.backend.config.spreader_message, reste) {
             Some(ligne) => {
                 // Journalisée : le client peut très bien recevoir la ligne sans
                 // l'afficher et le journal tranche entre les deux.

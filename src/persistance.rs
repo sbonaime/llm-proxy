@@ -75,7 +75,7 @@ pub fn demarrer(backend: &AlbertBackend) -> Option<PathBuf> {
 
     // Le cache reste actif : seuls les cumuls sont coupés. Un `etat.json` déjà
     // là n'est ni lu ni écrit, il attend un retour à `true`.
-    if !backend.etat_persistant() {
+    if !backend.config.etat_persistant {
         info!(
             "💾 ETAT_PERSISTANT=false : compteurs remis à zéro au redémarrage, \
              etat.json laissé en place"

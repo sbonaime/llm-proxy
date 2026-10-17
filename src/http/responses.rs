@@ -4,8 +4,7 @@
 //! d'autre du coeur commun. Ajouté pour DBeaver, dont le moteur "openai" ne
 //! parle plus que ce protocole depuis sa version 26.
 
-use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
-use crate::models::openai::ChatCompletionRequest;
+use super::{relayer_flux, repondre_d_un_bloc, AppError, AppState, ALIAS_MODELE_ALBERT};
 use crate::models::responses::ResponsesRequest;
 use crate::translate::responses::{openai_to_responses, responses_to_openai};
 use crate::{flux, flux::responses::EmetteurResponses};
@@ -15,7 +14,6 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use std::time::Instant;
 use tracing::info;
 
 /// Handler pour l'endpoint `/v1/responses`.
@@ -60,52 +58,23 @@ async fn traiter_responses(
     }
 
     if is_streaming && state.stream_enabled {
-        return relayer_flux(state, request, client).await;
-    }
-    repondre_d_un_bloc(state, request, client, is_streaming).await
-}
-
-/// Albert interrogé en flux, sa réponse relayée au fil de l'eau.
-async fn relayer_flux(
-    state: &AppState,
-    request: ChatCompletionRequest,
-    client: &str,
-) -> Result<Response, AppError> {
-    let modele_demande = request.model.clone();
-    let outils = request.noms_des_outils();
-    let debut = Instant::now();
-    let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
-    info!("🌊 Relais du flux SSE Responses");
-    Ok(flux::relayer(
-        reponse_amont,
-        EmetteurResponses::default(),
-        super::contexte_flux(
+        return relayer_flux(
             state,
-            modele_demande,
-            outils,
-            client.to_string(),
-            place,
-            debut,
-        ),
-    ))
-}
-
-/// Réponse entière d'Albert, rendue en JSON ou convertie en SSE.
-async fn repondre_d_un_bloc(
-    state: &AppState,
-    request: ChatCompletionRequest,
-    client: &str,
-    is_streaming: bool,
-) -> Result<Response, AppError> {
-    let corrected_response = run_core(state, request, client).await?;
-
-    if is_streaming {
-        info!("🌊 Conversion en format SSE Responses");
-        let sse_data = flux::responses::flux_depuis_reponse(&corrected_response);
-        info!("✅ Réponse SSE envoyée au client");
-        reponse_sse(sse_data)
-    } else {
-        info!("✅ Réponse JSON envoyée au client");
-        Ok(Json(openai_to_responses(&corrected_response)).into_response())
+            request,
+            client,
+            EmetteurResponses::default(),
+            "Responses",
+        )
+        .await;
     }
+    repondre_d_un_bloc(
+        state,
+        request,
+        client,
+        "Responses",
+        |reponse| Ok(flux::responses::flux_depuis_reponse(&reponse)),
+        |reponse| Json(openai_to_responses(&reponse)).into_response(),
+        is_streaming,
+    )
+    .await
 }

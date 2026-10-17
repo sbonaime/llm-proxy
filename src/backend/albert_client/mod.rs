@@ -65,7 +65,7 @@ pub struct AlbertBackend {
     /// minutes est légitime et ne doit pas être coupé, un flux muet pendant le
     /// délai imparti ne l'est pas et doit l'être.
     client_flux: Client,
-    config: Config,
+    pub(crate) config: Config,
     throttle: ThrottleState,
     /// Fenêtres de contexte des modèles, préchargées au démarrage et
     /// rechargées en tâche de fond si le préchargement a échoué. Sert à

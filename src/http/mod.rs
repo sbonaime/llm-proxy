@@ -160,6 +160,59 @@ fn contexte_flux(
     }
 }
 
+/// Albert interrogé en flux, sa réponse relayée au fil de l'eau.
+async fn relayer_flux<E>(
+    state: &AppState,
+    request: ChatCompletionRequest,
+    client: &str,
+    emetteur: E,
+    protocole: &str,
+) -> Result<Response, AppError>
+where
+    E: flux::Emetteur + Send + 'static,
+{
+    let modele_demande = request.model.clone();
+    let outils = request.noms_des_outils();
+    let debut = std::time::Instant::now();
+    let (reponse_amont, place) = state.backend.send_request_stream(request, client).await?;
+    info!("🌊 Relais du flux SSE {protocole}");
+    Ok(flux::relayer(
+        reponse_amont,
+        emetteur,
+        contexte_flux(
+            state,
+            modele_demande,
+            outils,
+            client.to_string(),
+            place,
+            debut,
+        ),
+    ))
+}
+
+/// Réponse entière d'Albert, rendue en JSON ou convertie en SSE.
+async fn repondre_d_un_bloc(
+    state: &AppState,
+    request: ChatCompletionRequest,
+    client: &str,
+    protocole: &str,
+    en_sse: impl FnOnce(ChatCompletionResponse) -> Result<String, AppError>,
+    en_json: impl FnOnce(ChatCompletionResponse) -> Response,
+    is_streaming: bool,
+) -> Result<Response, AppError> {
+    let reponse = run_core(state, request, client).await?;
+
+    if is_streaming {
+        info!("🌊 Conversion en format SSE {protocole}");
+        let flux_sse = en_sse(reponse)?;
+        info!("✅ Réponse SSE envoyée au client");
+        reponse_sse(flux_sse)
+    } else {
+        info!("✅ Réponse JSON envoyée au client");
+        Ok(en_json(reponse))
+    }
+}
+
 /// Construit une réponse HTTP SSE à partir d'un flux déjà sérialisé.
 fn reponse_sse(flux: String) -> Result<Response, AppError> {
     let response = axum::response::Response::builder()

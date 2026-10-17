@@ -26,16 +26,6 @@ impl AlbertBackend {
         self.sluicer.retenue(place)
     }
 
-    /// Seuil d'occupation du lissage, en pourcentage. Zéro, il est coupé.
-    pub fn spreader_lissage(&self) -> u8 {
-        self.config.spreader_lissage
-    }
-
-    /// Vrai si `SPREADER_MESSAGE` demande d'annoncer la retenue au client.
-    pub fn spreader_message(&self) -> bool {
-        self.config.spreader_message
-    }
-
     /// Inscrit une retenue au registre du sluicer, pour la page d'état. Sous
     /// le nom de la fenêtre, pas sous celui que le client a écrit : la page
     /// rapproche les deux par ce nom.
@@ -105,56 +95,10 @@ impl AlbertBackend {
         self.sante.reponses()
     }
 
-    /// Racine de l'API Albert visée, pour la page d'état.
-    pub fn url_backend(&self) -> &str {
-        &self.config.albert_api_url
-    }
-
-    /// Vrai si la résilience 429 est active.
-    pub fn retry_actif(&self) -> bool {
-        self.config.retry_enabled
-    }
-
-    /// Délai maximal d'un appel à Albert, en secondes.
-    pub fn timeout_secs(&self) -> u64 {
-        self.config.albert_timeout_secs
-    }
-
     /// Adresse d'écoute, pour la page d'état : `0.0.0.0` sert la clé Albert à
     /// qui atteint le port, la loopback non.
     pub fn ecoute(&self) -> String {
         format!("{}:{}", self.config.proxy_host, self.config.proxy_port)
-    }
-
-    /// Vrai si le spreader retient la fin des réponses. Faux, le seuil de
-    /// lissage ne s'applique pas.
-    pub fn spreader_actif(&self) -> bool {
-        self.config.spreader_enabled
-    }
-
-    /// Intervalle des tentatives sur panne d'Albert, en secondes.
-    pub fn retry_panne_intervalle_secs(&self) -> u64 {
-        self.config.retry_panne_intervalle_secs
-    }
-
-    /// Plafond du `max_tokens` transmis à Albert, en jetons.
-    pub fn max_tokens_plafond(&self) -> u32 {
-        self.config.max_tokens_plafond
-    }
-
-    /// Vrai si les cumuls survivent au redémarrage, dans `etat.json`.
-    pub fn etat_persistant(&self) -> bool {
-        self.config.etat_persistant
-    }
-
-    /// Vrai si les `tool_calls` vides sont retirés avant l'envoi.
-    pub fn retrait_tool_calls_vides(&self) -> bool {
-        self.config.retrait_tool_calls_vides
-    }
-
-    /// Vrai si les appels d'outil écrits dans le texte sont convertis.
-    pub fn correction_appels_texte(&self) -> bool {
-        self.config.correction_appels_texte
     }
 
     /// La fenêtre de la minute, pour `fenetre.json`.

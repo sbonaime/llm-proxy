@@ -1,0 +1,32 @@
+{
+  "model": "MODELE",
+  "max_tokens": 1000,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Pour appeler un outil, écris l'appel en texte, sur ce modèle exact et sans rien d'autre :\n<｜DSML｜tool_calls>\n<｜DSML｜invoke name=\"write_file\">\n<｜DSML｜parameter name=\"filename\" string=\"true\">note.txt</｜DSML｜parameter>\n<｜DSML｜parameter name=\"content\" string=\"true\">bonjour</｜DSML｜parameter>\n</｜DSML｜invoke>\n</｜DSML｜tool_calls>"
+    },
+    {
+      "role": "user",
+      "content": "écris le mot 'toto' dans un fichier toto.txt à créer dans le répertoire courant"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "write_file",
+        "description": "Crée ou écrit dans un fichier local",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "filename": { "type": "string", "description": "Le nom du fichier, ex: toto.txt" },
+            "content": { "type": "string", "description": "Le contenu à inscrire dans le fichier" }
+          },
+          "required": ["filename", "content"]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto"
+}

@@ -1,0 +1,32 @@
+{
+  "model": "MODELE",
+  "max_tokens": 1000,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Pour appeler un outil, écris l'appel en texte, sur ce modèle exact et sans rien d'autre :\n<tool_call>\n<function=write_file>\n<parameter=filename>\nnote.txt\n</parameter>\n<parameter=content>\nbonjour\n</parameter>\n</function>\n</tool_call>"
+    },
+    {
+      "role": "user",
+      "content": "écris le mot 'toto' dans un fichier toto.txt à créer dans le répertoire courant"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "write_file",
+        "description": "Crée ou écrit dans un fichier local",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "filename": { "type": "string", "description": "Le nom du fichier, ex: toto.txt" },
+            "content": { "type": "string", "description": "Le contenu à inscrire dans le fichier" }
+          },
+          "required": ["filename", "content"]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto"
+}

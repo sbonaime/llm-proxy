@@ -277,22 +277,19 @@ ecrire_resume() {
     printf '%s\n' '---|'
 
     for fichier_cas in "${DOSSIER}"/cas/*.json; do
-      local cas verdict note utiles=0 sans_effet=0 a_rejouer=0 necessaires=""
+      local cas verdict note utiles=0 sans_effet=0 a_rejouer=0
       cas="$(basename "${fichier_cas}" .json)"
       printf '| `%s` |' "${cas}"
       for modele in "${MODELES[@]}"; do
         verdict="$(verdict_du_couple "${releve}" "${cas}" "${modele}")"
-        if [ "${verdict}" = "nécessaire" ]; then
-          utiles=$((utiles + 1))
-          necessaires="${necessaires:+${necessaires}, }${modele}"
-        fi
+        if [ "${verdict}" = "nécessaire" ]; then utiles=$((utiles + 1)); fi
         if [ "${verdict}" = "sans effet" ]; then sans_effet=$((sans_effet + 1)); fi
         if [ "${verdict}" = "à rejouer" ]; then a_rejouer=$((a_rejouer + 1)); fi
         printf ' %s |' "${verdict}"
       done
       note="fonctionnalité inutile"
       if [ "${utiles}" -gt 0 ]; then
-        note="fonctionnalité nécessaire pour ${necessaires}"
+        note="fonctionnalité nécessaire"
       elif [ "${a_rejouer}" -gt 0 ]; then
         # Un modèle non mesuré peut être celui qui la rend nécessaire.
         note="à rejouer"

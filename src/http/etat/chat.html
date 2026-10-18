@@ -8,10 +8,10 @@
 <style>/*STYLE*/
 /* Ajouts propres au bac à sable : le reste vient du style de la page d'état. */
 .echange { display: grid; gap: 0.75rem; grid-template-columns: 1fr; max-width: 60rem; }
-.tour { padding: 0.5rem 0.75rem; border-left: 3px solid var(--trait); white-space: pre-wrap; overflow-wrap: anywhere; }
-.tour.moi { border-left-color: var(--info); }
-.tour.lui { border-left-color: var(--ok); }
-.tour.echec { border-left-color: var(--erreur); color: var(--erreur); }
+.tour { padding: 0.5rem 0.75rem; border: 1px solid var(--trait); border-radius: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tour.moi { border-color: var(--info); }
+.tour.lui { border-color: var(--ok); }
+.tour.echec { border-color: var(--erreur); color: var(--erreur); }
 .tour .qui { color: var(--attenue); font-size: 0.85em; display: block; }
 .saisie { display: flex; gap: 0.5rem; align-items: flex-end; }
 .saisie textarea {

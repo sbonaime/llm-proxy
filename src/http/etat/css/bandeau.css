@@ -6,7 +6,7 @@
 .bandeau {
   display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline;
   padding: 0.5rem 0.75rem; margin-bottom: 1rem;
-  background: var(--creux); border-left: 3px solid var(--info);
+  background: var(--creux); border: 1px solid var(--trait); border-radius: 3px;
 }
 .bandeau .titre { color: var(--info); font-weight: 700; letter-spacing: 0.05em; }
 

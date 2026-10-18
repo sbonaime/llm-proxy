@@ -292,6 +292,12 @@ impl Metriques {
         self.modifier(|etat, _| etat.requetes_traitees += 1);
     }
 
+    /// Requêtes préparées pour Albert jusqu'ici : la page d'état y voit s'il y a
+    /// eu du trafic.
+    pub fn requetes_traitees(&self) -> u64 {
+        self.etat.lock().map_or(0, |etat| etat.requetes_traitees)
+    }
+
     /// Note un 429 d'Albert, sous le libellé de sa limite (TPM, TPD...).
     pub fn enregistrer_refus_429(&self, limite: &str) {
         self.modifier(|etat, _| etat.refus_429.incrementer(limite));

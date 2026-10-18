@@ -8,8 +8,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Page d'état : un feu devant chaque modèle de la carte des fenêtres donne sa couleur dans `GET /health/models` d'Albert, lue seulement quand la page est ouverte.
-- Champ `charge` dans `/status`, pour chaque modèle de `fenetres_contexte`.
+- Page d'état : un feu devant chaque modèle de la carte des fenêtres donne sa couleur dans `GET /health/models` d'Albert. Le proxy ne la lit que carte ouverte : au chargement, puis au plus une fois par minute s'il a envoyé des requêtes.
+- Champ `charge` dans `/status`, pour chaque modèle de `fenetres_contexte` : la couleur et son âge. `?charge` demande la lecture, `?charge=relire` la force.
 
 ### Corrigé
 - Page d'état : les lignes de modèle n'ont plus de marge en double.

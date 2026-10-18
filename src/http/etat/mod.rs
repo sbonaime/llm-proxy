@@ -19,7 +19,7 @@
 mod assemblage;
 
 use super::AppState;
-use crate::backend::albert_client::ModeleDeclare;
+use crate::backend::albert_client::{DemandeCharge, ModeleDeclare, VueCharge};
 use crate::backend::sante::{VueReponse, VueSante};
 use assemblage::{chat_assemblee, log_assemblee, page_assemblee};
 use axum::{
@@ -29,7 +29,6 @@ use axum::{
     Json,
 };
 use serde_json::json;
-use std::collections::HashMap;
 use std::net::SocketAddr;
 
 /// Renvoie la réponse de refus si le pair n'est pas sur l'interface locale, et
@@ -60,10 +59,12 @@ pub(super) fn refus_hors_bouclage(pair: SocketAddr) -> Option<Response> {
 pub(super) async fn status_handler(
     State(state): State<AppState>,
     ConnectInfo(pair): ConnectInfo<SocketAddr>,
+    Query(parametres): Query<ParametresStatus>,
 ) -> Response {
     if let Some(refus) = refus_hors_bouclage(pair) {
         return refus;
     }
+    let demande = DemandeCharge::depuis_parametre(parametres.charge.as_deref());
 
     let corps = CorpsStatus {
         proxy: json!({
@@ -78,11 +79,18 @@ pub(super) async fn status_handler(
         tpm_plafond: json!(state.backend.tpm_plafond()),
         sluicer: state.backend.instantane_sluicer(),
         throttle: state.backend.instantane_throttle(),
-        fenetres_contexte: fenetres_en_json(&state),
+        fenetres_contexte: fenetres_en_json(&state, demande),
         activite: state.backend.metriques().instantane(),
     };
 
     Json(corps).into_response()
+}
+
+/// Paramètres de `GET /status`.
+#[derive(serde::Deserialize)]
+pub(super) struct ParametresStatus {
+    /// Posé par la page carte modèles ouverte : `relire` ou vide.
+    charge: Option<String>,
 }
 
 /// L'adresse d'Albert, la reprise 429 et une éventuelle panne générale.
@@ -219,10 +227,10 @@ fn servir_page(pair: SocketAddr, html: String) -> Response {
 ///
 /// Une entrée par modèle et non par nom : Albert en déclare deux ou trois pour
 /// le même et la page en montrait autant de lignes.
-fn fenetres_en_json(state: &AppState) -> Vec<serde_json::Value> {
+fn fenetres_en_json(state: &AppState, demande: DemandeCharge) -> Vec<serde_json::Value> {
     let pannes = state.backend.instantane_sante();
     let reponses = state.backend.instantane_reponses();
-    let charge = state.backend.charge_modeles();
+    let charge = state.backend.charge_modeles(demande);
 
     state
         .backend
@@ -238,7 +246,7 @@ fn fenetre_en_json(
     modele: ModeleDeclare,
     pannes: &[VueSante],
     reponses: &[VueReponse],
-    charge: &HashMap<String, String>,
+    charge: &VueCharge,
 ) -> serde_json::Value {
     // Tant que la table n'est pas chargée, la santé retient le nom demandé :
     // un alias doit quand même allumer la pastille.
@@ -251,6 +259,7 @@ fn fenetre_en_json(
         .find(|reponse| porte_ce_nom(&reponse.modele));
     // Albert nomme ses modèles par le nom long, la table par l'alias court.
     let couleur = charge
+        .couleurs
         .iter()
         .find(|(nom, _)| porte_ce_nom(nom))
         .map(|(_, couleur)| couleur);
@@ -266,8 +275,12 @@ fn fenetre_en_json(
         // Nul tant que le modèle n'a jamais été appelé : le proxy ne
         // sonde pas Albert et "inconnu" n'est pas "sain".
         "online": reponse.map(|vue| json!({ "depuis_secs": vue.depuis.as_secs() })),
-        // `green`, `yellow` ou `red` lu sur `/health/models` ; nul sans lecture.
-        "charge": couleur,
+        // `green`, `yellow` ou `red` lu sur `/health/models`, avec son âge ;
+        // nul sans lecture aboutie.
+        "charge": couleur.map(|couleur| json!({
+            "couleur": couleur,
+            "depuis_secs": charge.depuis.map(|depuis| depuis.as_secs()),
+        })),
     })
 }
 

@@ -105,8 +105,21 @@ function appliquerVue() {
   marquerTronques();
 }
 
+/* Le proxy ne lit `/health/models` que carte modèles ouverte : `relire` au
+   chargement et à l'ouverture de la carte, ensuite c'est lui qui décide. */
+let chargeARelire = true;
+function urlStatus() {
+  if (!document.getElementById("carte-fenetres").open) {
+    chargeARelire = true;
+    return "/status";
+  }
+  const url = chargeARelire ? "/status?charge=relire" : "/status?charge";
+  chargeARelire = false;
+  return url;
+}
+
 function rafraichir() {
-  return fetch("/status")
+  return fetch(urlStatus())
     .then(function (reponse) {
       return reponse.json();
     })

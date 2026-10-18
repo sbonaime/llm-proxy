@@ -15,12 +15,19 @@ const CHARGE_ALBERT = {
   red: ["err", "Albert : saturé ou injoignable"],
 };
 
+/* L'entrée de CHARGE_ALBERT d'un modèle, absente sans lecture. */
+function chargeDe(fenetre) {
+  return fenetre.charge ? CHARGE_ALBERT[fenetre.charge.couleur] : undefined;
+}
+
 /* Le feu en tête de ligne. Un modèle sans couleur garde un rond vide quand
-   ses voisins en ont une, sinon les noms se décalent. */
+   ses voisins en ont une, sinon les noms se décalent. Le proxy ne relit pas
+   Albert au repos : l'infobulle donne l'âge de la couleur. */
 function feuCharge(fenetre, reserve) {
-  const charge = CHARGE_ALBERT[fenetre.charge];
+  const charge = chargeDe(fenetre);
   if (charge) {
-    return { niveau: charge[0], marque: '<span class="pastille" title="' + charge[1] + '"></span>' };
+    const titre = charge[1] + " (" + anciennete(fenetre.charge.depuis_secs) + ")";
+    return { niveau: charge[0], marque: '<span class="pastille" title="' + titre + '"></span>' };
   }
   if (reserve) {
     return { niveau: "calme",
@@ -62,9 +69,7 @@ function suffixeFenetre(fenetre, ecart) {
    le nombre débordait du cadre. */
 function colonnesPastilles(fenetres, outils) {
   return {
-    charge: fenetres.some(function (fenetre) {
-      return CHARGE_ALBERT[fenetre.charge];
-    }),
+    charge: fenetres.some(chargeDe),
     sante: fenetres.some(function (fenetre) {
       return fenetre.panne || fenetre.online;
     }),

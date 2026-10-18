@@ -80,19 +80,39 @@ assert.doesNotMatch(cartes.fenetres.innerHTML, /class="badge online"/);
 /*
 Le feu reprend la couleur de `/health/models` ; un modèle sans couleur garde
 un rond vide pour l'alignement. Sans aucune couleur, pas de feu du tout.
+L'infobulle donne l'âge de la couleur.
 */
 afficherFenetres([
-  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true, charge: "green" },
-  { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true, charge: "yellow" },
+  { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true,
+    charge: { couleur: "green", depuis_secs: 20 } },
+  { modele: "openweight-code", fenetre: 262144, autres_noms: [], conversation: true,
+    charge: { couleur: "yellow", depuis_secs: 720 } },
   { modele: "openweight-medium", fenetre: 128000, autres_noms: [], conversation: true, charge: null },
 ]);
-assert.match(cartes.fenetres.innerHTML, /class="niv ok[^"]*"><span class="pastille" title="Albert : aucune requête en attente">/);
-assert.match(cartes.fenetres.innerHTML, /class="niv warn[^"]*"><span class="pastille" title="Albert : des requêtes attendent">/);
+assert.match(cartes.fenetres.innerHTML,
+  /class="niv ok[^"]*"><span class="pastille" title="Albert : aucune requête en attente \(il y a moins d'une minute\)">/);
+assert.match(cartes.fenetres.innerHTML,
+  /class="niv warn[^"]*"><span class="pastille" title="Albert : des requêtes attendent \(il y a 12 min\)">/);
 assert.match(cartes.fenetres.innerHTML, /class="niv calme[^"]*"><span class="pastille vide"/);
 afficherFenetres([
   { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true, charge: null },
 ]);
 assert.doesNotMatch(cartes.fenetres.innerHTML, /class="niv/);
+
+/*
+La page ne demande la couleur que carte modèles ouverte : `relire` à
+l'ouverture, puis `charge` seul. Repliée puis rouverte, elle relit.
+*/
+const carteModeles = document.getElementById("carte-fenetres");
+assert.equal(urlStatus(), "/status");
+carteModeles.open = true;
+assert.equal(urlStatus(), "/status?charge=relire");
+assert.equal(urlStatus(), "/status?charge");
+carteModeles.open = false;
+assert.equal(urlStatus(), "/status");
+carteModeles.open = true;
+assert.equal(urlStatus(), "/status?charge=relire");
+carteModeles.open = false;
 
 /*
 Une fenêtre servie qui n'est pas celle annoncée passe en rouge, avec la

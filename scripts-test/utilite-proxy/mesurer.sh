@@ -41,6 +41,8 @@ passes=3
 attente_requete=""
 attente_passe=0
 proxy="http://127.0.0.1:8080"
+# Passe à 0 avec --modele : mesurer.md ne reçoit que les mesures complètes.
+mesure_complete=1
 
 rouge=$'\033[0;31m'
 vert=$'\033[0;32m'
@@ -84,6 +86,7 @@ analyser_options() {
   done
   if [ ${#modeles_demandes[@]} -gt 0 ]; then
     MODELES=("${modeles_demandes[@]}")
+    mesure_complete=0
   fi
   if [ -z "${attente_requete}" ]; then
     attente_requete=1
@@ -253,7 +256,7 @@ motif_du_refus() {
 ecrire_resume() {
   local releve="$1" resume="$2" horodatage="$3"
   {
-    echo "# Contournements d'Albert : ce que la mesure dit"
+    echo "## Résultats"
     echo
     echo "Mesuré le ${horodatage}, ${passes} passe(s) par couple cas/modèle,"
     echo "en direct sur ${ALBERT_API_URL}, puis par le proxy ${proxy}."
@@ -300,7 +303,7 @@ ecrire_resume() {
     done
 
     echo
-    echo "## Motifs des refus, tels que le serveur les écrit"
+    echo "### Motifs des refus, tels que le serveur les écrit"
     echo
     for fichier_cas in "${DOSSIER}"/cas/*.json; do
       local cas voie motif
@@ -316,13 +319,35 @@ ecrire_resume() {
     done
 
     echo
-    echo "Réponses brutes conservées à côté de ce fichier."
+    echo "Réponses brutes dans \`resultats/${horodatage}/\`, hors du dépôt."
     echo "Un refus ne se lit qu'avec son motif : il peut porter sur le cas"
     echo "testé comme sur un défaut du scénario."
   } > "${resume}"
 
   echo
   cat "${resume}"
+}
+
+
+# Remplace dans mesurer.md tout ce qui suit le repère par le résumé. Une
+# mesure partielle ne le fait pas : elle effacerait les autres modèles.
+publier_resume() {
+  local resume="$1" page="${DOSSIER}/mesurer.md"
+  local repere="<!-- mesurer.sh réécrit tout ce qui suit. -->"
+  if [ "${mesure_complete}" -eq 0 ]; then
+    return
+  fi
+  if ! grep -qxF "${repere}" "${page}"; then
+    echo "Repère absent de ${page} : page non mise à jour." >&2
+    return
+  fi
+  {
+    awk -v repere="${repere}" '{ print } $0 == repere { exit }' "${page}"
+    echo
+    cat "${resume}"
+  } > "${page}.tmp"
+  mv "${page}.tmp" "${page}"
+  echo "Résultats recopiés dans ${page}"
 }
 
 
@@ -364,6 +389,7 @@ main() {
   done
 
   ecrire_resume "${releve}" "${resume}" "${horodatage}"
+  publier_resume "${resume}"
 }
 
 main "$@"

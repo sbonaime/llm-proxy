@@ -1,4 +1,49 @@
-# Contournements d'Albert : ce que la mesure dit
+# Mesure des contournements d'Albert
+
+`mesurer.sh` envoie chaque cas de `cas/` à Albert en direct, puis par le
+proxy. Il en déduit, modèle par modèle, si chaque fonctionnalité du proxy
+sert encore. Albert change ses modèles sans prévenir : un résultat ne vaut que
+pour sa date.
+
+## Lancer la mesure
+
+```bash
+./mesurer.sh                              # six modèles, trois passes
+./mesurer.sh --modele openweight-medium   # un seul modèle
+./mesurer.sh --aide                       # toutes les options
+```
+
+Il faut un proxy en service, par défaut sur `http://127.0.0.1:8080`, et une
+clé Albert, lue dans l'environnement ou dans le `.env` du dépôt. Le script
+annonce sa durée au départ.
+
+Une mesure sur les six modèles réécrit la partie "Résultats" de ce fichier.
+Avec `--modele`, elle n'y touche pas. Chaque mesure laisse ses réponses
+brutes et son résumé daté dans `resultats/`, hors du dépôt.
+
+## Les cas
+
+| Cas | Ce que la requête contient |
+|---|---|
+| `01-tool-calls-vides` | un message assistant avec `tool_calls: []` |
+| `02-identifiant-long` | un identifiant d'appel d'outil de plus de neuf caractères |
+| `03-user-apres-tool` | un message `user` juste après un message `tool` |
+| `04-system-en-cours` | un message `system` au milieu de la conversation |
+| `05-chat-template-kwargs` | `chat_template_kwargs`, que le proxy ne corrige pas |
+| `06-identifiant-court` | un identifiant d'appel d'outil de deux caractères |
+| `07-identifiant-tiret` | un identifiant de neuf caractères avec un tiret |
+| `08-identifiant-huit` | un identifiant de huit caractères |
+| `09-appel-outil-xml` | une demande d'appel d'outil, sans consigne de format |
+| `10-appel-texte-xml` | une consigne qui fait écrire l'appel en XML dans le texte |
+| `11-appel-texte-crochets` | la même consigne, au format `[TOOL_CALLS]` |
+| `12-appel-texte-dsml` | la même consigne, au format DSML |
+
+Pour les cas 09 à 12, un code 200 ne suffit pas : le filtre `.jq` du cas
+exige un appel d'outil dans `tool_calls`.
+
+<!-- mesurer.sh réécrit tout ce qui suit. -->
+
+## Résultats
 
 Mesuré le 2026-10-18_10-45, 3 passe(s) par couple cas/modèle,
 en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127.0.0.1:8080.
@@ -27,7 +72,7 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 | `11-appel-texte-crochets` | instable direct 0/3 proxy 2/3 | inutile | inutile | nécessaire | inutile | nécessaire | 2/6, fonctionnalité nécessaire pour openweight-code, gemma-4-31b-it |
 | `12-appel-texte-dsml` | nécessaire | nécessaire | nécessaire | nécessaire | inutile | nécessaire | 5/6, fonctionnalité nécessaire pour openweight-large, openweight-medium, openweight-small, openweight-code, gemma-4-31b-it |
 
-## Motifs des refus, tels que le serveur les écrit
+### Motifs des refus, tels que le serveur les écrit
 
 - `03-user-apres-tool` / `openweight-medium` / direct : Unexpected role 'user' after role 'tool'
 - `04-system-en-cours` / `openweight-medium` / direct : Unexpected role 'system' after role 'assistant'
@@ -57,6 +102,6 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 - `12-appel-texte-dsml` / `openweight-code` / direct : filtre .jq non satisfait, contenu : <｜DSML｜tool_calls> <｜DSML｜invoke name="write_file"> <｜DSML｜par
 - `12-appel-texte-dsml` / `gemma-4-31b-it` / direct : filtre .jq non satisfait, contenu : <｜DSML｜tool_calls> <｜DSML｜invoke name="write_file"> <｜DSML｜par
 
-Réponses brutes conservées à côté de ce fichier.
+Réponses brutes dans `resultats/2026-10-18_10-45/`, hors du dépôt.
 Un refus ne se lit qu'avec son motif : il peut porter sur le cas
 testé comme sur un défaut du scénario.

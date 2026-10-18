@@ -25,10 +25,9 @@ docs/*.synctex.gz
 docs/*.fdb_latexmk
 docs/*.fls
 
-# Réponses brutes des mesures de contournements : 460 Ko par passage, qui
-# grossissent à chaque rejeu. Le résumé et le relevé CSV restent versionnés,
-# la ROADMAP les cite et le motif de chaque refus figure dans le résumé.
-/scripts-test/utilite-proxy/resultats/*/passe-*/
+# Sorties de mesurer.sh, 460 Ko par mesure. Les derniers résultats sont
+# dans scripts-test/utilite-proxy/mesurer.md.
+/scripts-test/utilite-proxy/resultats/
 
 # VScode perso
 .vscode/settings.json

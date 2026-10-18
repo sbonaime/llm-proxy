@@ -17,6 +17,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.
 - Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.
+- Page d'état : plus de flèche devant les modèles de la carte des fenêtres, le feu ouvre la ligne.
 
 ## [0.25.0] - 2026-10-16
 

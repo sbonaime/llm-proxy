@@ -122,6 +122,8 @@ body {
   flex: none;
 }
 .corps details.modele[open] > summary::before { content: "▾"; }
+/* Dans la carte modèles, le point de couleur ouvre la ligne, sans flèche. */
+#fenetres details.modele > summary::before { content: none; }
 .corps details.modele > summary > .ligne { flex: 1 1 auto; min-width: 0; }
 
 /* Modèle connu mais non servi : embeddings, reclassement, transcription. */

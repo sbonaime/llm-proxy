@@ -9,6 +9,7 @@ pour sa date.
 
 ```bash
 ./mesurer.sh                              # six modèles, trois passes
+./mesurer.sh --publier                    # idem, puis met à jour ce fichier
 ./mesurer.sh --modele openweight-medium   # un seul modèle
 ./mesurer.sh --aide                       # toutes les options
 ```
@@ -17,9 +18,10 @@ Il faut un proxy en service, par défaut sur `http://127.0.0.1:8080`, et une
 clé Albert, lue dans l'environnement ou dans le `.env` du dépôt. Le script
 annonce sa durée au départ.
 
-Une mesure sur les six modèles réécrit la partie "Résultats" de ce fichier.
-Avec `--modele`, elle n'y touche pas. Chaque mesure laisse ses réponses
-brutes et son résumé daté dans `resultats/`, hors du dépôt.
+Seul `--publier` réécrit la partie "Résultats" de ce fichier. Il refuse
+`--modele` : un tableau partiel effacerait les autres modèles. Chaque mesure
+laisse ses réponses brutes et son résumé daté dans `resultats/`, hors du
+dépôt.
 
 ## Les cas
 
@@ -41,7 +43,7 @@ brutes et son résumé daté dans `resultats/`, hors du dépôt.
 Pour les cas 09 à 12, un code 200 ne suffit pas : le filtre `.jq` du cas
 exige un appel d'outil dans `tool_calls`.
 
-<!-- mesurer.sh réécrit tout ce qui suit. -->
+<!-- mesurer.sh --publier réécrit tout ce qui suit. -->
 
 ## Résultats
 

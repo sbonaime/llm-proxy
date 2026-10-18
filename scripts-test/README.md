@@ -8,7 +8,7 @@ Rangés par moment d'usage. Chaque script décrit son usage en tête de fichier.
 | `avant-commit/page-etat.js` | avant de commiter, lancé par `qualite.sh` | vérifie les jugements de la page d'état, cas dans `page-etat/` | node |
 | `avant-release/clients.sh` | avant une release, lancé par `releases.sh` | fait tourner les clients du poste contre un faux Albert, un script par client dans `clients/` | le binaire compilé |
 | `avant-release/fumee.sh` | après l'installation d'une release | contrôle version, pages, modèles, chat, embeddings, rerank | un proxy en service, Albert |
-| `utilite-proxy/mesurer.sh` | quand Albert change ses modèles | envoie chaque cas de `cas/` en direct puis par le proxy, derniers résultats dans `mesurer.md` | un proxy en service, Albert, environ 20 minutes |
+| `utilite-proxy/mesurer.sh` | quand Albert change ses modèles | envoie chaque cas de `cas/` en direct puis par le proxy, `--publier` recopie les résultats dans `mesurer.md` | un proxy en service, Albert, environ 20 minutes |
 | `utilite-proxy/appel-outil.sh` | pour un contrôle rapide | même comparaison sur le seul appel d'outil, une requête par voie | un proxy en service, Albert |
 | `veille/surveiller-api.py` | une fois par jour | prévient quand l'API d'Albert change | rien |
 

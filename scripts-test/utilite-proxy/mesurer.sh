@@ -41,8 +41,8 @@ passes=3
 attente_requete=""
 attente_passe=0
 proxy="http://127.0.0.1:8080"
-# Passe à 0 avec --modele : mesurer.md ne reçoit que les mesures complètes.
-mesure_complete=1
+# Passe à 1 avec --publier : les résultats sont recopiés dans mesurer.md.
+publier=0
 
 # Codeberg retire un fond posé par `style` mais garde `<mark>` et la couleur
 # du texte (vérifié le 2026-10-18). Ce vert contraste à 4 contre 1 sur les
@@ -66,6 +66,8 @@ Usage : mesurer.sh [options]
   --attente-passe S     secondes entre deux passes (défaut : 0)
   --modele NOM          ne mesurer que ce modèle, répétable
   --proxy URL           proxy à comparer (défaut : http://127.0.0.1:8080)
+  --publier             recopier les résultats dans mesurer.md, six
+                        modèles seulement
   --aide                afficher cette aide
 
 Une passe unique ne prouve rien : Albert route derrière et une requête isolée
@@ -85,13 +87,18 @@ analyser_options() {
       --attente-passe) attente_passe="$2"; shift 2 ;;
       --modele) modeles_demandes+=("$2"); shift 2 ;;
       --proxy) proxy="${2%/}"; shift 2 ;;
+      --publier) publier=1; shift ;;
       --aide|-h) afficher_aide; exit 0 ;;
       *) echo "Option inconnue : $1" >&2; afficher_aide >&2; exit 2 ;;
     esac
   done
   if [ ${#modeles_demandes[@]} -gt 0 ]; then
+    # Un tableau partiel effacerait les autres modèles de mesurer.md.
+    if [ "${publier}" -eq 1 ]; then
+      echo "--publier demande les six modèles, sans --modele." >&2
+      exit 2
+    fi
     MODELES=("${modeles_demandes[@]}")
-    mesure_complete=0
   fi
   if [ -z "${attente_requete}" ]; then
     attente_requete=1
@@ -335,12 +342,12 @@ ecrire_resume() {
 }
 
 
-# Remplace dans mesurer.md tout ce qui suit le repère par le résumé. Une
-# mesure partielle ne le fait pas : elle effacerait les autres modèles.
+# Avec --publier, remplace dans mesurer.md tout ce qui suit le repère par le
+# résumé.
 publier_resume() {
   local resume="$1" page="${DOSSIER}/mesurer.md"
-  local repere="<!-- mesurer.sh réécrit tout ce qui suit. -->"
-  if [ "${mesure_complete}" -eq 0 ]; then
+  local repere="<!-- mesurer.sh --publier réécrit tout ce qui suit. -->"
+  if [ "${publier}" -eq 0 ]; then
     return
   fi
   if ! grep -qxF "${repere}" "${page}"; then

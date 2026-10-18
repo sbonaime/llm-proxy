@@ -44,6 +44,10 @@ proxy="http://127.0.0.1:8080"
 # Passe à 0 avec --modele : mesurer.md ne reçoit que les mesures complètes.
 mesure_complete=1
 
+# Codeberg retire un fond posé par `style` mais garde `<mark>` et la couleur
+# du texte (vérifié le 2026-10-18).
+NECESSAIRE_SURLIGNE='<mark><span style="color:#9a3412"><b>nécessaire</b></span></mark>'
+
 rouge=$'\033[0;31m'
 vert=$'\033[0;32m'
 jaune=$'\033[0;33m'
@@ -284,16 +288,16 @@ ecrire_resume() {
         verdict="$(verdict_du_couple "${releve}" "${cas}" "${modele}")"
         if [ "${verdict}" = "sans effet" ]; then sans_effet=$((sans_effet + 1)); fi
         if [ "${verdict}" = "à rejouer" ]; then a_rejouer=$((a_rejouer + 1)); fi
-        # En gras : c'est la case qui oblige à garder la fonctionnalité.
+        # Surlignée : c'est la case qui oblige à garder la fonctionnalité.
         if [ "${verdict}" = "nécessaire" ]; then
           utiles=$((utiles + 1))
-          verdict="**nécessaire**"
+          verdict="${NECESSAIRE_SURLIGNE}"
         fi
         printf ' %s |' "${verdict}"
       done
       note="fonctionnalité inutile"
       if [ "${utiles}" -gt 0 ]; then
-        note="fonctionnalité **nécessaire**"
+        note="fonctionnalité ${NECESSAIRE_SURLIGNE}"
       elif [ "${a_rejouer}" -gt 0 ]; then
         # Un modèle non mesuré peut être celui qui la rend nécessaire.
         note="à rejouer"

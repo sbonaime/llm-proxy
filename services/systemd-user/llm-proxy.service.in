@@ -1,5 +1,8 @@
+# Généré par services/systemd-user/install.sh : ne pas éditer à la main.
+# Modifier plutôt services/systemd-user/llm-proxy.service.in, puis relancer le
+# script.
 [Unit]
-Description=llm-proxy : proxy OpenAI/Anthropic vers l'API Albert (port @PORT@)
+Description=llm-proxy : proxy OpenAI/Anthropic vers l'API Albert
 Documentation=https://codeberg.org/jbousquie/llm-proxy
 # Le proxy interroge l'API Albert par HTTPS et relit les plafonds du compte :
 # sans réseau, il démarre mais ne sert rien.
@@ -9,13 +12,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 # Le binaire charge lui-même le .env du répertoire de travail (dotenvy,
-# src/main.rs:35), et n'écrit qu'ici : etat.json, fenetre.json, cache-relais/,
-# logs/. Ce répertoire porte donc la configuration ET les fichiers d'état.
+# src/main.rs:35), qui porte le port, la clé et les autres réglages. Il y écrit
+# aussi ses fichiers d'état : etat.json, fenetre.json, cache-relais/.
 WorkingDirectory=@WORKDIR@
-
-# systemd ouvre le fichier de sortie avant d'exécuter la commande : le dossier
-# doit exister. install.sh le crée, cette garde couvre un dossier effacé depuis.
-ExecStartPre=/usr/bin/install -d -m 0755 @LOGDIR@
 
 ExecStart=@BIN@
 
@@ -24,14 +23,15 @@ ExecStart=@BIN@
 Restart=on-failure
 RestartSec=5s
 
-# Le journal reste dans un fichier : `tail -F` et une rotation copytruncate
-# (même inode) continuent de marcher. La page /log du proxy ne lit pas ce
-# fichier, elle sert son propre tampon mémoire (src/http/etat/mod.rs:6) :
-# journald ne porte donc que les messages de l'unité.
-StandardOutput=append:@LOGDIR@/llm-proxy-@PORT@.log
-StandardError=inherit
+# Le journal part dans journald : journalctl --user -u <unité>. Aucun fichier
+# n'est ouvert avant le démarrage, donc aucun dossier manquant ne peut bloquer
+# l'exécution (un StandardOutput=append: dans un dossier absent échoue en
+# 209/STDOUT).
+StandardOutput=journal
+StandardError=journal
 
-# Arrêt propre : le proxy exporte ses derniers spans OTLP avant de rendre la main.
+# Arrêt propre : le proxy exporte ses derniers spans OTLP avant de rendre la
+# main.
 KillSignal=SIGTERM
 TimeoutStopSec=20s
 

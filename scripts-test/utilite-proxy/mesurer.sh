@@ -295,14 +295,14 @@ ecrire_resume() {
         fi
         printf ' %s |' "${verdict}"
       done
-      note="fonctionnalité inutile"
+      note="inutile"
       if [ "${utiles}" -gt 0 ]; then
-        note="fonctionnalité ${NECESSAIRE_SURLIGNE}"
+        note="${NECESSAIRE_SURLIGNE}"
       elif [ "${a_rejouer}" -gt 0 ]; then
         # Un modèle non mesuré peut être celui qui la rend nécessaire.
         note="à rejouer"
       elif [ "${sans_effet}" -gt 0 ]; then
-        note="fonctionnalité sans effet"
+        note="sans effet"
       fi
       printf ' %s/%s, %s |\n' "${utiles}" "${#MODELES[@]}" "${note}"
     done

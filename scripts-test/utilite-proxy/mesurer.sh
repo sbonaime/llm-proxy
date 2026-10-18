@@ -45,8 +45,9 @@ proxy="http://127.0.0.1:8080"
 mesure_complete=1
 
 # Codeberg retire un fond posé par `style` mais garde `<mark>` et la couleur
-# du texte (vérifié le 2026-10-18).
-NECESSAIRE_SURLIGNE='<mark><span style="color:#166534"><b>nécessaire</b></span></mark>'
+# du texte (vérifié le 2026-10-18). Ce vert contraste à 4 contre 1 sur les
+# fonds clair et sombre de Codeberg, comme sur le jaune de `<mark>`.
+NECESSAIRE_SURLIGNE='<mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark>'
 
 rouge=$'\033[0;31m'
 vert=$'\033[0;32m'

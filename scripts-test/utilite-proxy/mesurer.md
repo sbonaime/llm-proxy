@@ -61,16 +61,16 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 |---|---|---|---|---|---|---|---|
 | `01-tool-calls-vides` | inutile | inutile | inutile | inutile | inutile | inutile | 0/6, fonctionnalité inutile |
 | `02-identifiant-long` | inutile | inutile | inutile | inutile | inutile | inutile | 0/6, fonctionnalité inutile |
-| `03-user-apres-tool` | inutile | nécessaire | inutile | inutile | inutile | inutile | 1/6, fonctionnalité nécessaire |
-| `04-system-en-cours` | inutile | nécessaire | nécessaire | inutile | inutile | inutile | 2/6, fonctionnalité nécessaire |
+| `03-user-apres-tool` | inutile | **nécessaire** | inutile | inutile | inutile | inutile | 1/6, fonctionnalité **nécessaire** |
+| `04-system-en-cours` | inutile | **nécessaire** | **nécessaire** | inutile | inutile | inutile | 2/6, fonctionnalité **nécessaire** |
 | `05-chat-template-kwargs` | inutile | sans effet | sans effet | inutile | inutile | inutile | 0/6, fonctionnalité sans effet |
-| `06-identifiant-court` | inutile | nécessaire | nécessaire | inutile | inutile | inutile | 2/6, fonctionnalité nécessaire |
-| `07-identifiant-tiret` | inutile | nécessaire | nécessaire | inutile | inutile | inutile | 2/6, fonctionnalité nécessaire |
-| `08-identifiant-huit` | inutile | nécessaire | nécessaire | inutile | inutile | inutile | 2/6, fonctionnalité nécessaire |
+| `06-identifiant-court` | inutile | **nécessaire** | **nécessaire** | inutile | inutile | inutile | 2/6, fonctionnalité **nécessaire** |
+| `07-identifiant-tiret` | inutile | **nécessaire** | **nécessaire** | inutile | inutile | inutile | 2/6, fonctionnalité **nécessaire** |
+| `08-identifiant-huit` | inutile | **nécessaire** | **nécessaire** | inutile | inutile | inutile | 2/6, fonctionnalité **nécessaire** |
 | `09-appel-outil-xml` | inutile | inutile | inutile | inutile | inutile | inutile | 0/6, fonctionnalité inutile |
-| `10-appel-texte-xml` | instable direct 0/3 proxy 2/3 | nécessaire | nécessaire | inutile | inutile | nécessaire | 3/6, fonctionnalité nécessaire |
-| `11-appel-texte-crochets` | instable direct 0/3 proxy 2/3 | inutile | inutile | nécessaire | inutile | nécessaire | 2/6, fonctionnalité nécessaire |
-| `12-appel-texte-dsml` | nécessaire | nécessaire | nécessaire | nécessaire | inutile | nécessaire | 5/6, fonctionnalité nécessaire |
+| `10-appel-texte-xml` | instable direct 0/3 proxy 2/3 | **nécessaire** | **nécessaire** | inutile | inutile | **nécessaire** | 3/6, fonctionnalité **nécessaire** |
+| `11-appel-texte-crochets` | instable direct 0/3 proxy 2/3 | inutile | inutile | **nécessaire** | inutile | **nécessaire** | 2/6, fonctionnalité **nécessaire** |
+| `12-appel-texte-dsml` | **nécessaire** | **nécessaire** | **nécessaire** | **nécessaire** | inutile | **nécessaire** | 5/6, fonctionnalité **nécessaire** |
 
 ### Motifs des refus, tels que le serveur les écrit
 

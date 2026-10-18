@@ -282,14 +282,18 @@ ecrire_resume() {
       printf '| `%s` |' "${cas}"
       for modele in "${MODELES[@]}"; do
         verdict="$(verdict_du_couple "${releve}" "${cas}" "${modele}")"
-        if [ "${verdict}" = "nécessaire" ]; then utiles=$((utiles + 1)); fi
         if [ "${verdict}" = "sans effet" ]; then sans_effet=$((sans_effet + 1)); fi
         if [ "${verdict}" = "à rejouer" ]; then a_rejouer=$((a_rejouer + 1)); fi
+        # En gras : c'est la case qui oblige à garder la fonctionnalité.
+        if [ "${verdict}" = "nécessaire" ]; then
+          utiles=$((utiles + 1))
+          verdict="**nécessaire**"
+        fi
         printf ' %s |' "${verdict}"
       done
       note="fonctionnalité inutile"
       if [ "${utiles}" -gt 0 ]; then
-        note="fonctionnalité nécessaire"
+        note="fonctionnalité **nécessaire**"
       elif [ "${a_rejouer}" -gt 0 ]; then
         # Un modèle non mesuré peut être celui qui la rend nécessaire.
         note="à rejouer"

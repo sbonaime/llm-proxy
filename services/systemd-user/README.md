@@ -46,7 +46,7 @@ l'active et la démarre, puis vérifie que le service tourne et que le port du
 ./services/systemd-user/install.sh --no-start    # active sans démarrer
 ./services/systemd-user/install.sh --uninstall   # arrête, désactive, retire
 ./services/systemd-user/install.sh --dir ~/conf  # .env dans un autre dossier
-./services/systemd-user/install.sh --name llm-proxy-8061   # autre unité
+./services/systemd-user/install.sh --name llm-proxy-bis      # autre unité
 ```
 
 Relancer `install.sh` sur un service actif régénère l'unité et redémarre :
@@ -66,10 +66,10 @@ remplacement.
 
 ## Configuration
 
-Le binaire charge lui-même le `.env` du répertoire de travail (dotenvy,
-`src/main.rs:35`). L'unité n'utilise donc pas `EnvironmentFile=` et ne duplique
-aucune valeur : `PROXY_PORT`, `PROXY_HOST`, `STATUS_ENABLED` et le reste vivent
-dans `.env`, une seule source.
+Le binaire charge lui-même le `.env` du répertoire de travail (dotenvy).
+L'unité n'utilise donc pas `EnvironmentFile=` et ne duplique aucune valeur :
+`PROXY_PORT`, `PROXY_HOST`, `STATUS_ENABLED` et le reste vivent dans `.env`, une
+seule source.
 
 Conséquence : c'est le port du `.env` qui écoute. Le script le lit pour
 vérifier l'écoute, il ne l'impose pas et ne le modifie pas.
@@ -83,9 +83,9 @@ systemctl --user restart llm-proxy-git.service
 ## Page d'état
 
 `GET /status` n'est servi que si `STATUS_ENABLED=true` dans le `.env` ; le
-défaut du binaire est `false` (`src/config/mod.rs:250`), et l'appel renvoie
-alors 404. `install.sh` ne teste la page que lorsque le réglage est actif, et
-le dit quand il ne l'est pas.
+réglage `status_enabled` vaut `false` par défaut dans la configuration du
+binaire, et l'appel renvoie alors 404. `install.sh` ne teste la page que
+lorsque le réglage est actif, et le dit quand il ne l'est pas.
 
 ## Journal
 
@@ -99,7 +99,7 @@ journalctl --user -u llm-proxy-git.service -n 50
 Il n'y a donc aucun dossier à créer avant le démarrage, et aucune rotation à
 prévoir : c'est journald qui borne le journal (`SystemMaxUse` dans
 `/etc/systemd/journald.conf`). La page `/log` du proxy ne lit pas non plus ce
-journal, elle sert son propre tampon mémoire (`src/http/etat/mod.rs:6`).
+journal, elle sert le tampon de `telemetry::journal_web`.
 
 ## Survie à la déconnexion et au redémarrage
 
@@ -135,9 +135,9 @@ en 0 et `Restart=on-failure` ne relançant donc pas le service.
 
 ## Seconde instance
 
-Une instance par profil (ports 8061 et suivants) s'obtient avec un répertoire
-de configuration par instance, puisque c'est le `.env` du répertoire de travail
-qui porte la configuration :
+Une seconde instance s'obtient avec un répertoire de configuration par
+instance, puisque c'est le `.env` du répertoire de travail qui porte le port et
+le reste :
 
 ```bash
 ./services/systemd-user/install.sh \

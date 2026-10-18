@@ -11,9 +11,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Le binaire charge lui-même le .env du répertoire de travail (dotenvy,
-# src/main.rs:35), qui porte le port, la clé et les autres réglages. Il y écrit
-# aussi ses fichiers d'état : etat.json, fenetre.json, cache-relais/.
+# Le binaire charge lui-même le .env du répertoire de travail (dotenvy), qui
+# porte le port, la clé et les autres réglages. Il y écrit aussi ses fichiers
+# d'état : etat.json, fenetre.json, cache-relais/.
 WorkingDirectory=@WORKDIR@
 
 ExecStart=@BIN@

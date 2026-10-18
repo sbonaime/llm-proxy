@@ -1,21 +1,8 @@
 #!/usr/bin/env bash
 #
-# install.sh -- installe llm-proxy en service systemd *utilisateur*, depuis ce
-# dépôt : binaire compilé sur place (target/release/llm-proxy), .env du dépôt,
-# journal dans journald.
-#
-# Linux seulement : systemd n'existe pas ailleurs. Sur Windows, voir
-# services/autostart_windows.ps1 ; macOS n'a pas d'unité fournie.
-#
-# L'unité s'appelle llm-proxy-git.service par défaut, pour ne pas écraser
-# llm-proxy.service, posée par services/service_linux.sh.
-#
-# Usage :
-#   ./install.sh                      installe, active et démarre
-#   ./install.sh --no-start           installe et active, sans démarrer
-#   ./install.sh --uninstall          arrête, désactive et retire l'unité
-#   ./install.sh --dir /autre/conf    configuration dans un autre répertoire
-#   ./install.sh --name mon-unite     nom d'unité, pour une seconde instance
+# install.sh -- installe llm-proxy en service systemd utilisateur, depuis ce
+# dépôt : binaire target/release/llm-proxy, .env du dépôt, journal dans journald.
+# Voir --help pour les options.
 #
 set -euo pipefail
 
@@ -28,8 +15,37 @@ ACTION="install"
 DIR="$REPO"
 
 # Marqueur présent dans les unités que ce script écrit : il permet de refuser
-# d'écraser un fichier posé par un autre script ou à la main.
+# d'écraser, ou de retirer, un fichier posé par un autre script ou à la main.
 MARQUEUR="Généré par services/systemd-user/install.sh"
+
+# Affiche l'aide. Texte figé ici plutôt que lu dans l'en-tête du script : la
+# sortie ne dépend alors plus du numéro de ligne du bloc de commentaires.
+usage() {
+    cat <<'FIN'
+install.sh -- installe llm-proxy en service systemd utilisateur, depuis ce dépôt.
+
+Binaire : target/release/llm-proxy, compilé sur place.
+Configuration : le .env du répertoire de travail, que le binaire lit lui-même.
+Journal : journald, à lire avec journalctl --user -u <unité>.
+
+Options :
+  (aucune)                          installe, active et démarre
+  --no-start                        installe et active, sans démarrer
+  --uninstall                       arrête, désactive et retire l'unité
+  --dir /autre/conf                 configuration dans un autre répertoire
+  --name mon-unite                  nom d'unité, pour une seconde instance
+  -h, --help                        affiche cette aide
+
+L'unité s'appelle llm-proxy-git.service par défaut, et non llm-proxy.service,
+pour ne pas écraser celle de services/service_linux.sh. Le script refuse aussi
+de retirer ou d'écraser une unité qu'il n'a pas écrite.
+
+Linux seulement : systemd n'existe pas ailleurs. Sur Windows, voir
+services/autostart_windows.ps1 ; macOS n'a pas d'unité fournie.
+
+Code de sortie : 0 si tout est en place, 1 au premier contrôle en échec.
+FIN
+}
 
 # Sort sur une erreur d'usage ou de plateforme, avec un message explicite.
 erreur() {
@@ -49,10 +65,7 @@ while [ $# -gt 0 ]; do
         --uninstall) ACTION="uninstall" ;;
         --dir) DIR="${2:-}"; shift ;;
         --name) NAME="${2:-}"; shift ;;
-        -h|--help)
-            sed -n '5,20p' "$0" | sed 's/^# \{0,1\}//'
-            exit 0
-            ;;
+        -h|--help) usage; exit 0 ;;
         *) erreur "argument inconnu ($1). Voir --help." ;;
     esac
     shift
@@ -83,6 +96,17 @@ systemctl --user show-environment >/dev/null 2>&1 ||
     erreur "pas de gestionnaire systemd utilisateur joignable.
         Vérifier : systemctl --user status"
 
+# --- Propriété de l'unité ---------------------------------------------------
+
+# Contrôlé avant toute action, désinstallation comprise : une unité étrangère au
+# même nom ne doit être ni écrasée ni retirée en silence. Elle vient peut-être de
+# services/service_linux.sh, qui utilise llm-proxy.service.
+if [ -f "$UNIT_DEST" ] && ! grep -qF "$MARQUEUR" "$UNIT_DEST"; then
+    erreur "$UNIT_DEST existe et n'a pas été écrit par ce script.
+        Il appartient probablement à services/service_linux.sh.
+        Choisir un autre nom avec --name, ou retirer ce fichier à la main."
+fi
+
 # --- Désinstallation -------------------------------------------------------
 
 if [ "$ACTION" = "uninstall" ]; then
@@ -104,21 +128,13 @@ fi
 [ -f "$DIR/.env" ] || erreur "$DIR/.env absent : le proxy a besoin d'ALBERT_API_KEY."
 
 # Port et état de la page d'état : lus pour vérifier, jamais imposés. Seul le
-# .env fait foi, puisque c'est le binaire qui l'ouvre (dotenvy, src/main.rs:35).
+# .env fait foi, puisque c'est le binaire qui l'ouvre par dotenvy.
 PORT="$(valeur_env PROXY_PORT)"
 PORT="${PORT:-8080}"
 case "$PORT" in
     ''|*[!0-9]*) erreur "PROXY_PORT non numérique dans $DIR/.env ($PORT)." ;;
 esac
 STATUS="$(valeur_env STATUS_ENABLED)"
-
-# Une unité étrangère au même nom ne doit pas être écrasée en silence : elle
-# vient peut-être de services/service_linux.sh, qui utilise llm-proxy.service.
-if [ -f "$UNIT_DEST" ] && ! grep -qF "$MARQUEUR" "$UNIT_DEST"; then
-    erreur "$UNIT_DEST existe et n'a pas été écrit par ce script.
-        Il appartient probablement à services/service_linux.sh.
-        Choisir un autre nom (--name) ou retirer ce fichier."
-fi
 
 mkdir -p "$UNIT_DIR"
 
@@ -190,9 +206,10 @@ verifier() {
         exit 1
     fi
 
-    # /status n'existe que si STATUS_ENABLED=true dans le .env (défaut du
-    # binaire : false, src/config/mod.rs:250). Sans ce réglage l'appel renvoie
-    # 404 : on ne teste donc la page que lorsqu'elle est annoncée.
+    # /status n'existe que si STATUS_ENABLED=true dans le .env. Le réglage
+    # status_enabled vaut false par défaut dans la configuration du binaire :
+    # sans lui, l'appel renvoie 404, on ne teste donc la page que lorsqu'elle
+    # est annoncée.
     case "$STATUS" in
         true|TRUE|True|1|yes|on)
             if command -v curl >/dev/null 2>&1 &&

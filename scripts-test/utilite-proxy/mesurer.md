@@ -53,8 +53,8 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 - sans effet : refusé des deux côtés.
 - à rejouer : ni accepté ni refusé (401, 403, 429, 5xx ou coupure).
 - Utilité : modèles où la fonctionnalité est nécessaire. Un seul suffit
-  à la garder. Aucun : elle est inutile et peut devenir
-  optionnelle, ou sans effet si un modèle refuse des deux côtés.
+  à la garder. Aucun : elle est inutile et peut devenir optionnelle,
+  sauf si un modèle la refuse des deux côtés (sans effet).
   Aucun et un modèle à rejouer : pas de conclusion.
 
 | Cas | openweight-large | openweight-medium | openweight-small | openweight-code | deepseek-v4-flash | gemma-4-31b-it | Utilité |

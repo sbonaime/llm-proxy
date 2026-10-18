@@ -266,8 +266,8 @@ ecrire_resume() {
     echo "- sans effet : refusé des deux côtés."
     echo "- à rejouer : ni accepté ni refusé (401, 403, 429, 5xx ou coupure)."
     echo "- Utilité : modèles où la fonctionnalité est nécessaire. Un seul suffit"
-    echo "  à la garder. Aucun : elle est inutile et peut devenir"
-    echo "  optionnelle, ou sans effet si un modèle refuse des deux côtés."
+    echo "  à la garder. Aucun : elle est inutile et peut devenir optionnelle,"
+    echo "  sauf si un modèle la refuse des deux côtés (sans effet)."
     echo "  Aucun et un modèle à rejouer : pas de conclusion."
     echo
     printf '| Cas |'

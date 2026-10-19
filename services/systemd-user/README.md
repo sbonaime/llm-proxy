@@ -5,14 +5,13 @@ Lance et gère le proxy **depuis ce dépôt** : binaire
 journald.
 
 Linux seulement : l'unité repose sur systemd, qui n'existe pas sur les autres
-systèmes. Voir la section « Systèmes pris en charge ».
+systèmes. Voir la section "Systèmes pris en charge".
 
-À ne pas confondre avec `services/service_linux.sh`, qui installe une copie du
-binaire dans `~/.local/bin` et son `.env` dans `~/.local/share/llm-proxy` pour
-un poste sans dépôt. Ici, rien n'est copié : le service pointe sur le dépôt,
-une recompilation suffit donc à mettre le service à jour. Les deux unités
-cohabitent : celle-ci s'appelle `llm-proxy-git.service`, l'autre
-`llm-proxy.service`.
+À ne pas confondre avec `services/service_linux.sh`, qui copie le binaire dans
+`~/.local/bin` et son `.env` dans `~/.local/share/llm-proxy` pour un poste sans
+dépôt. Ici, rien n'est copié : le service pointe sur le dépôt. Pour le mettre à
+jour, recompiler puis redémarrer le service. Les deux unités cohabitent :
+celle-ci s'appelle `llm-proxy-git.service`, l'autre `llm-proxy.service`.
 
 ## Fichiers
 
@@ -49,8 +48,8 @@ l'active et la démarre, puis vérifie que le service tourne et que le port du
 ./services/systemd-user/install.sh --name llm-proxy-bis      # autre unité
 ```
 
-Relancer `install.sh` sur un service actif régénère l'unité et redémarre :
-c'est la procédure de mise à jour après édition du gabarit.
+Relancer `install.sh` sur un service actif régénère l'unité et redémarre le
+service : c'est ainsi qu'on applique une modification du gabarit.
 
 ## Systèmes pris en charge
 
@@ -68,13 +67,12 @@ remplacement.
 
 Le binaire charge lui-même le `.env` du répertoire de travail (dotenvy).
 L'unité n'utilise donc pas `EnvironmentFile=` et ne duplique aucune valeur :
-`PROXY_PORT`, `PROXY_HOST`, `STATUS_ENABLED` et le reste vivent dans `.env`, une
-seule source.
+`PROXY_PORT`, `PROXY_HOST`, `STATUS_ENABLED` et les autres réglages restent
+dans le `.env`.
 
-Conséquence : c'est le port du `.env` qui écoute. Le script le lit pour
-vérifier l'écoute, il ne l'impose pas et ne le modifie pas.
+Le script y lit le port pour vérifier l'écoute, sans l'imposer ni le modifier.
 
-Modifier un réglage = éditer `.env`, puis :
+Pour changer un réglage, éditer le `.env` puis :
 
 ```bash
 systemctl --user restart llm-proxy-git.service
@@ -82,10 +80,9 @@ systemctl --user restart llm-proxy-git.service
 
 ## Page d'état
 
-`GET /status` n'est servi que si `STATUS_ENABLED=true` dans le `.env` ; le
-réglage `status_enabled` vaut `false` par défaut dans la configuration du
-binaire, et l'appel renvoie alors 404. `install.sh` ne teste la page que
-lorsque le réglage est actif, et le dit quand il ne l'est pas.
+`GET /status` répond 404 tant que le `.env` ne contient pas
+`STATUS_ENABLED=true` (défaut : `false`). `install.sh` ne teste la page que si
+le réglage est actif et le signale sinon.
 
 ## Journal
 
@@ -96,10 +93,10 @@ journalctl --user -u llm-proxy-git.service -f
 journalctl --user -u llm-proxy-git.service -n 50
 ```
 
-Il n'y a donc aucun dossier à créer avant le démarrage, et aucune rotation à
-prévoir : c'est journald qui borne le journal (`SystemMaxUse` dans
-`/etc/systemd/journald.conf`). La page `/log` du proxy ne lit pas non plus ce
-journal, elle sert le tampon de `telemetry::journal_web`.
+Aucun dossier n'est donc à créer avant le démarrage. La taille du journal
+dépend de journald (`SystemMaxUse` dans `/etc/systemd/journald.conf`), sans
+rotation à prévoir. La page `/log` du proxy ne lit pas ce journal : elle sert
+son propre tampon (`telemetry::journal_web`).
 
 ## Survie à la déconnexion et au redémarrage
 
@@ -108,36 +105,32 @@ loginctl enable-linger "$USER"
 ```
 
 Sans linger, un service utilisateur s'arrête à la fermeture de session. Avec
-linger et `WantedBy=default.target`, il démarre au démarrage de la machine.
+linger et `WantedBy=default.target`, il démarre avec la machine.
 `install.sh` le vérifie et prévient si linger est absent.
 
 ## Supervision
 
 - `Restart=on-failure`, `RestartSec=5s` : un arrêt anormal relance le proxy, un
   `stop` demandé ne le relance pas.
-- `StandardOutput=journal` : le journal suit le cycle de vie de l'unité sans
-  dépendre d'un répertoire existant.
 - `KillSignal=SIGTERM`, `TimeoutStopSec=20s` : le proxy exporte ses derniers
   spans OTLP avant de rendre la main.
 - `ProtectSystem=strict` et `ProtectHome=read-only`, avec `ReadWritePaths` sur
-  le répertoire de travail : le proxy écrit `etat.json`, `fenetre.json` et
-  `cache-relais/`, et rien ailleurs.
+  le répertoire de travail : le proxy y écrit `etat.json`, `fenetre.json` et
+  `cache-relais/`, nulle part ailleurs.
 - `PrivateTmp=true`, `NoNewPrivileges=true` : repris de
   `services/service_linux.sh`.
 
 ## Port déjà occupé
 
-`install.sh` ne tue aucun processus. Si le port du `.env` est déjà en écoute
-et que l'unité n'est pas active, il affiche le détenteur (`ss -tlnp`) et
-s'arrête : c'est à l'administrateur d'arrêter l'autre instance. Tuer un
-processus depuis le script serait doublement nuisible, l'arrêt propre sortant
-en 0 et `Restart=on-failure` ne relançant donc pas le service.
+Si le port du `.env` est déjà en écoute et que l'unité n'est pas active,
+`install.sh` affiche le détenteur (`ss -tlnp`) et s'arrête : à vous d'arrêter
+l'autre instance. Le script ne tue aucun processus, car un processus arrêté
+proprement sort en 0 et `Restart=on-failure` ne le relancerait pas.
 
 ## Seconde instance
 
-Une seconde instance s'obtient avec un répertoire de configuration par
-instance, puisque c'est le `.env` du répertoire de travail qui porte le port et
-le reste :
+Chaque instance a son répertoire de configuration, puisque le `.env` du
+répertoire de travail porte le port et les autres réglages :
 
 ```bash
 ./services/systemd-user/install.sh \

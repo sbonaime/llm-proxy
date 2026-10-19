@@ -187,7 +187,7 @@ La bannière de démarrage donne la version, l'empreinte git, la date de compila
 
 Deux scripts du dépôt installent le proxy en démarrage automatique, sans droits administrateur : \code{services/service_linux.sh} en service systemd utilisateur, \code{services/autostart_windows.ps1} en tâche planifiée Windows. Ils installent le binaire posé à côté d'eux ou celui dont on leur donne le chemin. Absents des archives de release, ils se récupèrent sur la forge (le .sh sous Linux, le .cmd et le .ps1 sous Windows), à poser dans l'archive extraite.
 
-Depuis un clone du dépôt, \code{services/systemd-user/install.sh} lance plutôt \code{target/release/llm-proxy} avec le \verb|.env| du dépôt, sous le nom \verb|llm-proxy-git.service| : rien n'est copié, une mise à jour se fait par \verb|cargo build --release| puis un redémarrage du service.
+Depuis un clone du dépôt, \code{services/systemd-user/install.sh} lance plutôt \code{target/release/llm-proxy} avec le \verb|.env| du dépôt, sous le nom \verb|llm-proxy-git.service| : rien n'est copié, il suffit de redémarrer le service après un \verb|cargo build --release|.
 
 \subsection{Installation via Nix}
 

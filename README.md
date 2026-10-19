@@ -229,11 +229,7 @@ sur <https://www.data.gouv.fr/pages/legal/licences/etalab-2.0>.
   champs de saisie.
 - [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :
   widget OpenBoard qui interroge Albert depuis le tableau de la classe.
-- [albert-atelier](https://forge.apps.education.fr/booklageolivier/albert-atelier) :
-  application qui initie collégiens, lycéens et enseignants à un usage encadré
-  de l'IA, avec
-  exercices, QCM, fiches de révision et cartes mentales générés par Albert.
-- [llm-kit](https://codeberg.org/obook/llm-kit) : clé USB portable pour Windows
+- [llm-kit](https://codeberg.org/obook/llm-kit) : kit clé USB portable pour Windows
   qui embarque llm-proxy et les agents Crush, OpenCode et Cherry Studio, sans
   rien installer sur le poste.
   

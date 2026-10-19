@@ -191,7 +191,7 @@ Sur Nix, voir [docs/nix.md](docs/nix.md).
   variable d'environnement, le PDF les récapitule.
 - Lancement à l'ouverture de session : [service systemd](services/service_linux.md)
   sous Linux, [Planificateur de tâches](services/autostart_windows.md) sous
-  Windows.
+  Windows. Depuis un clone du dépôt : [service systemd](services/systemd-user/README.md).
 - Historique et notes de version dans [CHANGELOG.md](CHANGELOG.md).
 - [CONTRIBUTING.md](CONTRIBUTING.md) pour contribuer.
 

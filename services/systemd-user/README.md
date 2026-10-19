@@ -140,8 +140,6 @@ répertoire de travail porte le port et les autres réglages :
 Le binaire reste celui du dépôt ; `--dir` ne contient que le `.env` et reçoit
 les fichiers d'état de cette instance.
 
-Attention : Albert applique ses plafonds au compte, toutes clés confondues.
-Deux instances sur le même compte se partagent ces plafonds, mais chacune
-régule seule, sans voir ce que l'autre consomme. Ensemble, elles peuvent
-dépasser le plafond par minute et recevoir des 429. Pour l'éviter, n'en faire
-tourner qu'une par compte Albert.
+Attention : les plafonds d'Albert portent sur le compte, toutes clés
+confondues. Deux instances sur un même compte ne voient pas ce que l'autre
+consomme et peuvent recevoir des 429.

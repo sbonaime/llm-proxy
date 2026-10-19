@@ -126,20 +126,3 @@ Si le port du `.env` est déjà en écoute et que l'unité n'est pas active,
 `install.sh` affiche le détenteur (`ss -tlnp`) et s'arrête : à vous d'arrêter
 l'autre instance. Le script ne tue aucun processus, car un processus arrêté
 proprement sort en 0 et `Restart=on-failure` ne le relancerait pas.
-
-## Seconde instance
-
-Chaque instance a son répertoire de configuration, puisque le `.env` du
-répertoire de travail porte le port et les autres réglages :
-
-```bash
-./services/systemd-user/install.sh \
-    --dir ~/llm-proxy-architect --name llm-proxy-architect
-```
-
-Le binaire reste celui du dépôt ; `--dir` ne contient que le `.env` et reçoit
-les fichiers d'état de cette instance.
-
-Attention : les plafonds d'Albert portent sur le compte, toutes clés
-confondues. Deux instances sur un même compte ne voient pas ce que l'autre
-consomme et peuvent recevoir des 429.

@@ -33,7 +33,7 @@ Options :
   --no-start                        installe et active, sans démarrer
   --uninstall                       arrête, désactive et retire l'unité
   --dir /autre/conf                 configuration dans un autre répertoire
-  --name mon-unite                  nom d'unité, pour une seconde instance
+  --name mon-unite                  nom d'unité, pour une instance d'essai
   -h, --help                        affiche cette aide
 
 L'unité s'appelle llm-proxy-git.service par défaut, et non llm-proxy.service,

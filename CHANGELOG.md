@@ -10,7 +10,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Ajouté
 - Page d'état : un feu devant chaque modèle de la carte des fenêtres donne sa couleur dans `GET /health/models` d'Albert. Le proxy ne la lit que carte ouverte : au chargement, puis au plus une fois par minute s'il a envoyé des requêtes.
 - Champ `charge` dans `/status`, pour chaque modèle de `fenetres_contexte` : la couleur et son âge. `?charge` demande la lecture, `?charge=relire` la force.
-- `services/systemd-user/install.sh` : service systemd utilisateur qui lance le proxy depuis un clone du dépôt, avec son binaire et son `.env`. Contribution de Raphaël Flores (Inrae). (#96)
+- `services/systemd-user/install.sh` : service systemd utilisateur qui lance le proxy depuis un clone du dépôt, avec son binaire et son `.env`. Contribution de Raphaël Flores (INRAE). (#96)
 
 ### Corrigé
 - Page d'état : les lignes de modèle n'ont plus de marge en double.

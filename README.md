@@ -212,7 +212,8 @@ sur <https://www.data.gouv.fr/pages/legal/licences/etalab-2.0>.
   permis de créer le programme
 - Pierre Gambarotto (CNRS) pour sa participation au développement et
   l'empaquetage Nix
-- Raphaël Flores (INRAE) pour le code du plafond de sortie
+- Raphaël Flores (INRAE) pour le code du plafond de sortie et le service
+  systemd lancé depuis un clone
 - Les bêta-testeurs, pour leurs retours sur le
   [salon Tchap du projet](https://www.tchap.gouv.fr/#/room/!aPAgGrEVfHkZrQigfP)
 - La communauté Rust pour ses bibliothèques (Axum, Tokio, Reqwest)

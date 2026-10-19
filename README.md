@@ -142,7 +142,7 @@ Avec `ETAT_PERSISTANT=true`, les cumuls de la page survivent au redémarrage
 dans `etat.json`, à côté du `.env` chargé. Pour les remettre à zéro, supprimer
 ce fichier, proxy arrêté.
 
-![Page d'état du proxy : douze cartes montrant ce que le régulateur de débit retient à l'instant, la saturation du quota par minute et son histogramme sur une demi-heure, le gain face à un branchement direct, les appels par agent puis par modèle, les fenêtres de contexte réellement servies, les corrections appliquées, les refus 429 et cooldowns, la fidélité de la traduction, les requêtes par endpoint, les réglages du proxy et l'empreinte du trafic servi](docs/images/page-etat-sombre.png)
+![Vue direct de la page d'état, sous six agents actifs : le régulateur de débit qui fait attendre 25 requêtes, le quota de la minute avec son histogramme et une alerte à 92 % du plafond, la consommation du compte modèle par modèle en jetons et en requêtes par minute, les appels aboutis par modèle, les fenêtres de contexte connues et les appels par agent](docs/images/page-etat-sombre.png)
 
 ## Démarrage
 

@@ -174,7 +174,7 @@ en retard.
 Préparez ensuite le `.env` à la racine du dépôt, comme à l'étape 3 plus haut,
 puis lancez `./target/release/llm-proxy` depuis ce dossier.
 
-Sur Nix, voir [docs/nix.md](docs/nix.md).
+Sur Nix, voir [docs/nix.md](docs/nix.md). Sur Guix : `guix install llm-proxy`.
 
 ## Documentation
 
@@ -214,6 +214,7 @@ sur <https://www.data.gouv.fr/pages/legal/licences/etalab-2.0>.
   l'empaquetage Nix
 - Raphaël Flores (INRAE) pour le code du plafond de sortie et le service
   systemd lancé depuis un clone
+- Cayetano Santos pour l'empaquetage Guix
 - Les bêta-testeurs, pour leurs retours sur le
   [salon Tchap du projet](https://www.tchap.gouv.fr/#/room/!aPAgGrEVfHkZrQigfP)
 - La communauté Rust pour ses bibliothèques (Axum, Tokio, Reqwest)

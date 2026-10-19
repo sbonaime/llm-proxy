@@ -50,15 +50,35 @@ function echelleAllure() {
   }).join("") + "</div>";
 }
 
-/* La piste d'une barre : le niveau à l'allure, un trait au total réel de la
-   minute. Avec un seuil de lissage, la première zone de couleur s'y arrête. */
+/* Paliers de couleur, les mêmes que l'histogramme du quota. */
+const PALIERS_ALLURE = [[0, "a"], [25, "b"], [50, "c"], [75, "d"], [90, "e"], [100, "e"]];
+
+/* Couleur unique de la barre, mélange des deux paliers qui encadrent la part. */
+function couleurAllure(part) {
+  const p = Math.min(100, Math.max(0, part));
+  let i = 0;
+  while (i < PALIERS_ALLURE.length - 2 && p >= PALIERS_ALLURE[i + 1][0]) {
+    i += 1;
+  }
+  const debut = PALIERS_ALLURE[i];
+  const fin = PALIERS_ALLURE[i + 1];
+  const t = Math.round(((p - debut[0]) / (fin[0] - debut[0])) * 100);
+  return "color-mix(in oklab, var(--quota-" + debut[1] + "), var(--quota-" + fin[1] + ") "
+    + t + "%)";
+}
+
+/* La piste d'une barre : le niveau à l'allure, d'une couleur qui suit la part
+   du plafond, un trait au total réel de la minute, un repère au seuil du
+   lissage. */
 function pisteAllure(modele, grandeur, affichee, reel, plafond, seuil) {
   const cle = texte(modele) + ":" + grandeur.sigle;
   /* Au-delà du plafond la barre reste pleine, le chiffre dit le réel. */
-  const vide = (100 - Math.min(100, (affichee / plafond) * 100)).toFixed(1);
-  let ouverture = '<div class="piste">';
+  const part = Math.min(100, (affichee / plafond) * 100);
+  const vide = (100 - part).toFixed(1);
+  const ouverture = '<div class="piste">';
+  let repere = "";
   if (seuil) {
-    ouverture = '<div class="piste lisse" style="--seuil:' + seuil + '%">';
+    repere = '<span class="seuil" style="left:' + seuil + '%"></span>';
   }
   let trait = "";
   if (reel > 0) {
@@ -67,7 +87,8 @@ function pisteAllure(modele, grandeur, affichee, reel, plafond, seuil) {
       + '%"></span>';
   }
   return ouverture + '<div class="niveau" data-modele="' + cle
-    + '" style="clip-path:inset(0 ' + vide + '% 0 0)"></div>' + trait + "</div>";
+    + '" style="clip-path:inset(0 ' + vide + '% 0 0);background-color:'
+    + couleurAllure(part) + '"></div>' + repere + trait + "</div>";
 }
 
 /* Barre continue de l'allure d'un modèle. Titre sous la barre avec `dessous`.

@@ -1,6 +1,5 @@
-/* Barres continues de l'allure, dans la carte compte. La piste porte les zones
-   de couleur, le niveau les découvre. Une échelle en part du plafond entre les
-   deux barres d'un modèle. */
+/* Barres continues de l'allure, dans la carte compte. Une échelle en part du
+   plafond entre les deux barres d'un modèle. */
 .jauge { margin: 0.3rem 0 0; }
 .jauge.dessous { margin: 0 0 0.5rem; }
 .jauge .titre {
@@ -11,16 +10,17 @@
   position: relative; height: 8px;
   background: var(--trait); border-radius: 2px; overflow: hidden;
 }
-/* Cinq zones, sur les graduations : 25, 50, 75 et 90 %. La première s'arrête
-   au seuil du lissage quand la piste en porte un. */
+/* Une seule couleur, posée par le script selon la part du plafond. */
 .niveau {
   position: absolute; inset: 0;
-  background: linear-gradient(to right, var(--quota-a) 0 var(--seuil, 25%),
-                              var(--quota-b) var(--seuil, 25%) 50%,
-                              var(--quota-c) 50% 75%, var(--quota-d) 75% 90%,
-                              var(--quota-e) 90% 100%);
-  /* La barre glisse sur tout l'écart entre deux relevés. */
-  transition: clip-path 1s linear;
+  background-color: var(--quota-a);
+  /* La barre et sa couleur glissent sur tout l'écart entre deux relevés. */
+  transition: clip-path 1s linear, background-color 1s linear;
+}
+/* Le seuil du lissage. */
+.piste .seuil {
+  position: absolute; top: 0; bottom: 0; width: 1px; transform: translateX(-50%);
+  background: var(--attenue);
 }
 /* Le total réel de la minute, celui que compte Albert. */
 .piste .reel {

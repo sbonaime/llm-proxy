@@ -32,8 +32,8 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "url": "http://127.0.0.1:8080/v1/chat/completions",
                 "toolCalling": true,
                 "vision": false,
-                "maxInputTokens": 98304,
-                "maxOutputTokens": 32768
+                "maxInputTokens": 245760,
+                "maxOutputTokens": 16384
             }
         ]
     }
@@ -49,9 +49,11 @@ son alias court. La documentation générale donne la
 - `vision` : `true` seulement pour un modèle `image-text-to-text` de
   `/v1/models`, comme `openweight-medium`. `openweight-code` ne lit pas les
   images.
-- `maxInputTokens` : `openweight-code` annonce 262 144 jetons mais n'en sert
-  qu'environ 131 072 (mesuré le 26 août 2026). 98 304 laisse la place des
-  32 768 de sortie, en supposant que la limite compte les deux (à confirmer).
+- `maxOutputTokens` : 16 384 au plus, le plafond que le proxy applique par
+  défaut (`MAX_TOKENS_PLAFOND`).
+- `maxInputTokens` : la fenêtre du modèle moins `maxOutputTokens`, Albert
+  comptant les deux ensemble. Pour `openweight-code`, 262 144 moins
+  16 384, soit 245 760 (mesuré le 21 octobre 2026).
 
 ## Sans compte GitHub
 

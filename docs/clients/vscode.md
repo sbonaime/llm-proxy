@@ -34,6 +34,15 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "vision": false,
                 "maxInputTokens": 245760,
                 "maxOutputTokens": 16384
+            },
+            {
+                "id": "openweight-medium",
+                "name": "Openweight medium",
+                "url": "http://127.0.0.1:8080/v1/chat/completions",
+                "toolCalling": true,
+                "vision": true,
+                "maxInputTokens": 111616,
+                "maxOutputTokens": 16384
             }
         ]
     }
@@ -56,7 +65,8 @@ son alias court. La documentation générale donne la
   défaut (`MAX_TOKENS_PLAFOND`).
 - `maxInputTokens` : la fenêtre du modèle moins `maxOutputTokens`, Albert
   comptant les deux ensemble. Pour `openweight-code`, 262 144 moins
-  16 384, soit 245 760 (mesuré le 21 octobre 2026).
+  16 384, soit 245 760 (mesuré le 21 octobre 2026). Pour `openweight-medium`,
+  128 000 annoncés moins 16 384, fenêtre servie non mesurée.
 
 ## À savoir
 

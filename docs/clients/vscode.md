@@ -79,5 +79,11 @@ Chaque message de chat ajoute alors trois petites requêtes d'environ 250
 jetons. Le bouton qui génère le message de commit demande toujours la connexion
 GitHub, sans appeler le proxy : bug ouvert
 [microsoft/vscode#325252](https://github.com/microsoft/vscode/issues/325252).
-Contournement signalé dans ce ticket, non testé ici : associer un raccourci
-clavier à la commande `github.copilot.git.generateCommitMessage`.
+Contournement, testé : un raccourci clavier sur la commande, absente de la
+palette. Dans `keybindings.json` :
+
+```json
+{ "key": "ctrl+shift+alt+a", "command": "github.copilot.git.generateCommitMessage" }
+```
+
+Le raccourci génère le message par le modèle annexe, sans connexion.

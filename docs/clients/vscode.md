@@ -10,8 +10,8 @@ VS Code parle OpenAI via `/v1/chat/completions`, avec ses modèles BYOK
 Ils marchent sans compte GitHub ni abonnement Copilot, pour le chat et les
 agents. La complétion dans l'éditeur n'en profite pas.
 
-Configuration relevée chez un utilisateur le 21 octobre 2026, avec
-`openweight-code`. Version de VS Code non relevée.
+Version en place au 21 octobre 2026 : 1.142.0. Chat et mode *Agent* testés
+avec `openweight-code`.
 
 ## Déclarer les modèles
 
@@ -54,6 +54,13 @@ son alias court. La documentation générale donne la
 - `maxInputTokens` : la fenêtre du modèle moins `maxOutputTokens`, Albert
   comptant les deux ensemble. Pour `openweight-code`, 262 144 moins
   16 384, soit 245 760 (mesuré le 21 octobre 2026).
+
+## À savoir
+
+- Chaque requête porte environ 31 000 jetons de consignes et d'outils, même
+  pour une question d'une ligne. Ils comptent dans le plafond de jetons par
+  minute.
+- En mode *Agent*, chaque appel d'outil ajoute une requête.
 
 ## Sans compte GitHub
 

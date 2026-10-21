@@ -21,7 +21,7 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
 ```json
 [
     {
-        "name": "Albert",
+        "name": "llm-proxy",
         "vendor": "customendpoint",
         "apiKey": "none",
         "apiType": "chat-completions",
@@ -49,7 +49,7 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
 ]
 ```
 
-Dans le sélecteur de modèles du chat, le groupe `Albert` n'est pas sous
+Dans le sélecteur de modèles du chat, le groupe `llm-proxy` n'est pas sous
 l'onglet *Copilot* : il est sous le deuxième onglet, marqué d'étincelles.
 
 VS Code ne découvre pas les modèles seul : ajoutez une entrée par modèle sous

@@ -183,7 +183,7 @@ Sur Nix, voir [docs/nix.md](docs/nix.md). Sur Guix : `guix install llm-proxy`.
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
   Crush, DBeaver, DeepSeek Harness, Goose, Hermes Agent, jcode, Mistral Vibe,
-  OpenCode, Pi, QwenCode.
+  OpenCode, Pi, QwenCode, VS Code.
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),

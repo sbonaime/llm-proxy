@@ -12,6 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Champ `charge` dans `/status`, pour chaque modèle de `fenetres_contexte` : la couleur et son âge. `?charge` demande la lecture, `?charge=relire` la force.
 - `services/systemd-user/install.sh` : service systemd utilisateur qui lance le proxy depuis un clone du dépôt, avec son binaire et son `.env`. Contribution de Raphaël Flores (INRAE). (#96)
 - Lanceurs `claude-albert.sh` et `claude-albert.ps1` : `LLM_PROXY_URL` change l'adresse du proxy (`http://127.0.0.1:8080` par défaut), comme pour `dsh-albert.mjs`. Un lanceur en lecture seule suit ainsi un `PROXY_PORT` modifié. (#97)
+- Guide de configuration de VS Code en mode BYOK (`docs/clients/vscode.md`). Chaque modèle se déclare à la main dans `chatLanguageModels.json`, avec sa fenêtre et sa prise en charge des images.
 
 ### Corrigé
 - Page d'état : les lignes de modèle n'ont plus de marge en double.

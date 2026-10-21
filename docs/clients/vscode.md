@@ -76,5 +76,8 @@ un modèle BYOK dans `settings.json` :
 ```
 
 Chaque message de chat ajoute alors trois petites requêtes d'environ 250
-jetons. Le message de commit généré reste réservé à un compte GitHub : VS Code
-demande la connexion sans appeler le proxy, même avec ces réglages.
+jetons. Le bouton qui génère le message de commit demande toujours la connexion
+GitHub, sans appeler le proxy : bug ouvert
+[microsoft/vscode#325252](https://github.com/microsoft/vscode/issues/325252).
+Contournement signalé dans ce ticket, non testé ici : associer un raccourci
+clavier à la commande `github.copilot.git.generateCommitMessage`.

@@ -67,7 +67,14 @@ son alias court. La documentation générale donne la
 
 ## Sans compte GitHub
 
-Les tâches annexes (titre des conversations, message de commit) demandent
-alors un modèle BYOK dans les réglages `chat.utilityModel` et
-`chat.utilitySmallModel`, par exemple `openweight-small`. Format de la valeur
-non vérifié.
+Les tâches annexes du chat, comme le titre des conversations, demandent alors
+un modèle BYOK dans `settings.json` :
+
+```json
+"chat.utilityModel": "customendpoint/openweight-code",
+"chat.utilitySmallModel": "customendpoint/openweight-code"
+```
+
+Chaque message de chat ajoute alors trois petites requêtes d'environ 250
+jetons. Le message de commit généré reste réservé à un compte GitHub : VS Code
+demande la connexion sans appeler le proxy, même avec ces réglages.

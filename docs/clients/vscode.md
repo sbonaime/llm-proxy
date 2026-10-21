@@ -11,7 +11,7 @@ Ils marchent sans compte GitHub ni abonnement Copilot, pour le chat et les
 agents. La complétion dans l'éditeur n'en profite pas.
 
 Version en place au 21 octobre 2026 : 1.142.0. Chat et mode *Agent* testés
-avec `openweight-code`, lecture d'une image avec `openweight-medium`.
+avec `openweight-code`, lecture d'une image avec `openweight-medium`, avec et sans compte GitHub.
 
 ## Déclarer les modèles
 

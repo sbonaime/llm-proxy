@@ -3,7 +3,7 @@
 #
 # Équivalent Windows de claude-albert.sh. Aucun paramètre : le script pose les
 # variables d'environnement voulues et lance Claude Code. Le proxy doit déjà
-# tourner sur 127.0.0.1:8080. La découverte des modèles Albert est active : on
+# tourner sur 127.0.0.1:8080, ou à l'adresse donnée par LLM_PROXY_URL. La découverte des modèles Albert est active : on
 # choisit le modèle avec la commande /model dans Claude Code. Les variables ne
 # valent que pour ce processus et ses enfants : la configuration globale de
 # Claude Code n'est pas touchée.
@@ -20,7 +20,7 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$UrlProxy = 'http://127.0.0.1:8080'
+$UrlProxy = if ($env:LLM_PROXY_URL) { $env:LLM_PROXY_URL } else { 'http://127.0.0.1:8080' }
 
 # Premier modèle proposé par le proxy (première entrée de /v1/models, champ
 # display_name). Sert de modèle actif au démarrage ; on en change ensuite avec

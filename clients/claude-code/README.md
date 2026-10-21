@@ -8,10 +8,12 @@ ouvrent Claude Code. Rien n'est écrit dans la configuration globale du client.
 - `claude-albert.ps1` : Windows, PowerShell.
 - `claude-albert.cmd` : Windows, double-clic, appelle le `.ps1`.
 
-Le proxy doit déjà tourner sur `127.0.0.1:8080`.
+Le proxy doit déjà tourner sur `127.0.0.1:8080`. `LLM_PROXY_URL` change
+cette adresse.
 
 ```bash
 ./claude-albert.sh
+LLM_PROXY_URL=http://127.0.0.1:8082 ./claude-albert.sh
 ```
 
 Le modèle se change ensuite avec `/model` dans Claude Code. La fenêtre de

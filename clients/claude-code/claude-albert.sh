@@ -4,7 +4,8 @@
 # Description : Lance Claude Code branché sur le proxy llm-proxy (Albert).
 #               Aucun paramètre : le script pose les variables d'environnement
 #               voulues et lance Claude Code. Le proxy doit déjà tourner sur
-#               127.0.0.1:8080. La découverte des modèles Albert est active : on
+#               127.0.0.1:8080, ou à l'adresse donnée par LLM_PROXY_URL
+#               (exemple : LLM_PROXY_URL=http://127.0.0.1:8082). La découverte des modèles Albert est active : on
 #               choisit le modèle avec la commande /model dans Claude Code. Les
 #               variables ne valent que pour ce processus : la configuration
 #               globale de Claude Code n'est pas touchée.
@@ -14,7 +15,7 @@
 #
 set -euo pipefail
 
-URL_PROXY="http://127.0.0.1:8080"
+URL_PROXY="${LLM_PROXY_URL:-http://127.0.0.1:8080}"
 
 # Premier modèle proposé par le proxy (première entrée de /v1/models, champ
 # display_name). Sert de modèle actif au démarrage ; on en change ensuite avec

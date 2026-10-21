@@ -34,7 +34,8 @@ claude
 > [!TIP]
 > Les lanceurs du dépôt ouvrent `Claude Code CLI` branché sur le proxy et
 > les modèles Albert API. Ils supposent que llm-proxy tourne déjà sur
-> `127.0.0.1:8080`.
+> `127.0.0.1:8080`. La variable `LLM_PROXY_URL` change cette adresse
+> (`LLM_PROXY_URL=http://127.0.0.1:8082`).
 > - **Linux / macOS** : `./clients/claude-code/claude-albert.sh`
 > - **Windows** : double-clic sur `clients\claude-code\claude-albert.cmd` ou
 >   `clients\claude-code\claude-albert.ps1`

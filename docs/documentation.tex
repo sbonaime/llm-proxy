@@ -438,7 +438,7 @@ L'API Albert attend des requêtes bien formées. Un client en mode agent en prod
 \item \textbf{Effort de raisonnement refusé} : les valeurs de \verb|reasoning_effort| admises changent selon le modèle, \verb|openweight-large| refuse \verb|none| et \verb|openweight-small| refuse \verb|low|. Sur un tel refus, le proxy lit la liste dans le message d'Albert, relance une fois avec la valeur la plus proche et la retient pour ce modèle.
 \end{itemize}
 
-Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour le seul Claude Code, qui n'accepte dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=true| ajoute le préfixe, Claude Code n'acceptant dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|.
+Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour le seul Claude Code, qui n'accepte dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=true| l'ajoute.
 
 Les champs que le proxy ne nomme pas traversent tels quels : \verb|top_p|, \verb|stop|, \verb|seed| ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
 
@@ -795,7 +795,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 \item L'API Albert, en HTTPS par rustls, certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL. L'appel s'annonce par un \verb|User-Agent| qui nomme le client d'origine puis le proxy, \verb|claude-cli/2.0.1 llm-proxy/0.11.0| par exemple : Albert apprend donc quel outil vous employez. Rien d'autre du client n'est recopié et la valeur est filtrée aux seuls ASCII imprimables.
 \item L'API Anthropic si le passthrough est activé, clé en en-tête \verb|x-api-key|.
 \item Un collecteur OTLP si \verb|OTLP_ENABLED=true|, désactivé par défaut.
-\item La forge Codeberg, au clic sur le bouton \emph{màj} d'une page locale et après confirmation, par une requête anonyme sans jeton ni identifiant.
+\item La forge Codeberg, au clic sur le bouton \emph{màj} d'une page locale et après confirmation, par une requête \verb|GET| anonyme sans jeton, identifiant ni paramètre, \verb|User-Agent| réduit au nom du projet ; la comparaison des versions se fait dans le proxy.
 \end{itemize}
 
 Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique : le proxy signale qu'une version existe, l'installer reste manuel.
@@ -811,9 +811,9 @@ C'est le point de vigilance principal. Sans \verb|PROXY_API_KEY|, toute requête
 
 \verb|PROXY_API_KEY| pose un jeton partagé sur les routes de l'API. Le client le présente en \code{Authorization: Bearer} ou en \verb|x-api-key| et tout le reste reçoit un 401. Les pairs de la boucle locale passent sans, les pages locales appelant ces routes depuis le navigateur. C'est un secret unique, sans identité par poste : distinguer les appelants demande toujours un reverse proxy authentifiant.
 
-La page d'état signale le cas : une écoute hors de la boucle locale sans jeton passe en avertissement, en tête de la carte des réglages. Servie sur l'interface locale, elle est seule à pouvoir le dire.
+La carte des réglages de la page d'état signale une écoute hors de la boucle locale sans jeton (\autoref{sec:journal:page}).
 
-Le proxy sert trois familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles du compte, \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| et \verb|/v1/search|, le sont aussi, mais sans CORS et fermées à toute requête venue d'un navigateur : quiconque atteint le port peut lire et modifier les collections du compte. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}) et le CORS permissif ne les couvre pas.
+Le proxy sert trois familles de routes. Celles de l'API, \verb|/v1/chat/completions| et ses voisines, sont toujours montées, ouvertes au pair qu'autorise \verb|PROXY_HOST|, avec le CORS permissif. Celles du compte, \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| et \verb|/v1/search|, le sont aussi, sans CORS (\autoref{sec:endpoints:rag}) : quiconque atteint le port peut lire et modifier les collections du compte. Celles des pages, \verb|/|, \verb|/status|, \verb|/chat|, \verb|/log|, \verb|/journal| et \verb|/maj|, ne sont montées que si \verb|STATUS_ENABLED=true|. Elles refusent par un 403 tout pair hors interface locale, même quand \verb|PROXY_HOST| ouvre l'écoute sur le réseau (\autoref{sec:journal:page}) et le CORS permissif ne les couvre pas.
 
 \subsection{Modèle de menaces}
 
@@ -846,9 +846,6 @@ Compromission par une dépendance & Dix-neuf dépendances directes, toutes large
 Aucun bloc \verb|unsafe|, aucune évaluation de chaîne, côté serveur comme dans les pages locales, où les réponses de modèle passent par \verb|textContent| et ne sont jamais interprétées comme du balisage.
 
 Côté données personnelles : aucun appel réseau en dehors des destinations ci-dessus, une API souveraine hébergée en France, pas de compte, pas de cookie, pas de collecte et aucune conservation des conversations. Seuls les textes passés aux embeddings et au rerank restent sur le poste, dans le cache.
-
-La vérification de version appelle un tiers, la forge Codeberg : requête \verb|GET| anonyme, sans jeton, sans identifiant, sans paramètre, \verb|User-Agent| réduit au nom du projet, comparaison faite dans le proxy.
-
 \section{Ce que le proxy ne fait pas}
 \label{sec:limites}
 

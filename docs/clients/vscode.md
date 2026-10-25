@@ -43,6 +43,33 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "vision": true,
                 "maxInputTokens": 111616,
                 "maxOutputTokens": 16384
+            },
+            {
+                "id": "openweight-large",
+                "name": "Openweight large",
+                "url": "http://127.0.0.1:8080/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "maxInputTokens": 114688,
+                "maxOutputTokens": 16384
+            },
+            {
+                "id": "openweight-small",
+                "name": "Openweight small",
+                "url": "http://127.0.0.1:8080/v1/chat/completions",
+                "toolCalling": true,
+                "vision": true,
+                "maxInputTokens": 245760,
+                "maxOutputTokens": 16384
+            },
+            {
+                "id": "deepseek-v4-flash",
+                "name": "Deepseek v4 flash",
+                "url": "http://127.0.0.1:8080/v1/chat/completions",
+                "toolCalling": true,
+                "vision": false,
+                "maxInputTokens": 114688,
+                "maxOutputTokens": 16384
             }
         ]
     }

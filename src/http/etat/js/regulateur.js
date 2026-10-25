@@ -143,15 +143,26 @@ function afficherSluicer(etat) {
   const sluicer = etat.sluicer;
   let html = "";
 
-  /* Un 502 du frontal touche tout Albert, pas le seul modèle où il a été vu.
-     En tête de la carte toujours visible : c'est la première chose à savoir
-     et, la reprise absorbant les erreurs, plus rien d'autre ne le dirait. */
+  /* Un 502 du frontal ou une erreur réseau touche tout Albert, pas le seul
+     modèle où il a été vu. En tête de la carte toujours visible : c'est la
+     première chose à savoir. Seul le 502 est repris en boucle. */
   const pannePartout = etat.backend && etat.backend.panne;
   if (pannePartout) {
+    const reseau = pannePartout.statut === 0;
     html += ligne("err", "🔌", "Albert injoignable",
                   duree(pannePartout.depuis_secs, true),
-                  "statut " + pannePartout.statut + ", "
-                    + pannePartout.tentatives + " tentative(s), reprise en cours");
+                  (reseau ? "sans réponse" : "statut " + pannePartout.statut) + ", "
+                    + pannePartout.tentatives + " tentative(s)"
+                    + (reseau ? "" : ", reprise en cours"));
+  } else {
+    /* Sinon, une ligne rouge par modèle en panne, au même endroit. */
+    const pannes = (etat.backend && etat.backend.pannes) || [];
+    html += pannes.map(function (panne) {
+      return ligne("err", "🔴", texte(panne.modele) + " en panne",
+                   duree(panne.depuis_secs, true),
+                   "statut " + panne.statut + ", " + texte(panne.motif) + ", "
+                     + panne.tentatives + " échec(s)");
+    }).join("");
   }
 
   /* Le feu d'abord, puis ce qu'il retient. Une ligne même au repos : sans

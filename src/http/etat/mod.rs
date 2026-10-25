@@ -106,6 +106,14 @@ fn backend_en_json(state: &AppState) -> serde_json::Value {
             .iter()
             .find(|panne| panne.touche_tout_albert())
             .map(panne_en_json),
+        // Toutes les pannes en cours : le tableau des fenêtres, qui les porte
+        // aussi, reste vide quand Albert ne liste plus ses modèles.
+        "pannes": state
+            .backend
+            .instantane_sante()
+            .iter()
+            .map(panne_en_json)
+            .collect::<Vec<_>>(),
         // Les vingt dernières pannes, la plus récente en tête.
         "incidents": state.backend.incidents(),
     })
@@ -287,6 +295,7 @@ fn fenetre_en_json(
 /// Une panne, telle que la page la lira.
 fn panne_en_json(panne: &VueSante) -> serde_json::Value {
     json!({
+        "modele": panne.modele,
         "statut": panne.statut,
         "motif": panne.motif,
         "depuis_secs": panne.depuis.as_secs(),

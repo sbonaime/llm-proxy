@@ -16,6 +16,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// le modèle appelé.
 pub const STATUT_FRONTAL: u16 = 502;
 
+/// Pseudo-statut d'une requête restée sans réponse HTTP (délai, connexion) :
+/// l'hôte entier est injoignable, pas un seul modèle.
+pub const STATUT_RESEAU: u16 = 0;
+
 /// Nombre de pannes gardées au journal.
 const INCIDENTS_GARDES: usize = 20;
 
@@ -36,7 +40,7 @@ pub struct Incident {
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct VueSante {
     pub modele: String,
-    /// Dernier statut refusé par Albert (502 ou 503).
+    /// Dernier statut en échec : 5xx, ou [`STATUT_RESEAU`] sans réponse.
     pub statut: u16,
     /// Motif lisible, extrait du corps quand il en porte un.
     pub motif: String,
@@ -47,9 +51,10 @@ pub struct VueSante {
 }
 
 impl VueSante {
-    /// Vrai quand la panne vient du frontal, donc touche tout Albert.
+    /// Vrai quand la panne vient du frontal ou du réseau, donc touche tout
+    /// Albert.
     pub fn touche_tout_albert(&self) -> bool {
-        self.statut == STATUT_FRONTAL
+        self.statut == STATUT_FRONTAL || self.statut == STATUT_RESEAU
     }
 }
 
@@ -295,6 +300,18 @@ mod tests {
             .pour_modele("openweight-large")
             .expect("une panne est en cours");
         assert!(vue.touche_tout_albert());
+    }
+
+    /// Sans réponse HTTP, c'est l'hôte qui manque ; un 500 ne vise que son
+    /// modèle.
+    #[test]
+    fn une_erreur_reseau_touche_tout_albert_un_500_non() {
+        let sante = SanteBackend::new();
+        sante.noter_panne("a", STATUT_RESEAU, "operation timed out");
+        sante.noter_panne("b", 500, "erreur serveur");
+
+        assert!(sante.pour_modele("a").expect("panne a").touche_tout_albert());
+        assert!(!sante.pour_modele("b").expect("panne b").touche_tout_albert());
     }
 
     /// Le chronomètre date le début de la panne, pas la dernière tentative :

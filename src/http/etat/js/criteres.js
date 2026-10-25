@@ -272,13 +272,15 @@ function momentIncident(debutUnix) {
     + " h " + String(date.getMinutes()).padStart(2, "0");
 }
 
-/* Une panne du journal. Un refus seul n'a pas de durée, un 502 touche tout
-   Albert. Motif et tentatives sont dans l'infobulle. */
+/* Une panne du journal. Un refus seul n'a pas de durée, un 502 ou une erreur
+   réseau (statut 0) touche tout Albert. Motif et tentatives sont dans
+   l'infobulle. */
 function ligneIncident(incident) {
-  const cible = incident.statut === 502 ? "tout Albert" : texte(incident.modele);
+  const partout = incident.statut === 502 || incident.statut === 0;
+  const cible = partout ? "tout Albert" : texte(incident.modele);
   return ligne("info", "🔌", momentIncident(incident.debut_unix),
                incident.duree_secs > 0 ? duree(incident.duree_secs, true) : "",
-               cible + " · " + incident.statut,
+               cible + " · " + (incident.statut === 0 ? "réseau" : incident.statut),
                incident.motif + " · " + nombre(incident.tentatives) + " tentative(s)");
 }
 

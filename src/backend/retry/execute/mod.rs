@@ -13,6 +13,7 @@
 mod refus;
 
 use super::classify::est_panne_amont;
+use crate::backend::sante::STATUT_RESEAU;
 use super::throttle::ThrottleState;
 use crate::sluicer::GardeAttente;
 use crate::utils::format_body_preview;
@@ -145,6 +146,9 @@ pub async fn execute_with_retry(
             .body(body.clone()) // Bytes::clone() est un Arc::clone(), pas de copie
             .send()
             .await
+            .inspect_err(|erreur| {
+                noter_echec(&suivi, pannes, STATUT_RESEAU, &erreur.to_string())
+            })
             .context("Erreur lors de l'envoi de la requête vers Albert")?;
 
         let status = response.status();
@@ -156,6 +160,13 @@ pub async fn execute_with_retry(
             pannes = pannes.saturating_add(1);
             traiter_panne_amont(response, pannes, suivi).await;
             continue;
+        }
+
+        // Pas de reprise (le modèle a pu traiter, une reprise facturerait
+        // deux fois), mais la page doit montrer le modèle en panne.
+        if status.is_server_error() {
+            noter_echec(&suivi, pannes, status.as_u16(), "erreur serveur");
+            return Err(erreur_statut_amont(response).await);
         }
 
         // Albert a répondu. Même un refus prouve qu'il est debout : le 429
@@ -175,6 +186,15 @@ pub async fn execute_with_retry(
         }
 
         return Ok(response);
+    }
+}
+
+/// Note un échec sans reprise. La disponibilité ne compte la requête qu'une
+/// fois : si une panne 502/503 l'a déjà comptée, on n'y revient pas.
+fn noter_echec(suivi: &SuiviModele<'_>, pannes: u32, statut: u16, motif: &str) {
+    suivi.sante.noter_panne(suivi.model, statut, motif);
+    if pannes == 0 {
+        suivi.metriques.enregistrer_requete_en_panne(suivi.model);
     }
 }
 

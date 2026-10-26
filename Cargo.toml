@@ -35,7 +35,9 @@ subtle = "2"
 
 # Sérialisation
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# preserve_order : sans lui, les schémas d'outils partent triés par ordre
+# alphabétique et le modèle remplit leurs champs dans cet ordre-là.
+serde_json = { version = "1.0", features = ["preserve_order"] }
 
 # Logging
 tracing = "0.1"

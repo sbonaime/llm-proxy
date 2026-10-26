@@ -82,3 +82,20 @@ fn un_fourre_tout_vide_ne_serialise_rien() {
     cles.sort();
     assert_eq!(cles, vec!["max_tokens", "messages", "model"]);
 }
+
+/// Un appel forcé remplit les champs dans l'ordre du schéma : trié, il mettait
+/// en tête un champ facultatif que le modèle sautait (trail, 2026-10-26).
+#[test]
+fn le_schema_d_un_outil_garde_l_ordre_de_ses_champs() {
+    let corps = corps_requete(
+        r#", "tools": [{"type": "function", "function": {"name": "graphe",
+            "parameters": {"type": "object", "properties": {"name": {}, "links": {}}}}}]"#,
+    );
+
+    let requete: ChatCompletionRequest =
+        serde_json::from_str(&corps).expect("désérialisation de la requête");
+    let renvoye = serde_json::to_string(&requete).expect("sérialisation de la requête");
+    let nom = renvoye.find(r#""name":{}"#).expect("champ name");
+    let liens = renvoye.find(r#""links":{}"#).expect("champ links");
+    assert!(nom < liens, "ordre du schéma perdu : {renvoye}");
+}

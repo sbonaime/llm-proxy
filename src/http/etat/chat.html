@@ -14,7 +14,7 @@
 .tour.echec { border-color: var(--erreur); color: var(--erreur); }
 .tour .qui { color: var(--attenue); font-size: 0.85em; display: block; }
 .tour .stats { color: var(--attenue); font-size: 0.85em; display: block; margin-top: 0.35rem; }
-.tour .stats.coupee { color: var(--warn); }
+.tour .stats .alerte { color: var(--warn); font-weight: bold; }
 .saisie { display: flex; gap: 0.5rem; align-items: flex-end; }
 .saisie textarea {
   flex: 1; min-height: 4.5rem; resize: vertical;
@@ -119,9 +119,14 @@ function afficher(qui, texte, classe, stats) {
   bloc.append(etiquette, document.createTextNode(texte));
   if (stats) {
     const pied = document.createElement("span");
-    pied.className = stats.coupee ? "stats coupee" : "stats";
-    pied.textContent = stats.ligne;
+    pied.className = "stats";
     pied.title = stats.moteur ? "moteur d'Albert : " + stats.moteur : "";
+    stats.morceaux.forEach(([texte, alerte], rang) => {
+      const morceau = document.createElement("span");
+      morceau.textContent = texte;
+      morceau.className = alerte ? "alerte" : "";
+      pied.append(rang ? " · " : "", morceau);
+    });
     bloc.append(pied);
   }
   echange.append(bloc);
@@ -187,31 +192,56 @@ function petite(valeur, unite) {
   return chiffre.toLocaleString("fr-FR", { maximumSignificantDigits: 2 }) + " " + prefixe + unite;
 }
 
+/* Seuils de la page d'état (criteres.js, modeles.js) : les deux pages jugent pareil. */
+const SEUIL_DUREE_S = 10;
+const SEUIL_CONTEXTE_PCT = 90;
+/* Sous cent jetons, l'attente du premier mot pèse plus que le débit : pas de verdict. */
+const JETONS_MIN_DEBIT = 100;
+
+/* Débit ordinaire du modèle selon le proxy, nul avant cinq appels mesurés. */
+async function debitHabituel(nom) {
+  try {
+    const etat = await (await fetch("/status")).json();
+    return etat.modeles.find((entree) => entree.modele === nom)?.debit_habituel ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /* La ligne sous la réponse : durée mesurée ici, le reste lu dans l'usage
-   d'Albert. Le majorant de l'empreinte, comme sur la page d'état. */
-function statistiques(donnees, nom, secondes) {
+   d'Albert. Le majorant de l'empreinte, comme sur la page d'état. Chaque
+   anomalie porte un signe en plus de sa couleur. */
+function statistiques(donnees, nom, secondes, habituel) {
   const usage = donnees.usage || {};
-  const morceaux = [secondes.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s"];
+  const morceaux = [];
+  const ajouter = (texte, alerte) => morceaux.push([alerte ? "⚠ " + texte : texte, alerte]);
+
+  const lent = secondes > SEUIL_DUREE_S;
+  ajouter(secondes.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s"
+    + (lent ? " (seuil " + SEUIL_DUREE_S + " s)" : ""), lent);
   if (usage.completion_tokens) {
-    morceaux.push(Math.round(usage.completion_tokens / secondes) + " jetons/s");
+    const debit = Math.round(usage.completion_tokens / secondes);
+    const ralenti = habituel !== null && usage.completion_tokens >= JETONS_MIN_DEBIT
+      && debit * 2 < habituel;
+    ajouter(debit + " jetons/s" + (ralenti ? " (d'habitude " + habituel + ")" : ""), ralenti);
   }
   if (usage.prompt_tokens) {
-    morceaux.push(usage.prompt_tokens.toLocaleString("fr-FR") + " jetons envoyés, "
-      + (usage.completion_tokens || 0).toLocaleString("fr-FR") + " reçus");
+    ajouter(usage.prompt_tokens.toLocaleString("fr-FR") + " jetons envoyés, "
+      + (usage.completion_tokens || 0).toLocaleString("fr-FR") + " reçus", false);
     if (fenetres[nom]) {
-      morceaux.push("contexte " + Math.round(100 * usage.prompt_tokens / fenetres[nom]) + " %");
+      const part = Math.round(100 * usage.prompt_tokens / fenetres[nom]);
+      ajouter("contexte " + part + " %", part >= SEUIL_CONTEXTE_PCT);
     }
   }
   if (usage.carbon) {
     const borne = (grandeur) => grandeur?.max ?? grandeur;
-    morceaux.push(petite(borne(usage.carbon.kWh) * 1000, "Wh"),
-      petite(borne(usage.carbon.kgCO2eq) * 1000, "gCO2eq"));
+    ajouter(petite(borne(usage.carbon.kWh) * 1000, "Wh"), false);
+    ajouter(petite(borne(usage.carbon.kgCO2eq) * 1000, "gCO2eq"), false);
   }
-  const coupee = donnees.choices[0].finish_reason === "length";
-  if (coupee) {
-    morceaux.push("réponse coupée : limite de longueur atteinte");
+  if (donnees.choices[0].finish_reason === "length") {
+    ajouter("réponse coupée : limite de longueur atteinte", true);
   }
-  return { ligne: morceaux.join(" · "), coupee, moteur: donnees.system_fingerprint };
+  return { morceaux, moteur: donnees.system_fingerprint };
 }
 
 /* Un aller-retour complet, sans streaming : le proxy renvoie la réponse entière. */
@@ -252,7 +282,7 @@ async function demander() {
       nom,
       message.content || JSON.stringify(message.tool_calls, null, 2),
       "lui",
-      statistiques(donnees, nom, secondes)
+      statistiques(donnees, nom, secondes, await debitHabituel(nom))
     );
   } catch (erreur) {
     historique.pop();

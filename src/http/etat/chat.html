@@ -13,6 +13,8 @@
 .tour.lui { border-color: var(--ok); }
 .tour.echec { border-color: var(--erreur); color: var(--erreur); }
 .tour .qui { color: var(--attenue); font-size: 0.85em; display: block; }
+.tour .stats { color: var(--attenue); font-size: 0.85em; display: block; margin-top: 0.35rem; }
+.tour .stats.coupee { color: var(--warn); }
 .saisie { display: flex; gap: 0.5rem; align-items: flex-end; }
 .saisie textarea {
   flex: 1; min-height: 4.5rem; resize: vertical;
@@ -99,13 +101,15 @@ const envoyer = document.getElementById("envoyer");
 const modele = document.getElementById("modele");
 const historique = [];
 const tours = [];
+/* Fenêtre de contexte de chaque modèle, lue dans /v1/models. */
+const fenetres = {};
 /* L'échange laissé dans cet onglet, pour le retrouver au retour d'une autre page. */
 const garde = JSON.parse(sessionStorage.getItem("bac-a-sable"));
 
 /* Ajoute un tour de parole. Le contenu passe par textContent : une réponse de
    modèle est du texte, jamais du balisage à interpréter. */
-function afficher(qui, texte, classe) {
-  tours.push([qui, texte, classe]);
+function afficher(qui, texte, classe, stats) {
+  tours.push([qui, texte, classe, stats]);
   vide.hidden = true;
   const bloc = document.createElement("div");
   bloc.className = "tour " + classe;
@@ -113,6 +117,13 @@ function afficher(qui, texte, classe) {
   etiquette.className = "qui";
   etiquette.textContent = qui;
   bloc.append(etiquette, document.createTextNode(texte));
+  if (stats) {
+    const pied = document.createElement("span");
+    pied.className = stats.coupee ? "stats coupee" : "stats";
+    pied.textContent = stats.ligne;
+    pied.title = stats.moteur ? "moteur d'Albert : " + stats.moteur : "";
+    bloc.append(pied);
+  }
   echange.append(bloc);
   bloc.scrollIntoView({ block: "nearest" });
 }
@@ -151,6 +162,7 @@ async function chargerModeles() {
   try {
     const reponse = await fetch("/v1/models");
     const { data } = await reponse.json();
+    data.forEach((entree) => (fenetres[entree.id] = entree.max_context_length));
     const conversation = data.filter(estModeleDeConversation);
     modele.replaceChildren(...conversation.map(optionDuModele));
   } catch (erreur) {
@@ -168,6 +180,40 @@ function attendre(oui) {
   envoyer.setAttribute("aria-label", oui ? "Arrêter la requête" : "Envoyer");
 }
 
+/* Deux chiffres significatifs, en milli sous l'unité : Albert rend des
+   empreintes de l'ordre du millionième de kWh. */
+function petite(valeur, unite) {
+  const [chiffre, prefixe] = valeur >= 1 ? [valeur, ""] : [valeur * 1000, "m"];
+  return chiffre.toLocaleString("fr-FR", { maximumSignificantDigits: 2 }) + " " + prefixe + unite;
+}
+
+/* La ligne sous la réponse : durée mesurée ici, le reste lu dans l'usage
+   d'Albert. Le majorant de l'empreinte, comme sur la page d'état. */
+function statistiques(donnees, nom, secondes) {
+  const usage = donnees.usage || {};
+  const morceaux = [secondes.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " s"];
+  if (usage.completion_tokens) {
+    morceaux.push(Math.round(usage.completion_tokens / secondes) + " jetons/s");
+  }
+  if (usage.prompt_tokens) {
+    morceaux.push(usage.prompt_tokens.toLocaleString("fr-FR") + " jetons envoyés, "
+      + (usage.completion_tokens || 0).toLocaleString("fr-FR") + " reçus");
+    if (fenetres[nom]) {
+      morceaux.push("contexte " + Math.round(100 * usage.prompt_tokens / fenetres[nom]) + " %");
+    }
+  }
+  if (usage.carbon) {
+    const borne = (grandeur) => grandeur?.max ?? grandeur;
+    morceaux.push(petite(borne(usage.carbon.kWh) * 1000, "Wh"),
+      petite(borne(usage.carbon.kgCO2eq) * 1000, "gCO2eq"));
+  }
+  const coupee = donnees.choices[0].finish_reason === "length";
+  if (coupee) {
+    morceaux.push("réponse coupée : limite de longueur atteinte");
+  }
+  return { ligne: morceaux.join(" · "), coupee, moteur: donnees.system_fingerprint };
+}
+
 /* Un aller-retour complet, sans streaming : le proxy renvoie la réponse entière. */
 async function demander() {
   const texte = question.value.trim();
@@ -175,6 +221,8 @@ async function demander() {
     return;
   }
 
+  /* Lu une fois : changer de modèle pendant l'attente ne fausse pas la réponse. */
+  const nom = modele.value;
   historique.push({ role: "user", content: texte });
   afficher("vous", texte, "moi");
   question.value = "";
@@ -182,25 +230,29 @@ async function demander() {
   attendre(true);
 
   try {
+    const debut = performance.now();
     const reponse = await fetch("/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: modele.value, messages: historique }),
+      body: JSON.stringify({ model: nom, messages: historique }),
       signal: controleur.signal,
     });
     const brut = await reponse.text();
+    const secondes = (performance.now() - debut) / 1000;
     if (!reponse.ok) {
       throw new Error(reponse.status + " " + brut);
     }
 
-    const message = JSON.parse(brut).choices[0].message;
+    const donnees = JSON.parse(brut);
+    const message = donnees.choices[0].message;
     historique.push(message);
     /* Un tool call corrigé par le pipeline n'a pas de texte : on montre alors
        l'appel lui-même, c'est justement ce que le proxy sert à réparer. */
     afficher(
-      modele.value,
+      nom,
       message.content || JSON.stringify(message.tool_calls, null, 2),
-      "lui"
+      "lui",
+      statistiques(donnees, nom, secondes)
     );
   } catch (erreur) {
     historique.pop();

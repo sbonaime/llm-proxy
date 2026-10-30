@@ -13,6 +13,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `services/systemd-user/install.sh` : service systemd utilisateur qui lance le proxy depuis un clone du dépôt, avec son binaire et son `.env`. Contribution de Raphaël Flores (INRAE). (#96)
 - Lanceurs `claude-albert.sh` et `claude-albert.ps1` : `LLM_PROXY_URL` change l'adresse du proxy (`http://127.0.0.1:8080` par défaut), comme pour `dsh-albert.mjs`. Un lanceur en lecture seule suit ainsi un `PROXY_PORT` modifié. (#97)
 - Guide de configuration de VS Code en mode BYOK (`docs/clients/vscode.md`). Chaque modèle se déclare à la main dans `chatLanguageModels.json`, avec sa fenêtre et sa prise en charge des images.
+- Guide de configuration de Claude Desktop en mode inférence tierce (`docs/clients/claude-desktop.md`). Les modèles se déclarent sous la forme `anthropic-albert/<modèle>` : l'application refuse tout identifiant qui ne contient ni `claude` ni `anthropic`.
+- `ALIAS_MODELES="alias=modele,..."` : autres noms acceptés en entrée, sur les routes de conversation et `/proxy/attente`. Claude Desktop refuse tout nom qui contient `deepseek` ou `gemma` : `flash=deepseek-v4-flash,g4-31b=gemma-4-31b-it` lui ouvre ces deux modèles. Vide par défaut. Au démarrage, le proxy liste les alias et signale une erreur de nom.
 
 ### Corrigé
 - Page d'état : un modèle qui renvoie 500 ou 504, ou qu'Albert laisse sans réponse, apparaît en panne en tête de page. Avant, seuls les 502 et 503 comptaient, et la page restait au vert pendant une panne d'Albert.
@@ -23,6 +25,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.
 - Page d'état : plus de flèche devant les modèles de la carte des fenêtres, le feu ouvre la ligne.
 - Page d'état : les barres TPM et RPM de la carte compte prennent une seule couleur, du vert au rouge selon la part du plafond. Le seuil du lissage devient un trait sur la barre.
+- `.env.example` regroupe ses variables en sections : Albert, écoute et accès, réseau sortant, page d'état, quotas, requêtes, Anthropic (noms des modèles, repli Claude, passthrough), traces.
 
 ## [0.25.0] - 2026-10-16
 

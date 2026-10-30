@@ -3,7 +3,7 @@
 //! Pour un client qui affiche un décompte pendant qu'une requête attend. Hors
 //! de `/v1`, pour ne pas croiser une future route d'Albert.
 
-use super::{AppState, ALIAS_MODELE_ALBERT};
+use super::{nom_albert, AppState};
 use axum::{
     extract::{Query, State},
     http::StatusCode,
@@ -23,12 +23,8 @@ pub(super) async fn attente_handler(
     State(state): State<AppState>,
     Query(parametres): Query<Parametres>,
 ) -> Response {
-    // Comme les routes de conversation : un client peut reprendre l'id de /v1/models.
-    let modele = parametres
-        .model
-        .strip_prefix(ALIAS_MODELE_ALBERT)
-        .unwrap_or(&parametres.model);
-    match state.backend.attente_modele(modele) {
+    let modele = nom_albert(&state.backend.config.alias_modeles, &parametres.model);
+    match state.backend.attente_modele(&modele) {
         Some(vue) => Json(vue).into_response(),
         None => (StatusCode::NOT_FOUND, "Modèle inconnu d'Albert.").into_response(),
     }

@@ -225,6 +225,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
 \verb|ALBERT_RPM| & Plafonds de requêtes par minute posés à la main, \verb|modele:valeur,...|, quand la déduction du compte se trompe & \emph{vide} \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
+\verb|ALIAS_MODELES| & Autres noms de modèle acceptés en entrée, \verb|alias=modele,...|, pour Claude Desktop & \emph{vide} \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & \emph{vide} \\
 \verb|ANTHROPIC_API_URL| & Racine de l'API Anthropic & \url{https://api.anthropic.com} \\
 \verb|ANTHROPIC_MODELES_PREFIXE| & Préfixe \verb|anthropic-albert/| sur les identifiants servis par \verb|GET /v1/models|, requis par Claude Code & \verb|false| \\
@@ -316,7 +317,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \end{minipage}
 \end{center}
 
-Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Codex, Crush, DBeaver, DeepSeek Harness, Goose, jcode, Mistral Vibe, OpenCode, Pi, QwenCode, Hermes Agent et VS Code.
+Chaque client doit viser l'adresse locale du proxy au lieu de l'API Albert. Le dépôt donne un guide par client dans \verb|docs/clients/| : Claude Code, Claude Desktop, Codex, Crush, DBeaver, DeepSeek Harness, Goose, jcode, Mistral Vibe, OpenCode, Pi, QwenCode, Hermes Agent et VS Code.
 
 \verb|/v1/models| liste tous les modèles du compte : ceux de conversation (\verb|text-generation|, \verb|image-text-to-text|) sous leur nom nu ou sous le préfixe \verb|anthropic-albert/| quand \verb|ANTHROPIC_MODELES_PREFIXE| vaut \verb|true| ; la transcription, les embeddings et le reclassement restent toujours nus, hors du sélecteur de Claude Code.
 
@@ -438,7 +439,7 @@ L'API Albert attend des requêtes bien formées. Un client en mode agent en prod
 \item \textbf{Effort de raisonnement refusé} : les valeurs de \verb|reasoning_effort| admises changent selon le modèle, \verb|openweight-large| refuse \verb|none| et \verb|openweight-small| refuse \verb|low|. Sur un tel refus, le proxy lit la liste dans le message d'Albert, relance une fois avec la valeur la plus proche et la retient pour ce modèle.
 \end{itemize}
 
-Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour le seul Claude Code, qui n'accepte dans son sélecteur que les identifiants commençant par \verb|claude| ou \verb|anthropic|. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=true| l'ajoute.
+Ces mises en conformité s'appliquent aux trois endpoints de conversation, qui convergent vers le même envoi. Tous trois retirent en outre le préfixe d'alias \verb|anthropic-albert/| que renvoie \verb|GET /v1/models| : ce préfixe est une invention du proxy pour Claude Code et Claude Desktop, qui exigent \verb|claude| ou \verb|anthropic| dans l'identifiant. Il ne désigne aucun modèle chez Albert. \verb|ANTHROPIC_MODELES_PREFIXE=true| l'ajoute. Ils résolvent ensuite les alias de \verb|ALIAS_MODELES|.
 
 Les champs que le proxy ne nomme pas traversent tels quels : \verb|top_p|, \verb|stop|, \verb|seed| ou les extensions d'un moteur comme le \verb|chat_template_kwargs| qui active le raisonnement de DeepSeek-V4-Flash. Il ne reprend la main que sur \verb|stream_options| : écarté quand la réponse est demandée entière, forcé à \verb|include_usage| quand elle est demandée en flux, l'usage alimentant les métriques et le journal.
 

@@ -97,6 +97,34 @@ fn lire_plafond(name: &str, entree: &str) -> Option<(String, u32)> {
     }
 }
 
+/// Lit `alias=modele,...`, une entrée mal formée signalée et sautée.
+pub(crate) fn parse_alias_env(name: &str) -> HashMap<String, String> {
+    env::var(name)
+        .map(|brut| lire_alias(name, &brut))
+        .unwrap_or_default()
+}
+
+fn lire_alias(name: &str, brut: &str) -> HashMap<String, String> {
+    let mut alias = HashMap::new();
+    for entree in brut.split(',').map(str::trim) {
+        if entree.is_empty() {
+            continue;
+        }
+        let (nom, modele) = entree.split_once('=').unwrap_or(("", ""));
+        let (nom, modele) = (nom.trim(), modele.trim());
+        if nom.is_empty() || modele.is_empty() {
+            tracing::warn!(
+                "⚠  {}: entrée '{}' ignorée (attendu : alias=modele)",
+                name,
+                entree
+            );
+            continue;
+        }
+        alias.insert(nom.to_string(), modele.to_string());
+    }
+    alias
+}
+
 /// Lit un nombre de jetons, `defaut` si absent, illisible ou nul.
 ///
 /// Zéro est écarté : il couperait toutes les réponses.
@@ -139,5 +167,27 @@ pub(crate) fn parse_duree_secondes_env(name: &str, defaut: u64) -> u64 {
             );
             defaut
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lire_alias_garde_les_paires_et_saute_le_reste() {
+        let alias = lire_alias(
+            "ALIAS_MODELES",
+            " flash = deepseek-v4-flash ,g4-31b=gemma-4-31b-it,seul,=x,y=",
+        );
+        assert_eq!(alias.len(), 2);
+        assert_eq!(
+            alias.get("flash").map(String::as_str),
+            Some("deepseek-v4-flash")
+        );
+        assert_eq!(
+            alias.get("g4-31b").map(String::as_str),
+            Some("gemma-4-31b-it")
+        );
     }
 }

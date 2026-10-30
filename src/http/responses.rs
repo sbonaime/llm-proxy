@@ -4,7 +4,7 @@
 //! d'autre du coeur commun. Ajouté pour DBeaver, dont le moteur "openai" ne
 //! parle plus que ce protocole depuis sa version 26.
 
-use super::{relayer_flux, repondre_d_un_bloc, AppError, AppState, ALIAS_MODELE_ALBERT};
+use super::{nom_albert, relayer_flux, repondre_d_un_bloc, AppError, AppState};
 use crate::models::responses::ResponsesRequest;
 use crate::translate::responses::{openai_to_responses, responses_to_openai};
 use crate::{flux, flux::responses::EmetteurResponses};
@@ -44,18 +44,14 @@ async fn traiter_responses(
     let is_streaming = request.stream.unwrap_or(false);
     let mut request = responses_to_openai(request);
 
+    request.model = nom_albert(&state.backend.config.alias_modeles, &request.model);
+
     info!(
         "📥 Requête Responses reçue: model={}, messages={}, stream={}",
         request.model,
         request.messages.len(),
         is_streaming
     );
-
-    // Comme sur les autres endpoints : un client qui réutilise tel quel l'id
-    // de `GET /v1/models` envoie le préfixe ici aussi.
-    if let Some(reel) = request.model.strip_prefix(ALIAS_MODELE_ALBERT) {
-        request.model = reel.to_string();
-    }
 
     if is_streaming && state.stream_enabled {
         return relayer_flux(

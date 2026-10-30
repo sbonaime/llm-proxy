@@ -8,7 +8,7 @@ mod erreur_anthropic;
 pub(super) mod passthrough;
 
 use super::erreurs::{self, VerdictErreur};
-use super::{reponse_sse, run_core, AppError, AppState, ALIAS_MODELE_ALBERT};
+use super::{nom_albert, reponse_sse, run_core, AppError, AppState};
 use crate::models::anthropic::MessagesRequest;
 use crate::models::openai::ChatCompletionRequest;
 use crate::paliers::Raisonnement;
@@ -150,11 +150,7 @@ fn traduire(
     mut requete: MessagesRequest,
     is_streaming: bool,
 ) -> Result<translate::RequeteTraduite, AppError> {
-    // Un modèle venu du sélecteur /model porte l'alias de découverte : le
-    // retirer redonne le nom qu'Albert attend.
-    if let Some(reel) = requete.model.strip_prefix(ALIAS_MODELE_ALBERT) {
-        requete.model = reel.to_string();
-    }
+    requete.model = nom_albert(&state.backend.config.alias_modeles, &requete.model);
     let raisonnement = appliquer_repli(state, &mut requete.model);
 
     info!(

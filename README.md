@@ -114,7 +114,7 @@ avons conçu le proxy pour un poste, une personne et ses agents.
 |---|---|---|
 | `/v1/chat/completions` | OpenAI | conversation, pour Vibe, OpenCode, QwenCode... |
 | `/v1/responses` | OpenAI | API Responses, pour les clients qui ne parlent qu'elle (DBeaver 26 et suivants) |
-| `/v1/messages` | Anthropic | conversation traduite vers OpenAI et retour, pour Claude Code |
+| `/v1/messages` | Anthropic | conversation traduite vers OpenAI et retour, pour Claude Code et Claude Desktop |
 | `/v1/messages/count_tokens` | Anthropic | estimation du nombre de jetons d'une requête |
 | `/v1/audio/transcriptions` | OpenAI | transcription d'un fichier audio, relayée telle quelle |
 | `/v1/models` | découverte | les modèles Albert disponibles |
@@ -124,7 +124,7 @@ avons conçu le proxy pour un poste, une personne et ses agents.
 | `/v1/embeddings`, `/v1/rerank` | OpenAI, Albert | relayés par le régulateur, comme la conversation |
 | `/v1/search` | RAG | relayé par le régulateur, sur la fenêtre d'`openweight-embeddings`, sans CORS |
 | `/v1/collections`, `/v1/documents`, `/v1/chunks` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
-| `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` avec ou sans le préfixe `anthropic-albert/` |
+| `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` est un nom de modèle (préfixé ou non par `anthropic-albert/`) ou un alias d'`ALIAS_MODELES` |
 
 ## Tableau de bord
 
@@ -181,9 +181,9 @@ Sur Nix, voir [docs/nix.md](docs/nix.md). Sur Guix : `guix install llm-proxy`.
 - [Documentation générale](docs/documentation.pdf) (PDF) : installation,
   configuration, clients, corrections, architecture, sécurité. Source LaTeX
   dans `docs/documentation.tex`.
-- Un guide par client dans [docs/clients/](docs/clients/) : Claude Code, Codex,
-  Crush, DBeaver, DeepSeek Harness, Goose, Hermes Agent, jcode, Mistral Vibe,
-  OpenCode, Pi, QwenCode, VS Code.
+- Un guide par client dans [docs/clients/](docs/clients/) : Claude Code,
+  Claude Desktop, Codex, Crush, DBeaver, DeepSeek Harness, Goose, Hermes
+  Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode, VS Code.
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),

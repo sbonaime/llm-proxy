@@ -13,7 +13,7 @@
 
 mod lecture;
 pub(crate) use lecture::{
-    env_ou_defaut, parse_bool_env, parse_duree_secondes_env, parse_jetons_env,
+    env_ou_defaut, parse_alias_env, parse_bool_env, parse_duree_secondes_env, parse_jetons_env,
     parse_pourcentage_env, parse_rpm_env,
 };
 
@@ -143,8 +143,12 @@ pub struct Config {
     pub stream_enabled: bool,
 
     /// Préfixe `anthropic-albert/` sur les identifiants de `/v1/models` et
-    /// `/api/v1/models`. Défaut : true, sans quoi Claude Code n'en voit aucun.
+    /// `/api/v1/models`. Défaut : false ; sans lui, Claude Code n'en voit aucun.
     pub anthropic_modeles_prefixe: bool,
+
+    /// `ALIAS_MODELES="alias=modele,..."` : autres noms acceptés en entrée,
+    /// pour un client qui refuse certains noms de modèle (Claude Desktop).
+    pub alias_modeles: HashMap<String, String>,
 
     /// `ALBERT_RPM="modele:valeur,..."` : plafonds de requêtes par minute posés
     /// à la main, par modèle. Ils ne s'apprennent sinon que d'un refus, donc
@@ -250,6 +254,7 @@ impl Config {
             status_enabled: parse_bool_env("STATUS_ENABLED", false),
             stream_enabled: parse_bool_env("STREAM_ENABLED", true),
             anthropic_modeles_prefixe: parse_bool_env("ANTHROPIC_MODELES_PREFIXE", false),
+            alias_modeles: parse_alias_env("ALIAS_MODELES"),
             albert_rpm: parse_rpm_env("ALBERT_RPM"),
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),

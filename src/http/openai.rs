@@ -1,6 +1,6 @@
 //! Endpoint `/v1/chat/completions` (format OpenAI natif).
 
-use super::{relayer_flux, repondre_d_un_bloc, AppError, AppState, ALIAS_MODELE_ALBERT};
+use super::{nom_albert, relayer_flux, repondre_d_un_bloc, AppError, AppState};
 use crate::models::openai::ChatCompletionRequest;
 use crate::{flux, streaming::openai as sse_openai};
 use axum::{
@@ -38,19 +38,14 @@ async fn traiter_completions(
 ) -> Result<Response, AppError> {
     let is_streaming = request.stream.unwrap_or(false);
 
+    request.model = nom_albert(&state.backend.config.alias_modeles, &request.model);
+
     info!(
         "📥 Requête OpenAI reçue: model={}, messages={}, stream={}",
         request.model,
         request.messages.len(),
         is_streaming
     );
-
-    // Un client qui réutilise tel quel l'`id` renvoyé par `GET /v1/models`
-    // (alias `anthropic-albert/<id>` destiné au sélecteur Claude Code) envoie
-    // ce préfixe ici aussi : le retirer pour retrouver le nom attendu par Albert.
-    if let Some(reel) = request.model.strip_prefix(ALIAS_MODELE_ALBERT) {
-        request.model = reel.to_string();
-    }
 
     // Chemin streamé : Albert est interrogé en flux et sa réponse relayée au
     // fil de l'eau. Les erreurs d'avant le premier octet remontent par `?`.

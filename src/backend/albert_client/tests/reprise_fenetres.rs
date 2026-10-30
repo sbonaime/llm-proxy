@@ -47,6 +47,7 @@ fn config_vers(uri: &str) -> Config {
         albert_timeout_secs: 300,
         status_enabled: false,
         anthropic_modeles_prefixe: true,
+        alias_modeles: std::collections::HashMap::new(),
         stream_enabled: true,
         albert_rpm: std::collections::HashMap::new(),
         spreader_enabled: false,

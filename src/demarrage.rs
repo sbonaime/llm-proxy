@@ -6,7 +6,7 @@
 use crate::backend::albert_client::AlbertBackend;
 use crate::backend::anthropic_client::AnthropicBackend;
 use crate::config::Config;
-use crate::http::AppState;
+use crate::http::{AppState, ALIAS_MODELE_ALBERT};
 use crate::interceptors::{
     tool_call_args_repair::ToolCallArgsRepairInterceptor,
     tool_call_fixer::ToolCallFixerInterceptor, tool_call_sanitizer::ToolCallSanitizerInterceptor,
@@ -14,6 +14,7 @@ use crate::interceptors::{
 };
 use anyhow::Result;
 use axum::Router;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tracing::info;
 
@@ -80,10 +81,13 @@ pub fn poursuivre_apres_arguments() -> bool {
     }
 }
 
-/// Signale les paliers qui visent un modèle qu'Albert ne déclare pas.
-///
-/// Sans ce contrôle, un alias retiré du catalogue ne se voit qu'au premier 404.
-fn verifier_paliers(backend: &AlbertBackend, paliers: &crate::paliers::PaliersRepli) {
+/// Signale un palier ou un alias qui vise un modèle inconnu d'Albert, sinon
+/// on ne le voit qu'au premier 404.
+fn verifier_modeles<'a>(
+    backend: &AlbertBackend,
+    reglage: &str,
+    modeles: impl IntoIterator<Item = &'a str>,
+) {
     let connus = backend.instantane_fenetres();
     if connus.is_empty() {
         return; // Rien à comparer : /v1/models dit déjà qu'Albert n'a pas répondu.
@@ -97,11 +101,12 @@ fn verifier_paliers(backend: &AlbertBackend, paliers: &crate::paliers::PaliersRe
         })
         .collect();
 
-    for modele in paliers.modeles() {
+    for modele in modeles {
         if !declares.contains(&modele) {
             tracing::warn!(
-                "⚠  Palier réglé sur {}, qu'Albert ne déclare pas : 404 au \
+                "⚠  {} réglé sur {}, qu'Albert ne déclare pas : 404 au \
                  premier appel. Modèles servis : {}",
+                reglage,
                 modele,
                 connus
                     .iter()
@@ -114,6 +119,54 @@ fn verifier_paliers(backend: &AlbertBackend, paliers: &crate::paliers::PaliersRe
     }
 }
 
+/// Alias qui ne marcheront pas : préfixe écrit dans la variable ou nom pris
+/// par le passthrough.
+fn anomalies_alias(
+    alias: &HashMap<String, String>,
+    prefixe_passthrough: Option<&str>,
+) -> Vec<String> {
+    let mut anomalies = Vec::new();
+    for (nom, modele) in alias {
+        if nom.starts_with(ALIAS_MODELE_ALBERT) || modele.starts_with(ALIAS_MODELE_ALBERT) {
+            anomalies.push(format!(
+                "{nom}={modele} : retirer {ALIAS_MODELE_ALBERT}, le proxy l'enlève de lui-même"
+            ));
+        }
+        if let Some(debut) = prefixe_passthrough {
+            if nom.to_lowercase().starts_with(debut) {
+                anomalies.push(format!(
+                    "{nom} commence par {debut} : le passthrough l'envoie à Anthropic"
+                ));
+            }
+        }
+    }
+    anomalies.sort();
+    anomalies
+}
+
+/// Liste les alias au démarrage et signale ceux qui ne marcheront pas.
+fn annoncer_alias(config: &Config, passthrough_actif: bool) {
+    if config.alias_modeles.is_empty() {
+        return;
+    }
+
+    let mut paires: Vec<String> = Vec::new();
+    for (nom, modele) in &config.alias_modeles {
+        paires.push(format!("{nom}={modele}"));
+    }
+    paires.sort();
+    info!(
+        "🔀 Alias de modèles (ALIAS_MODELES) : {}",
+        paires.join(", ")
+    );
+
+    let prefixe = config.passthrough_prefix.to_lowercase();
+    let prefixe_passthrough = passthrough_actif.then_some(prefixe.as_str());
+    for anomalie in anomalies_alias(&config.alias_modeles, prefixe_passthrough) {
+        tracing::warn!("⚠  ALIAS_MODELES : {anomalie}");
+    }
+}
+
 /// Monte les backends et le pipeline de correction, puis rend l'état partagé par
 /// tous les handlers.
 pub async fn construire_etat(config: &Config) -> Result<AppState> {
@@ -123,8 +176,13 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     // contexte dans les logs. Non bloquant : un échec ne coûte que ce chiffre.
     backend.warm_context_lengths().await;
 
-    // La liste chargée, on peut dire si un palier vise un modèle disparu.
-    verifier_paliers(&backend, &config.paliers);
+    // La liste chargée, on peut dire si un palier ou un alias vise un modèle disparu.
+    verifier_modeles(&backend, "Palier", config.paliers.modeles());
+    verifier_modeles(
+        &backend,
+        "Alias",
+        config.alias_modeles.values().map(String::as_str),
+    );
 
     // Relève les plafonds du compte, puis toutes les six heures.
     backend.surveiller_plafonds();
@@ -150,6 +208,8 @@ pub async fn construire_etat(config: &Config) -> Result<AppState> {
     if config.proxy_api_key.is_some() {
         info!("🔐 Jeton d'accès exigé sur l'API (PROXY_API_KEY)");
     }
+
+    annoncer_alias(config, passthrough.is_some());
 
     Ok(AppState {
         backend,
@@ -268,6 +328,48 @@ async fn signal_extinction() {
 
 #[cfg(test)]
 mod tests {
+    use super::anomalies_alias;
+    use std::collections::HashMap;
+
+    #[test]
+    fn anomalies_alias_signale_le_prefixe_et_le_passthrough() {
+        let alias = |paires: &[(&str, &str)]| -> HashMap<String, String> {
+            paires
+                .iter()
+                .map(|(nom, modele)| (nom.to_string(), modele.to_string()))
+                .collect()
+        };
+        assert!(
+            anomalies_alias(&alias(&[("flash", "deepseek-v4-flash")]), Some("claude")).is_empty()
+        );
+        assert_eq!(
+            anomalies_alias(
+                &alias(&[("anthropic-albert/flash", "deepseek-v4-flash")]),
+                None
+            )
+            .len(),
+            1
+        );
+        assert_eq!(
+            anomalies_alias(
+                &alias(&[("flash", "anthropic-albert/deepseek-v4-flash")]),
+                None
+            )
+            .len(),
+            1
+        );
+        // Capté seulement si le passthrough est actif.
+        assert!(anomalies_alias(&alias(&[("Claude-flash", "deepseek-v4-flash")]), None).is_empty());
+        assert_eq!(
+            anomalies_alias(
+                &alias(&[("Claude-flash", "deepseek-v4-flash")]),
+                Some("claude")
+            )
+            .len(),
+            1
+        );
+    }
+
     #[test]
     fn la_correction_des_appels_texte_se_coupe() {
         let reponse = || -> crate::models::openai::ChatCompletionResponse {

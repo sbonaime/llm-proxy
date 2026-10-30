@@ -40,6 +40,7 @@ use axum::{
     http::{header, StatusCode},
     response::{IntoResponse, Response},
 };
+use std::collections::HashMap;
 use std::sync::Arc;
 use tracing::{error, info};
 
@@ -51,7 +52,16 @@ use tracing::{error, info};
 /// préfixe avant de transmettre la requête à Albert. Le préfixe commence par
 /// `anthropic` (et non `claude`) pour ne pas être capté par le routeur de
 /// passthrough, dont le préfixe par défaut est `claude`.
-const ALIAS_MODELE_ALBERT: &str = "anthropic-albert/";
+pub(crate) const ALIAS_MODELE_ALBERT: &str = "anthropic-albert/";
+
+/// Nom qu'Albert attend : préfixe de découverte retiré, alias `ALIAS_MODELES` résolu.
+fn nom_albert(alias: &HashMap<String, String>, modele: &str) -> String {
+    let sans_prefixe = modele.strip_prefix(ALIAS_MODELE_ALBERT).unwrap_or(modele);
+    match alias.get(sans_prefixe) {
+        Some(cible) => cible.clone(),
+        None => sans_prefixe.to_string(),
+    }
+}
 
 /// État partagé de l'application : backend Albert, pipeline d'intercepteurs et,
 /// optionnellement, backend de passthrough vers l'API Anthropic.
@@ -287,6 +297,21 @@ where
 mod tests {
     use super::*;
     use crate::backend::StatusHint;
+
+    #[test]
+    fn nom_albert_retire_le_prefixe_puis_resout_l_alias() {
+        let alias = HashMap::from([("flash".to_string(), "deepseek-v4-flash".to_string())]);
+        assert_eq!(
+            nom_albert(&alias, "anthropic-albert/flash"),
+            "deepseek-v4-flash"
+        );
+        assert_eq!(nom_albert(&alias, "flash"), "deepseek-v4-flash");
+        assert_eq!(
+            nom_albert(&alias, "anthropic-albert/openweight-large"),
+            "openweight-large"
+        );
+        assert_eq!(nom_albert(&alias, "openweight-large"), "openweight-large");
+    }
 
     #[test]
     fn un_refus_400_rend_le_message_seul() {

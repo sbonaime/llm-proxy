@@ -125,3 +125,21 @@ skill. Le proxy répond par estimation locale, sans interroger Albert.
 - Code démarre en mode "Auto". Son classifieur coûte environ 25 000 jetons
   d'entrée par commande, voir
   [Claude Code](claude-code.md#le-mode-de-permission-auto).
+
+## Bac à sable des sessions Code
+
+Les commandes d'une session Code tournent dans un bac à sable (bubblewrap) :
+le dossier personnel est en lecture seule, seuls le dossier de travail et
+`$TMPDIR` acceptent l'écriture. Claude Desktop ignore
+`dangerouslyDisableSandbox`.
+
+Un outil qui écrit un cache sous `~` échoue donc. Le modèle tâtonne
+jusqu'à rediriger `HOME` vers `$TMPDIR` : une vingtaine de commandes dans
+un essai du 30 octobre 2026. Pour ouvrir l'écriture à un dossier, dans
+`~/.claude/settings.json` :
+
+```json
+"sandbox": { "filesystem": { "allowWrite": ["~/chemin/du/cache"] } }
+```
+
+Non vérifié : que Claude Desktop applique ce réglage à ses sessions.

@@ -19,6 +19,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Corrigé
 - Page d'état : un modèle qui renvoie 500 ou 504, ou qu'Albert laisse sans réponse, apparaît en panne en tête de page. Avant, seuls les 502 et 503 comptaient, et la page restait au vert pendant une panne d'Albert.
 - Page d'état : les lignes de modèle n'ont plus de marge en double.
+- Un rappel système placé juste avant une réponse rejoint le message précédent, plus la réponse. Le modèle le prenait pour son propre texte et le recopiait en tête de ses réponses (vu avec Claude Desktop sur `deepseek-v4-flash`).
 
 ### Modifié
 - Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.

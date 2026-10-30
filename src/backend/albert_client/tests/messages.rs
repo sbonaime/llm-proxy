@@ -143,6 +143,22 @@ fn fold_merges_inline_system_into_next() {
 }
 
 #[test]
+fn fold_ne_colle_pas_le_rappel_a_une_reponse() {
+    // Claude Code place le rappel juste avant la réponse : collé en tête de
+    // celle-ci, le modèle le prend pour son propre texte et le recopie.
+    let messages = vec![
+        msg_txt("user", "salut"),
+        msg_txt("system", "rappel"),
+        msg_txt("assistant", "bonjour"),
+        msg_txt("user", "suite"),
+    ];
+    let result = fold_inline_system(messages);
+    assert_eq!(roles(&result), ["user", "assistant", "user"]);
+    assert_eq!(texte(&result[0]), "salut\nrappel");
+    assert_eq!(texte(&result[1]), "bonjour");
+}
+
+#[test]
 fn fold_merges_consecutive_inline_systems() {
     // Deux `system` en cours de conversation, fusionnés ensemble dans le suivant.
     let messages = vec![

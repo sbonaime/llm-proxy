@@ -130,8 +130,8 @@ fn bridge_message() -> Message {
 /// D'où le `400 Unexpected role 'system' after role 'assistant'`. Plutôt que de
 /// rétrograder ces messages en `user` (deux tours `user` consécutifs sont un
 /// autre motif de rejet), on fusionne leur texte dans le message suivant, ou
-/// dans le précédent s'il n'y a pas de suivant. La séquence ne fait que
-/// rétrécir : aucune nouvelle adjacence de rôles n'apparaît.
+/// dans le précédent si le suivant est une réponse ou s'il n'y en a pas. La
+/// séquence ne fait que rétrécir : aucune nouvelle adjacence de rôles n'apparaît.
 pub(super) fn fold_inline_system(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     let mut seen_non_system = false;
@@ -157,8 +157,13 @@ pub(super) fn fold_inline_system(messages: Vec<Message>) -> Vec<Message> {
 
         let mut msg = msg;
         if !pending.is_empty() {
-            prepend_text(&mut msg, &pending.join("\n"));
+            let rappels = pending.join("\n");
             pending.clear();
+            // En tête d'une réponse, le modèle prend le rappel pour son texte et le recopie.
+            match result.last_mut() {
+                Some(precedent) if msg.role == "assistant" => append_text(precedent, &rappels),
+                _ => prepend_text(&mut msg, &rappels),
+            }
         }
         result.push(msg);
     }

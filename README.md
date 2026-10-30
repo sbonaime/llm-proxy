@@ -108,6 +108,8 @@ Par défaut, le proxy n'écoute que sur la machine. Pour un agent installé
 ailleurs, changez `PROXY_HOST` et posez `PROXY_API_KEY` : ça marche, mais nous
 avons conçu le proxy pour un poste, une personne et ses agents.
 
+La configuration agent par agent est dans [docs/clients/](docs/clients/).
+
 ## Endpoints
 
 | endpoint | protocole | fonction |

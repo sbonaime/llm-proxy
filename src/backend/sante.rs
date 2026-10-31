@@ -310,8 +310,14 @@ mod tests {
         sante.noter_panne("a", STATUT_RESEAU, "operation timed out");
         sante.noter_panne("b", 500, "erreur serveur");
 
-        assert!(sante.pour_modele("a").expect("panne a").touche_tout_albert());
-        assert!(!sante.pour_modele("b").expect("panne b").touche_tout_albert());
+        assert!(sante
+            .pour_modele("a")
+            .expect("panne a")
+            .touche_tout_albert());
+        assert!(!sante
+            .pour_modele("b")
+            .expect("panne b")
+            .touche_tout_albert());
     }
 
     /// Le chronomètre date le début de la panne, pas la dernière tentative :

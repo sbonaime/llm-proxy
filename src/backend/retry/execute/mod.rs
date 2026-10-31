@@ -13,8 +13,8 @@
 mod refus;
 
 use super::classify::est_panne_amont;
-use crate::backend::sante::STATUT_RESEAU;
 use super::throttle::ThrottleState;
+use crate::backend::sante::STATUT_RESEAU;
 use crate::sluicer::GardeAttente;
 use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
@@ -146,9 +146,7 @@ pub async fn execute_with_retry(
             .body(body.clone()) // Bytes::clone() est un Arc::clone(), pas de copie
             .send()
             .await
-            .inspect_err(|erreur| {
-                noter_echec(&suivi, pannes, STATUT_RESEAU, &erreur.to_string())
-            })
+            .inspect_err(|erreur| noter_echec(&suivi, pannes, STATUT_RESEAU, &erreur.to_string()))
             .context("Erreur lors de l'envoi de la requête vers Albert")?;
 
         let status = response.status();

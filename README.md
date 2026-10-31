@@ -8,7 +8,7 @@ clients OpenAI ou Anthropic et l'API Albert (Etalab).
 > [!NOTE]
 > Page de présentation : <https://jbousquie.codeberg.page/llm-proxy/>
 >
-> Documentation complète, en PDF : [docs/documentation.pdf](docs/documentation.pdf)
+> Documentation complète en PDF : [docs/documentation.pdf](docs/documentation.pdf)
 >
 
 ## Objectifs
@@ -20,7 +20,7 @@ clients OpenAI ou Anthropic et l'API Albert (Etalab).
   modèle les a écrits en XML ou dans le fil du texte ;
 - corriger dans les requêtes ce qu'Albert refuserait, comme les identifiants
   d'appel d'outil ou un `max_tokens` trop grand ;
-- traduire le format Anthropic vers OpenAI et retour, pour Claude Code.
+- traduire le format Anthropic vers OpenAI et retour, pour Claude Code et Claude Desktop.
 
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {
@@ -33,20 +33,21 @@ clients OpenAI ou Anthropic et l'API Albert (Etalab).
   "clusterBorder": "#5b5b5b",
   "edgeLabelBackground": "#ffffff",
   "fontSize": "14px"
-}}}%%
+}, "themeCSS": "marker[id$=pointStart-margin__16a34a] polygon { fill: #16a34a; } marker[id$=pointStart-margin__d97706] polygon { fill: #d97706; }"
+}}%%
 flowchart TD
-    cli["Client OpenAI<br/>Crush, OpenCode, QwenCode, Hermes, Vibe..."]
-    web["Client Web OpenAI<br/>(CORS)"]
-    claude["Client Anthropic<br/>Claude Code"]
-    rag["Client RAG<br/>embeddings, rerank, collections"]
-    trad["Traducteur<br/>Anthropic &harr; OpenAI"]
-    coeur["Correcteur<br/>OpenAI API &harr; Albert API"]
-    pages["Tableau de bord<br/>/status, /log, /chat"]
+    cli["<b>Client OpenAI</b><br/><i>OpenCode, Crush, QwenCode, Hermes, jcode...</i>"]
+    web["<b>Client Web OpenAI</b><br/><i>(CORS)</i>"]
+    claude["<b>Client Anthropic</b><br/><i>Claude Desktop<br/>Claude Code</i>"]
+    rag["<b>Client RAG</b><br/><i>embeddings, rerank, collections</i>"]
+    trad["<b>Traducteur</b><br/>Anthropic &harr; OpenAI"]
+    coeur["<b>Correcteur</b><br/>OpenAI API &harr; Albert API"]
+    etat["<b>Tableau de bord</b><br/>http://127.0.0.1:8080"]
 
-    subgraph proxy["LLM PROXY"]
+    subgraph proxy["<br/><b>LLM PROXY</b><br/>http://127.0.0.1:8080/v1"]
         trad <--> coeur
-        coeur <--> reg["Régulateur de débit <br/>sluicer, spreader"]
-        relais["Relais"]
+        coeur <--> reg["<b>Régulateur de débit</b><br/>sluicer, spreader"]
+        relais["<b>Relais</b>"]
     end
 
     subgraph clients["Clients"]
@@ -56,17 +57,18 @@ flowchart TD
     rag
     end
 
-    rag <-->|embeddings, rerank| reg
-    reg <--> albert["Albert API (Etalab)<br/>modèles IA"]
-    rag <-->|collections, documents| relais
+    rag <-->| &nbsp; embeddings, rerank &nbsp;| reg
+    reg <--> albert["<b>Albert API (Etalab)</b><br/>modèles IA"]
+    rag <-->| &nbsp; collections, documents &nbsp; | relais
 
     subgraph Out["Sorties"]
     relais <--> albert
-    coeur <-.-> pages
+    coeur <-.-> etat
     end
 
 linkStyle 5,7,8 stroke:#d97706,stroke-width:2px,color:#d97706
 linkStyle 4 stroke:#16a34a,stroke-width:2px,color:#16a34a
+
 style claude stroke:#16a34a,stroke-width:2px
 style rag stroke:#d97706,stroke-width:2px
 

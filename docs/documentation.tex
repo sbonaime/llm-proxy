@@ -83,7 +83,7 @@ Licence Ouverte 2.0 (Etalab)\\
 
 LLM Proxy est un proxy HTTP local, écrit en Rust, qui s'interpose entre un client IA et l'API Albert, le service d'IA générative de l'État français (DINUM, Etalab). Il adapte les harnais agentiques du marché aux modèles Albert : il met leurs requêtes en conformité et remet les réponses dans la forme que chacun attend, que le client parle le protocole OpenAI ou le protocole Anthropic. Toute l'adaptation se fait dans le proxy ; l'API Albert n'a rien à changer pour ces clients.
 
-Le proxy reste sous le quota d'Albert sans refus : le régulateur de débit prédit le coût du tour suivant et retient une requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre. Il livre au client les appels d'outils (\emph{tool calls}) dans le JSON attendu quand le modèle les a écrits dans le fil du texte. Il met les requêtes du client en conformité avec ce qu'attend l'API Albert. Il traduit enfin le format Anthropic vers OpenAI et retour pour Claude Code.
+Le proxy reste sous le quota d'Albert sans refus : le régulateur de débit prédit le coût du tour suivant et retient une requête ou la fin d'une réponse le temps que la fenêtre d'une minute rouvre. Il livre au client les appels d'outils (\emph{tool calls}) dans le JSON attendu quand le modèle les a écrits dans le fil du texte. Il traduit enfin le format Anthropic vers OpenAI et retour pour Claude Code.
 
 Une page d'état locale, facultative, montre ce qui transite : consommation du quota par minute, débit et latences par modèle, trafic par client, corrections appliquées et refus essuyés, voir \autoref{sec:journal:page}.
 
@@ -174,7 +174,7 @@ Créer un fichier \verb|.env| dans le répertoire depuis lequel on lancera le pr
 ALBERT_API_KEY=votre_cle_api_ici
 \end{bash_code}
 
-Toutes les autres ont une valeur par défaut ; la \autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
+Sans elle, le proxy refuse de démarrer. Toutes les autres ont une valeur par défaut ; la \autoref{sec:config} les récapitule. Puis lancer le proxy, qui écoute par défaut sur \verb|http://127.0.0.1:8080| :
 
 \begin{bash_code}
 llm-proxy                 # depuis un binaire téléchargé
@@ -258,8 +258,6 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 }
 
 \textit{palier} vaut \verb|HAIKU|, \verb|SONNET|, \verb|OPUS| ou \verb|FABLE|, soit quatre variables dans chacun de ces deux cas, par exemple \verb|ALBERT_FALLBACK_HAIKU| et \verb|REASONING_HAIKU|.
-
-Sans clé Albert, le proxy refuse de démarrer.
 
 \subsection{Les paliers}
 \label{sec:config:paliers}
@@ -762,7 +760,7 @@ cargo build --release   # compilation optimisée
 cargo test              # tests unitaires et d'intégration
 \end{bash_code}
 
-Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite en compte 564. Elle couvre :
+Les tests vivent auprès du code qu'ils vérifient, dans un module \verb|tests| du fichier ou dans un répertoire \verb|tests/| quand le sujet se subdivise. La suite en compte 694. Elle couvre :
 
 \begin{itemize}
 \item la sérialisation des structures des deux protocoles, écarts d'Albert compris ;
@@ -861,7 +859,7 @@ Côté données personnelles : aucun appel réseau en dehors des destinations ci
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
 \item \textbf{Un couplage à l'état observé de l'API} : les adaptations de requête répondent à des refus constatés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.
-\item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, identifiants préfixés et vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode et la route \texttt{/api/v1/models} pour Crush (\autoref{sec:clients}). Le champ \verb|type| restant pris par le mot Anthropic, la nature du modèle est servie à côté, dans \verb|model_type|.
+\item \textbf{Un \texttt{/v1/models} taillé pour Claude Code}, au vocabulaire Anthropic : un client OpenAI ne le consomme pas directement, d'où le greffon fourni pour OpenCode et la route \texttt{/api/v1/models} pour Crush (\autoref{sec:clients}). Le champ \verb|type| restant pris par le mot Anthropic, la nature du modèle est servie à côté, dans \verb|model_type|.
 \end{itemize}
 
 %

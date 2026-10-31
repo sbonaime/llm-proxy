@@ -29,7 +29,7 @@ flowchart LR
     trad_resp["translate/responses/<br/>Responses vers OpenAI"]
     trad_anth["translate/<br/>Anthropic vers OpenAI"]
 
-    http["Cœur commun<br/>http + endpoints + routeur"]
+    http["Cœur commun<br/>http + endpoints + routeur<br/>préfixe anthropic-albert/ retiré, ALIAS_MODELES résolu"]
     backend["<strong>Client Albert API Backend</strong><br/>client reqwest, authentification Bearer<br/>sanitize_message -> identifiants raccourcis<br/>bridge_tool_to_user -> ordre des rôles"]
     sluicer["<strong>sluicer/ : le portillon</strong><br/>fenêtre glissante d'une minute par modèle<br/>coût prédit du tour précédent<br/>retient tant que la place n'est pas libre"]
     retry["retry::execute_with_retry<br/>classify : RPM, TPM, RPD, TPD<br/>throttle : cooldown par modèle<br/>backoff<br/>pannes 502 / 503 : reprise sans plafond"]

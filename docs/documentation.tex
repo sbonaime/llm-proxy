@@ -205,7 +205,7 @@ Le proxy est empaqueté dans GNU Guix : \verb|guix install llm-proxy|.
 \section{Configuration}
 \label{sec:config}
 
-Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|, que récapitule le tableau~\ref{tab:variables}.
+Toute la configuration passe par des variables d'environnement, lues dans le fichier \verb|.env|, que récapitule le tableau~\ref{tab:variables}. Une valeur qui contient un espace se met entre guillemets. Sans eux, le proxy ignore cette ligne et la suite du fichier ; il le signale au démarrage.
 
 {\small
 \begin{xltabular}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.4cm}@{}}

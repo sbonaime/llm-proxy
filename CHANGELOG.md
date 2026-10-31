@@ -15,9 +15,12 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Guide de configuration de VS Code en mode BYOK (`docs/clients/vscode.md`). Chaque modèle se déclare à la main dans `chatLanguageModels.json`, avec sa fenêtre et sa prise en charge des images.
 - Guide de configuration de Claude Desktop en mode inférence tierce (`docs/clients/claude-desktop.md`). Les modèles se déclarent sous la forme `anthropic-albert/<modèle>` : l'application refuse tout identifiant qui ne contient ni `claude` ni `anthropic`.
 - `ALIAS_MODELES="modele:alias,..."` : autres noms acceptés en entrée, sur les routes de conversation et `/proxy/attente`. Claude Desktop refuse tout nom qui contient `deepseek` ou `gemma` : `deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b` lui ouvre ces deux modèles. Vide par défaut. Au démarrage, le proxy liste les alias et signale une erreur de nom.
+- Bac à sable : sous chaque réponse, la durée mesurée par le navigateur, les jetons et l'empreinte rendus par Albert. Une anomalie passe en orange avec un signe, aux seuils de la page d'état : plus de 10 s, débit sous la moitié de l'habitude du modèle, contexte à 90 %, réponse coupée.
 
 ### Corrigé
-- Page d'état : un modèle qui renvoie 500 ou 504, ou qu'Albert laisse sans réponse, apparaît en panne en tête de page. Avant, seuls les 502 et 503 comptaient, et la page restait au vert pendant une panne d'Albert.
+- Les schémas d'outils partent vers Albert avec leurs champs dans l'ordre du client. Le proxy les triait par ordre alphabétique : sur un appel d'outil forcé, le modèle remplit le schéma dans cet ordre et sautait un champ facultatif passé en tête (vu avec trail, qui perdait tous ses liens entre concepts).
+- Bac à sable : le modèle choisi, l'historique et la saisie restent quand on passe par une autre page. Pendant l'attente, un clic sur le bouton d'envoi arrête la requête.
+- Page d'état : un modèle qui renvoie 500 ou 504, ou qu'Albert laisse sans réponse, apparaît en panne en tête de page. Avant, seuls les 502 et 503 comptaient et la page restait au vert pendant une panne d'Albert.
 - Page d'état : les lignes de modèle n'ont plus de marge en double.
 - Un rappel système placé juste avant une réponse rejoint le message précédent, plus la réponse. Le modèle le prenait pour son propre texte et le recopiait en tête de ses réponses (vu avec Claude Desktop sur `deepseek-v4-flash`).
 - Un `.env` illisible est signalé au démarrage. Une valeur non citée qui contient un espace arrête sa lecture : la suite du fichier était ignorée sans un mot.

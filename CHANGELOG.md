@@ -14,12 +14,13 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Lanceurs `claude-albert.sh` et `claude-albert.ps1` : `LLM_PROXY_URL` change l'adresse du proxy (`http://127.0.0.1:8080` par défaut), comme pour `dsh-albert.mjs`. Un lanceur en lecture seule suit ainsi un `PROXY_PORT` modifié. (#97)
 - Guide de configuration de VS Code en mode BYOK (`docs/clients/vscode.md`). Chaque modèle se déclare à la main dans `chatLanguageModels.json`, avec sa fenêtre et sa prise en charge des images.
 - Guide de configuration de Claude Desktop en mode inférence tierce (`docs/clients/claude-desktop.md`). Les modèles se déclarent sous la forme `anthropic-albert/<modèle>` : l'application refuse tout identifiant qui ne contient ni `claude` ni `anthropic`.
-- `ALIAS_MODELES="alias=modele,..."` : autres noms acceptés en entrée, sur les routes de conversation et `/proxy/attente`. Claude Desktop refuse tout nom qui contient `deepseek` ou `gemma` : `flash=deepseek-v4-flash,g4-31b=gemma-4-31b-it` lui ouvre ces deux modèles. Vide par défaut. Au démarrage, le proxy liste les alias et signale une erreur de nom.
+- `ALIAS_MODELES="modele:alias,..."` : autres noms acceptés en entrée, sur les routes de conversation et `/proxy/attente`. Claude Desktop refuse tout nom qui contient `deepseek` ou `gemma` : `deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b` lui ouvre ces deux modèles. Vide par défaut. Au démarrage, le proxy liste les alias et signale une erreur de nom.
 
 ### Corrigé
 - Page d'état : un modèle qui renvoie 500 ou 504, ou qu'Albert laisse sans réponse, apparaît en panne en tête de page. Avant, seuls les 502 et 503 comptaient, et la page restait au vert pendant une panne d'Albert.
 - Page d'état : les lignes de modèle n'ont plus de marge en double.
 - Un rappel système placé juste avant une réponse rejoint le message précédent, plus la réponse. Le modèle le prenait pour son propre texte et le recopiait en tête de ses réponses (vu avec Claude Desktop sur `deepseek-v4-flash`).
+- Un `.env` illisible est signalé au démarrage. Une valeur non citée qui contient un espace arrête sa lecture : la suite du fichier était ignorée sans un mot.
 
 ### Modifié
 - Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.

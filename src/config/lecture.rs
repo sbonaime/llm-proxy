@@ -97,7 +97,9 @@ fn lire_plafond(name: &str, entree: &str) -> Option<(String, u32)> {
     }
 }
 
-/// Lit `alias=modele,...`, une entrée mal formée signalée et sautée.
+/// Lit `modele:alias,...`, une entrée mal formée signalée et sautée.
+///
+/// Coupé au dernier deux-points : un nom de modèle peut en porter.
 pub(crate) fn parse_alias_env(name: &str) -> HashMap<String, String> {
     env::var(name)
         .map(|brut| lire_alias(name, &brut))
@@ -110,11 +112,11 @@ fn lire_alias(name: &str, brut: &str) -> HashMap<String, String> {
         if entree.is_empty() {
             continue;
         }
-        let (nom, modele) = entree.split_once('=').unwrap_or(("", ""));
+        let (modele, nom) = entree.rsplit_once(':').unwrap_or(("", ""));
         let (nom, modele) = (nom.trim(), modele.trim());
         if nom.is_empty() || modele.is_empty() {
             tracing::warn!(
-                "⚠  {}: entrée '{}' ignorée (attendu : alias=modele)",
+                "⚠  {}: entrée '{}' ignorée (attendu : modele:alias)",
                 name,
                 entree
             );
@@ -178,9 +180,10 @@ mod tests {
     fn lire_alias_garde_les_paires_et_saute_le_reste() {
         let alias = lire_alias(
             "ALIAS_MODELES",
-            " flash = deepseek-v4-flash ,g4-31b=gemma-4-31b-it,seul,=x,y=",
+            " deepseek-v4-flash : flash , gemma-4-31b-it:g4-31b,qwen3:8b:q,seul,:x,y:",
         );
-        assert_eq!(alias.len(), 2);
+        assert_eq!(alias.len(), 3);
+        assert_eq!(alias.get("q").map(String::as_str), Some("qwen3:8b"));
         assert_eq!(
             alias.get("flash").map(String::as_str),
             Some("deepseek-v4-flash")

@@ -32,9 +32,14 @@ async fn main() -> anyhow::Result<()> {
     // Charge `.env` AVANT d'initialiser le subscriber tracing : telemetry lit
     // RUST_LOG, OTLP_ENABLED et OTLP_ENDPOINT dans l'environnement à sa
     // création. Le chemin est retenu pour que la page d'état l'affiche.
-    if let Ok(chemin) = dotenvy::dotenv() {
-        config::memoriser_fichier_config(chemin);
-    }
+    let erreur_env = match dotenvy::dotenv() {
+        Ok(chemin) => {
+            config::memoriser_fichier_config(chemin);
+            None
+        }
+        Err(erreur) if erreur.not_found() => None,
+        Err(erreur) => Some(erreur),
+    };
 
     // Logs console et, si `OTLP_ENABLED=true`, export des traces. Le provider
     // rendu doit vivre jusqu'à l'extinction, pour les derniers spans.
@@ -46,6 +51,13 @@ async fn main() -> anyhow::Result<()> {
         env!("GIT_SHA"),
         env!("BUILD_DATE"),
     );
+
+    // dotenvy s'arrête à la première ligne illisible et ignore la suite.
+    if let Some(erreur) = erreur_env {
+        tracing::warn!(
+            "⚠  .env : {erreur}. Lignes suivantes ignorées ; une valeur avec des espaces se met entre guillemets."
+        );
+    }
 
     let config = Config::from_env()?;
     info!("✅ Configuration chargée avec succès");

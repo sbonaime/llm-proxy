@@ -59,7 +59,7 @@ filtre.
 leur donne un autre nom.
 
 ```dotenv
-ALIAS_MODELES=flash=deepseek-v4-flash,g4-31b=gemma-4-31b-it
+ALIAS_MODELES=deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b
 ```
 
 ## État mesuré

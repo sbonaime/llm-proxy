@@ -152,7 +152,7 @@ fn annoncer_alias(config: &Config, passthrough_actif: bool) {
 
     let mut paires: Vec<String> = Vec::new();
     for (nom, modele) in &config.alias_modeles {
-        paires.push(format!("{nom}={modele}"));
+        paires.push(format!("{modele}:{nom}"));
     }
     paires.sort();
     info!(

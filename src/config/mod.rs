@@ -146,7 +146,7 @@ pub struct Config {
     /// `/api/v1/models`. Défaut : false ; sans lui, Claude Code n'en voit aucun.
     pub anthropic_modeles_prefixe: bool,
 
-    /// `ALIAS_MODELES="alias=modele,..."` : autres noms acceptés en entrée,
+    /// `ALIAS_MODELES="modele:alias,..."` : autres noms acceptés en entrée,
     /// pour un client qui refuse certains noms de modèle (Claude Desktop).
     pub alias_modeles: HashMap<String, String>,
 

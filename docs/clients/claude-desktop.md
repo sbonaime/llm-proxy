@@ -13,6 +13,21 @@ Version testée le 30 octobre 2026 : 4.4212.0, sous Linux. Installation sur
 [claude.com/download](https://claude.com/download), documentation officielle :
 [Claude Desktop on 3P with an LLM gateway](https://claude.com/docs/third-party/claude-desktop/gateway).
 
+## Noms des modèles
+
+Claude Desktop n'accepte un identifiant que s'il contient `claude` ou
+`anthropic` et aucun nom de modèle concurrent (`deepseek`, `gemma`,
+`qwen`...). D'où le préfixe `anthropic-albert/`, que le proxy retire, avec ou sans
+`ANTHROPIC_MODELES_PREFIXE`. Une mise à jour de Claude Desktop peut durcir ce
+filtre.
+
+`deepseek-v4-flash` et `gemma-4-31b-it` restent refusés : le `.env` du proxy
+leur donne un autre nom, `flash` et `g4-31b`.
+
+```dotenv
+ALIAS_MODELES=deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b
+```
+
 ## Configurer la passerelle
 
 Fichier `llm-proxy.json`, dont Claude Desktop reprend le nom pour la
@@ -46,21 +61,6 @@ Pour l'importer :
    configuration...*
 4. *Tester la connexion*, puis *Appliquer les modifications* et *Enregistrer
    et redémarrer*.
-
-## Noms des modèles
-
-Claude Desktop n'accepte un identifiant que s'il contient `claude` ou
-`anthropic` et aucun nom de modèle concurrent (`deepseek`, `gemma`,
-`qwen`...). D'où le préfixe `anthropic-albert/`, que le proxy retire, avec ou sans
-`ANTHROPIC_MODELES_PREFIXE`. Une mise à jour de Claude Desktop peut durcir ce
-filtre.
-
-`deepseek-v4-flash` et `gemma-4-31b-it` restent refusés : le `.env` du proxy
-leur donne un autre nom.
-
-```dotenv
-ALIAS_MODELES=deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b
-```
 
 ## État mesuré
 

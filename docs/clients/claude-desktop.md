@@ -64,8 +64,9 @@ Pour l'importer :
 
 ## État mesuré
 
-Une session Code fonctionne sur `openweight-large` et `flash`. Cowork exige
-l'accès à `/dev/kvm` (groupe `kvm`). Chat et appels d'outils : non testés.
+Une session Code fonctionne sur `openweight-large`, `flash` et `g4-31b`,
+appels d'outils compris (31 octobre 2026). Cowork exige l'accès à
+`/dev/kvm` (groupe `kvm`). Le mode Chat n'a pas été testé.
 
 ## Limites
 

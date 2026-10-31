@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.26.0] - 2026-10-31
 
 ### Ajouté
 - Page d'état : un feu devant chaque modèle de la carte des fenêtres donne sa couleur dans `GET /health/models` d'Albert. Le proxy ne la lit que carte ouverte : au chargement, puis au plus une fois par minute s'il a envoyé des requêtes.
@@ -17,6 +17,13 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `ALIAS_MODELES="modele:alias,..."` : autres noms acceptés en entrée, sur les routes de conversation et `/proxy/attente`. Claude Desktop refuse tout nom qui contient `deepseek` ou `gemma` : `deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b` lui ouvre ces deux modèles. Vide par défaut. Au démarrage, le proxy liste les alias et signale une erreur de nom.
 - Bac à sable : sous chaque réponse, la durée mesurée par le navigateur, les jetons et l'empreinte rendus par Albert. Une anomalie passe en orange avec un signe, aux seuils de la page d'état : plus de 10 s, débit sous la moitié de l'habitude du modèle, contexte à 90 %, réponse coupée.
 
+### Modifié
+- Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.
+- Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.
+- Page d'état : plus de flèche devant les modèles de la carte des fenêtres, le feu ouvre la ligne.
+- Page d'état : les barres TPM et RPM de la carte compte prennent une seule couleur, du vert au rouge selon la part du plafond. Le seuil du lissage devient un trait sur la barre.
+- `.env.example` regroupe ses variables en sections : Albert, écoute et accès, réseau sortant, page d'état, quotas, requêtes, Anthropic (noms des modèles, repli Claude, passthrough), traces.
+
 ### Corrigé
 - Les schémas d'outils partent vers Albert avec leurs champs dans l'ordre du client. Le proxy les triait par ordre alphabétique : sur un appel d'outil forcé, le modèle remplit le schéma dans cet ordre et sautait un champ facultatif passé en tête (vu avec trail, qui perdait tous ses liens entre concepts).
 - Bac à sable : le modèle choisi, l'historique et la saisie restent quand on passe par une autre page. Pendant l'attente, un clic sur le bouton d'envoi arrête la requête.
@@ -24,13 +31,6 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Page d'état : les lignes de modèle n'ont plus de marge en double.
 - Un rappel système placé juste avant une réponse rejoint le message précédent, plus la réponse. Le modèle le prenait pour son propre texte et le recopiait en tête de ses réponses (vu avec Claude Desktop sur `deepseek-v4-flash`).
 - Un `.env` illisible est signalé au démarrage. Une valeur non citée qui contient un espace arrête sa lecture : la suite du fichier était ignorée sans un mot.
-
-### Modifié
-- Page d'état : chaque carte se replie par son en-tête. Modèles et agents partent repliés.
-- Page d'état : les cartes et les plis qu'elles contiennent retrouvent leur état au rechargement.
-- Page d'état : plus de flèche devant les modèles de la carte des fenêtres, le feu ouvre la ligne.
-- Page d'état : les barres TPM et RPM de la carte compte prennent une seule couleur, du vert au rouge selon la part du plafond. Le seuil du lissage devient un trait sur la barre.
-- `.env.example` regroupe ses variables en sections : Albert, écoute et accès, réseau sortant, page d'état, quotas, requêtes, Anthropic (noms des modèles, repli Claude, passthrough), traces.
 
 ## [0.25.0] - 2026-10-16
 

@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- Service Linux (`services/service_linux.sh`) : l'unité ne s'ordonne plus après `graphical-session.target`. Sous KDE Neon, cette ligne fermait un cycle avec `default.target` et systemd pouvait annuler le démarrage du proxy. Une unité déjà installée se corrige à la main ou en relançant le script. (#99)
+
 ## [0.26.0] - 2026-10-31
 
 ### Ajouté

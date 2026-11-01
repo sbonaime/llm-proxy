@@ -1,6 +1,6 @@
 # Fiche de sécurité - llm-proxy
 
-**Date de mise à jour :** 31/10/2026
+**Date de mise à jour :** 01/11/2026
 **Version :** 0.26.0
 **Référentiel :** recommandations de l'ANSSI, guide ANSSI-PA-102
 "Recommandations de sécurité pour un système d'IA générative" (29 avril 2024).
@@ -140,7 +140,11 @@ une page tierce ne peut ni lire ni modifier les collections.
 
 - **Clés :** dans le fichier `.env` lu au démarrage ou dans les variables
   d'environnement du service. Le `.env` est à protéger en `chmod 600` :
-  l'installeur Linux le crée ainsi, un `.env` posé à la main reste à régler
+  l'installeur Linux le crée ainsi, un `.env` posé à la main reste à régler.
+  Sous Windows, ranger le dossier du proxy dans son profil (`%USERPROFILE%`) :
+  un dossier créé à la racine d'un disque, comme `C:\llm-proxy`, hérite de
+  droits qui laissent les autres comptes de la machine lire et modifier son
+  contenu, `.env` et binaire compris
 - **`etat.json`**, à côté du `.env`, seulement avec `ETAT_PERSISTANT=true`
   (désactivé par défaut) : les compteurs de la page d'état. Aucune
   conversation ni clé, seulement les noms de clients (`User-Agent` abrégé) déjà

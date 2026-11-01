@@ -799,7 +799,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 
 Le proxy n'appelle ni CDN ni service de télémétrie. Il signale une nouvelle version sans l'installer : la mise à jour reste manuelle.
 
-Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service.
+Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service. Le \verb|.env| se protège en \verb|chmod 600| sous Linux, ce que fait l'installeur. Sous Windows, le dossier du proxy se range dans le profil de l'utilisateur (\verb|%USERPROFILE%|) : un dossier créé à la racine d'un disque, comme \verb|C:\llm-proxy|, hérite de droits qui laissent les autres comptes de la machine lire et modifier son contenu, \verb|.env| et binaire compris.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 

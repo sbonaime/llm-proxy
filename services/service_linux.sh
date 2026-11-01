@@ -125,7 +125,7 @@ else
 [Unit]
 Description=Proxy local entre les clients OpenAI ou Anthropic et l'API Albert
 Documentation=https://codeberg.org/jbousquie/llm-proxy
-After=graphical-session.target network-online.target
+After=network-online.target
 Wants=network-online.target
 
 [Service]

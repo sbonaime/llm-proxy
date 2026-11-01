@@ -344,6 +344,17 @@ demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
   clés en 404).
 - [ ] Dire dans le README ce qu'on s'engage à maintenir.
 
+## Démarrage automatique et clé sous Windows (#100)
+
+- [ ] Revoir les scripts de démarrage automatique avant de les mettre dans
+  les archives. Ils ignorent le `.env` posé à côté d'eux et en créent un
+  second, sans clé. Le `.cmd` risque aussi d'alerter un antivirus, non mesuré.
+- [ ] Vérifier sur un vrai Windows les droits de `C:\` cités dans la fiche de
+  sécurité : `icacls C:\llm-proxy\.env`.
+- [-] Clé dans le Gestionnaire d'identification Windows : écartée le
+  2026-11-01. Le coffre n'arrête pas un outil lancé sous le même compte. À
+  rouvrir si d'autres utilisateurs la demandent.
+
 ## Version 1.0.0
 
 Demandée par Jérôme le 2026-09-13. Une 1.0.0 promet de ne plus casser

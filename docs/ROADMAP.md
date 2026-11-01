@@ -354,6 +354,9 @@ demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
 - [-] Clé dans le Gestionnaire d'identification Windows : écartée le
   2026-11-01. Le coffre n'arrête pas un outil lancé sous le même compte. À
   rouvrir si d'autres utilisateurs la demandent.
+- [ ] Clé encodée au repos dans le `.env` : la réécrire encodée au démarrage
+  si elle est en clair. Échappe au scan par mot-clé, pas à un outil qui vise
+  le proxy. Proposé à Ivan le 2026-11-01 (#100).
 
 ## Version 1.0.0
 

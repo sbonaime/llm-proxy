@@ -160,6 +160,9 @@ ce fichier, proxy arrêté.
 4. Lancez le proxy depuis ce dossier, où il cherche son `.env` : `./llm-proxy`
    sous Linux, `llm-proxy.exe` sous Windows. Le terminal affiche
    `Serveur démarré sur http://127.0.0.1:8080`.
+5. Pour lancer le proxy à l'ouverture de session, suivez la section
+   "Démarrer le proxy avec la session" de la
+   [documentation](docs/documentation.pdf).
 
 Il reste à [brancher votre agent](#brancher-un-agent).
 

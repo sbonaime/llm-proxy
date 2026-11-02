@@ -220,7 +220,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \hline
 \endhead
 \verb|ALBERT_API_KEY| & Clé d'API Albert (requise) & (aucun) \\
-\verb|ALBERT_API_KEY_CRYPT| & Encode au démarrage la clé du \verb|.env| & \verb|false| \\
+\verb|ALBERT_API_KEY_CRYPT| & Encoder au démarrage la clé du \verb|.env| & \verb|false| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
@@ -531,7 +531,7 @@ Cette fenêtre survit au redémarrage : elle part dans \verb|fenetre.json| à l'
 
 \subsubsection{Le coût d'un refus}
 
-Depuis sa version 0.9.1, un 429 ne coûte rien chez Albert : ni jetons ni requête (mesuré le 2 novembre 2026). La fenêtre garde la place de la requête refusée, que la reprise réutilise, sans compter le refus en plus. Avant, un 429 coûtait autant qu'une requête servie (mesuré le 29 août 2026) ; \verb|REFUS_DANS_FENETRE=true| rend ce compte.
+Depuis la version 0.9.1 d'Albert, un 429 ne coûte rien : ni jetons ni requête (mesuré le 2 novembre 2026). La fenêtre ne compte pas le refus. Elle garde seulement la place de la requête, que la reprise réutilise. Avant, un 429 coûtait autant qu'une requête servie (mesuré le 29 août 2026) ; \verb|REFUS_DANS_FENETRE=true| rétablit ce compte.
 
 \subsubsection{Le refus d'une requête trop grosse}
 
@@ -581,7 +581,7 @@ Un refus l'emporte sur la déduction pendant une heure, puis la déduction repre
 
 \subsubsection{Les en-têtes de quota}
 
-Depuis sa version 0.9.1, Albert joint à chaque réponse des en-têtes \verb|x-ratelimit-*| : pour les jetons comme pour les requêtes, le plafond de la fenêtre qui a le moins de reste, la minute ou la journée. Le délai avant remise à zéro les distingue, une minute au plus pour la première. Le proxy retient ces plafonds pour le modèle qui a répondu : ils l'emportent sur le compte et sur \verb|ALBERT_RPM| et reviennent à chaque réponse. Les 429 d'Albert ne citent plus de chiffre (\verb|Token limit per minute exceeded.|) ; le proxy en lit toujours la fenêtre et la ressource. Il lit encore le chiffre cité par les anciens textes.
+Depuis sa version 0.9.1, Albert joint à chaque réponse des en-têtes \verb|x-ratelimit-*|. Pour les jetons comme pour les requêtes, ils donnent le plafond de la fenêtre où il reste le moins, la minute ou la journée. Le délai avant remise à zéro les distingue : une minute au plus pour la minute. Le proxy retient ces plafonds pour le modèle qui a répondu et les relit à chaque réponse ; ils l'emportent sur le compte et sur \verb|ALBERT_RPM|. Les 429 d'Albert ne citent plus de chiffre (\verb|Token limit per minute exceeded.|) : le proxy y lit seulement s'il s'agit de jetons ou de requêtes, par minute ou par jour. Les anciens textes, qui citaient le plafond, restent lus.
 
 \subsubsection{Durée de validité}
 
@@ -807,7 +807,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 
 Le proxy n'appelle ni CDN ni service de télémétrie. Il signale une nouvelle version sans l'installer : la mise à jour reste manuelle.
 
-Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service. \verb|ALBERT_API_KEY_CRYPT=true| encode la clé dans le \verb|.env| ; un outil la lit en clair avec \verb|llm-proxy --key|. Sous Linux, le \verb|.env| se protège en \verb|chmod 600| : l'installeur le crée ainsi. Sous Windows, le dossier du proxy se range dans le profil de l'utilisateur (\verb|%USERPROFILE%|) : à la racine d'un disque, comme dans \verb|C:\llm-proxy|, les autres comptes de la machine peuvent lire et modifier son contenu, \verb|.env| et binaire compris.
+Le proxy écrit trois choses à côté du \verb|.env| : \verb|fenetre.json| pour la minute de quota en cours (noms des modèles et jetons comptés), \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés sont dans le \verb|.env| ou dans les variables d'environnement du service. \verb|ALBERT_API_KEY_CRYPT=true| encode la clé dans le \verb|.env| ; un outil la lit en clair avec \verb|llm-proxy --key|. Sous Linux, le \verb|.env| se protège en \verb|chmod 600| : l'installeur le crée ainsi. Sous Windows, le dossier du proxy se range dans le profil de l'utilisateur (\verb|%USERPROFILE%|) : à la racine d'un disque, comme dans \verb|C:\llm-proxy|, les autres comptes de la machine peuvent lire et modifier son contenu, \verb|.env| et binaire compris.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 

@@ -5,7 +5,7 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.27.0] - 2026-11-02
 
 ### Ajouté
 - `ALBERT_API_KEY_CRYPT=true` : le proxy encode au démarrage la clé Albert du `.env` (`crypt:...`). Un scan qui cherche `sk-...` ne la trouve plus. Désactivé par défaut. (#100)

@@ -82,6 +82,9 @@ pub struct Sluicer {
     /// `SPREADER_LISSAGE` : occupation de la fenêtre au-delà de laquelle la
     /// cadence est étalée. Zéro coupe le lissage.
     lissage: u8,
+    /// `TPM_REMISE_CACHE` : part des jetons en cache qu'Albert ne compte pas,
+    /// en pourcentage.
+    remise_cache: u8,
     /// Ce qui est retenu à l'instant et ce qui l'a été : l'envers des 429, que
     /// rien d'autre ne montre. Nommé registre pour ne pas se confondre avec le
     /// calcul d'attente juste à côté.
@@ -105,6 +108,7 @@ impl Sluicer {
             config.albert_api_key.clone(),
             config.spreader_enabled,
             config.spreader_lissage,
+            config.tpm_remise_cache,
             config.albert_rpm.clone(),
         );
 
@@ -133,6 +137,7 @@ impl Sluicer {
             "cle_de_test".to_string(),
             true,
             0,
+            80,
             HashMap::new(),
         )
     }
@@ -143,6 +148,7 @@ impl Sluicer {
         cle: String,
         spreader: bool,
         lissage: u8,
+        remise_cache: u8,
         rpm_config: HashMap<String, u32>,
     ) -> Self {
         Sluicer {
@@ -151,6 +157,7 @@ impl Sluicer {
             prediction: Prediction::default(),
             spreader,
             lissage,
+            remise_cache,
             registre: Attentes::default(),
             journee: Journee::new(client, url_base, cle),
             reveil: Arc::new(Notify::new()),
@@ -282,8 +289,9 @@ impl Sluicer {
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile
     /// de retenir les requêtes sur une valeur que le trafic vient de démentir.
     ///
-    /// La fenêtre compte l'entrée entière, cache compris : Albert le facture
-    /// (429 mesurés le 13 septembre 2026).
+    /// La fenêtre compte comme Albert 0.9.1 : l'entrée plus la sortie, moins la
+    /// part du cache réglée par `TPM_REMISE_CACHE` (80 %, mesuré le
+    /// 2 novembre 2026).
     pub fn confirmer(
         &self,
         place: &Reservation,
@@ -291,29 +299,35 @@ impl Sluicer {
         completion_tokens: u32,
         jetons_caches: u32,
     ) {
-        let total = self
-            .fenetres
-            .confirmer(place.modele(), place.id(), prompt_tokens);
+        // Arrondi au plus proche ; la remise ne dépasse jamais le cache.
+        let remise = (jetons_caches as u64 * self.remise_cache as u64 + 50) / 100;
+        let charge = prompt_tokens
+            .saturating_add(completion_tokens)
+            .saturating_sub(remise as u32);
+        let total = self.fenetres.confirmer(place.modele(), place.id(), charge);
         // Le vrai chiffre peut libérer de la place : les requêtes retenues
         // retentent la leur.
         self.reveil.notify_waiters();
 
         // Albert a accepté plus que le plafond connu : c'est ce modèle qui est
-        // mieux doté, pas tous.
+        // mieux doté, pas tous. Son contrôle avant l'envoi a vu l'entrée
+        // entière, sans la sortie ni la remise.
+        let admis = total.saturating_sub(charge as u64) + prompt_tokens as u64;
         if self
             .plafonds
             .tpm_de(place.modele())
-            .is_some_and(|plafond| total > plafond)
+            .is_some_and(|plafond| admis > plafond)
         {
-            self.plafonds.relever_tpm_du_trafic(place.modele(), total);
+            self.plafonds.relever_tpm_du_trafic(place.modele(), admis);
         }
 
         tracing::debug!(
-            "🔮 {} : {} jetons prédits, {} comptés, {} en cache ({} octets)",
+            "🔮 {} : {} jetons prédits, {} comptés, {} en cache, {} en fenêtre ({} octets)",
             place.modele(),
             place.jetons(),
             prompt_tokens,
             jetons_caches,
+            charge,
             place.octets()
         );
 
@@ -380,8 +394,8 @@ impl Sluicer {
 static CACHE_DEJA_VU: AtomicBool = AtomicBool::new(false);
 
 /// Écrit une ligne de journal la première fois qu'Albert rapporte des jetons
-/// en cache. La fenêtre les compte quand même : Albert les facture encore.
-/// Les deux nombres viennent du même `usage`, sinon le cache dépasse l'entrée.
+/// en cache. Les deux nombres viennent du même `usage`, sinon le cache
+/// dépasse l'entrée.
 pub(crate) fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_caches: u32) {
     if jetons_caches == 0 {
         return;
@@ -391,7 +405,7 @@ pub(crate) fn signaler_premier_cache(modele: &str, prompt_tokens: u32, jetons_ca
     }
     tracing::info!(
         "📦 Albert rapporte des jetons en cache : {} sur {} pour {}. \
-         La fenêtre TPM les compte, Albert les facturant encore.",
+         La fenêtre TPM en retire la part réglée par TPM_REMISE_CACHE.",
         jetons_caches,
         prompt_tokens,
         modele

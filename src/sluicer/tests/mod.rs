@@ -58,6 +58,7 @@ fn sluicer_avec_rpm(spreader: bool, lissage: u8, rpm_config: HashMap<String, u32
         "cle_de_test".to_string(),
         spreader,
         lissage,
+        80,
         rpm_config,
     )
 }

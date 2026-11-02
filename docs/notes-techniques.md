@@ -365,6 +365,15 @@ Depuis le 13 septembre 2026, Albert renvoie ce champ mais compte toujours le
 cache. La v0.17.0 le retranchait : la fenêtre voyait 6 043 jetons pour 175 557
 réels et Albert refusait en 429. La fenêtre compte donc l'entrée entière.
 
+Mesure du 2 novembre 2026 sur Albert 0.9.1 et `gemma-4-31b-it`, avec
+`scripts-test/veille/remise-cache.sh` : un appel coûte l'entrée plus la
+sortie, moins 0,8 fois le cache, au compte de vLLM. Les en-têtes
+`x-ratelimit-remaining-tokens` donnent 69 346 jetons sans cache et 13 871 avec
+69 344 jetons en cache. Avant l'envoi, Albert vérifie la place sur l'entrée
+seule, à son propre compte (56 120). La fenêtre du proxy applique donc la
+remise (`TPM_REMISE_CACHE`, défaut 80) et sa réservation garde l'entrée
+entière. En flux, Albert n'envoie plus qu'un chunk d'usage, celui de vLLM.
+
 Mesure du 8 octobre 2026 sur `openweight-small`, en flux : vLLM annonce
 8 435 jetons d'entrée, Albert 7 622 dans le chunk suivant. Albert facture et
 limite sur le sien : 32 appels passent, le 33e est refusé, contre le 30e avec

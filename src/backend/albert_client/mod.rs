@@ -242,8 +242,7 @@ impl AlbertBackend {
             });
 
             // Même appel, vu par le portillon : sa fenêtre compte ce qu'Albert
-            // a lu et non la prédiction. Le tour suivant s'en déduit. Les
-            // jetons servis par le cache ne vont qu'au journal.
+            // a lu et non la prédiction. Le tour suivant s'en déduit.
             crate::sluicer::signaler_premier_cache(
                 place.modele(),
                 usage.prompt_tokens,

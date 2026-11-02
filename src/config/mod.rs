@@ -182,6 +182,10 @@ pub struct Config {
     /// de laquelle le spreader étale la cadence. Défaut 25, 0 le coupe.
     pub spreader_lissage: u8,
 
+    /// `TPM_REMISE_CACHE` : part des jetons en cache qu'Albert retire de son
+    /// compte TPM, en pourcentage. Défaut 80, 0 compte le cache en entier.
+    pub tpm_remise_cache: u8,
+
     /// Nom donné à cette instance, qui titre la page d'état et son onglet.
     ///
     /// Sert à distinguer deux proxys ouverts côte à côte dans le navigateur :
@@ -259,6 +263,7 @@ impl Config {
             spreader_enabled: parse_bool_env("SPREADER_ENABLED", true),
             spreader_message: parse_bool_env("SPREADER_MESSAGE", false),
             spreader_lissage: parse_pourcentage_env("SPREADER_LISSAGE", 25),
+            tpm_remise_cache: parse_pourcentage_env("TPM_REMISE_CACHE", 80),
             proxy_nom: env_ou_defaut("PROXY_NOM", "llm-proxy").trim().to_string(),
             max_tokens_plafond: parse_jetons_env("MAX_TOKENS_PLAFOND", 16384),
             etat_persistant: parse_bool_env("ETAT_PERSISTANT", false),

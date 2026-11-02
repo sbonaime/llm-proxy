@@ -254,6 +254,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|SPREADER_MESSAGE| & Annonce au client d'une retenue de plus de 15 secondes par une ligne de texte, expérimental & \verb|false| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
+\verb|TPM_REMISE_CACHE| & Part des jetons en cache qu'Albert ne compte pas dans son TPM, en pourcentage ; \verb|0| compte le cache en entier & \verb|80| \\
 \hline
 \end{xltabular}
 }
@@ -539,7 +540,7 @@ Le plancher vaut les octets du corps divisés par 6, images base64 déduites (\v
 
 \subsubsection{Les jetons servis par le cache}
 
-La fenêtre compte l'entrée entière, cache compris. Depuis le 13 septembre 2026, Albert renvoie le champ \verb|cached_tokens| mais facture toujours ces jetons : les retrancher a produit des 429. Le proxy cite le cache dans le journal, sans le retrancher.
+Depuis sa version 0.9.1, Albert compte dans son TPM l'entrée et la sortie, moins 80\,\% des jetons servis par le cache (mesuré le 2 novembre 2026). La fenêtre du proxy compte de même ; \verb|TPM_REMISE_CACHE| règle la remise. Avant d'accepter une requête, Albert vérifie qu'il reste la place de l'entrée entière : le proxy réserve donc cette place et n'applique la remise qu'une fois la réponse reçue.
 
 Un second témoin compare à chaque relevé ce qu'Albert facture dans \verb|/v1/me/usage| à ce que le proxy a compté et avertit s'il facture nettement moins. La comparaison attend que le total d'Albert cesse de bouger : mesuré le 9 septembre 2026, la facturation arrive avec trois minutes de retard et met dix minutes à se stabiliser, si bien qu'un simple arriéré ressemblait à un changement d'assiette. Depuis la version 0.8.0 de l'API, le total est à jour en moins d'une minute (mesuré le 7 octobre 2026). Albert ne facture que le texte des messages : avec Goose, il facture 15\,\% de moins que ses réponses (mesuré le 29 septembre 2026).
 

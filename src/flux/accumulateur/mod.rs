@@ -67,9 +67,10 @@ impl Accumulateur {
             });
         }
 
-        // Albert émet deux chunks d'usage : celui de vLLM, puis le sien. Le plus
-        // grand compte d'entrée va au client, c'est ce que le modèle a lu ; le
-        // dernier non nul au régulateur, c'est ce qu'Albert facture.
+        // Avant sa 0.9.1, Albert émettait deux chunks d'usage : celui de vLLM,
+        // puis le sien. Le plus grand compte d'entrée va au client, c'est ce
+        // que le modèle a lu ; le dernier non nul au régulateur, c'est ce
+        // qu'Albert facture. Depuis, il n'en émet qu'un, qui sert aux deux.
         if let Some(mut usage) = chunk.usage {
             if usage.prompt_tokens > 0 {
                 self.jetons_factures = Some(usage.prompt_tokens);

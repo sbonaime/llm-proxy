@@ -37,6 +37,7 @@ fn config(serveur: &MockServer) -> Config {
         spreader_enabled: false,
         spreader_message: false,
         spreader_lissage: 0,
+        tpm_remise_cache: 80,
         proxy_nom: String::new(),
         max_tokens_plafond: 16_384,
         etat_persistant: false,

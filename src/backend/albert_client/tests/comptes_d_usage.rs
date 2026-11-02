@@ -1,5 +1,6 @@
-//! En flux, Albert donne deux comptes de jetons d'entrée : le régulateur prend
-//! celui qu'Albert facture, pas celui de vLLM.
+//! En flux, Albert donnait deux comptes de jetons d'entrée avant sa 0.9.1 : le
+//! régulateur prend celui qu'Albert facture, pas celui de vLLM. La sortie
+//! (4 jetons) s'y ajoute.
 
 use super::config_vers;
 use crate::backend::albert_client::AlbertBackend;
@@ -53,11 +54,11 @@ async fn jetons_en_fenetre(jetons_factures: Option<u32>) -> u64 {
 
 #[tokio::test]
 async fn le_regulateur_prend_le_compte_facture() {
-    assert_eq!(jetons_en_fenetre(Some(7_000)).await, 7_000);
+    assert_eq!(jetons_en_fenetre(Some(7_000)).await, 7_004);
 }
 
 /// Hors flux, Albert ne donne qu'un compte : il sert aux deux.
 #[tokio::test]
 async fn sans_compte_a_part_l_usage_sert_au_regulateur() {
-    assert_eq!(jetons_en_fenetre(None).await, 15_000);
+    assert_eq!(jetons_en_fenetre(None).await, 15_004);
 }

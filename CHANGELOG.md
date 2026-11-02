@@ -11,6 +11,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `ALBERT_API_KEY_CRYPT=true` : le proxy encode au démarrage la clé Albert du `.env` (`crypt:...`). Un scan qui cherche `sk-...` ne la trouve plus. Désactivé par défaut. (#100)
 - `llm-proxy --key` affiche la clé Albert en clair, encodée ou non, pour un outil qui en a besoin. (#100)
 
+### Modifié
+- La fenêtre TPM compte comme Albert 0.9.1 : l'entrée plus la sortie, moins 80 % des jetons servis par le cache. Elle comptait le cache en entier et retenait trop longtemps les agents qui profitent du cache. `TPM_REMISE_CACHE` règle la remise, `0` rend l'ancien compte.
+
 ### Corrigé
 - Service Linux (`services/service_linux.sh`) : l'unité ne s'ordonne plus après `graphical-session.target`. Sous KDE Neon, cette ligne fermait un cycle avec `default.target` et systemd pouvait annuler le démarrage du proxy. Une unité déjà installée se corrige à la main ou en relançant le script. (#99)
 

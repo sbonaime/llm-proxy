@@ -81,17 +81,30 @@ fn un_refus_sur_fenetre_vide_garde_le_chiffre_cite() {
     assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
 }
 
-/// Albert facture les jetons servis par le cache (429 mesuré le 13 septembre
-/// 2026) : la fenêtre compte l'entrée entière.
+/// Albert 0.9.1 compte entrée + sortie - 0,8 x cache (mesuré le 2 novembre
+/// 2026) : 120 000 + 500 - 72 000.
 #[test]
-fn les_jetons_en_cache_restent_dans_la_fenetre() {
+fn la_fenetre_retire_la_remise_du_cache() {
     let sluicer = sluicer_de_test();
 
     let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
-    sluicer.confirmer(&place, 120_000, 0, 90_000);
+    sluicer.confirmer(&place, 120_000, 500, 90_000);
 
     let (charge, _) = sluicer.fenetres.charge("m");
-    assert_eq!(charge, 120_000);
+    assert_eq!(charge, 48_500);
+}
+
+/// Le contrôle d'Albert avant l'envoi ne voit ni la sortie ni la remise : une
+/// sortie qui porte le total au-dessus du plafond ne prouve rien.
+#[test]
+fn la_sortie_ne_releve_pas_le_plafond() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(100_000);
+
+    let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
+    sluicer.confirmer(&place, 95_000, 10_000, 0);
+
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(100_000));
 }
 
 #[test]

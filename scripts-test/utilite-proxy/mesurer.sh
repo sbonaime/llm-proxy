@@ -120,8 +120,8 @@ charger_configuration() {
   if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
     ALBERT_API_KEY="$(cd "${RACINE}" && cargo run --quiet -- --key)"
   fi
-  : "${ALBERT_API_URL:?ALBERT_API_URL absent de l'environnement et du .env}"
-  : "${ALBERT_API_KEY:?ALBERT_API_KEY absent de l'environnement et du .env}"
+  : "${ALBERT_API_URL:?ALBERT_API_URL manque : à poser dans le .env ou dans le shell}"
+  : "${ALBERT_API_KEY:?ALBERT_API_KEY manque : à poser dans le .env ou dans le shell}"
 }
 
 

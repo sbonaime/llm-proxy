@@ -11,6 +11,7 @@ Rangés par moment d'usage. Chaque script décrit son usage en tête de fichier.
 | `utilite-proxy/mesurer.sh` | quand Albert change ses modèles | envoie chaque cas de `cas/` en direct puis par le proxy, `--publier` recopie les résultats dans `mesurer.md` | un proxy en service, Albert, environ 20 minutes |
 | `utilite-proxy/appel-outil.sh` | pour un contrôle rapide | même comparaison sur le seul appel d'outil, une requête par voie | un proxy en service, Albert |
 | `veille/surveiller-api.py` | une fois par jour | prévient quand l'API d'Albert change | rien |
+| `veille/remise-cache.sh` | quand Albert change son limiteur | lit dans les en-têtes la part du cache retirée du TPM, compte les blocs d'usage en flux | Albert 0.9.1 ou suivant ; remplit le TPM du modèle une minute |
 
 ## Lire un verdict d'utilité
 

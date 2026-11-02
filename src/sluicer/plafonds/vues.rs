@@ -85,6 +85,16 @@ impl Plafonds {
         self.tpm_par_modele.retenir(modele, plafond, "TPM")
     }
 
+    /// Retient le plafond de requêtes par minute lu dans les en-têtes.
+    pub fn lire_rpm(&self, modele: &str, plafond: u64) -> bool {
+        self.rpm.lire(modele, plafond)
+    }
+
+    /// Retient le plafond de jetons par minute lu dans les en-têtes.
+    pub fn lire_tpm(&self, modele: &str, plafond: u64) -> bool {
+        self.tpm_par_modele.lire(modele, plafond)
+    }
+
     /// Relève le plafond d'un modèle sur un total qu'Albert vient d'accepter.
     pub fn relever_tpm_du_trafic(&self, modele: &str, total: u64) {
         self.tpm_par_modele.relever(modele, total, SOURCE_TRAFIC);

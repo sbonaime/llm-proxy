@@ -15,6 +15,7 @@
 //! l'observation tranche.
 
 mod compte;
+mod entetes;
 mod journalier;
 mod par_modele;
 mod refus;
@@ -26,6 +27,7 @@ use compte::signaler_desaccord;
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
 pub(super) use compte::{plafond_applicable, quotas_par_routeur};
+pub(super) use entetes::plafonds_des_entetes;
 pub(super) use par_modele::PlafondParModele;
 pub(super) use refus::{rpd_cite, rpm_cite, tpd_cite, tpm_cite};
 
@@ -76,6 +78,7 @@ static SIGNALER_INVRAISEMBLABLE: std::sync::Once = std::sync::Once::new();
 pub(super) const SOURCE_COMPTE: &str = "relevé sur le compte";
 pub(super) const SOURCE_REFUS: &str = "cité par un refus";
 pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
+pub(super) const SOURCE_ENTETES: &str = "lu dans les en-têtes";
 
 /// Le compte en déclare plusieurs : c'est le plus bas, donc prudent et faux
 /// pour les modèles mieux dotés.

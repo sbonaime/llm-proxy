@@ -237,10 +237,15 @@ impl AlbertBackend {
         // Le chemin sans reprise ne passe pas par `sur_refus` et un refus de
         // fenêtre est un 400, jamais repris. `retenir` dédoublonne, un double
         // appel ne coûte rien.
-        if let Err(erreur) = &resultat {
-            let libelle = format!("{:#}", erreur);
-            self.corriger_fenetre_apres_refus(modele, &libelle);
-            self.sluicer.apprendre_du_refus(canonique, &libelle);
+        match &resultat {
+            Ok(reponse) => self
+                .sluicer
+                .apprendre_des_entetes(canonique, reponse.headers()),
+            Err(erreur) => {
+                let libelle = format!("{:#}", erreur);
+                self.corriger_fenetre_apres_refus(modele, &libelle);
+                self.sluicer.apprendre_du_refus(canonique, &libelle);
+            }
         }
 
         resultat.map(|reponse| (reponse, place))

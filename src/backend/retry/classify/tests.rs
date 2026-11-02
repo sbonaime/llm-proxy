@@ -77,6 +77,34 @@ fn body_per_day_tokens_donne_tpd() {
     assert_eq!(kind, LimitKind::PerDay(Resource::Tokens));
 }
 
+/// Les quatre textes d'Albert 0.9.1, sans chiffre ni pluriel.
+#[test]
+fn les_textes_d_albert_0_9_1_sont_reconnus() {
+    let cas = [
+        (
+            "Token limit per minute exceeded.",
+            LimitKind::PerMinute(Resource::Tokens),
+        ),
+        (
+            "Token limit per day exceeded.",
+            LimitKind::PerDay(Resource::Tokens),
+        ),
+        (
+            "Request limit per minute exceeded.",
+            LimitKind::PerMinute(Resource::Requests),
+        ),
+        (
+            "Request limit per day exceeded.",
+            LimitKind::PerDay(Resource::Requests),
+        ),
+    ];
+    for (detail, attendu) in cas {
+        let body = format!(r#"{{"detail":"{}"}}"#, detail);
+        let (_, kind) = classify_429(None, &body, 1);
+        assert_eq!(kind, attendu, "{}", detail);
+    }
+}
+
 #[test]
 fn body_per_second_donne_backoff_avec_kind_seconde() {
     let body = r#"{"detail":"5 requests per second exceeded."}"#;

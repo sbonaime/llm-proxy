@@ -67,7 +67,8 @@ pub struct VueJournee {
 #[derive(serde::Serialize)]
 pub struct VuePlafond {
     pub valeur: u64,
-    /// D'où vient le chiffre : relevé, cité par un refus ou constaté.
+    /// D'où vient le chiffre : relevé, cité par un refus, lu dans les en-têtes
+    /// ou constaté.
     pub source: String,
     pub depuis_secs: u64,
 }

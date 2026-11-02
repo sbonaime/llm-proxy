@@ -9,6 +9,7 @@ const SOURCE_COURTE = {
   "relevé sur le compte": "compte",
   "cité par un refus": "refus",
   "accepté par Albert": "accepté",
+  "lu dans les en-têtes": "en-têtes",
   "plus bas plafond du compte": "le plus bas",
   "posé en configuration": "configuré",
 };

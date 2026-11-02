@@ -260,6 +260,36 @@ impl Sluicer {
         }
     }
 
+    /// Retient les plafonds qu'Albert joint à sa réponse depuis sa 0.9.1.
+    ///
+    /// Ils disent ce qu'Albert applique à ce modèle et reviennent à chaque
+    /// réponse : ils l'emportent sur le compte et sur la configuration.
+    pub fn apprendre_des_entetes(&self, nom: &str, en_tetes: &reqwest::header::HeaderMap) {
+        let lus = plafonds::plafonds_des_entetes(en_tetes);
+        type Lire = fn(&Plafonds, &str, u64) -> bool;
+        let lectures: [(Option<u64>, Lire, &str); 4] = [
+            (lus.rpm, Plafonds::lire_rpm, "requêtes/min"),
+            (lus.tpm, Plafonds::lire_tpm, "jetons/min"),
+            (lus.rpd, Plafonds::lire_rpd, "requêtes/jour"),
+            (lus.tpd, Plafonds::lire_tpd, "jetons/jour"),
+        ];
+        for (plafond, lire, unite) in lectures {
+            let Some(plafond) = plafond else {
+                continue;
+            };
+            // Journalisé au changement seulement : les en-têtes reviennent à
+            // chaque réponse.
+            if lire(&self.plafonds, nom, plafond) {
+                tracing::info!(
+                    "🚦 Plafond de {} lu dans les en-têtes : {} {}",
+                    nom,
+                    plafond,
+                    unite
+                );
+            }
+        }
+    }
+
     /// Note les jetons d'une requête refusée par un 429.
     ///
     /// Le refus a consommé son volume malgré tout : Albert compte à

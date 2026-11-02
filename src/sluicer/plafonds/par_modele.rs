@@ -4,7 +4,7 @@
 //! change. [`super::Plafonds`] en tient une par grandeur et décide de son
 //! propre repli quand aucune des trois ne parle.
 
-use super::{Pose, PEREMPTION, SOURCE_COMPTE, SOURCE_CONFIG, SOURCE_REFUS};
+use super::{Pose, PEREMPTION, SOURCE_COMPTE, SOURCE_CONFIG, SOURCE_ENTETES, SOURCE_REFUS};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 #[cfg(test)]
@@ -158,6 +158,14 @@ impl PlafondParModele {
             },
         );
         connu != Some(valeur)
+    }
+
+    /// Pose la valeur lue dans les en-têtes d'Albert, sans la comparer au
+    /// repli : elle arrive à chaque réponse. Rend vrai si elle change.
+    pub fn lire(&self, modele: &str, valeur: u64) -> bool {
+        let nouvelle = self.appris(modele) != Some(valeur);
+        self.relever(modele, valeur, SOURCE_ENTETES);
+        nouvelle
     }
 
     /// Pose une valeur observée, sans la comparer au repli : le trafic accepté

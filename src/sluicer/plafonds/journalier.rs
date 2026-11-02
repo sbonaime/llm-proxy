@@ -1,16 +1,22 @@
 //! Les quotas journaliers : requêtes et jetons par jour.
 //!
-//! Appris des refus, sans péremption : ils ne bougent qu'avec le compte.
+//! Appris des refus et des en-têtes, sans péremption : ils ne bougent qu'avec
+//! le compte.
 
 use super::par_modele::{annoncer, valeurs};
-use super::{Plafonds, Pose, SOURCE_COMPTE, SOURCE_REFUS};
+use super::{Plafonds, Pose, SOURCE_COMPTE, SOURCE_ENTETES, SOURCE_REFUS};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
 
 /// Retient un quota journalier dans sa table. Rend vrai si la valeur est
 /// nouvelle.
-fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> bool {
+fn retenir(
+    table: &Mutex<HashMap<String, Pose>>,
+    modele: &str,
+    plafond: u64,
+    source: &'static str,
+) -> bool {
     let Ok(mut table) = table.lock() else {
         return false;
     };
@@ -18,7 +24,7 @@ fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> 
     if let Some(pose) = connu {
         if pose.source == SOURCE_COMPTE && pose.valeur != plafond {
             tracing::warn!(
-                "⚠  Quota du jour de {} : le compte annonce {}, un refus dit {}, rang faux ?",
+                "⚠  Quota du jour de {} : le compte annonce {}, Albert applique {}, rang faux ?",
                 modele,
                 pose.valeur,
                 plafond
@@ -29,7 +35,7 @@ fn retenir(table: &Mutex<HashMap<String, Pose>>, modele: &str, plafond: u64) -> 
         modele.to_string(),
         Pose {
             valeur: plafond,
-            source: SOURCE_REFUS,
+            source,
             depuis: Instant::now(),
         },
     );
@@ -93,12 +99,22 @@ impl Plafonds {
 
     /// Retient le quota de requêtes du jour cité par un refus.
     pub fn retenir_rpd(&self, modele: &str, plafond: u64) -> bool {
-        retenir(&self.rpd, modele, plafond)
+        retenir(&self.rpd, modele, plafond, SOURCE_REFUS)
     }
 
     /// Retient le quota de jetons du jour cité par un refus.
     pub fn retenir_tpd(&self, modele: &str, plafond: u64) -> bool {
-        retenir(&self.tpd, modele, plafond)
+        retenir(&self.tpd, modele, plafond, SOURCE_REFUS)
+    }
+
+    /// Retient le quota de requêtes du jour lu dans les en-têtes.
+    pub fn lire_rpd(&self, modele: &str, plafond: u64) -> bool {
+        retenir(&self.rpd, modele, plafond, SOURCE_ENTETES)
+    }
+
+    /// Retient le quota de jetons du jour lu dans les en-têtes.
+    pub fn lire_tpd(&self, modele: &str, plafond: u64) -> bool {
+        retenir(&self.tpd, modele, plafond, SOURCE_ENTETES)
     }
 
     pub fn rpd_poses(&self) -> Vec<(String, Pose)> {

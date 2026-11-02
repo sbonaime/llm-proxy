@@ -135,12 +135,13 @@ impl std::fmt::Display for LimitKind {
 
 /// Détecte la ressource (`Requests` / `Tokens`) dans le body 429.
 ///
-/// On teste `tokens` en premier car les variantes "input tokens" / "output
-/// tokens" contiennent toujours le mot.
+/// On teste `token` en premier car les variantes "input tokens" / "output
+/// tokens" contiennent toujours le mot. Le singulier couvre aussi les textes
+/// d'Albert 0.9.1 : "Token limit per minute exceeded.", "Request limit...".
 fn detect_resource(body_lower: &str) -> Resource {
-    if body_lower.contains("tokens") {
+    if body_lower.contains("token") {
         Resource::Tokens
-    } else if body_lower.contains("requests") {
+    } else if body_lower.contains("request") {
         Resource::Requests
     } else {
         Resource::Unspecified

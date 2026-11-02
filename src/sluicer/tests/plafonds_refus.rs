@@ -1,5 +1,6 @@
 //! Ce qu'un 429 apprend : lecture des libellés, portée du plafond appris et
-//! retour à la configuration à la péremption.
+//! retour à la configuration à la péremption. Les en-têtes d'une réponse
+//! apprennent la même chose depuis Albert 0.9.1.
 
 use super::super::plafonds::{rpd_cite, rpm_cite, tpd_cite};
 use super::super::plafonds::{ATTENTE_RPM_MAX, ATTENTE_TPM_MAX};
@@ -59,6 +60,32 @@ fn un_rpm_configure_reprend_la_main_a_la_peremption() {
 
     // Un modèle absent de la configuration reste sans plafond connu.
     assert_eq!(sluicer.plafonds.rpm_connu("autre"), None);
+}
+
+/// Les en-têtes d'Albert 0.9.1 l'emportent sur la configuration, pour le
+/// modèle qui a répondu seulement.
+#[test]
+fn les_en_tetes_posent_les_plafonds_du_modele() {
+    let sluicer = sluicer_avec_rpm(true, 0, HashMap::from([("m".to_string(), 20)]));
+    let mut en_tetes = reqwest::header::HeaderMap::new();
+    for (nom, valeur) in [
+        ("x-ratelimit-limit-requests", "50"),
+        ("x-ratelimit-reset-requests", "1m0s"),
+        ("x-ratelimit-limit-tokens", "246000"),
+        ("x-ratelimit-reset-tokens", "41s"),
+    ] {
+        en_tetes.insert(nom, valeur.parse().expect("valeur d'en-tête"));
+    }
+
+    sluicer.apprendre_des_entetes("m", &en_tetes);
+
+    assert_eq!(sluicer.plafonds.rpm_connu("m"), Some(50));
+    assert_eq!(sluicer.plafonds.tpm_de("m"), Some(246_000));
+    assert_eq!(
+        sluicer.plafonds.rpm_poses()[0].1.source,
+        plafonds::SOURCE_ENTETES
+    );
+    assert_eq!(sluicer.plafonds.tpm_de("autre"), None);
 }
 
 /// En deçà de la fenêtre, l'attente est tronquée et la requête part vers un

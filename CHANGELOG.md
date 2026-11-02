@@ -13,8 +13,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - La fenêtre TPM compte comme Albert 0.9.1 : l'entrée plus la sortie, moins 80 % des jetons servis par le cache. Elle comptait le cache en entier et retenait trop longtemps les agents qui profitent du cache. `TPM_REMISE_CACHE` règle la remise, `0` rend l'ancien compte.
+- Le proxy lit les plafonds de chaque modèle dans les en-têtes `x-ratelimit-*` qu'Albert joint à ses réponses depuis sa 0.9.1. Ils l'emportent sur le compte et sur `ALBERT_RPM`. La page d'état les marque "en-têtes".
 
 ### Corrigé
+- Les 429 d'Albert 0.9.1 ("Token limit per minute exceeded.") sont de nouveau reconnus comme des refus de jetons ou de requêtes. Le journal affichait "R/T" au lieu de "TPM". Les anciens textes restent lus.
 - Service Linux (`services/service_linux.sh`) : l'unité ne s'ordonne plus après `graphical-session.target`. Sous KDE Neon, cette ligne fermait un cycle avec `default.target` et systemd pouvait annuler le démarrage du proxy. Une unité déjà installée se corrige à la main ou en relançant le script. (#99)
 
 ## [0.26.0] - 2026-10-31

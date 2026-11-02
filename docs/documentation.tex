@@ -578,6 +578,10 @@ Un refus l'emporte sur la déduction pendant une heure, puis la déduction repre
 
 \verb|ALBERT_RPM| n'est plus qu'une soupape, \verb|modele:valeur,...|, pour corriger une déduction fausse ou suppléer un garde-fou déclenché. Elle l'emporte sur la déduction, jamais sur un refus frais. Le nom est le nom court du modèle, celui de la page d'état ; le refus ne le nomme pas, le proxy range le plafond sous le nom qu'il a résolu pour la requête refusée. La page d'état montre la valeur qui décide, avec sa provenance.
 
+\subsubsection{Les en-têtes de quota}
+
+Depuis sa version 0.9.1, Albert joint à chaque réponse des en-têtes \verb|x-ratelimit-*| : pour les jetons comme pour les requêtes, le plafond de la fenêtre qui a le moins de reste, la minute ou la journée. Le délai avant remise à zéro les distingue, une minute au plus pour la première. Le proxy retient ces plafonds pour le modèle qui a répondu : ils l'emportent sur le compte et sur \verb|ALBERT_RPM| et reviennent à chaque réponse. Les 429 d'Albert ne citent plus de chiffre (\verb|Token limit per minute exceeded.|) ; le proxy en lit toujours la fenêtre et la ressource. Il lit encore le chiffre cité par les anciens textes.
+
 \subsubsection{Durée de validité}
 
 Aucune de ces valeurs n'est définitive, Albert peut changer les quotas. Les plafonds ne sont pas écrits sur disque : un redémarrage du proxy les remet tous en jeu.
@@ -598,6 +602,7 @@ Plafond RPM & Cité par un refus 429 & 1 heure \\
 Fenêtre de contexte & Déclarée par \verb|/v1/models|, corrigée par un refus & 1 heure \\
 Plafond TPM & Relevé sur \verb|/v1/me/info| & 6 heures \\
 Plafond TPM & Appris d'un refus 429 ou du trafic & 1 heure \\
+Plafonds RPM et TPM & Lus dans les en-têtes d'une réponse & 1 heure, relus à chaque réponse \\
 Dernier tour d'une conversation & Compté par Albert & 1 heure \\
 \hline
 \end{tabularx}

@@ -5,9 +5,9 @@
 //! première parce qu'Albert compte les jetons à l'admission, pas quand il
 //! répond.
 //!
-//! Rien ne sort de ces files avant la minute. Une requête refusée par un 429 a
-//! coûté son volume malgré tout (mesure du 2026-08-29) et une requête perdue
-//! en route a pu arriver chez Albert : les deux restent comptées.
+//! Rien ne sort de ces files avant la minute. Une requête refusée par un 429
+//! garde sa place pour sa reprise et une requête perdue en route a pu arriver
+//! chez Albert : les deux restent comptées.
 
 mod modele;
 pub(super) use modele::FenetreModele;

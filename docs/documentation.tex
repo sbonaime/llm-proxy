@@ -245,6 +245,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|PROXY_PORT| & Port d'écoute du proxy & \verb|8080| \\
 \verb|REASONING_|\textit{palier} & Politique du palier ou \verb|herite| & \verb|herite| \\
 \verb|REASONING_POLICY| & Raisonnement demandé à Albert : \verb|defaut|, \verb|client|, \verb|actif|, \verb|coupe| & \verb|defaut| \\
+\verb|REFUS_DANS_FENETRE| & Compter dans la fenêtre une requête refusée par un 429, comme Albert avant sa version 0.9.1 & \verb|false| \\
 \verb|RETRAIT_TOOL_CALLS_VIDES| & Retirer un tableau \verb|tool_calls| vide avant l'envoi à Albert & \verb|false| \\
 \verb|RETRY_ENABLED| & Réessais avec backoff sur les 429 et sur les pannes 502/503 & \verb|true| \\
 \verb|RETRY_PANNE_INTERVALLE_SECS| & Intervalle des reprises sur panne une fois le backoff épuisé, en secondes & \verb|60| \\
@@ -530,7 +531,7 @@ Cette fenêtre survit au redémarrage : elle part dans \verb|fenetre.json| à l'
 
 \subsubsection{Le coût d'un refus}
 
-Une requête refusée reste comptée une minute entière : mesuré le 29 août 2026, un 429 coûte autant qu'une requête servie, car Albert compte les jetons qu'il reçoit et non ceux auxquels il répond. La fenêtre retient donc toute requête partie, qu'elle aboutisse, soit refusée ou se perde en route.
+Depuis sa version 0.9.1, un 429 ne coûte rien chez Albert : ni jetons ni requête (mesuré le 2 novembre 2026). La fenêtre garde la place de la requête refusée, que la reprise réutilise, sans compter le refus en plus. Avant, un 429 coûtait autant qu'une requête servie (mesuré le 29 août 2026) ; \verb|REFUS_DANS_FENETRE=true| rend ce compte.
 
 \subsubsection{Le refus d'une requête trop grosse}
 

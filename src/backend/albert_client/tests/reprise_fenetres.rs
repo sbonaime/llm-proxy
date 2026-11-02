@@ -59,6 +59,7 @@ fn config_vers(uri: &str) -> Config {
         etat_persistant: false,
         retrait_tool_calls_vides: false,
         correction_appels_texte: true,
+        refus_dans_fenetre: false,
     }
 }
 

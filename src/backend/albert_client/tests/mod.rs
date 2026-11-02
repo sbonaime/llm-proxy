@@ -93,6 +93,7 @@ pub(in crate::backend::albert_client) fn config_vers(url_albert: &str) -> Config
         etat_persistant: false,
         retrait_tool_calls_vides: false,
         correction_appels_texte: true,
+        refus_dans_fenetre: false,
     }
 }
 
@@ -167,6 +168,7 @@ fn test_backend_creation() {
         etat_persistant: false,
         retrait_tool_calls_vides: false,
         correction_appels_texte: true,
+        refus_dans_fenetre: false,
     };
 
     let backend = AlbertBackend::new(config);

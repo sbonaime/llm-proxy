@@ -223,8 +223,8 @@ impl AlbertBackend {
         }
 
         // La place est prise dans la fenêtre avant l'envoi et n'en sort qu'à la
-        // purge, une minute plus tard : la requête a coûté son volume à Albert
-        // quel que soit son sort.
+        // purge, une minute plus tard : une requête perdue en route a pu
+        // arriver chez Albert, une requête refusée la garde pour sa reprise.
         let place = self
             .sluicer
             .attendre_sa_place(canonique, client, octets_nets, cle)
@@ -272,13 +272,16 @@ impl AlbertBackend {
             return retry::execute_simple(http, url, en_tetes, body).await;
         }
 
-        // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Le
-        // corps cite les plafonds, la seule source qui les nomme par modèle, et
-        // le refus a consommé son volume : la fenêtre doit le savoir.
+        // Chaque 429 vu par la reprise, y compris ceux qu'elle absorbe. Les
+        // anciens corps citaient les plafonds ; le refus ne coûte plus rien
+        // chez Albert depuis sa 0.9.1, sauf `REFUS_DANS_FENETRE=true`.
         let sur_refus = |corps: &str| {
             self.corriger_fenetre_apres_refus(modele, corps);
             self.sluicer.apprendre_du_refus(canonique, corps);
             self.sluicer.noter_refus(place, corps);
+            if self.config.refus_dans_fenetre {
+                self.sluicer.compter_refus(place);
+            }
             self.sluicer.sans_espoir(place, corps)
         };
 

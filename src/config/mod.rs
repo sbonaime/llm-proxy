@@ -211,6 +211,10 @@ pub struct Config {
     /// `CORRECTION_APPELS_OUTIL_TEXTE` : convertir un appel d'outil écrit
     /// dans le texte. Défaut true.
     pub correction_appels_texte: bool,
+
+    /// `REFUS_DANS_FENETRE` : compter dans la fenêtre une requête refusée par
+    /// un 429, comme Albert avant sa 0.9.1. Défaut false.
+    pub refus_dans_fenetre: bool,
 }
 
 impl Config {
@@ -269,6 +273,7 @@ impl Config {
             etat_persistant: parse_bool_env("ETAT_PERSISTANT", false),
             retrait_tool_calls_vides: parse_bool_env("RETRAIT_TOOL_CALLS_VIDES", false),
             correction_appels_texte: parse_bool_env("CORRECTION_APPELS_OUTIL_TEXTE", true),
+            refus_dans_fenetre: parse_bool_env("REFUS_DANS_FENETRE", false),
         })
     }
 

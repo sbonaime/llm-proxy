@@ -297,7 +297,9 @@ Ce qu'Albert compte, mesuré le 29 août 2026 sur `deepseek-v4-flash` : les jeto
 d'entrée seuls ; à l'admission de la requête et non à sa réponse, si bien qu'un
 429 coûte son volume comme une requête servie ; sur une fenêtre glissante, pas
 remise à zéro à la minute d'horloge. Le cache de préfixe d'Albert accélère le
-traitement sans rien changer au compte.
+traitement sans rien changer au compte. Albert 0.9.1 a changé ce compte le
+2 novembre 2026 : la sortie compte aussi, moins 0,8 fois le cache. Un 429 ne
+coûte plus rien (`REFUS_DANS_FENETRE=true` rend l'ancien compte).
 
 Le portillon avant l'envoi, la reprise après un 429 et la retenue du spreader
 après la réponse attendent donc sur le même calcul. La reprise dort la plus

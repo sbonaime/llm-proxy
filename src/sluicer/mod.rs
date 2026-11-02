@@ -290,11 +290,11 @@ impl Sluicer {
         }
     }
 
-    /// Note les jetons d'une requête refusée par un 429.
+    /// Note un refus 429 : plafond cité et refus après retenue.
     ///
-    /// Le refus a consommé son volume malgré tout : Albert compte à
-    /// l'admission, pas à la réponse. Sans cette entrée, la reprise repartait
-    /// en croyant la fenêtre plus libre qu'elle ne l'est.
+    /// Depuis sa 0.9.1, Albert ne compte plus une requête refusée (mesuré le
+    /// 2 novembre 2026) : la fenêtre n'en garde que la place, que la reprise
+    /// réutilise. Voir [`Sluicer::compter_refus`] pour l'ancien compte.
     pub fn noter_refus(&self, place: &Reservation, corps: &str) {
         // Albert compte moins de jetons que nous (texte des messages seul) :
         // on retient la charge admise avant le refus, au moins le chiffre cité.
@@ -307,11 +307,20 @@ impl Sluicer {
             self.plafonds
                 .retenir_tpm_du_refus(place.modele(), admise.max(cite));
         }
-        self.fenetres.compte(place.modele(), place.jetons());
         // Un 429 derrière une retenue dit que le plafond appliqué est faux.
         if place.retenue() {
             self.registre.noter_refus_apres_retenue();
         }
+    }
+
+    /// Compte une requête refusée comme une requête servie, sous
+    /// `REFUS_DANS_FENETRE=true`.
+    ///
+    /// Avant sa 0.9.1, Albert comptait le refus à l'admission (mesuré le
+    /// 29 août 2026). Sans cette entrée, la reprise repartait en croyant la
+    /// fenêtre plus libre qu'elle ne l'était.
+    pub fn compter_refus(&self, place: &Reservation) {
+        self.fenetres.compte(place.modele(), place.jetons());
     }
 
     /// Remplace la prédiction d'une requête par le compte réel d'Albert.

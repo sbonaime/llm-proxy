@@ -93,6 +93,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         etat_persistant: false,
         retrait_tool_calls_vides: false,
         correction_appels_texte: true,
+        refus_dans_fenetre: false,
     };
     AlbertBackend::new(config).expect("backend de test")
 }

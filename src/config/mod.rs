@@ -11,7 +11,9 @@
 //! doit exister avant le chargement de la configuration, pour en journaliser
 //! les erreurs (voir `crate::telemetry`).
 
+mod cle;
 mod lecture;
+pub use cle::{encoder_dans_env, lire_cle_albert};
 pub(crate) use lecture::{
     env_ou_defaut, parse_alias_env, parse_bool_env, parse_duree_secondes_env, parse_jetons_env,
     parse_pourcentage_env, parse_rpm_env,
@@ -222,8 +224,7 @@ impl Config {
         }
 
         Ok(Config {
-            proxy_host: env::var("PROXY_HOST")
-                .unwrap_or_else(|_| "127.0.0.1".to_string()),
+            proxy_host: env::var("PROXY_HOST").unwrap_or_else(|_| "127.0.0.1".to_string()),
             proxy_port: env::var("PROXY_PORT")
                 .unwrap_or_else(|_| "8080".to_string())
                 .parse()
@@ -234,8 +235,7 @@ impl Config {
                 .map(|jeton| jeton.trim().to_string())
                 .filter(|jeton| !jeton.is_empty()),
             albert_api_url: env_ou_defaut("ALBERT_API_URL", "https://albert.api.etalab.gouv.fr/v1"),
-            albert_api_key: env::var("ALBERT_API_KEY")
-                .context("ALBERT_API_KEY doit être défini dans le fichier .env ou dans les variables d'environnement")?,
+            albert_api_key: lire_cle_albert()?,
             retry_enabled: parse_bool_env("RETRY_ENABLED", true),
             retry_panne_intervalle_secs: parse_duree_secondes_env(
                 "RETRY_PANNE_INTERVALLE_SECS",

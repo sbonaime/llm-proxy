@@ -7,6 +7,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- `ALBERT_API_KEY_CRYPT=true` : au démarrage, le proxy réécrit encodée (`crypt:...`) la clé Albert laissée en clair dans le `.env`. Seule cette ligne change. La valeur du fichier échappe à un scan qui cherche `sk-...`, pas à un programme qui rejoue le décodage. Fichier en lecture seule ou clé lue hors du `.env` : la clé reste telle quelle. Désactivé par défaut. (#100)
+- `llm-proxy --key` affiche la clé Albert en clair, décodée si besoin, pour un outil qui la lit dans le `.env` : `ALBERT_API_KEY=$(llm-proxy --key)`. Les scripts `mesurer.sh` et `appel-outil.sh` s'en servent. (#100)
+
 ### Corrigé
 - Service Linux (`services/service_linux.sh`) : l'unité ne s'ordonne plus après `graphical-session.target`. Sous KDE Neon, cette ligne fermait un cycle avec `default.target` et systemd pouvait annuler le démarrage du proxy. Une unité déjà installée se corrige à la main ou en relançant le script. (#99)
 

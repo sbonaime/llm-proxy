@@ -22,6 +22,10 @@ if [ -z "${ALBERT_API_KEY:-}" ] && [ -f "$RACINE/.env" ]; then
     # shellcheck disable=SC1091
     set -a; source "$RACINE/.env"; set +a
 fi
+# Clé encodée par ALBERT_API_KEY_CRYPT : le proxy la rend en clair.
+if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
+    ALBERT_API_KEY="$(cd "$RACINE" && cargo run --quiet -- --key)"
+fi
 : "${ALBERT_API_URL:?ALBERT_API_URL absent de l'environnement et du .env}"
 : "${ALBERT_API_KEY:?ALBERT_API_KEY absent de l'environnement et du .env}"
 

@@ -220,6 +220,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \hline
 \endhead
 \verb|ALBERT_API_KEY| & Clé d'API Albert (requise) & (aucun) \\
+\verb|ALBERT_API_KEY_CRYPT| & Réécrit au démarrage la clé du \verb|.env| encodée (\verb|crypt:...|), si elle y est en clair & \verb|false| \\
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
@@ -799,7 +800,7 @@ Vers l'extérieur, le proxy ne joint que ces destinations :
 
 Le proxy n'appelle ni CDN ni service de télémétrie. Il signale une nouvelle version sans l'installer : la mise à jour reste manuelle.
 
-Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service. Sous Linux, le \verb|.env| se protège en \verb|chmod 600| : l'installeur le crée ainsi. Sous Windows, le dossier du proxy se range dans le profil de l'utilisateur (\verb|%USERPROFILE%|) : à la racine d'un disque, comme dans \verb|C:\llm-proxy|, les autres comptes de la machine peuvent lire et modifier son contenu, \verb|.env| et binaire compris.
+Le proxy écrit deux choses à côté du \verb|.env| : \verb|etat.json| pour les compteurs de la page d'état et \verb|cache-relais/| pour les embeddings et rerank déjà servis (\autoref{sec:endpoints:rag}). Ce dossier contient les textes envoyés et se protège comme le journal. Le proxy n'écrit rien d'autre : les conversations transitent en mémoire le temps de la requête. Les clés vivent dans le \verb|.env| ou dans les variables d'environnement du service. Avec \verb|ALBERT_API_KEY_CRYPT=true|, la clé Albert du \verb|.env| est réécrite encodée : elle échappe à un scan qui cherche \verb|sk-...|, pas à un programme qui rejoue le décodage du proxy. Un outil qui a besoin de la clé la lit en clair avec \verb|llm-proxy --key|. Sous Linux, le \verb|.env| se protège en \verb|chmod 600| : l'installeur le crée ainsi. Sous Windows, le dossier du proxy se range dans le profil de l'utilisateur (\verb|%USERPROFILE%|) : à la racine d'un disque, comme dans \verb|C:\llm-proxy|, les autres comptes de la machine peuvent lire et modifier son contenu, \verb|.env| et binaire compris.
 
 Une seule chose survit à la requête, en mémoire : les 300 dernières lignes de journal, que la page \verb|/log| sert sur \verb|/journal| (\autoref{sec:journal:log}). Le tampon disparaît à l'arrêt du proxy.
 

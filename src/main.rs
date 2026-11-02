@@ -60,6 +60,9 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let config = Config::from_env()?;
+    if config::parse_bool_env("ALBERT_API_KEY_CRYPT", false) {
+        config::encoder_dans_env();
+    }
     info!("✅ Configuration chargée avec succès");
     info!("   Proxy: {}:{}", config.proxy_host, config.proxy_port);
     info!("   Backend: {}", config.albert_api_url);

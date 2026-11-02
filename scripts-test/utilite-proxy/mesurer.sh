@@ -116,6 +116,10 @@ charger_configuration() {
     set -a; source "${RACINE}/.env"; set +a
     origine_cle="${RACINE}/.env"
   fi
+  # Clé encodée par ALBERT_API_KEY_CRYPT : le proxy la rend en clair.
+  if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
+    ALBERT_API_KEY="$(cd "${RACINE}" && cargo run --quiet -- --key)"
+  fi
   : "${ALBERT_API_URL:?ALBERT_API_URL absent de l'environnement et du .env}"
   : "${ALBERT_API_KEY:?ALBERT_API_KEY absent de l'environnement et du .env}"
 }

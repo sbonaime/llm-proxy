@@ -51,7 +51,8 @@ fn ligne_version() -> String {
     )
 }
 
-/// Traite `--version` et `--help`, rend `false` s'il n'y a plus rien à faire.
+/// Traite `--version`, `--help` et `--key`, rend `false` s'il n'y a plus rien
+/// à faire.
 /// Avant tout le reste : `llm-proxy --version` démarrait le proxy et échouait à
 /// prendre un port déjà tenu.
 pub fn poursuivre_apres_arguments() -> bool {
@@ -66,16 +67,33 @@ pub fn poursuivre_apres_arguments() -> bool {
         "-h" | "--help" => {
             println!("{}", ligne_version());
             println!();
-            println!("Usage : llm-proxy");
+            println!("Usage : llm-proxy [--key]");
             println!();
-            println!("Le proxy ne prend aucun argument. Il se règle par des");
-            println!("variables d'environnement, lues dans le fichier .env de son");
-            println!("répertoire de travail. Voir .env.example et documentation.pdf.");
+            println!("Le proxy se règle par des variables d'environnement, lues");
+            println!("dans le fichier .env de son répertoire de travail. Voir");
+            println!(".env.example et documentation.pdf.");
+            println!();
+            println!("  --key  affiche la clé Albert en clair, même encodée par");
+            println!("         ALBERT_API_KEY_CRYPT, pour un outil qui en a besoin.");
             false
+        }
+        "--key" => {
+            // Même lecture qu'au démarrage : .env du répertoire, puis environnement.
+            let _ = dotenvy::dotenv();
+            match crate::config::lire_cle_albert() {
+                Ok(cle) => {
+                    println!("{cle}");
+                    false
+                }
+                Err(erreur) => {
+                    eprintln!("{erreur:#}");
+                    std::process::exit(1);
+                }
+            }
         }
         autre => {
             eprintln!("Argument inconnu : {autre}");
-            eprintln!("Le proxy n'en attend aucun. `llm-proxy --help` pour en savoir plus.");
+            eprintln!("`llm-proxy --help` pour en savoir plus.");
             std::process::exit(2);
         }
     }

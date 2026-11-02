@@ -73,8 +73,7 @@ pub fn poursuivre_apres_arguments() -> bool {
             println!("dans le fichier .env de son répertoire de travail. Voir");
             println!(".env.example et documentation.pdf.");
             println!();
-            println!("  --key  affiche la clé Albert en clair, même encodée par");
-            println!("         ALBERT_API_KEY_CRYPT, pour un outil qui en a besoin.");
+            println!("  --key  affiche la clé Albert en clair, même encodée.");
             false
         }
         "--key" => {

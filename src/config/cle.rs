@@ -1,8 +1,7 @@
-//! Clé Albert encodée au repos dans le `.env` (`ALBERT_API_KEY_CRYPT`).
+//! Clé Albert encodée dans le `.env` (`ALBERT_API_KEY_CRYPT`).
 //!
-//! Un masque, pas un chiffrement : la valeur lue dans le fichier n'est plus
-//! utilisable directement et échappe à un scan qui cherche `sk-...`. Un
-//! programme qui rejoue le décodage de ce module retrouve la clé.
+//! Simple masque : un scan qui cherche `sk-...` ne trouve plus la clé, mais
+//! ce code la décode.
 
 use anyhow::{bail, Context, Result};
 use std::env;
@@ -60,9 +59,8 @@ fn decoder(valeur: &str) -> Result<String> {
     String::from_utf8(clair).context(ILLISIBLE)
 }
 
-/// Réécrit sous forme encodée la clé laissée en clair dans le `.env` chargé.
-///
-/// Un échec n'arrête pas le proxy : la clé reste en clair, le journal le dit.
+/// Encode la clé du `.env` si elle y est en clair. Un échec n'arrête pas le
+/// proxy, il est journalisé.
 pub fn encoder_dans_env() {
     let Ok(brute) = env::var("ALBERT_API_KEY") else {
         return;
@@ -115,8 +113,8 @@ fn reecrire_fichier(chemin: &Path, cle: &str) -> Result<bool> {
     Ok(true)
 }
 
-/// Remplace la ligne `ALBERT_API_KEY=` qui porte `cle` en clair, le reste du
-/// fichier à l'octet près. `None` si aucune ligne ne la porte.
+/// Encode la ligne `ALBERT_API_KEY=<cle>` sans toucher au reste. `None` si
+/// elle manque.
 fn reecrire(contenu: &str, cle: &str) -> Option<String> {
     let mut trouvee = false;
     let mut sortie = String::new();

@@ -144,12 +144,10 @@ une page tierce ne peut ni lire ni modifier les collections.
   Sous Windows, ranger le dossier du proxy dans le profil de l'utilisateur
   (`%USERPROFILE%`) : à la racine d'un disque, comme dans `C:\llm-proxy`, les
   autres comptes de la machine peuvent lire et modifier son contenu, `.env` et
-  binaire compris. Avec `ALBERT_API_KEY_CRYPT=true` (désactivé par défaut),
-  le proxy réécrit la clé Albert encodée dans le `.env` : elle échappe à un
-  scan qui cherche `sk-...`, pas à un programme qui rejoue son décodage ou
-  lance `llm-proxy --key`. La réécriture remplace le fichier : ses droits de
-  base sont recopiés, mais pas son propriétaire, son groupe ni des droits
-  Windows posés sur le seul `.env`
+  binaire compris. `ALBERT_API_KEY_CRYPT=true` encode la clé dans le `.env` :
+  un scan qui cherche `sk-...` ne la trouve plus, `llm-proxy --key` la rend
+  en clair. La réécriture garde les droits Unix du fichier, pas son
+  propriétaire ni des droits Windows posés sur lui seul
 - **`etat.json`**, à côté du `.env`, seulement avec `ETAT_PERSISTANT=true`
   (désactivé par défaut) : les compteurs de la page d'état. Aucune
   conversation ni clé, seulement les noms de clients (`User-Agent` abrégé) déjà

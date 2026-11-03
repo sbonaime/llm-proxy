@@ -47,6 +47,9 @@ fn retenir_panne_de_test(prevue: std::time::Duration) -> crate::sluicer::GardeAt
     crate::sluicer::Sluicer::pour_test().retenir_panne("test", prevue)
 }
 
+/// Pas de fenêtre de quota ici : rien à redater au renvoi.
+fn sans_renvoi() {}
+
 fn en_tetes() -> EnTetes<'static> {
     EnTetes {
         auth_token: "tok",
@@ -103,6 +106,7 @@ fn suivi_de_panne<'a>(
         attente: &sans_attente,
         retenir: &retenir_de_test,
         retenir_panne: &retenir_panne_de_test,
+        renvoyer: &sans_renvoi,
         intervalle_panne: palier,
     }
 }

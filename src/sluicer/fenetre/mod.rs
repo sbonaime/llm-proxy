@@ -6,8 +6,8 @@
 //! répond.
 //!
 //! Rien ne sort de ces files avant la minute. Une requête refusée par un 429
-//! garde sa place pour sa reprise et une requête perdue en route a pu arriver
-//! chez Albert : les deux restent comptées.
+//! garde sa place, redatée au renvoi de sa reprise. Une requête perdue en
+//! route a pu arriver chez Albert : elle reste comptée.
 
 mod modele;
 pub(super) use modele::FenetreModele;
@@ -231,6 +231,16 @@ impl Fenetres {
             fenetre.charge().0,
             fenetre.plus_ancienne_entree().map(|(instant, _)| instant),
         )
+    }
+
+    /// Redate la place d'une requête qui repart après un 429.
+    pub(super) fn redater(&self, modele: &str, id: u64, jetons: u32) {
+        if let Ok(mut modeles) = self.modeles.lock() {
+            modeles
+                .entry(modele.to_string())
+                .or_default()
+                .redater(id, jetons, Instant::now());
+        }
     }
 
     /// Note des jetons comptés par Albert sans réservation à confirmer.

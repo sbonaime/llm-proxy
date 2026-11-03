@@ -44,6 +44,7 @@ async fn delais_de_reprise(pannes: u64, palier: u64) -> (Vec<std::time::Duration
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne,
+            renvoyer: &sans_renvoi,
             intervalle_panne: std::time::Duration::from_secs(palier),
         },
     )
@@ -120,6 +121,7 @@ async fn la_sante_porte_la_panne_pendant_la_reprise_puis_s_efface() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne,
+            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -187,6 +189,7 @@ async fn un_429_efface_la_panne() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
+            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )

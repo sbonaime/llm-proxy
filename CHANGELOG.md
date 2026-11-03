@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- Une reprise après un 429 prend désormais sa place dans la fenêtre au moment où elle repart, pas à son premier envoi. Albert la compte à ce départ : la place sortait une dizaine de secondes trop tôt ; sur une fenêtre pleine, chaque reprise provoquait un nouveau 429 une minute plus tard.
+
 ## [0.27.0] - 2026-11-02
 
 ### Ajouté

@@ -1,13 +1,9 @@
 //! # Fenêtre glissante d'une minute, modèle par modèle
 //!
-//! Deux files par modèle : les requêtes parties dont la réponse n'est pas
-//! encore connue et ce qu'Albert a compté. Les deux pèsent sur le quota, la
-//! première parce qu'Albert compte les jetons à l'admission, pas quand il
-//! répond.
-//!
-//! Rien ne sort de ces files avant la minute. Une requête refusée par un 429
-//! garde sa place pour sa reprise et une requête perdue en route a pu arriver
-//! chez Albert : les deux restent comptées.
+//! Deux files par modèle : les requêtes en cours et ce qu'Albert a compté.
+//! Albert compte une requête à sa fin et, à l'entrée, ne regarde que les
+//! requêtes terminées dans la minute (mesuré le 3 novembre 2026) : seule la
+//! seconde file pèse sur l'attente, la première sert à la page d'état.
 
 mod modele;
 pub(super) use modele::FenetreModele;
@@ -58,32 +54,21 @@ pub(super) struct Fenetres {
 
 impl Fenetres {
     /// Temps à attendre avant d'appeler `modele` pour rester sous `limite`
-    /// jetons d'entrée par minute, `None` s'il reste de la place. `exclure`
-    /// écarte la réservation de la requête pour qui on calcule.
-    pub(super) fn attente_jetons(
-        &self,
-        modele: &str,
-        limite: u64,
-        exclure: Option<u64>,
-    ) -> Option<Duration> {
+    /// jetons par minute, `None` s'il reste de la place.
+    pub(super) fn attente_jetons(&self, modele: &str, limite: u64) -> Option<Duration> {
         let mut modeles = self.modeles.lock().ok()?;
         modeles
             .get_mut(modele)?
-            .attente_jetons(limite, Instant::now(), exclure)
+            .attente_jetons(limite, Instant::now())
     }
 
     /// Même calcul pour les requêtes par minute, chaque entrée comptant pour
     /// une.
-    pub(super) fn attente_requetes(
-        &self,
-        modele: &str,
-        limite: u64,
-        exclure: Option<u64>,
-    ) -> Option<Duration> {
+    pub(super) fn attente_requetes(&self, modele: &str, limite: u64) -> Option<Duration> {
         let mut modeles = self.modeles.lock().ok()?;
         modeles
             .get_mut(modele)?
-            .attente_requetes(limite, Instant::now(), exclure)
+            .attente_requetes(limite, Instant::now())
     }
 
     /// Prend la place d'une requête qui part, sur une estimation en jetons.
@@ -113,9 +98,8 @@ impl Fenetres {
         }
     }
 
-    /// Prend la place sous le même verrou que le calcul d'attente : en deux
-    /// prises, tous les attendants se réveillent ensemble sur la même place et
-    /// Albert refuse le surnombre. Un plafond à `None` ne contraint pas.
+    /// Prend la place sous le même verrou que le calcul d'attente. Un plafond à
+    /// `None` ne contraint pas.
     pub(super) fn tenter(
         &self,
         modele: &str,
@@ -146,9 +130,8 @@ impl Fenetres {
         let maintenant = Instant::now();
         let (requetes, jetons) = match modeles.get_mut(modele) {
             Some(fenetre) => (
-                plafond_requetes
-                    .and_then(|limite| fenetre.attente_requetes(limite, maintenant, None)),
-                plafond_jetons.and_then(|limite| fenetre.attente_jetons(limite, maintenant, None)),
+                plafond_requetes.and_then(|limite| fenetre.attente_requetes(limite, maintenant)),
+                plafond_jetons.and_then(|limite| fenetre.attente_jetons(limite, maintenant)),
             ),
             // Modèle jamais appelé : la fenêtre est vide, rien ne retient.
             None => (None, None),
@@ -319,8 +302,8 @@ pub(crate) struct FenetreExportee {
 /// Place prise dans la fenêtre d'un modèle, à confirmer quand Albert a répondu.
 ///
 /// Simple jeton : la lâcher ne rend rien, la place sort d'elle-même au bout
-/// d'une minute. Elle voyage jusqu'à `usage.prompt_tokens`, seul endroit où
-/// l'estimation devient un compte réel.
+/// d'une minute. Elle voyage jusqu'à la fin de la réponse, où elle devient un
+/// compte réel.
 pub struct Reservation {
     modele: String,
     id: u64,

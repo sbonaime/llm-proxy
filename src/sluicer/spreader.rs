@@ -86,7 +86,7 @@ impl Sluicer {
             .prediction
             .predire(place.cle(), place.modele(), octets_suivants);
 
-        let (requetes, jetons) = self.attentes(place.modele(), predit, None);
+        let (requetes, jetons) = self.attentes(place.modele(), predit);
         let fenetre = requetes.max(jetons);
         // Même règle que le portillon : à égalité, le RPM.
         let cause_fenetre = if requetes >= jetons {
@@ -128,7 +128,7 @@ impl Sluicer {
 
         // Un seul appel pour deux réponses : rien sous le seuil, sinon le temps
         // qu'il faut pour y repasser, qui borne la retenue.
-        let borne = self.fenetres.attente_jetons(nom, seuil_jetons, None)?;
+        let borne = self.fenetres.attente_jetons(nom, seuil_jetons)?;
 
         let (total, plus_ancien) = self.fenetres.charge(nom);
         let budget = plafond.saturating_sub(total);

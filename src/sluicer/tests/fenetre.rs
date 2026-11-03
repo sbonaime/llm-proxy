@@ -117,111 +117,64 @@ fn la_fenetre_pleine_donne_le_temps_a_attendre() {
     fenetre.compte(600, maintenant - Duration::from_secs(10));
 
     // Sous la limite : rien à attendre.
-    assert_eq!(fenetre.attente_jetons(2000, maintenant, None), None);
+    assert_eq!(fenetre.attente_jetons(2000, maintenant), None);
 
     // Au-dessus : la sortie du premier appel de la fenêtre suffit à repasser
     // sous la limite, soit 10 s d'attente.
-    let attente = fenetre.attente_jetons(1000, maintenant, None).unwrap();
+    let attente = fenetre.attente_jetons(1000, maintenant).unwrap();
     assert_eq!(attente.as_secs(), 10);
 
     // Limite plus basse que le seul appel restant : il faut attendre la sortie
     // des deux, soit 50 s.
-    let attente = fenetre.attente_jetons(500, maintenant, None).unwrap();
+    let attente = fenetre.attente_jetons(500, maintenant).unwrap();
     assert_eq!(attente.as_secs(), 50);
 
     // La fenêtre est sous le plafond de 2000, mais une requête de 900 jetons le
     // dépasserait. L'appelant retire sa place du plafond : 2000 - 900. Sans ça,
     // la requête partait vers un 429 certain.
-    assert!(fenetre.attente_jetons(1100, maintenant, None).is_some());
+    assert!(fenetre.attente_jetons(1100, maintenant).is_some());
 }
 
-/// La course que la réservation existe pour fermer : sans elle, deux requêtes
-/// concurrentes voient la même place libre et partent ensemble.
+/// Albert ne voit pas les requêtes en cours quand il en accepte une nouvelle :
+/// 107 sur 110 acceptées d'un coup sous un plafond de 100 (3 novembre 2026).
 #[test]
-fn une_requete_en_vol_occupe_la_fenetre() {
+fn une_requete_en_cours_ne_compte_pas() {
     let mut fenetre = FenetreModele::default();
     let maintenant = Instant::now();
 
     fenetre.compte(600, maintenant);
-
-    // Sous une limite de 1000, il reste de la place pour une requête.
-    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
-
-    // La première part et prend sa place. La seconde ne doit plus la voir.
     fenetre.reserver(600, 1, maintenant);
-    assert!(
-        fenetre.attente_jetons(1000, maintenant, None).is_some(),
-        "la requête en vol doit occuper la fenêtre"
-    );
+
+    assert_eq!(fenetre.attente_jetons(1000, maintenant), None);
+    assert_eq!(fenetre.attente_requetes(2, maintenant), None);
 }
 
-/// L'autre moitié de la même course : occuper la fenêtre ne suffit pas si le
-/// calcul et la réservation se font en deux prises de verrou. Les attendants
-/// d'une fenêtre pleine visent tous le même instant de libération, se
-/// réveillent ensemble et prennent la même place ; Albert refuse le surnombre.
-/// `tenter` les enchaîne sous un seul verrou, la seconde repart donc en attente.
+/// Albert compte une requête à sa fin, même partie depuis plus d'une minute.
 #[test]
-fn deux_tentatives_ne_prennent_pas_la_meme_place() {
-    let fenetres = Fenetres::default();
-    fenetres.compte("m", 1);
+fn une_requete_compte_a_sa_fin() {
+    let mut fenetre = FenetreModele::default();
 
-    // Plafond de 2 requêtes et une entrée : il reste une place, la première la
-    // prend.
-    assert!(fenetres.tenter("m", Some(2), None, 0, 0, CLE).is_ok());
+    fenetre.reserver(600, 1, Instant::now() - Duration::from_secs(90));
+    fenetre.confirmer(1, 600);
 
-    // La fenêtre est pleine depuis la ligne précédente : la seconde attend la
-    // sortie de la plus ancienne des deux entrées, arrivée à l'instant.
-    let Err((requetes, jetons)) = fenetres.tenter("m", Some(2), None, 0, 0, CLE) else {
-        panic!("la seconde tentative devait rendre une attente");
-    };
-    assert!(jetons.is_none(), "aucun plafond de jetons n'a été posé");
-    let attente = requetes.expect("l'attente des requêtes");
-    assert!(attente <= FENETRE_QUOTA);
+    let attente = fenetre.attente_requetes(1, Instant::now()).unwrap();
     assert!(attente > FENETRE_QUOTA - Duration::from_secs(1));
 }
 
-/// La place ne se rend pas : une requête perdue en route a pu arriver chez
-/// Albert, qui compte à l'admission. Elle sort par la purge, pas avant.
-#[test]
-fn une_reservation_lachee_reste_comptee() {
-    let fenetres = Fenetres::default();
-
-    drop(fenetres.reserver("m", 600, 2_400, CLE));
-
-    assert!(
-        fenetres.attente_jetons("m", 500, None).is_some(),
-        "la place doit tenir la minute même sans confirmation"
-    );
-}
-
-/// Une réservation jamais confirmée ne bloque pas le modèle plus longtemps que
-/// la fenêtre.
-#[test]
-fn une_reservation_oubliee_s_ecoule_avec_la_fenetre() {
-    let mut fenetre = FenetreModele::default();
-    let maintenant = Instant::now();
-
-    fenetre.reserver(5000, 1, maintenant - Duration::from_secs(61));
-
-    assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
-}
-
-/// La confirmation corrige l'estimation sans rendre la place : l'estimation
+/// La confirmation remplace l'estimation par le compte réel : l'estimation
 /// vaut la taille du corps divisée par quatre, Albert compte autrement.
 #[test]
 fn confirmer_remplace_l_estimation_par_le_compte_reel() {
     let mut fenetre = FenetreModele::default();
-    let maintenant = Instant::now();
 
-    fenetre.reserver(600, 1, maintenant);
-    assert!(fenetre.attente_jetons(500, maintenant, None).is_some());
-
-    // Albert n'a compté que 100 jetons : la place se rétrécit d'autant.
+    fenetre.reserver(600, 1, Instant::now());
     fenetre.confirmer(1, 100);
-    assert_eq!(fenetre.attente_jetons(500, maintenant, None), None);
+
+    let apres = Instant::now();
+    assert_eq!(fenetre.attente_jetons(500, apres), None);
     assert!(
-        fenetre.attente_jetons(100, maintenant, None).is_some(),
-        "l'appel compté pèse toujours sur la fenêtre"
+        fenetre.attente_jetons(100, apres).is_some(),
+        "l'appel compté pèse sur la fenêtre"
     );
 }
 
@@ -233,10 +186,8 @@ fn la_plus_ancienne_entree_donne_sa_date_et_ses_jetons() {
     assert_eq!(fenetre.plus_ancienne_entree(), None);
 
     let depart = Instant::now();
-    fenetre.reserver(300, 1, depart);
-    fenetre.confirmer(1, 300);
-    fenetre.reserver(700, 2, depart + Duration::from_secs(10));
-    fenetre.confirmer(2, 700);
+    fenetre.compte(300, depart);
+    fenetre.compte(700, depart + Duration::from_secs(10));
 
     let (instant, jetons) = fenetre
         .plus_ancienne_entree()

@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- La fenêtre compte désormais une requête à la fin de sa réponse, comme Albert 0.9.1, pas à son départ. Les requêtes en cours ne retiennent plus les suivantes : Albert les ignore quand il en accepte une nouvelle. Le proxy libérait la place trop tôt dès qu'une réponse durait plus de 3 s, d'où des salves de 429 sous forte charge.
+
 ## [0.27.0] - 2026-11-02
 
 ### Ajouté

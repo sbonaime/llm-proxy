@@ -8,12 +8,10 @@ use std::time::{Duration, Instant};
 /// La minute écoulée pour un modèle.
 #[derive(Default)]
 pub struct FenetreModele {
-    /// Requêtes parties mais pas encore comptées : instant, jetons estimés,
-    /// identifiant. Sans elles, deux requêtes concurrentes voient la même place
-    /// libre et partent ensemble.
+    /// Requêtes en cours : départ, jetons estimés, identifiant. La page les
+    /// montre ; Albert les ignore jusqu'à leur fin, le calcul d'attente aussi.
     reserves: VecDeque<(Instant, u32, u64)>,
-    /// Ce qu'Albert a compté dans la minute : instant, jetons d'entrée. Les
-    /// requêtes refusées y figurent aussi, un 429 coûtant son volume.
+    /// Ce qu'Albert a compté dans la minute : instant de fin, jetons.
     comptes: VecDeque<(Instant, u32)>,
     /// Allures à l'instant `allure_a`, en jetons et en requêtes : ce que
     /// montrent les deux barres de la page d'état.
@@ -77,17 +75,16 @@ impl FenetreModele {
         self.peser(jetons as f64, 1.0, Duration::ZERO, maintenant);
     }
 
-    /// Remplace l'estimation d'une réservation par le compte réel, en gardant
-    /// son instant de départ : c'est lui qui date la place dans la fenêtre.
-    /// Sans réservation, la purge est passée et Albert ne compte plus non plus.
+    /// Compte une requête terminée, datée de sa fin : Albert la compte à ce
+    /// moment-là (mesuré le 3 novembre 2026).
     pub fn confirmer(&mut self, id: u64, jetons_reels: u32) {
         let maintenant = Instant::now();
         self.purger(maintenant);
+        self.comptes.push_back((maintenant, jetons_reels));
         let Some(position) = self.reserves.iter().position(|(_, _, r)| *r == id) else {
             return;
         };
         if let Some((depart, estimes, _)) = self.reserves.remove(position) {
-            self.comptes.push_back((depart, jetons_reels));
             self.peser(
                 jetons_reels as f64 - estimes as f64,
                 0.0,
@@ -98,8 +95,8 @@ impl FenetreModele {
     }
 
     /// Les entrées de la minute, âge en millisecondes et jetons, pour l'écrire
-    /// sur disque. Les réservations en vol y entrent à leur estimation : Albert
-    /// les a comptées à l'admission, le redémarrage n'y change rien.
+    /// sur disque. Les requêtes en cours y entrent à leur estimation : coupées
+    /// par l'arrêt, elles peuvent encore être comptées par Albert.
     pub fn exporter(&self, maintenant: Instant) -> Vec<(u64, u32)> {
         self.comptes
             .iter()
@@ -163,29 +160,17 @@ impl FenetreModele {
             .min_by_key(|(instant, _)| *instant)
     }
 
-    /// Temps à attendre pour repasser sous `limite` jetons d'entrée, `None`
-    /// s'il reste de la place. Retirer les entrées par la tête simule
-    /// l'écoulement ; les requêtes en vol comptent comme les appels aboutis.
-    pub fn attente_jetons(
-        &mut self,
-        limite: u64,
-        maintenant: Instant,
-        exclure: Option<u64>,
-    ) -> Option<Duration> {
+    /// Temps à attendre pour repasser sous `limite` jetons, `None` s'il reste
+    /// de la place. Retirer les entrées par la tête simule l'écoulement. Les
+    /// requêtes en cours ne comptent pas : Albert ne les voit pas à l'entrée.
+    pub fn attente_jetons(&mut self, limite: u64, maintenant: Instant) -> Option<Duration> {
         self.purger(maintenant);
 
-        // Les deux files fusionnées par ancienneté : c'est l'ordre dans lequel
-        // la place se libère et donc celui du calcul d'attente.
+        // Rangées par ancienneté : c'est l'ordre dans lequel la place se libère.
         let mut fenetre: Vec<(Instant, u64)> = self
             .comptes
             .iter()
             .map(|(instant, jetons)| (*instant, *jetons as u64))
-            .chain(
-                self.reserves
-                    .iter()
-                    .filter(|(_, _, reserve)| Some(*reserve) != exclure)
-                    .map(|(instant, jetons, _)| (*instant, *jetons as u64)),
-            )
             .collect();
         fenetre.sort_by_key(|(instant, _)| *instant);
 
@@ -205,27 +190,12 @@ impl FenetreModele {
 
     /// Temps à attendre pour que la fenêtre repasse sous `limite` requêtes.
     ///
-    /// Même calcul que pour les jetons, chaque entrée comptant pour une. Les
-    /// requêtes en vol comptent aussi : leur réservation vaut occupation.
-    pub fn attente_requetes(
-        &mut self,
-        limite: u64,
-        maintenant: Instant,
-        exclure: Option<u64>,
-    ) -> Option<Duration> {
+    /// Même calcul que pour les jetons, chaque requête terminée comptant pour
+    /// une.
+    pub fn attente_requetes(&mut self, limite: u64, maintenant: Instant) -> Option<Duration> {
         self.purger(maintenant);
 
-        let mut instants: Vec<Instant> = self
-            .comptes
-            .iter()
-            .map(|(instant, _)| *instant)
-            .chain(
-                self.reserves
-                    .iter()
-                    .filter(|(_, _, reserve)| Some(*reserve) != exclure)
-                    .map(|(instant, _, _)| *instant),
-            )
-            .collect();
+        let mut instants: Vec<Instant> = self.comptes.iter().map(|(instant, _)| *instant).collect();
         instants.sort_unstable();
 
         let mut total = instants.len() as u64;

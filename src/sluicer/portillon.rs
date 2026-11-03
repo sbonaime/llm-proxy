@@ -26,12 +26,11 @@ impl Sluicer {
         &self,
         nom: &str,
         estimation: u32,
-        exclure: Option<u64>,
     ) -> (Option<Duration>, Option<Duration>) {
         let requetes = self
             .plafonds
             .rpm_connu(nom)
-            .and_then(|limite| self.fenetres.attente_requetes(nom, limite as u64, exclure))
+            .and_then(|limite| self.fenetres.attente_requetes(nom, limite as u64))
             .map(|attente| attente + MARGE_FENETRE);
 
         // La place de la requête est retirée du plafond : attendre d'être sous
@@ -41,7 +40,7 @@ impl Sluicer {
             .plafonds
             .tpm_de(nom)
             .and_then(|limite| limite.checked_sub(estimation as u64))
-            .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile, exclure))
+            .and_then(|plafond_utile| self.fenetres.attente_jetons(nom, plafond_utile))
             .map(|attente| attente + MARGE_FENETRE);
 
         (requetes, jetons)
@@ -103,7 +102,7 @@ impl Sluicer {
             .tours
             .devant(nom, ticket.id())
             .into_iter()
-            .any(|predits| self.attentes(nom, predits, None) == (None, None))
+            .any(|predits| self.attentes(nom, predits) == (None, None))
     }
 
     /// Retient la requête tant qu'une fenêtre est pleine, puis prend sa place.
@@ -159,7 +158,7 @@ impl Sluicer {
             let essai = if a_son_tour {
                 self.tenter_place(nom, predits, octets, cle)
             } else {
-                Err(self.attentes(nom, predits, None))
+                Err(self.attentes(nom, predits))
             };
             let (requetes, jetons) = match essai {
                 Ok(mut place) => {

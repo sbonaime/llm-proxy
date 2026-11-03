@@ -59,7 +59,8 @@ async fn la_place_garde_le_temps_d_attente() {
     assert_eq!(libre.attente(), Duration::ZERO);
     assert!(!libre.retenue());
 
-    // La fenêtre est pleine : la requête suivante attend.
+    // Elle se termine, la fenêtre est pleine : la requête suivante attend.
+    sluicer.confirmer(&libre, 1, 0, 0);
     let retenue = sluicer.attendre_sa_place("m", "test", 0, CLE).await;
     assert!(retenue.attente() > Duration::from_secs(1));
     assert!(retenue.retenue());
@@ -73,9 +74,9 @@ async fn un_refus_compte_remplit_la_fenetre_et_retient_la_suite() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.poser_tpm(300_000);
 
-    // 800 000 octets refusés, soit 200 000 jetons prédits au ratio par défaut.
-    // Sa place seule laisse de la marge sous 300 000 ; le refus la comble.
-    let refusee = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
+    // 1 200 000 octets refusés, soit 300 000 jetons prédits au ratio par
+    // défaut. Sa place ne compte pas, le refus compté comble la fenêtre.
+    let refusee = sluicer.fenetres.reserver("m", 300_000, 1_200_000, CLE);
     sluicer.noter_refus(&refusee, "");
     sluicer.compter_refus(&refusee);
 
@@ -98,8 +99,8 @@ async fn un_refus_ne_coute_plus_que_sa_place() {
     assert!(depart.elapsed() < Duration::from_secs(1));
 }
 
-/// Une requête prédite à 200 000 jetons occupe la fenêtre, une autre de 55 000
-/// attend derrière elle.
+/// La fenêtre porte 200 000 jetons comptés, une requête de 55 000 attend
+/// derrière. Rend aussi une requête en cours, à terminer par le test.
 async fn une_requete_retenue(
     sluicer: &Sluicer,
 ) -> (
@@ -107,7 +108,8 @@ async fn une_requete_retenue(
     tokio::task::JoinHandle<fenetre::Reservation>,
 ) {
     sluicer.plafonds.poser_tpm(246_000);
-    let premiere = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
+    sluicer.fenetres.compte("m", 200_000);
+    let premiere = sluicer.fenetres.reserver("m", 0, 0, CLE);
 
     let portillon = sluicer.clone();
     let retenue = tokio::spawn(async move {
@@ -118,19 +120,6 @@ async fn une_requete_retenue(
     // Le temps pour elle d'arriver à son sommeil.
     tokio::time::sleep(Duration::from_millis(1)).await;
     (premiere, retenue)
-}
-
-/// La fenêtre se corrige quand Albert a compté moins que prédit : la requête
-/// retenue repart tout de suite. Elle dormait 45 s de trop le 2026-10-07.
-#[tokio::test(start_paused = true)]
-async fn une_fenetre_corrigee_reveille_la_requete_retenue() {
-    let sluicer = sluicer_de_test();
-    let (premiere, retenue) = une_requete_retenue(&sluicer).await;
-
-    sluicer.confirmer(&premiere, 50_000, 10, 0);
-
-    let place = tokio::time::timeout(Duration::from_secs(1), retenue).await;
-    assert!(place.is_ok(), "la requête a dormi jusqu'à l'échéance");
 }
 
 /// Un réveil sans place ne fait pas partir la requête : elle se rendort.
@@ -245,34 +234,6 @@ fn l_attente_de_reprise_exclut_la_place_de_la_requete() {
         "attendu 30 s plus la marge, 50 en comptant deux fois sa place ; reçu {} s",
         attente.as_secs()
     );
-}
-
-/// Deux clients attendent la même fenêtre : la place qui se libère va à celui
-/// qui n'a pas encore été servi, pas au premier arrivé.
-#[tokio::test(start_paused = true)]
-async fn la_place_liberee_va_au_client_qui_attend_son_tour() {
-    let sluicer = sluicer_de_test();
-    sluicer.plafonds.poser_tpm(246_000);
-    // "a" vient de passer, puis la fenêtre se remplit.
-    let _servie = sluicer.attendre_sa_place("m", "a", 0, CLE).await;
-    let premiere = sluicer.fenetres.reserver("m", 200_000, 800_000, CLE);
-
-    // 440 000 octets, soit 110 000 jetons : une seule des deux tiendra.
-    let attendre = |client: &'static str, cle: u64| {
-        let portillon = sluicer.clone();
-        tokio::spawn(async move { portillon.attendre_sa_place("m", client, 440_000, cle).await })
-    };
-    let de_a = attendre("a", CLE + 1);
-    tokio::time::sleep(Duration::from_millis(1)).await;
-    let de_b = attendre("b", CLE + 2);
-    tokio::time::sleep(Duration::from_millis(1)).await;
-
-    sluicer.confirmer(&premiere, 50_000, 10, 0);
-
-    let servie = tokio::time::timeout(Duration::from_secs(1), de_b).await;
-    assert!(servie.is_ok(), "b n'a pas eu la place libérée");
-    let retenue = tokio::time::timeout(Duration::from_secs(1), de_a).await;
-    assert!(retenue.is_err(), "a, servi juste avant, est passé aussi");
 }
 
 /// Un seul client : rien ne change, ses requêtes passent dans l'ordre.

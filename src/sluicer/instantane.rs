@@ -160,7 +160,7 @@ impl Sluicer {
             .filter(|a| a.modele == canonique || a.modele == demande)
             .map(|a| a.reste.as_secs())
             .collect();
-        let (requetes, jetons) = self.attentes(canonique, 0, None);
+        let (requetes, jetons) = self.attentes(canonique, 0);
 
         VueAttenteModele {
             modele: canonique.to_string(),

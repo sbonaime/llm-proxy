@@ -293,8 +293,7 @@ impl Sluicer {
     /// Note un refus 429 : plafond cité et refus après retenue.
     ///
     /// Depuis sa 0.9.1, Albert ne compte plus une requête refusée (mesuré le
-    /// 2 novembre 2026) : la fenêtre n'en garde que la place, que la reprise
-    /// réutilise. Voir [`Sluicer::compter_refus`] pour l'ancien compte.
+    /// 2 novembre 2026). Voir [`Sluicer::compter_refus`] pour l'ancien compte.
     pub fn noter_refus(&self, place: &Reservation, corps: &str) {
         // Albert compte moins de jetons que nous (texte des messages seul) :
         // on retient la charge admise avant le refus, au moins le chiffre cité.
@@ -419,12 +418,8 @@ impl Sluicer {
     ///
     /// Ne dort pas : la reprise attend elle-même et compare cette durée à son
     /// backoff.
-    ///
-    /// Sa réservation est déjà dans la fenêtre : sans l'en écarter, son volume
-    /// serait retiré du plafond et compté dans la fenêtre et la reprise
-    /// attendrait le drainage d'un bloc de trop.
     pub fn attente_reprise(&self, place: &Reservation) -> Option<Duration> {
-        let (requetes, jetons) = self.attentes(place.modele(), place.jetons(), Some(place.id()));
+        let (requetes, jetons) = self.attentes(place.modele(), place.jetons());
         requetes.max(jetons)
     }
 }

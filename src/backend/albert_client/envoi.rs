@@ -222,9 +222,8 @@ impl AlbertBackend {
             );
         }
 
-        // La place est prise dans la fenêtre avant l'envoi et n'en sort qu'à la
-        // purge, une minute plus tard : une requête perdue en route a pu
-        // arriver chez Albert, une requête refusée la garde pour sa reprise.
+        // La place suit la requête jusqu'à sa fin, où elle devient un compte
+        // daté de ce moment. Une reprise après un 429 garde la même place.
         let place = self
             .sluicer
             .attendre_sa_place(canonique, client, octets_nets, cle)

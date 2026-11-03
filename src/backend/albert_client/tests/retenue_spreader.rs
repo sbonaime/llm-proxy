@@ -11,7 +11,7 @@ async fn la_retenue_porte_le_nom_de_la_fenetre() {
         AlbertBackend::new(config_vers("http://127.0.0.1:1/v1")).expect("backend de test");
     let place = backend
         .sluicer
-        .attendre_sa_place("deepseek-v4-flash", "test", 100, 1)
+        .attendre_sa_place("deepseek-v4-flash", 100, 1)
         .await;
 
     let _garde = backend.retenir_spreader(&place, "lissage", Duration::from_secs(40));

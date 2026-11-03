@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Retiré
+- Le tour de rôle entre clients au portillon. Les requêtes en cours ne comptant plus, toutes celles qui attendent partent ensemble quand la place se libère.
+
 ### Corrigé
 - La fenêtre compte désormais une requête à la fin de sa réponse, comme Albert 0.9.1, pas à son départ. Les requêtes en cours ne retiennent plus les suivantes : Albert les ignore quand il en accepte une nouvelle. Le proxy libérait la place trop tôt dès qu'une réponse durait plus de 3 s, d'où des salves de 429 sous forte charge.
 

@@ -226,7 +226,7 @@ impl AlbertBackend {
         // daté de ce moment. Une reprise après un 429 garde la même place.
         let place = self
             .sluicer
-            .attendre_sa_place(canonique, client, octets_nets, cle)
+            .attendre_sa_place(canonique, octets_nets, cle)
             .await;
 
         let resultat = self

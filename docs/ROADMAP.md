@@ -246,10 +246,10 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   régulateur, pour donner l'accès sans donner sa clé. Impose de traiter
   l'exposition réseau et TLS : une version à part.
   Écartée le 13 septembre 2026 : un proxy par poste, pas de proxy partagé.
-- [x] Équité entre clients : un tour de rôle par client au portillon, livré le
-  2026-10-12. Mesuré au banc avant : la place libérée allait à une requête
-  retenue au hasard, pas à la plus ancienne. Un agent en rafale en prenait
-  donc la plupart.
+- [-] Équité entre clients : un tour de rôle par client au portillon, livré le
+  2026-10-12, retiré le 2026-11-03. Albert ne compte pas les requêtes en
+  cours : quand la place se libère, toutes les requêtes en attente partent
+  ensemble et l'ordre ne change plus rien.
 - [-] PDF et images pour les clients qui ne savent pas : extraire le texte d'un
   PDF joint, router une image vers un modèle vision d'Albert, remettre le
   résultat dans le prompt. Mesure préalable faite le 2026-09-13 : vision et OCR

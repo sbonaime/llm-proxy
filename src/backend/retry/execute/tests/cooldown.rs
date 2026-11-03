@@ -37,7 +37,6 @@ async fn execute_with_retry_immediate_abandon_on_perday() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -77,7 +76,6 @@ async fn execute_with_retry_cooldown_pre_flight_blocks() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -125,7 +123,6 @@ async fn execute_with_retry_cooldown_ne_bloque_pas_un_autre_modele() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )

@@ -206,45 +206,6 @@ fn une_reservation_oubliee_s_ecoule_avec_la_fenetre() {
     assert_eq!(fenetre.attente_jetons(1000, maintenant, None), None);
 }
 
-/// Une reprise part 12 s après son premier envoi et Albert la compte à ce
-/// départ : la place redatée tient la minute depuis le renvoi.
-#[test]
-fn une_place_redatee_tient_la_minute_depuis_le_renvoi() {
-    let mut fenetre = FenetreModele::default();
-    let premier_envoi = Instant::now();
-
-    fenetre.reserver(600, 1, premier_envoi);
-    fenetre.redater(1, 600, premier_envoi + Duration::from_secs(12));
-
-    // 61 s après le premier envoi, la place tient encore 11 s.
-    let apres = premier_envoi + Duration::from_secs(61);
-    assert_eq!(
-        fenetre.attente_requetes(1, apres, None),
-        Some(Duration::from_secs(11))
-    );
-    assert_eq!(
-        fenetre.charge().1,
-        1,
-        "le renvoi ne prend pas une seconde place"
-    );
-}
-
-/// Une reprise renvoyée après la purge de sa place la reprend.
-#[test]
-fn une_place_purgee_revient_au_renvoi() {
-    let mut fenetre = FenetreModele::default();
-    let premier_envoi = Instant::now();
-
-    fenetre.reserver(600, 1, premier_envoi);
-    let renvoi = premier_envoi + Duration::from_secs(70);
-    fenetre.redater(1, 600, renvoi);
-
-    assert_eq!(
-        fenetre.attente_requetes(1, renvoi, None),
-        Some(FENETRE_QUOTA)
-    );
-}
-
 /// La confirmation corrige l'estimation sans rendre la place : l'estimation
 /// vaut la taille du corps divisée par quatre, Albert compte autrement.
 #[test]

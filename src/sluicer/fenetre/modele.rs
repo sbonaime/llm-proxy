@@ -70,14 +70,6 @@ impl FenetreModele {
         self.peser(jetons as f64, 1.0, Duration::ZERO, maintenant);
     }
 
-    /// Redate une réservation au renvoi de sa requête. Une place déjà purgée
-    /// revient : la reprise occupe la minute comme une requête neuve.
-    pub fn redater(&mut self, id: u64, jetons: u32, maintenant: Instant) {
-        self.purger(maintenant);
-        self.reserves.retain(|(_, _, reserve)| *reserve != id);
-        self.reserves.push_back((maintenant, jetons, id));
-    }
-
     /// Note des jetons comptés par Albert hors de toute réservation.
     pub fn compte(&mut self, jetons: u32, maintenant: Instant) {
         self.purger(maintenant);

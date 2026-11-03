@@ -64,9 +64,6 @@ pub struct SuiviModele<'a> {
     /// Comme `retenir`, mais pour une panne d'Albert. Séparé pour que la page
     /// d'état distingue "on attend un quota" de "Albert est tombé".
     pub retenir_panne: &'a (dyn Fn(std::time::Duration) -> GardeAttente + Sync),
-    /// Appelé juste avant de renvoyer une requête refusée par un 429 : c'est ce
-    /// départ qu'Albert compte.
-    pub renvoyer: &'a (dyn Fn() + Sync),
     /// Intervalle des reprises sur panne une fois le backoff épuisé
     /// (`RETRY_PANNE_INTERVALLE_SECS`).
     pub intervalle_panne: std::time::Duration,
@@ -179,7 +176,6 @@ pub async fn execute_with_retry(
             traiter_429(response, attempt, backoff_offset, suivi).await?;
             // `traiter_429` a soit attendu, soit abandonné en renvoyant une
             // erreur : si on revient ici, c'est qu'il a attendu.
-            (suivi.renvoyer)();
             continue;
         }
 

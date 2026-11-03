@@ -393,14 +393,6 @@ impl Sluicer {
         self.registre.ouvrir(nom, Nature::Reprise, "", prevue)
     }
 
-    /// Redate la place au renvoi qui suit un 429 : Albert compte la reprise à
-    /// son départ. Datée du premier envoi, la place sortait trop tôt et chaque
-    /// reprise semait un 429 une minute plus tard (mesuré le 3 novembre 2026).
-    pub fn redater(&self, place: &Reservation) {
-        self.fenetres
-            .redater(place.modele(), place.id(), place.jetons());
-    }
-
     /// Inscrit au registre l'attente d'une reprise sur panne.
     ///
     /// Séparée de [`Sluicer::retenir_reprise`] : celle-là attend un quota et

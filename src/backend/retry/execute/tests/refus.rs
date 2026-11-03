@@ -33,7 +33,6 @@ async fn execute_with_retry_success_first_try() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -77,7 +76,6 @@ async fn execute_with_retry_retry_then_success() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -125,7 +123,6 @@ async fn la_reprise_dort_le_maximum_du_backoff_et_de_la_fenetre() {
             attente: &|| Some(std::time::Duration::from_secs(45)),
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -180,7 +177,6 @@ async fn le_corps_du_429_est_rendu_meme_quand_la_reprise_reussit() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -224,7 +220,6 @@ async fn execute_with_retry_exhausted() {
             attente: &sans_attente,
             retenir: &retenir_de_test,
             retenir_panne: &retenir_panne_de_test,
-            renvoyer: &sans_renvoi,
             intervalle_panne: PALIER_PANNE_TEST,
         },
     )
@@ -235,52 +230,5 @@ async fn execute_with_retry_exhausted() {
     assert_eq!(
         server.received_requests().await.unwrap().len(),
         (MAX_RETRIES + 1) as usize
-    );
-}
-
-/// Chaque renvoi après un 429 redate la place, l'abandon final non : Albert
-/// compte la reprise à son départ.
-#[tokio::test(start_paused = true)]
-async fn chaque_renvoi_apres_un_429_est_signale() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/v1/chat/completions"))
-        .respond_with(
-            ResponseTemplate::new(429)
-                .set_body_json(json!({"detail":"Request limit per minute exceeded."})),
-        )
-        .mount(&server)
-        .await;
-
-    let renvois = std::sync::atomic::AtomicU32::new(0);
-    let renvoyer = || {
-        renvois.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    };
-    let client = Client::new();
-    let throttle = ThrottleState::new();
-    let result = execute_with_retry(
-        &client,
-        &url_for(&server),
-        en_tetes(),
-        empty_body(),
-        SuiviModele {
-            model: MODELE,
-            throttle: &throttle,
-            metriques: &crate::metriques::Metriques::new(),
-            sante: &SanteBackend::new(),
-            sur_refus: &|_| false,
-            attente: &sans_attente,
-            retenir: &retenir_de_test,
-            retenir_panne: &retenir_panne_de_test,
-            renvoyer: &renvoyer,
-            intervalle_panne: PALIER_PANNE_TEST,
-        },
-    )
-    .await;
-
-    assert!(result.is_err());
-    assert_eq!(
-        renvois.load(std::sync::atomic::Ordering::Relaxed),
-        MAX_RETRIES
     );
 }

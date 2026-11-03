@@ -291,7 +291,6 @@ impl AlbertBackend {
         let attente = || self.sluicer.attente_reprise(place);
         let retenir = |prevue| self.sluicer.retenir_reprise(canonique, prevue);
         let retenir_panne = |prevue| self.sluicer.retenir_panne(canonique, prevue);
-        let renvoyer = || self.sluicer.redater(place);
 
         retry::execute_with_retry(
             http,
@@ -309,7 +308,6 @@ impl AlbertBackend {
                 attente: &attente,
                 retenir: &retenir,
                 retenir_panne: &retenir_panne,
-                renvoyer: &renvoyer,
                 intervalle_panne: std::time::Duration::from_secs(
                     self.config.retry_panne_intervalle_secs,
                 ),

@@ -330,16 +330,17 @@ La fenêtre compte comme Albert 0.9.1 : l'entrée plus la sortie, moins 80 % des
 jetons servis par le cache (`TPM_REMISE_CACHE`), à la fin de la réponse.
 
 Etalab a annoncé le 1er septembre 2026 vouloir ne plus compter que les jetons
-réellement recalculés par vLLM, sans date de bascule. Le jour venu, notre
-fenêtre surestimera la consommation, surtout en usage agentique où le même
-contexte repart à chaque tour.
+réellement recalculés par vLLM. Albert 0.9.1 l'a fait en partie le 2 novembre
+2026, avec la remise de 80 % sur le cache. Tant que la fenêtre du proxy ne suit
+pas une telle bascule, elle surestime la consommation, surtout en usage
+agentique où le même contexte repart à chaque tour.
 
 Symptôme : le portillon retient beaucoup, le compteur de 429 reste à zéro, le
 plafond TPM ne bouge pas. Le témoin de `src/sluicer/journee/releve.rs` le
 signale en comparant ce qu'Albert facture à ce que le proxy a vu.
 
-Correction, le jour où Albert basculera : retrancher les jetons servis par le
-cache. Le 1er septembre 2026, `usage` n'avait pas encore de
+Correction, faite en 0.27.0 : retrancher la part des jetons servis par le cache
+(`TPM_REMISE_CACHE`). Le 1er septembre 2026, `usage` n'avait pas encore de
 `prompt_tokens_details`.
 
 Etalab a confirmé sur Tchap le 9 septembre 2026 : l'historique est décompté en

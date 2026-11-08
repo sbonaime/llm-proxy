@@ -22,7 +22,7 @@ version du proxy (affichée dans la bannière au démarrage), le client utilisé
 
 ## Environnement de développement
 
-Prérequis : Rust 1.70 ou plus récent (`rustup` recommandé).
+Prérequis : Rust 1.85 ou plus récent (`rustup` recommandé).
 
 ```bash
 cargo build      # compiler

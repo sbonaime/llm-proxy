@@ -219,8 +219,8 @@ mesure directe, pas ce journal.
 ## Indispensable à tout utilisateur d'Albert
 
 Objectif posé le 2026-09-13 : que le proxy vaille pour tout client de l'API
-Albert, pas seulement pour les contournements, qui disparaîtront. Onze pistes,
-dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
+Albert, pas seulement pour les contournements, qui disparaîtront. Les pistes
+suivent l'ordre où elles se font.
 
 - [x] Couvrir toute l'API Albert : embeddings et rerank par le régulateur,
   collections, documents, chunks et search relayés tels quels (PR 64, 65).

@@ -137,11 +137,12 @@ Le fichier doit être lisible par l'utilisateur du service. Un secret sops-nix
 système est `root:root` en `0400` par défaut : sans `owner`, `LoadCredential`
 échoue et le service ne démarre pas.
 
-Ces trois options ne s'appliquent qu'à `services.llm-proxy` : le service
-systemd utilisateur charge chaque fichier avec `LoadCredential` au démarrage
-et exporte la variable correspondante (`PROXY_API_KEY`, `ALBERT_API_KEY`,
-`ANTHROPIC_API_KEY`) juste avant d'exécuter le binaire. La valeur ne transite
-donc jamais par le store Nix ni par un fichier persistant.
+Le service systemd utilisateur de `services.llm-proxy` charge chaque fichier
+avec `LoadCredential` au démarrage et exporte la variable correspondante
+(`PROXY_API_KEY`, `ALBERT_API_KEY`, `ANTHROPIC_API_KEY`) juste avant
+d'exécuter le binaire. La valeur ne transite donc jamais par le store Nix ni
+par un fichier persistant. `apiKeyFile` sert aussi au provider OpenCode, qui
+lit le fichier lui-même.
 
 `albertApiKeyFile` est requis dès que `services.llm-proxy.enable = true`
 (assertion). `anthropicApiKeyFile` est requis dès que `passthroughEnabled =

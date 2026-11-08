@@ -87,8 +87,9 @@ Sans patch, `dsh` demande `deepseek-flash` : `404 Model not found`.
 ### Plafond de sortie trop haut
 
 `maxTokens` vaut 256 000 par défaut, au-delà des 131 072 jetons de
-`deepseek-v4-flash` : le proxy le relaie tel quel et Albert répond 400. Déclarer
-`contextWindow` dans `models` ne le réduit pas, seul `maxTokens` le fait.
+`deepseek-v4-flash`. Le proxy le ramène à `MAX_TOKENS_PLAFOND` (16 384 par
+défaut), sans quoi Albert répondrait 400. Déclarer `contextWindow` dans
+`models` ne le réduit pas, seul `maxTokens` le fait.
 
 ### Raisonnement ignoré
 

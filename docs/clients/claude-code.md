@@ -101,6 +101,23 @@ Claude Code envoie en Haiku les titres de conversation, les résumés et le
 compactage de l'historique : router ce palier vers `openweight-small` évite
 de payer un modèle lourd pour ces tâches. Voir `.env.example`.
 
+## Trafic vers Anthropic
+
+Branché sur le proxy, Claude Code contacte encore d'autres serveurs. Sur une
+session interactive de 45 s (2.1.319, mesuré le 8 novembre 2026) : huit
+connexions vers `api.anthropic.com`, trois vers `downloads.claude.ai` et une
+vers `raw.githubusercontent.com`.
+
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` en supprime presque tout. Il
+reste une connexion vers `downloads.claude.ai` et, au premier lancement, le
+clonage depuis GitHub du catalogue de greffons officiel. La variable
+s'exporte comme les autres ou se place dans le bloc `env` ci-dessus.
+
+Des utilisateurs d'Ollama ont signalé des blocages au démarrage dus à ces
+appels. Ils ne se sont pas reproduits ici : avec ou sans la variable, Claude
+Code a répondu derrière un faux proxy qui laissait chaque connexion sans
+réponse. Un vrai poste coupé d'Anthropic reste à essayer.
+
 ## Passthrough Anthropic (routeur par modèle)
 
 Par défaut, `/v1/messages` traduit tout vers Albert. Avec le passthrough

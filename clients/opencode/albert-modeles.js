@@ -16,6 +16,9 @@ import { Model, Provider } from "@opencode/plugin";
 /* Nom du provider à compléter, tel qu'il figure dans opencode.json. */
 const PROVIDER = "llm-proxy";
 
+/* Adresse habituelle du proxy, essayée avant que la configuration soit lue. */
+const URL_HABITUELLE = "http://127.0.0.1:8080/v1";
+
 /* Un proxy arrêté ne doit pas retarder le démarrage d'OpenCode. */
 const DELAI_MAX_MS = 2000;
 
@@ -116,24 +119,28 @@ export default {
   async setup(ctx) {
     /* Couples [alias, valeurs découvertes], vide tant que le proxy n'a pas répondu. */
     let decouverts = [];
+    /* Adresse d'où viennent ces couples. */
+    let urlDecouverte = "";
     let decouverteLancee = false;
 
     async function decouvrir(baseUrl, jeton) {
       const entrees = await lireModelesDuProxy(baseUrl, jeton);
       decouverts = entrees.filter(saitConverser).map(versModeleOpenCode);
-      if (decouverts.length > 0) {
-        /* Fait rejouer le transform ci-dessous, cette fois avec les modèles. */
-        await ctx.model.reload();
-      } else {
-        /* Rien trouvé : le passage suivant retentera. */
-        decouverteLancee = false;
-      }
+      urlDecouverte = baseUrl;
     }
 
     /*
-    Un transform est synchrone et rejoué à chaque changement du registre. Le
-    provider n'y est visible qu'une fois la configuration chargée, donc après
-    setup : c'est le premier passage qui lance la découverte et le suivant qui
+    Le provider n'est visible qu'une fois la configuration chargée, après
+    setup. Sans cette découverte attendue sur l'adresse habituelle, le premier
+    passage du transform part sans les modèles et la première liste d'OpenCode
+    (`opencode models`) ne montre que ceux déclarés à la main.
+    */
+    await decouvrir(URL_HABITUELLE, "");
+
+    /*
+    Un transform est synchrone et rejoué à chaque changement du registre.
+    Adresse du provider différente, proxy protégé ou arrêté au démarrage : ce
+    passage relance la découverte avec les réglages du provider et le suivant
     l'applique.
     */
     await ctx.model.transform(function (editor) {
@@ -143,11 +150,22 @@ export default {
         return;
       }
 
-      if (!decouverteLancee) {
-        decouverteLancee = true;
-        decouvrir(reglages.baseURL, reglages.apiKey).catch(function (erreur) {
-          console.error(`[albert-modeles] découverte abandonnée : ${erreur.message}`);
-        });
+      if (reglages.baseURL !== urlDecouverte || decouverts.length === 0) {
+        if (!decouverteLancee) {
+          decouverteLancee = true;
+          decouvrir(reglages.baseURL, reglages.apiKey)
+            .then(function () {
+              if (decouverts.length > 0) {
+                /* Fait rejouer ce transform, cette fois avec les modèles. */
+                return ctx.model.reload();
+              }
+              /* Rien trouvé : le passage suivant retentera. */
+              decouverteLancee = false;
+            })
+            .catch(function (erreur) {
+              console.error(`[albert-modeles] découverte abandonnée : ${erreur.message}`);
+            });
+        }
         return;
       }
 

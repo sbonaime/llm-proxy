@@ -84,7 +84,10 @@ home-manager officiel).
 | `opencode.defaultModel`   | modèle Albert par défaut d'OpenCode, ex. `openweight-large`                            | `null`  |
 
 Le nom du provider est fixé à `llm-proxy` : c'est la constante `PROVIDER`
-codée en dur dans `albert-modeles.js`, pas une option.
+codée en dur dans `albert-modeles.js`, pas une option. L'adresse que le
+greffon essaie à son chargement l'est aussi (`URL_HABITUELLE`, port 8080) :
+avec un autre `port`, le premier `opencode models` d'une instance neuve ne
+montre que les modèles de `opencode.models`.
 
 `opencode.enable` écrit le provider, éventuellement le plugin de découverte
 et le modèle par défaut dans `programs.opencode.settings`. Il n'active pas

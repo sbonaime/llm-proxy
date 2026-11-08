@@ -9,7 +9,7 @@ ces images. La marque n'est pas arrêtée.
 |---|---|
 | `favicon/` | La favicon servie par les pages d'état et une variante aux couleurs du logo |
 | `echange/` | Déclinaison de la piste 4, deux voies opposées |
-| `oblique/` | Déclinaison de la piste 10, deux barres décalées -- écartée, trop proche du logo Albert |
+| `oblique/` | Déclinaison de la piste 10, deux barres décalées (écartée : trop proche du logo Albert) |
 | `pistes/` | Les esquisses, un sous-dossier par lot, avec la planche de comparaison |
 
 Les lots dans l'ordre : `lot1-traits` cherche la parenté avec Albert,
@@ -43,5 +43,5 @@ d'origine puis foncées d'un cran pour tenir aussi sur blanc.
     ./exporter.sh
 
 Les SVG font foi, les PNG en sortent. Le script déduit la hauteur du
-`viewBox`, un format non carré comme le bandeau n'est donc pas écrasé.
+`viewBox` : un format non carré comme le bandeau n'est pas écrasé.
 Il lui faut Chrome ou Chromium.

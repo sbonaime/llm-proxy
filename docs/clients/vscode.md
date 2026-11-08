@@ -83,7 +83,7 @@ VS Code ne découvre pas les modèles seul : ajoutez une entrée par modèle sou
 son alias court. La documentation générale donne la
 [liste des modèles Albert](../documentation.pdf) et leurs fenêtres de contexte.
 
-- `apiKey` : n'importe quelle valeur, ou le jeton `PROXY_API_KEY` s'il est posé.
+- `apiKey` : n'importe quelle valeur ou le jeton `PROXY_API_KEY` s'il est posé.
 - `url` : l'adresse complète, `/v1/chat/completions` compris.
 - `vision` : `true` seulement pour un modèle `image-text-to-text` de
   `/v1/models`, comme `openweight-medium`. `openweight-code` ne lit pas les

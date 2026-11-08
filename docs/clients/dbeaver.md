@@ -42,8 +42,7 @@ vide, avec le message "The engine returned no models.". Saisir alors le modèle
 `openweight-large` donne les meilleurs résultats sur les questions qui
 appellent des outils. `openweight-medium` invente des fonctions inexistantes,
 comme `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid
-function call(s)`. Posez `131072` dans `Context window size` en même temps que
-vous choisissez `openweight-large` (voir la section suivante).
+function call(s)`.
 
 ## La fenêtre de contexte
 

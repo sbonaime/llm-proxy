@@ -9,7 +9,6 @@ Ce projet vise à implémenter un proxy entre un client CLI et un serveur LLM.
 Initialement, l'objectif est que le proxy corrige à la volée les erreurs de syntaxe dans les réponses retournées par le serveur LLM sur le tool calling.
 
 En effet, certaines versions OSS de LLM ou certaines API exposant ces LLM peuvent renvoyer des réponses malformées au sens de la compatibilité OpenAI.
-Par exemple, les appels de fonctions peuvent se trouver dans le corps du message de réponse encadrés dans du XML au lieu d'être dans un objet JSON hors du message.
 
 Réflexion initiale sur la façon d'aborder l'architecture avec abstraction de Provider à base de Traits :
 https://gemini.google.com/share/eb2bb4076bc5
@@ -81,7 +80,7 @@ Serveur HTTP simple écoutant sur `localhost:8080` qui :
 Pipeline modulaire utilisant le patron **intercepteur à base de traits** :
 - Chaque intercepteur implémente un trait `ResponseInterceptor`
 - Les intercepteurs s'appliquent séquentiellement sur la réponse
-- Facilement extensible pour ajouter d'autres transformations
+- Extensible à d'autres transformations
 
 **Intercepteur initial** : `ToolCallFixerInterceptor`
 - Détecte le XML dans `message.content`
@@ -99,8 +98,8 @@ Client HTTP qui :
 ### Structure du projet
 
 L'arborescence ci-dessous est celle du code au 30 juillet 2026. Chaque module
-qui dépassait les deux cents lignes de code a été découpé en sous-modules, et
-les tests vivent auprès de ce qu'ils vérifient, dans un module `tests` ou un
+qui dépassait les deux cents lignes de code a été découpé en sous-modules. Les
+tests vivent auprès de ce qu'ils vérifient, dans un module `tests` ou un
 répertoire `tests/` omis ici pour la lisibilité.
 
 ```
@@ -245,7 +244,7 @@ pub struct InterceptorPipeline {
   - `content` est vide
   - `finish_reason` est "tool_calls"
   - Réponses normales non modifiées
-  - Multiple tool calls supportés
+  - Plusieurs tool calls pris en charge
 
 ### Étape 6 : Serveur HTTP Axum ✅
 **Objectif** : Créer le proxy HTTP qui reçoit et transmet les requêtes
@@ -277,7 +276,7 @@ pub struct InterceptorPipeline {
 - [x] Créer `test_proxy.sh` : test avec appel d'outil écrit dans le texte (openweight-code)
 - [x] Créer `test_proxy_wellformed.sh` : test avec réponse bien formée (openweight-large)
 - [x] Vérifications automatiques : tool_calls, finish_reason, content, absence de XML
-- [x] **Test** : `cargo test` + scripts bash → tous les tests passent ✅
+- [x] **Test** : tous les tests passent avec `cargo test` et les scripts bash ✅
 
 ### Étape 8 : Documentation et finalisation ✅
 **Objectif** : Documenter l'utilisation et déployer
@@ -300,7 +299,7 @@ pub struct InterceptorPipeline {
 
 ### Problématique identifiée
 
-Lors des tests avec QwenCLI, une incompatibilité majeure a été découverte :
+Les tests avec QwenCLI ont montré une incompatibilité majeure :
 
 **Symptôme** :
 - QwenCLI envoie `"stream": true` dans la requête
@@ -308,9 +307,9 @@ Lors des tests avec QwenCLI, une incompatibilité majeure a été découverte :
 - Le proxy retourne du JSON complet
 - Erreur côté CLI : `[API Error: Model stream ended without a finish reason.]`
 
-**Tentative de workaround** :
-- Forcer `"stream": false` dans la configuration du CLI → ignoré par QwenCLI
-- Forcer `"stream": false` dans la requête vers Albert → ne résout pas le problème côté client
+**Tentative de contournement** :
+- Forcer `"stream": false` dans la configuration du CLI : QwenCLI l'ignore
+- Forcer `"stream": false` dans la requête vers Albert ne résout pas le problème côté client
 
 **Analyse de la contrainte technique** :
 
@@ -344,7 +343,7 @@ La correction XML → JSON **nécessite d'avoir le message complet** :
 
 1. **Nécessité technique** : La transformation XML → JSON est impossible en streaming
 2. **Transparence pour le client** : Le CLI ne voit aucune différence avec une vraie API
-3. **Simplicité** : Albert ne supporte peut-être pas bien le streaming de tool calls de toute façon
+3. **Simplicité** : Albert gère peut-être mal le streaming de tool calls de toute façon
 4. **Performance** : Pour des réponses de tool calling (courtes), la latence est négligeable
 5. **Extensibilité** : On garde la possibilité d'ajouter du vrai streaming plus tard si nécessaire
 
@@ -380,7 +379,7 @@ CLI Request → Proxy → Albert (stream: false)
 
 #### 3. Format SSE à générer
 
-Une réponse SSE OpenAI-compatible contient :
+Une réponse SSE compatible OpenAI contient :
 
 **Premier chunk** (contenu de la réponse) :
 ```
@@ -428,8 +427,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 > la conversion vit dans un fichier unique `src/streaming/openai.rs` (fonction
 > `convert_to_sse`, sans `streaming/mod.rs` ni `chunk_builder.rs`) et le handler
 > streaming se trouve dans `src/http/` plutôt que dans `src/main.rs`. Les étapes 9
-> à 12 sont donc réalisées ; l'étape 13 (documentation) est traitée avec la mise à
-> jour de la documentation.
+> à 12 sont réalisées, l'étape 13 avec la mise à jour de la documentation.
 
 #### Étape 9 : Structures SSE ✅
 **Objectif** : Définir les types Rust pour le format SSE
@@ -551,7 +549,7 @@ X-Accel-Buffering: no  // Pour nginx si déployé derrière
 
 5. **Limitations connues** :
    - Pas de vrai streaming token par token (pas nécessaire pour tool calling)
-   - Si Albert supporte mal les tool calls en streaming, cette approche est optimale
+   - Si Albert gère mal les tool calls en streaming, cette approche est optimale
 
 **Résultat attendu** :
 

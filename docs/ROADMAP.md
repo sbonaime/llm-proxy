@@ -36,6 +36,7 @@ sert plus qu'à corriger une déduction fausse.
 Le TPM par modèle est livré : même rang, même garde-fou. L'avertissement sur
 les plafonds sans nom de modèle ne sort plus que si le rattachement échoue. Il
 nomme alors le routeur absent et son modèle.
+
 - [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
   par des capacités et touche au concept de routeur dont dépend l'alignement.
 - [ ] Surveiller l'issue #1086 d'OpenGateLLM : elle crée `/v1/limits` et retire
@@ -45,6 +46,7 @@ nomme alors le routeur absent et son modèle.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.
+
 Assiette du comptage TPM. Etalab veut ne plus compter que les jetons
 recalculés par vLLM, sans date. Confirmé sur Tchap le 2026-09-09 : l'historique
 est décompté en entier aujourd'hui, la prise en compte du cache est en cours,
@@ -92,24 +94,24 @@ Toujours nécessaire, ne pas toucher :
 
 Fréquence sur un agent réel, session Crush du 2026-09-02 : 7 requêtes, 7 ponts
 `tool` -> `user` et 7 raccourcissements d'identifiants. Un agent à outils
-déclenche les deux à chaque tour, pas de temps en temps.
+déclenche les deux à chaque tour.
 
 Nuance : openweight-large accepte le `user` après `tool` et l'identifiant
 long (mesuré 200 les deux). Ces deux rejets sont certains sur medium et
-small, pas sur large. Le bilan de la page d'état ne le sait pas, il classe
-sans regarder le modèle.
+small. Le bilan de la page d'état ne le sait pas, il classe sans regarder le
+modèle.
 
-Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas et une
+Ces corrections ne coûtent rien tant qu'elles ne se déclenchent pas. Une
 variable à `false` par défaut casserait medium, small et code au premier appel
 d'outil. Pas d'interrupteur. "Accepté aujourd'hui" ne suffit pas non plus à
 supprimer : le catalogue change. On garde et on rejoue le script.
 
 - [x] Suppression de `tool_calls: []` : gardée, décidé le 2026-09-04. Les six
   modèles l'acceptent, elle n'évite donc plus de 400 et sort de `REJET_ALBERT`.
-  Mais le catalogue bouge et le prochain modèle peut la redemander : cinq
-  lignes inertes valent mieux qu'un 400 chez un utilisateur.
-  Revu le 2026-10-10 : toujours acceptée par les six modèles, elle passe
-  derrière `RETRAIT_TOOL_CALLS_VIDES`, coupée par défaut.
+  Mais le prochain modèle peut la redemander : cinq lignes inertes valent
+  mieux qu'un 400 chez un utilisateur.
+  Revu le 2026-10-10 : toujours acceptée, elle passe derrière
+  `RETRAIT_TOOL_CALLS_VIDES`, coupée par défaut.
 
 ### Identifiants d'outil : la règle et ce qu'elle a corrigé
 
@@ -144,9 +146,8 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
 
 - [x] Script de mesure posé dans `scripts-test/utilite-proxy/` : neuf
   cas, six modèles, plusieurs passes, motif de chaque refus. Le rejouer quand
-  Albert change ses modèles, "accepté aujourd'hui" se périme.
-  Rejoué le 2026-10-12, trois passes : mêmes refus sur medium et small. Le
-  cas 09 n'a provoqué aucun appel écrit en texte, ce point n'est pas remesuré.
+  Albert change ses modèles.
+  Rejoué le 2026-10-12, trois passes : mêmes refus sur medium et small.
 - [ ] Fonctionnalités qui semblent inutiles, mesure du 2026-10-17 (six
   modèles, trois passes). Règle : on ne retire rien, on les coupe par défaut
   avec une variable du `.env`, au cas où Albert les redemanderait.
@@ -210,10 +211,10 @@ conserve entre deux démarrages depuis la v0.19.0. Dans le journal, seuls les
 `WARN` de `tool_call_args_repair.rs` en laissent une trace.
 
 Sur 60 jours, le service du pi4 compte 402 requêtes dont 398 sur
-`openweight-large`, celui du poste 35 dont 31 : 98 % d'un seul modèle, et
-quatre arguments irréparables, tous des cas où le modèle avait émis autre
-chose que du JSON. Un client, un modèle : la preuve est la mesure directe,
-pas ce journal.
+`openweight-large`, celui du poste 35 dont 31 : 98 % d'un seul modèle. Le
+journal compte aussi quatre arguments irréparables, tous des cas où le modèle
+avait émis autre chose que du JSON. Un client, un modèle : la preuve est la
+mesure directe, pas ce journal.
 
 ## Indispensable à tout utilisateur d'Albert
 
@@ -282,8 +283,7 @@ dans l'ordre où elles se font. Deux sont livrées dans la v0.19.0.
   double de ce qu'Albert sert.
 
   Images : corrigé le 2026-10-12, la prédiction part des octets nets. Mesuré le
-  même jour : Albert ne compte pas une image en base64 et rend même zéro jeton
-  d'entrée dès que le contenu d'un message est une liste de parties.
+  même jour : Albert ne compte pas une image en base64.
 - [ ] Reprendre une requête dont l'envoi échoue avant toute réponse, connexion
   coupée ou refusée, au lieu de rendre un 500. Vu le 2026-10-12 en coupant le
   VPN : jcode relance seul, Crush lâche la connexion sans erreur. À décider :
@@ -314,10 +314,10 @@ rien quand tout va bien pour que l'alerte se voie.
 
 Pas repris du tout :
 
-- La sonde active périodique, le coeur de Gatus. Elle consomme le quota que le
+- La sonde active périodique, le cœur de Gatus. Elle consomme le quota que le
   proxy passe son temps à protéger. C'est aussi ce qui permet à Gatus de dire
   quelque chose d'un modèle au repos : le proxy répondra toujours inconnu là où
-  Gatus affiche vert. C'est le prix de la mesure passive.
+  Gatus affiche vert.
 - L'expiration du certificat TLS (`[CERTIFICATE_EXPIRATION] > 48h`). Le proxy
   ne la voit pas : il verrait un échec de connexion, sans la date.
 - Le groupe des services (Playground, Swagger, documentation, recherche). Le

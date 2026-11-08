@@ -68,11 +68,10 @@ Albert déclare 131 072 jetons pour `deepseek-v4-flash` (relevé le 1er octobre
 
 ## Déclarer la fenêtre de contexte, sans quoi Crush ne compacte plus
 
-Le piège de ce client est silencieux. Crush découvre les modèles d'un
-provider `openai-compat` en lisant `/v1/models`, mais n'y décode que `id`,
-`object`, `created` et `owned_by` : il ignore le `max_context_length` que le
-proxy relaie. Le modèle arrive donc avec une fenêtre nulle et Crush en tire
-cette conséquence :
+Crush découvre les modèles d'un provider `openai-compat` en lisant
+`/v1/models`, mais n'y décode que `id`, `object`, `created` et `owned_by` : il
+ignore le `max_context_length` que le proxy relaie. Le modèle arrive donc avec
+une fenêtre nulle et Crush en tire cette conséquence :
 
 ```go
 // internal/agent/agent.go
@@ -81,7 +80,7 @@ cette conséquence :
 if cw == 0 { return false }
 ```
 
-Sans compaction automatique, la session grossit jusqu'au refus d'Albert.
+Sans compactage automatique, la session grossit jusqu'au refus d'Albert.
 C'est la raison d'être de `/api/v1/models` : la découverte simple, en
 `--type openai-compat --discover-models true`, liste bien les modèles mais les
 laisse tous à zéro. Le type `lmstudio` va chercher la fenêtre et la

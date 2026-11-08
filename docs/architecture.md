@@ -58,16 +58,15 @@ style albert fill:#fcbcbc,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
 
 Deux trajets, selon qu'Albert répond en flux ou d'un bloc. Le pipeline est le
 même des deux côtés : il lit le texte de la réponse, y reconnaît un appel
-d'outil écrit en XML, en DSML ou après un marqueur `[TOOL_CALLS]` et le rend sous forme
-d'objet JSON, à la place que la spécification OpenAI lui donne. Le spreader
-intervient lui aussi des deux côtés, mais pas au même moment.
+d'outil écrit en XML, en DSML ou après un marqueur `[TOOL_CALLS]` et le rend
+sous forme d'objet JSON, à la place que la spécification OpenAI lui donne. Le
+spreader intervient lui aussi des deux côtés, mais pas au même moment.
 
 En flux, `flux/` formate lui-même les octets avec l'émetteur du protocole
 demandé. Le texte part aussitôt, sauf les quelques octets qui pourraient ouvrir
 un appel d'outil écrit en texte (`flux/portillon.rs`). Les appels d'outils sont
-retenus : le pipeline
-travaille sur une réponse entière, il ne voit donc la fin qu'à la clôture et la
-rend par ce même émetteur.
+retenus : le pipeline travaille sur une réponse entière, il ne voit donc la fin
+qu'à la clôture et la rend par ce même émetteur.
 
 D'un bloc, quand le client demande `stream=false` ou que `STREAM_ENABLED=false`,
 la réponse passe d'abord par le pipeline. Elle repart en JSON ou par le

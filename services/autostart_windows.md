@@ -81,17 +81,14 @@ modes d'affichage : c'est ce qui permet le redémarrage après un plantage.
 Fenêtre masquée, le défaut : la tâche lance le binaire par `wscript`, qui
 n'ouvre pas de console. Le journal se lit sur la page `/log`. Fenêtre
 visible : la console affiche le journal en direct et la fermer arrête le
-proxy.
-
-Le script pose la question aux deux passages, création comme mise à jour :
-relancer le `.cmd` suffit pour changer d'avis.
+proxy. Relancer le `.cmd` suffit pour changer de mode.
 
 ## Journal
 
-Le proxy n'écrit aucun fichier de log et la tâche n'a pas de console : sa
-sortie est perdue. Deux moyens de la voir.
+Fenêtre masquée, la sortie du proxy est perdue : il n'écrit aucun
+fichier de log.
 
-Poser `STATUS_ENABLED=true` dans le `.env`, puis ouvrir
+Pour la voir, poser `STATUS_ENABLED=true` dans le `.env`, puis ouvrir
 <http://127.0.0.1:8080/log> pendant que la tâche tourne.
 
 Ou arrêter la tâche et lancer le binaire à la main :

@@ -48,12 +48,12 @@ systemctl --user restart llm-proxy.service
 
 Le service démarre après l'ouverture de session et une fois le réseau
 disponible. Il redémarre cinq secondes après un échec et tourne sous limites :
-200 Mo de mémoire, 50 % d'un coeur, disque en lecture seule sauf
+200 Mo de mémoire, 50 % d'un cœur, disque en lecture seule sauf
 `~/.local/share/llm-proxy`, pas d'élévation de privilèges.
 
 ## Journal
 
-Le proxy n'écrit aucun fichier de log, journald collecte sa sortie.
+Le proxy n'écrit aucun fichier de log : journald collecte sa sortie.
 
 ```bash
 journalctl --user -u llm-proxy.service -f          # en direct

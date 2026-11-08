@@ -107,8 +107,8 @@ Un agent fonctionne derrière le proxy si :
   `/v1` répond 404.
 
 Par défaut, le proxy n'écoute que sur la machine. Pour un agent installé
-ailleurs, changez `PROXY_HOST` et posez `PROXY_API_KEY` : ça marche, mais nous
-avons conçu le proxy pour un poste, une personne et ses agents.
+ailleurs, changez `PROXY_HOST` et posez `PROXY_API_KEY` : c'est possible, mais
+nous avons conçu le proxy pour un poste, une personne et ses agents.
 
 La configuration agent par agent est dans [docs/clients/](docs/clients/).
 
@@ -143,7 +143,7 @@ Dans la liste des modèles, le proxy marque `down` ceux qu'Albert refuse et
 `online` ceux qui ont répondu ; un modèle jamais appelé reste sans marque.
 
 Avec `ETAT_PERSISTANT=true`, les cumuls de la page survivent au redémarrage
-dans `etat.json`, à côté du `.env` chargé. Pour les remettre à zéro, supprimer
+dans `etat.json`, à côté du `.env` chargé. Pour les remettre à zéro, supprimez
 ce fichier, proxy arrêté.
 
 ![Vue direct de la page d'état, sous six agents actifs : le régulateur de débit qui fait attendre 25 requêtes, le quota de la minute avec son histogramme et une alerte à 92 % du plafond, la consommation du compte modèle par modèle en jetons et en requêtes par minute, les appels aboutis par modèle, les fenêtres de contexte connues et les appels par agent](docs/images/page-etat-sombre.png)

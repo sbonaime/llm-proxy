@@ -28,14 +28,13 @@ porter.
   font pas partie et relèvent d'un autre régime
 - **Routes du compte :** `/v1/collections`, `/v1/documents` et `/v1/chunks`
   en toutes méthodes, `POST /v1/search`. Jeton exigé comme sur l'API, pas de
-  CORS, refus (403) de toute requête portant `Origin`, clé du proxy relayée,
-  25 Mo au plus (2 Mo pour `/v1/search`). Quiconque atteint le port peut lire
-  et modifier les collections du compte
+  CORS, refus (403) de toute requête portant `Origin`, clé du proxy relayée.
+  Quiconque atteint le port peut lire et modifier les collections du compte
 - **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Quiconque atteint le
   port peut donc lire l'adresse électronique du titulaire, les quotas et les
-  coûts, comme toute page ouverte dans le navigateur, puisque ces routes portent
-  le CORS permissif. À peser si le proxy dépasse la boucle locale
+  coûts. Toute page ouverte dans le navigateur le peut aussi, puisque ces routes
+  portent le CORS permissif. À peser si le proxy dépasse la boucle locale
 - **Envoi de fichiers :** `/v1/audio/transcriptions` accepte un fichier audio et
   le relaie à Albert avec la clé du proxy. Comme les autres routes de l'API,
   elle porte le CORS permissif : une page ouverte dans le navigateur peut donc
@@ -132,9 +131,8 @@ alors qu'Albert n'émet aucun en-tête CORS. Les pages locales n'en ont pas, pou
 qu'une page tierce ouverte dans le navigateur ne puisse pas lire l'état du
 proxy.
 
-Les routes du compte (`/v1/collections`, `/v1/documents`, `/v1/chunks`,
-`/v1/search`) n'ont pas de CORS et refusent toute requête portant `Origin` :
-une page tierce ne peut ni lire ni modifier les collections.
+Les routes du compte n'ont pas de CORS et refusent toute requête portant
+`Origin` : une page tierce ne peut ni lire ni modifier les collections.
 
 ### Stockage
 
@@ -146,7 +144,7 @@ une page tierce ne peut ni lire ni modifier les collections.
   autres comptes de la machine peuvent lire et modifier son contenu, `.env` et
   binaire compris. `ALBERT_API_KEY_CRYPT=true` encode la clé dans le `.env` :
   un scan qui cherche `sk-...` ne la trouve plus, `llm-proxy --key` la rend
-  en clair. La réécriture garde les droits Unix du fichier, pas son
+  en clair. La réécriture du `.env` garde ses droits Unix, pas son
   propriétaire ni des droits Windows posés sur lui seul
 - **`etat.json`**, à côté du `.env`, seulement avec `ETAT_PERSISTANT=true`
   (désactivé par défaut) : les compteurs de la page d'état. Aucune
@@ -217,9 +215,8 @@ une page tierce ne peut ni lire ni modifier les collections.
   backend d'IA. Le proxy ne transmet rien à la forge (voir "Destinations
   sortantes"). Reste ce que toute requête web révèle : l'adresse IP publique de
   la machine, ici auprès de Codeberg e.V., association allemande. D'où l'appel
-  au clic, après confirmation seulement : la question annonce ce qui sera
-  visible et n'est jamais mémorisée. Une installation qui n'accepte jamais ne
-  contacte jamais la forge et `STATUS_ENABLED=false` retire la route
+  au clic, après confirmation seulement. Une installation qui n'accepte jamais
+  ne contacte jamais la forge et `STATUS_ENABLED=false` retire la route
 - Aucune conservation des conversations : ni en mémoire au-delà de la requête
   ni sur disque, hormis les textes des embeddings et du rerank gardés dans le
   cache. Le tampon de journal en mémoire, figé au niveau `info`, reçoit des

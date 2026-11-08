@@ -14,7 +14,7 @@ pour sa date.
 ./mesurer.sh --aide                       # toutes les options
 ```
 
-Il faut un proxy en service, par défaut sur `http://127.0.0.1:8080`, et une
+Il faut un proxy en service (par défaut sur `http://127.0.0.1:8080`) et une
 clé Albert, lue dans l'environnement ou dans le `.env` du dépôt. Le script
 annonce sa durée au départ.
 

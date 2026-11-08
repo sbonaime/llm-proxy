@@ -1,7 +1,6 @@
 # Module Nix / home-manager
 
-Ce dossier structure le flake selon la convention un fichier = un module
-flake-parts :
+Ce dossier découpe le flake en modules flake-parts, un par fichier :
 
 - [`systems.nix`](systems.nix) : systèmes couverts par le flake.
 - [`package.nix`](package.nix) : `packages.default` (paquet Rust) et
@@ -87,11 +86,11 @@ home-manager officiel).
 Le nom du provider est fixé à `llm-proxy` : c'est la constante `PROVIDER`
 codée en dur dans `albert-modeles.js`, pas une option.
 
-`opencode.enable` active l'intégration : elle écrit le provider,
-éventuellement le plugin de découverte et le modèle par défaut dans
-`programs.opencode.settings`. Elle n'active pas OpenCode lui-même : il faut
-par ailleurs mettre `programs.opencode.enable = true`, option de son propre
-module, hors du périmètre de celui-ci.
+`opencode.enable` écrit le provider, éventuellement le plugin de découverte
+et le modèle par défaut dans `programs.opencode.settings`. Il n'active pas
+OpenCode lui-même : il faut par ailleurs mettre
+`programs.opencode.enable = true`, option de son propre module, hors du
+périmètre de celui-ci.
 
 Avec `apiKeyFile`, le provider reçoit `apiKey = "{file:<chemin>}"` : OpenCode
 lit le fichier à son lancement, seul le chemin passe par le store. Le plugin
@@ -112,7 +111,7 @@ programs.llm-proxy = {
 ## `services.llm-proxy`
 
 Service systemd utilisateur (`systemd.user.services.llm-proxy`), démarré avec
-la session, avec redémarrage automatique. Requiert `programs.llm-proxy.enable
+la session et redémarré automatiquement. Requiert `programs.llm-proxy.enable
 = true` (assertion).
 
 Après cinq échecs en une minute, il reste en `failed` : une clé vide ne se

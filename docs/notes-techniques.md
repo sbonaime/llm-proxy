@@ -7,7 +7,7 @@
 - **Endpoint Anthropic (`/v1/messages`)** :
   - Les `stop_sequences` envoyées par le client sont ignorées (la requête OpenAI du proxy ne porte pas de champ `stop`).
   - `/v1/messages/count_tokens` renvoie une estimation (environ 4 caractères par jeton) : Albert n'expose pas de comptage exact.
-  - Les appels d'outils partent d'un bloc à la clôture du flux, pas au fil de l'eau : le pipeline de correction a besoin de la réponse complète.
+  - Les appels d'outils partent d'un bloc à la clôture du flux, pas au fil de l'eau : le pipeline d'intercepteurs a besoin de la réponse complète.
   - Le proxy ne renvoie pas à Albert le raisonnement des tours précédents : son API n'a aucun champ pour le recevoir. L'API DeepSeek suit la même convention et écarte elle-même le raisonnement qu'on lui renvoie.
   - Les blocs `thinking` produits par le proxy n'ont pas de `signature` : Anthropic signe les siens pour les authentifier, le proxy n'a rien à signer.
   - Le proxy écarte de la requête les outils serveur d'Anthropic (`web_search`, `bash`, `text_editor`, `code_execution`), faute d'équivalent chez Albert : l'infrastructure d'Anthropic les exécute, pas le client, qui les envoie donc sans schéma. Le proxy compte chaque retrait sous l'étiquette `outil_serveur_ignore` et retire aussi `tool_choice` s'il ne reste aucun outil. La recherche web de Claude Code ne cherche rien : le modèle répond de mémoire.
@@ -258,8 +258,7 @@ lit les deux afficherait sinon le raisonnement en double.
 ne lui a rien envoyé : les en-têtes ne partent qu'avec le premier delta, donc
 aucun octet ne part pendant l'attente du backend, réessais 429 compris. Le
 relais garde ainsi la résilience aux quotas, qui se joue sur les en-têtes de la
-réponse d'Albert, avant le premier octet envoyé au client. Reste à savoir
-combien de temps le client accepte ce silence.
+réponse d'Albert, avant le premier octet envoyé au client.
 
 Face à un endpoint qui accepte la requête et ne répond jamais, Claude Code
 coupe chaque tentative vers **300 secondes** puis réémet la requête ; nous
@@ -274,7 +273,7 @@ notre cas. Le backoff, lui, ne doit pas approcher les 300 secondes : le client
 réémettrait pendant que le proxy attend encore et cette requête supplémentaire
 reconsommerait le quota que le backoff laisse se reconstituer.
 
-Le relais ajoute une contrainte. Claude Code arme un chien de garde
+Le relais ajoute une contrainte : Claude Code arme un chien de garde
 d'inactivité à 180 secondes sur le corps de la réponse, mais seulement une fois
 le flux commencé. Avec la réponse en tampon, il ne tournait jamais ; il tourne
 maintenant dès le premier delta relayé et coupe donc plus tôt que les 300
@@ -351,7 +350,7 @@ Mesure du 9 septembre 2026, deux appels identiques de 4221 jetons d'entrée sur
 `prompt_tokens_details`, le premier enregistrement arrive dans `/me/usage` après
 trois minutes, trois enregistrements finissent par sortir pour deux appels et le
 total se fige à la dixième minute, à 20 395 jetons pour 8 446 envoyés. Albert
-facture donc plus que ce que sa propre réponse annonce, pas moins.
+facture donc plus que ce que sa propre réponse annonce.
 
 Le témoin ne compare qu'une fois ce total figé. La garde de 300 secondes sans
 requête ne suffisait pas : Albert met bien plus longtemps à facturer une

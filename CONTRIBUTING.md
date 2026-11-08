@@ -37,8 +37,8 @@ cargo test       # tests unitaires et d'intégration
 
 Codeberg n'exécute aucune intégration continue (pas d'Actions) : lancez donc
 impérativement `cargo build` et `cargo test` en local avant d'ouvrir une pull
-request, rien ne les vérifiera automatiquement. Des scripts de test manuels sont
-aussi fournis, listés dans [scripts-test/README.md](scripts-test/README.md).
+request. [scripts-test/README.md](scripts-test/README.md) liste aussi des
+scripts de test manuels.
 
 `./scripts-test/avant-commit/qualite.sh` enchaîne fmt, clippy (avec et sans les tests),
 les tests, les tests JS de la page d'état et des vérifications de style
@@ -54,8 +54,8 @@ porte sur `git diff revue-ok..HEAD`. Pour le déplacer :
 
 - Formatez avec `cargo fmt` avant de commiter et visez un `cargo clippy` sans
   avertissement.
-- Écrivez un code simple et lisible, commenté en français : un commentaire
-  au-dessus de chaque fonction explique son rôle.
+- Écrivez un code simple et lisible : un commentaire au-dessus de chaque
+  fonction explique son rôle.
 - Ne codez pas de valeur en dur : passez par la configuration.
 - Pour le trajet d'une requête, voir
   [docs/architecture.md](docs/architecture.md) ; pour la carte des modules et
@@ -93,16 +93,15 @@ régler pour garder l'ancien.
 
 ## Publication d'une release (mainteneurs)
 
-Codeberg n'exécute pas d'Actions : rien n'est compilé ni publié
-automatiquement. Les binaires Linux et Windows sont donc produits en local
-(cross-compilation via la cible `x86_64-pc-windows-gnu`) puis attachés à la
-release avec `tea`. Voir le script `releases.sh`.
+Faute d'Actions sur Codeberg, les mainteneurs compilent les binaires Linux et
+Windows en local (cross-compilation via la cible `x86_64-pc-windows-gnu`) puis
+les attachent à la release avec `tea`. Voir le script `releases.sh`.
 
 Ils sont publiés sous forme d'archives (`.tar.gz` pour Linux, `.zip` pour
 Windows) contenant l'exécutable, `docs/documentation.pdf`, `.env.example` et
-`LICENSE.md`. Le PDF est lu au commit publié et la version imprimée sur sa
-page de garde est comparée à celle gravée dans chaque exécutable : il faut
-donc l'avoir recompilé et commité, sans quoi le script refuse de publier.
+`LICENSE.md`. Le script lit le PDF au commit publié et compare la version
+imprimée sur sa page de garde à celle gravée dans chaque exécutable : il
+refuse de publier tant que le PDF n'est pas recompilé et commité.
 
 Les notes de version sont la section de la version dans le CHANGELOG. Si elle
 est trop longue, écrivez une note à la main dans

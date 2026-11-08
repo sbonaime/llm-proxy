@@ -1,6 +1,6 @@
 # Notes de version
 
-`releases.sh` publie la section de la version dans le CHANGELOG. Ce dossier
+`releases.sh` publie la section du CHANGELOG consacrée à la version. Ce dossier
 garde les notes écrites à la main : un fichier nommé d'après le tag, comme
 `v0.5.0.md`, passe devant le CHANGELOG pour cette version.
 

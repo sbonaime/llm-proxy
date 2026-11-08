@@ -52,7 +52,7 @@ curl -X POST http://127.0.0.1:8080/v1/responses \
 ```
 
 Ajoutez `"stream": true` pour obtenir la suite d'événements SSE, qui se termine
-sur `response.completed` et sans marqueur `[DONE]`.
+sur `response.completed`, sans marqueur `[DONE]`.
 
 ## Tests unitaires
 ```bash
@@ -65,8 +65,8 @@ La suite compte plus de trois cents tests et couvre :
 
 - la sérialisation et la désérialisation des structures OpenAI et Anthropic,
   y compris les écarts d'Albert à la spécification (`src/models/tests/`) ;
-- les parseurs de tool calls mal formés, XML, `[TOOL_CALLS]` et DSML, et la réparation
-  des arguments JSON tronqués (`src/utils/`) ;
+- les parseurs d'appels d'outils mal formés (XML, `[TOOL_CALLS]` et DSML) et la
+  réparation des arguments JSON tronqués (`src/utils/`) ;
 - le pipeline d'intercepteurs et chacun de ses trois maillons
   (`src/interceptors/`) ;
 - la traduction Anthropic vers et depuis OpenAI, un fichier par sens

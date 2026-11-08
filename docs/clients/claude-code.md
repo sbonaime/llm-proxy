@@ -80,7 +80,15 @@ serviraient à rien.
 ## Configuration manuelle
 
 Pour ne pas exporter ces variables à chaque session, les placer dans le bloc
-`env` de `~/.claude/settings.json` :
+`env` du `settings.json` d'un profil à part, par exemple
+`~/.claude-albert/settings.json`, puis lancer
+`CLAUDE_CONFIG_DIR=~/.claude-albert claude`.
+
+> [!WARNING]
+> Pas dans `~/.claude/settings.json` si vous utilisez aussi Claude Code avec
+> les modèles d'Anthropic. Le bloc `env` l'emporte sur les variables du shell
+> (mesuré en 2.1.319) : toute session partirait vers le proxy, lanceurs
+> compris. Rien ne le contourne au lancement.
 
 ```json
 {

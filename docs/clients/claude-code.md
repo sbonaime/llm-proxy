@@ -110,8 +110,9 @@ vers `raw.githubusercontent.com`.
 
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` en supprime presque tout. Il
 reste une connexion vers `downloads.claude.ai` et, au premier lancement, le
-clonage depuis GitHub du catalogue de greffons officiel. La variable
-s'exporte comme les autres ou se place dans le bloc `env` ci-dessus.
+clonage depuis GitHub du catalogue de greffons officiel. Les lanceurs du
+dépôt posent la variable ; sinon, elle s'exporte comme les autres ou se place
+dans le bloc `env` ci-dessus.
 
 Des utilisateurs d'Ollama ont signalé des blocages au démarrage dus à ces
 appels. Ils ne se sont pas reproduits ici : avec ou sans la variable, Claude

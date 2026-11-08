@@ -4,11 +4,12 @@
 # Description : Lance Claude Code branché sur le proxy llm-proxy (Albert).
 #               Aucun paramètre : le script pose les variables d'environnement
 #               voulues et lance Claude Code. Le proxy doit déjà tourner sur
-#               127.0.0.1:8080, ou à l'adresse donnée par LLM_PROXY_URL
-#               (exemple : LLM_PROXY_URL=http://127.0.0.1:8082). La découverte des modèles Albert est active : on
-#               choisit le modèle avec la commande /model dans Claude Code. Les
-#               variables ne valent que pour ce processus : la configuration
-#               globale de Claude Code n'est pas touchée.
+#               127.0.0.1:8080 ou à l'adresse donnée par LLM_PROXY_URL
+#               (exemple : LLM_PROXY_URL=http://127.0.0.1:8082). La découverte
+#               des modèles Albert est active : on choisit le modèle avec la
+#               commande /model dans Claude Code. Les variables ne valent que
+#               pour ce processus : la configuration globale de Claude Code
+#               n'est pas touchée.
 # Auteur : O. Booklage
 # Date : Juillet 2026
 # Licence : Licence Ouverte 2.0 (Etalab)
@@ -59,6 +60,8 @@ FENETRE="$(printf '%s' "$PREMIER" \
 # Si aucun modèle n'a pu être déterminé, on ne le pose pas : Claude Code utilise
 # son défaut, redirigé par le repli du proxy.
 export CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1
+# Moins d'appels vers Anthropic (voir docs/clients/claude-code.md).
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
 VARS_MODELE=(ANTHROPIC_SMALL_FAST_MODEL="openweight-small")
 if [[ -n "$MODELE" ]]; then

@@ -297,14 +297,15 @@ d'entrée seuls ; à l'admission de la requête et non à sa réponse, si bien q
 429 coûte son volume comme une requête servie ; sur une fenêtre glissante, pas
 remise à zéro à la minute d'horloge. Le cache de préfixe d'Albert accélère le
 traitement sans rien changer au compte. Albert 0.9.1 a changé ce compte le
-2 novembre 2026 : la sortie compte aussi, moins 0,8 fois le cache. Un 429 ne
-coûte plus rien (`REFUS_DANS_FENETRE=true` rend l'ancien compte).
+2 novembre 2026 : une requête compte à la fin de sa réponse, sortie comprise,
+moins 0,8 fois le cache. Un 429 ne coûte plus rien (`REFUS_DANS_FENETRE=true`
+rend l'ancien compte).
 
 Le portillon avant l'envoi, la reprise après un 429 et la retenue du spreader
 après la réponse attendent donc sur le même calcul. La reprise dort la plus
 longue des deux durées, son backoff ou la fenêtre. Les trois relâchent trois
-secondes après la réouverture calculée, car le proxy date sa fenêtre au départ
-quand Albert compte à l'arrivée.
+secondes après la réouverture calculée. Depuis le 3 novembre 2026, le proxy
+compte lui aussi une requête à la fin de sa réponse et ignore celles en cours.
 
 Le temps passé au portillon est retranché de la retenue du spreader. Sans
 cela, le 8 octobre 2026, une requête a attendu 59 s avant l'envoi puis 61 s en
@@ -325,8 +326,8 @@ refus dans les deux cas. `SPREADER_LISSAGE=0` rétablit l'ancien comportement.
 
 ### Assiette du comptage TPM
 
-La fenêtre compte `prompt_tokens`, l'entrée complète, datée au départ de la
-requête. C'est ce qu'Albert facture aujourd'hui.
+La fenêtre compte comme Albert 0.9.1 : l'entrée plus la sortie, moins 80 % des
+jetons servis par le cache (`TPM_REMISE_CACHE`), à la fin de la réponse.
 
 Etalab a annoncé le 1er septembre 2026 vouloir ne plus compter que les jetons
 réellement recalculés par vLLM, sans date de bascule. Le jour venu, notre

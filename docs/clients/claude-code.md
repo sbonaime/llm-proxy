@@ -177,7 +177,7 @@ quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas).
 > motif tient à l'usage agentique, qui renvoie le contexte à chaque tour,
 > alors que les prompts et les appels d'outils servis depuis le cache étaient
 > malgré tout décomptés des quotas. Le modèle reste en expérimentation
-> jusqu'au 1er octobre 2026 : ses quotas peuvent encore évoluer. Les autres
+> jusqu'au 1er décembre 2026 : ses quotas peuvent encore évoluer. Les autres
 > modèles gardent leurs limites journalières. Le proxy tient compte de cette
 > divergence : son cooldown de quota long ne vise que le modèle qui a reçu
 > le 429, sans quoi un repli à bout de quota journalier bloquerait aussi les

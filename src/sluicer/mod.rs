@@ -52,9 +52,8 @@ use tokio::sync::Notify;
 
 /// Marge ajoutée à toute attente calculée sur la fenêtre.
 ///
-/// Albert compte les jetons à l'arrivée, le proxy date sa fenêtre au départ :
-/// relâcher au plus juste ramenait un 429 une seconde trop tôt (mesuré le
-/// 2026-08-29).
+/// Sans elle, un 429 revenait une seconde trop tôt (mesuré le 2026-08-29,
+/// avant qu'Albert 0.9.1 et le proxy comptent à la fin de la réponse).
 const MARGE_FENETRE: Duration = Duration::from_secs(3);
 
 /// Tentatives de prise de place avant de partir sans attendre.

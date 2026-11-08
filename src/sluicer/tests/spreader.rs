@@ -219,9 +219,8 @@ fn sans_plafond_connu_rien_n_est_retenu() {
     assert_eq!(sluicer.retenue(&place), None);
 }
 
-/// Notre fenêtre date au départ, celle d'Albert compte à l'arrivée : relâcher
-/// au plus juste ramenait un 429 une seconde trop tôt. La marge s'ajoute à
-/// l'attente, sans jamais en inventer une là où il y a de la place.
+/// La marge s'ajoute à l'attente, sans jamais en inventer une là où il y a de
+/// la place.
 #[test]
 fn la_marge_s_ajoute_a_l_attente_mais_n_en_cree_pas() {
     let sluicer = sluicer_de_test();

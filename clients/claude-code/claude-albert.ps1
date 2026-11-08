@@ -80,4 +80,5 @@ Write-Host "Lancement de Claude Code (modèle $affiche) ..."
 # recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
 # recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
 # Anthropic est activé, les modèles Claude sachant s'en servir.
-& claude --disallowedTools WebSearch
+# Mode manual : derrière le proxy, le mode auto ne peut pas vérifier les commandes.
+& claude --permission-mode manual --disallowedTools WebSearch

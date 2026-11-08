@@ -50,7 +50,8 @@ claude
 >
 > Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des
 > modèles, choisit comme modèle de départ le premier proposé par le proxy,
-> puis ouvre Claude Code.
+> puis ouvre Claude Code en mode `manual` (voir "Le mode de permission
+> auto").
 >
 > Pour changer ensuite de modèle, taper `/model` dans Claude Code.
 

@@ -82,9 +82,10 @@ fi
 # recherche infructueuse et relance en boucle. Mieux vaut ne pas le proposer : la
 # recherche passe par un serveur MCP de navigateur. À retirer si le passthrough
 # Anthropic est activé, les modèles Claude sachant s'en servir.
+# Mode manual : derrière le proxy, le mode auto ne peut pas vérifier les commandes.
 echo "Lancement de Claude Code (modèle ${MODELE:-par défaut}, contexte ${FENETRE:-inconnu}, compactage à ${COMPACTAGE:-défaut}) ..."
 env \
   ANTHROPIC_BASE_URL="$URL_PROXY" \
   ANTHROPIC_AUTH_TOKEN="${PROXY_API_KEY:-llm-proxy}" \
   "${VARS_MODELE[@]}" \
-  claude --disallowedTools WebSearch "$@"
+  claude --permission-mode manual --disallowedTools WebSearch "$@"

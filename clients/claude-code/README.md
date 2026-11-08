@@ -2,8 +2,9 @@
 
 Trois scripts équivalents, un par système. Ils posent les variables
 `ANTHROPIC_*` vers le proxy et la fenêtre de contexte du modèle de départ,
-réduisent le trafic vers Anthropic, puis ouvrent Claude Code. Rien n'est écrit
-dans la configuration globale du client.
+réduisent le trafic vers Anthropic, puis ouvrent Claude Code en mode `manual`
+(il demande avant chaque action). Rien n'est écrit dans la configuration
+globale du client.
 
 - `claude-albert.sh` : Linux et macOS.
 - `claude-albert.ps1` : Windows, PowerShell.

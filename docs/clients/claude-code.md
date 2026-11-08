@@ -8,7 +8,7 @@
 Claude Code parle le format Anthropic (`/v1/messages`), pas le format
 OpenAI. Le proxy traduit ces requêtes vers Albert, sans réglage supplémentaire.
 
-Version en place au 27 août 2026 : 2.1.247.
+Version en place au 8 novembre 2026 : 2.1.319.
 
 Pour brancher Claude Code sur le proxy, exporter ces variables
 d'environnement :
@@ -24,6 +24,14 @@ export ANTHROPIC_AUTH_TOKEN="peu-importe"
 # Modèles Albert à utiliser
 export ANTHROPIC_MODEL="openweight-large"
 export ANTHROPIC_SMALL_FAST_MODEL="openweight-small"
+
+# Fenêtre de openweight-large : sans elle, Claude Code suppose 200 000 jetons.
+# Compactage à 90 % de la fenêtre.
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS=131072
+export CLAUDE_CODE_AUTO_COMPACT_WINDOW=117964
+
+# Moins d'appels vers Anthropic (voir "Trafic vers Anthropic")
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 
 # Lancer Claude Code
 claude
@@ -79,7 +87,10 @@ Pour ne pas exporter ces variables à chaque session, les placer dans le bloc
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:8080",
     "ANTHROPIC_AUTH_TOKEN": "peu-importe",
     "ANTHROPIC_MODEL": "openweight-large",
-    "ANTHROPIC_SMALL_FAST_MODEL": "openweight-small"
+    "ANTHROPIC_SMALL_FAST_MODEL": "openweight-small",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "131072",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "117964",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
   }
 }
 ```
@@ -110,9 +121,8 @@ vers `raw.githubusercontent.com`.
 
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` en supprime presque tout. Il
 reste une connexion vers `downloads.claude.ai` et, au premier lancement, le
-clonage depuis GitHub du catalogue de greffons officiel. Les lanceurs du
-dépôt posent la variable ; sinon, elle s'exporte comme les autres ou se place
-dans le bloc `env` ci-dessus.
+clonage depuis GitHub du catalogue de greffons officiel. Les exemples
+ci-dessus et les lanceurs du dépôt posent la variable.
 
 Des utilisateurs d'Ollama ont signalé des blocages au démarrage dus à ces
 appels. Ils ne se sont pas reproduits ici : avec ou sans la variable, Claude
@@ -176,14 +186,22 @@ quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas).
 
 ### Le mode de permission "auto"
 
-En mode "auto", Claude Code soumet chaque commande à un classifieur de
-sûreté avant de l'exécuter, en interrogeant le modèle `claude-sonnet-5`.
-Sans passthrough, cette requête tombe sur le repli du proxy et part vers
-`ALBERT_FALLBACK_MODEL`. Elle emporte le contexte complet de la session,
-catalogue d'outils compris, soit de l'ordre de 25 000 jetons d'entrée à
-chaque commande. Cinq à douze commandes par minute suffisent alors à épuiser
-le quota et le classifieur reçoit un 429. Claude Code affiche un message qui
-ne mentionne ni Albert ni le proxy :
+Le mode "auto" est le mode par défaut de Claude Code 2.1.319. Il fait
+vérifier les commandes à risque par un classifieur. `ls` s'en passe, comme
+`touch` et `rm` dans le dossier de travail. Mesuré le 8 novembre 2026 :
+
+- avec `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, posée par les exemples
+  et les lanceurs, la vérification ne passe pas : elle tourne sur les
+  serveurs d'Anthropic. Claude Code arrête le tour et fait approuver chaque
+  commande à risque ;
+- sans la variable, une fenêtre bloque d'abord la session jusqu'à Entrée : le
+  proxy n'est pas compatible avec la nouvelle facturation du classifieur.
+  Celui-ci interroge ensuite `claude-sonnet-5`, que le proxy replie sur
+  `ALBERT_FALLBACK_MODEL` : six requêtes d'environ 30 900 jetons d'entrée
+  pour une seule commande `curl`.
+
+À bout de quota, le classifieur reçoit un 429. En 2.1.247, Claude Code
+affichait alors un message qui ne mentionne ni Albert ni le proxy :
 
 ```
 claude-sonnet-5 is temporarily unavailable, so auto mode cannot determine
@@ -196,8 +214,7 @@ Albert applique ses quotas par routeur. Le pointer sur le modèle qui sert la
 conversation transporte la saturation vers cet échange, jusque-là épargné.
 Le pointer sur un modèle inutilisé par ailleurs ne change rien non plus : le
 classifieur épuise le quota de ce modèle au lieu de celui du repli habituel
-et le même message d'indisponibilité revient au bout de cinq à douze
-commandes.
+et le même message d'indisponibilité revient.
 
 Le repli par palier confine cette saturation sans la réduire : comme le
 classifieur interroge `claude-sonnet-5`, `ALBERT_FALLBACK_SONNET` l'isole sur

@@ -5,7 +5,10 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.28.0] - 2026-11-09
+
+### Modifié
+- Lanceurs Claude Code (`claude-albert.sh`, `claude-albert.ps1`) : Claude Code démarre en mode `manual` et demande avant chaque action, car derrière le proxy le mode auto ne peut pas vérifier les commandes. Les lanceurs coupent aussi le trafic non essentiel vers Anthropic.
 
 ### Retiré
 - Le tour de rôle entre clients au portillon. Les requêtes en cours ne comptant plus, toutes celles qui attendent partent ensemble quand la place se libère.

@@ -233,10 +233,11 @@ function statistiques(donnees, nom, secondes, habituel) {
       ajouter("contexte " + part + " %", part >= SEUIL_CONTEXTE_PCT);
     }
   }
-  if (usage.carbon) {
+  const empreinte = usage.impacts || usage.carbon;
+  if (empreinte) {
     const borne = (grandeur) => grandeur?.max ?? grandeur;
-    ajouter(petite(borne(usage.carbon.kWh) * 1000, "Wh"), false);
-    ajouter(petite(borne(usage.carbon.kgCO2eq) * 1000, "gCO2eq"), false);
+    ajouter(petite(borne(empreinte.kWh) * 1000, "Wh"), false);
+    ajouter(petite(borne(empreinte.kgCO2eq) * 1000, "gCO2eq"), false);
   }
   if (donnees.choices[0].finish_reason === "length") {
     ajouter("réponse coupée : limite de longueur atteinte", true);

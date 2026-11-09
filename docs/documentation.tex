@@ -684,7 +684,7 @@ Chaque modèle se déplie sur six critères jugés, dans l'esprit de la page de 
 
 Sous les modèles, un pli garde les vingt dernières pannes d'Albert : début, durée, modèle touché. La durée va du premier au dernier refus reçu. Ce journal suit lui aussi \verb|ETAT_PERSISTANT|.
 
-La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.carbon|. Le proxy les cumule sans les recalculer et indique sur combien d'appels porte le cumul : tous n'en portent pas.
+La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à chaque réponse dans \verb|usage.impacts| (\verb|usage.carbon| avant OpenGateLLM 0.9). Le proxy les cumule sans les recalculer et indique sur combien d'appels porte le cumul : tous n'en portent pas.
 
 Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. La page demande \verb|GET /v1/me/usage| une fois par minute et additionne les totaux par jour qu'Albert rend.
 

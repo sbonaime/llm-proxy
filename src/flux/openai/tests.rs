@@ -22,6 +22,7 @@ fn reponse(message: Message, finish_reason: &str) -> ChatCompletionResponse {
             total_tokens: 11,
             cost: None,
             carbon: None,
+            impacts: None,
             requests: None,
             prompt_tokens_details: None,
         }),

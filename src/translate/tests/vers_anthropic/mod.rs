@@ -24,6 +24,7 @@ fn reponse_openai(message: oai::Message, finish: &str) -> oai::ChatCompletionRes
             total_tokens: 20,
             cost: None,
             carbon: None,
+            impacts: None,
             requests: None,
             prompt_tokens_details: None,
         }),

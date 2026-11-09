@@ -67,6 +67,7 @@ fn test_serialize_chunk_with_tool_calls() {
             total_tokens: 60,
             cost: None,
             carbon: None,
+            impacts: None,
             requests: None,
             prompt_tokens_details: None,
         }),

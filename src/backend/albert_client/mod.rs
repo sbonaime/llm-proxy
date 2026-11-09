@@ -257,10 +257,10 @@ impl AlbertBackend {
 
             // L'empreinte vient d'Albert et n'est pas recalculée ici. Elle
             // manque sur certains appels, d'où le cumul à part.
-            if let Some(carbon) = &usage.carbon {
+            if let Some(empreinte) = usage.impacts.as_ref().or(usage.carbon.as_ref()) {
                 if let (Some(kwh), Some(kgco2)) = (
-                    valeur_carbone(carbon, "kWh"),
-                    valeur_carbone(carbon, "kgCO2eq"),
+                    valeur_carbone(empreinte, "kWh"),
+                    valeur_carbone(empreinte, "kgCO2eq"),
                 ) {
                     self.metriques.enregistrer_empreinte(kwh, kgco2);
                 }
@@ -283,11 +283,12 @@ fn occupation_contexte(jetons_entree: u32, fenetre: Option<u32>) -> Option<u32> 
     Some((jetons_entree as u64 * 100 / fenetre as u64) as u32)
 }
 
-/// Lit une grandeur de `usage.carbon`, en kWh ou en kgCO2eq.
+/// Lit une grandeur de `usage.impacts` (ou `usage.carbon`), en kWh ou en kgCO2eq.
 ///
-/// Albert la rend en fourchette (`{"min":...,"max":...}`) sur `/v1/chat/completions`
-/// et en nombre simple sur `/v1/me/usage`. Les deux formes sont acceptées, et
-/// le majorant retenu : annoncer moins que le pire cas rendrait mal service.
+/// Depuis OpenGateLLM 0.9, Albert la rend en nombre simple sous `usage.impacts`.
+/// Avant, `usage.carbon` la donnait en fourchette (`{"min":...,"max":...}`).
+/// Les deux formes sont acceptées et le majorant retenu : annoncer moins que
+/// le pire cas rendrait mal service.
 fn valeur_carbone(carbon: &serde_json::Value, cle: &str) -> Option<f64> {
     let grandeur = carbon.get(cle)?;
     grandeur

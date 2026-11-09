@@ -21,6 +21,7 @@ fn reponse_avec_entree(prompt_tokens: u32) -> ChatCompletionResponse {
             total_tokens: prompt_tokens + 4,
             cost: None,
             carbon: None,
+            impacts: None,
             requests: None,
             prompt_tokens_details: None,
         }),

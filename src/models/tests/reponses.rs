@@ -77,6 +77,40 @@ fn test_deserialize_albert_malformed_response() {
     assert_eq!(response.choices[0].finish_reason.as_deref(), Some("stop"));
 }
 
+/// Albert 0.9 : `impacts` est relayé sous son nom, jamais sous `carbon`.
+#[test]
+fn test_usage_impacts_relaye_sous_son_nom() {
+    let usage: Usage = serde_json::from_str(
+        r#"{"prompt_tokens":66,"completion_tokens":48,"total_tokens":114,
+            "impacts":{"kWh":0.000013,"kgCO2eq":0.000001}}"#,
+    )
+    .expect("usage avec impacts");
+
+    assert!(usage.carbon.is_none());
+    assert_eq!(
+        usage.impacts.as_ref().unwrap()["kWh"].as_f64(),
+        Some(0.000013)
+    );
+
+    let rendu = serde_json::to_value(&usage).expect("usage sérialisé");
+    assert_eq!(rendu["impacts"]["kWh"].as_f64(), Some(0.000013));
+    assert!(rendu.get("carbon").is_none());
+}
+
+/// OpenGateLLM 0.8 envoyait les deux clés, `carbon` en fourchette : une réponse
+/// qui les porte ensemble doit se lire sans erreur.
+#[test]
+fn test_usage_au_format_0_8_porte_les_deux_cles() {
+    let usage: Usage = serde_json::from_str(
+        r#"{"prompt_tokens":20,"completion_tokens":40,"total_tokens":60,
+            "carbon":{"kWh":{"min":0.1,"max":0.4},"kgCO2eq":{"min":0.01,"max":0.02}},
+            "impacts":{"kWh":0.4,"kgCO2eq":0.02}}"#,
+    )
+    .expect("usage 0.8 à deux clés");
+
+    assert!(usage.carbon.is_some() && usage.impacts.is_some());
+}
+
 #[test]
 fn test_serialize_corrected_response() {
     let corrected_response = ChatCompletionResponse {
@@ -111,6 +145,7 @@ fn test_serialize_corrected_response() {
             total_tokens: 60,
             cost: Some(0.0),
             carbon: None,
+            impacts: None,
             requests: Some(1),
             prompt_tokens_details: None,
         }),

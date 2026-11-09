@@ -41,11 +41,15 @@ pub struct Usage {
     pub cost: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub carbon: Option<serde_json::Value>,
+    /// Empreinte d'Albert depuis OpenGateLLM 0.9, en nombres simples ; `carbon`
+    /// la portait avant, en fourchettes. Les deux sont relayés tels que reçus.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub impacts: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub requests: Option<u32>,
-    /// Détail des jetons d'entrée, format OpenAI. Albert ne le renvoie pas
-    /// encore (vérifié le 1er septembre 2026). Le jour où il le fera, c'est
-    /// ici qu'arrivera le nombre de jetons servis par le cache du moteur.
+    /// Détail des jetons d'entrée, format OpenAI. Albert ne le renvoyait pas au
+    /// 1er septembre 2026 ; il le renvoie en 0.9 (mesuré le 9 novembre 2026).
+    /// C'est ici qu'arrive le nombre de jetons servis par le cache du moteur.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_tokens_details: Option<PromptTokensDetails>,
 }

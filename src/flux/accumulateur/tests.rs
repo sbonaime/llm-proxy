@@ -105,6 +105,7 @@ fn usage_apres_deux_chunks(entree_albert: u32) -> (Usage, Option<u32>) {
         total_tokens: 20,
         cost: None,
         carbon: None,
+        impacts: None,
         requests: None,
         prompt_tokens_details: None,
     });
@@ -116,6 +117,7 @@ fn usage_apres_deux_chunks(entree_albert: u32) -> (Usage, Option<u32>) {
         total_tokens: entree_albert + 4,
         cost: Some(0.0),
         carbon: None,
+        impacts: None,
         requests: Some(1),
         prompt_tokens_details: None,
     });
@@ -168,6 +170,7 @@ fn le_detail_du_cache_survit_au_dernier_chunk() {
         total_tokens: 20,
         cost: None,
         carbon: None,
+        impacts: None,
         requests: None,
         prompt_tokens_details: Some(PromptTokensDetails {
             cached_tokens: Some(10),
@@ -181,6 +184,7 @@ fn le_detail_du_cache_survit_au_dernier_chunk() {
         total_tokens: 20,
         cost: Some(0.0),
         carbon: None,
+        impacts: None,
         requests: Some(1),
         prompt_tokens_details: None,
     });
@@ -204,6 +208,7 @@ fn un_dernier_usage_complet_passe_intact() {
         total_tokens: 28,
         cost: None,
         carbon: None,
+        impacts: None,
         requests: None,
         prompt_tokens_details: None,
     });
@@ -215,6 +220,7 @@ fn un_dernier_usage_complet_passe_intact() {
         total_tokens: 47,
         cost: Some(0.0),
         carbon: None,
+        impacts: None,
         requests: Some(1),
         prompt_tokens_details: None,
     });

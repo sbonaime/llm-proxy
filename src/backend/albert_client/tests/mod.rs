@@ -3,6 +3,7 @@
 //! - [`messages`] : adaptations de messages exigées par Albert (identifiants
 //!   raccourcis, repli des `system`, pontage des tours d'outil) ;
 //! - [`comptes_d_usage`] : le compte d'entrée que prend le régulateur ;
+//! - [`empreinte`] : le cumul énergie et carbone lu dans `impacts` ou `carbon` ;
 //! - [`outils`] : normalisation du couple `tools` / `tool_choice`, vérifiée sur
 //!   le corps réellement envoyé ;
 //! - [`max_tokens`] : bornage de la sortie demandée à Albert ;
@@ -16,6 +17,7 @@
 mod comptes_d_usage;
 mod depassement_du_quota;
 mod effort;
+mod empreinte;
 mod max_tokens;
 mod messages;
 mod nom_canonique;

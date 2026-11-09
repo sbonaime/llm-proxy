@@ -19,6 +19,9 @@ const FIN_DE_FLUX: &str = "[DONE]";
 #[derive(Default)]
 pub(crate) struct DecodeurSse {
     tampon: Vec<u8>,
+    /// Message du premier `event: error` reçu, à reprendre avec `take`. Depuis
+    /// OpenGateLLM 0.9, Albert signale ainsi une panne après le premier octet.
+    pub(crate) erreur: Option<String>,
 }
 
 impl DecodeurSse {
@@ -33,7 +36,9 @@ impl DecodeurSse {
         let mut chunks = Vec::new();
         while let Some((fin_bloc, apres)) = frontiere(&self.tampon) {
             let bloc: Vec<u8> = self.tampon.drain(..apres).collect();
-            if let Some(chunk) = decoder_bloc(&bloc[..fin_bloc]) {
+            if let Some(message) = message_erreur(&bloc[..fin_bloc]) {
+                self.erreur.get_or_insert(message);
+            } else if let Some(chunk) = decoder_bloc(&bloc[..fin_bloc]) {
                 chunks.push(chunk);
             }
         }
@@ -63,6 +68,41 @@ fn trouver(tampon: &[u8], motif: &[u8]) -> Option<usize> {
     tampon.windows(motif.len()).position(|f| f == motif)
 }
 
+/// Les lignes `data:` d'un même événement se concatènent, séparées par un
+/// saut de ligne (spécification SSE). Albert n'en émet qu'une, mais s'en
+/// tenir à la spécification coûte une ligne.
+fn charge_de(texte: &str) -> String {
+    texte
+        .lines()
+        .filter_map(|ligne| ligne.strip_prefix("data:"))
+        .map(|reste| reste.strip_prefix(' ').unwrap_or(reste))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Le message d'un événement `event: error`, `None` pour tout autre événement.
+///
+/// La charge est celle de la panne côté Albert : `{"detail": ...}` ou
+/// `{"error": {"message": ...}}`. Une autre forme est rendue telle quelle.
+fn message_erreur(bloc: &[u8]) -> Option<String> {
+    let texte = std::str::from_utf8(bloc).ok()?;
+    let est_erreur = texte
+        .lines()
+        .filter_map(|ligne| ligne.strip_prefix("event:"))
+        .any(|nom| nom.trim() == "error");
+    if !est_erreur {
+        return None;
+    }
+
+    let charge = charge_de(texte);
+    let json = serde_json::from_str::<serde_json::Value>(&charge).ok();
+    let message = json
+        .as_ref()
+        .and_then(|j| j.pointer("/error/message").or_else(|| j.get("detail")))
+        .and_then(serde_json::Value::as_str);
+    Some(message.map_or_else(|| charge.clone(), str::to_owned))
+}
+
 /// Décode un événement SSE complet en chunk ou rien si l'événement ne porte
 /// pas de chunk (marqueur de fin, commentaire, événement illisible).
 fn decoder_bloc(bloc: &[u8]) -> Option<ChatCompletionChunk> {
@@ -71,15 +111,7 @@ fn decoder_bloc(bloc: &[u8]) -> Option<ChatCompletionChunk> {
         return None;
     };
 
-    // Les lignes `data:` d'un même événement se concatènent, séparées par un
-    // saut de ligne (spécification SSE). Albert n'en émet qu'une, mais s'en
-    // tenir à la spécification coûte une ligne.
-    let charge = texte
-        .lines()
-        .filter_map(|ligne| ligne.strip_prefix("data:"))
-        .map(|reste| reste.strip_prefix(' ').unwrap_or(reste))
-        .collect::<Vec<_>>()
-        .join("\n");
+    let charge = charge_de(texte);
 
     if charge.is_empty() || charge == FIN_DE_FLUX {
         return None;
@@ -199,5 +231,39 @@ mod tests {
         assert_eq!(chunks.len(), 1);
         assert!(chunks[0].choices.is_empty());
         assert_eq!(chunks[0].usage.as_ref().unwrap().completion_tokens, 4);
+    }
+
+    /// Le cas d'Albert 0.9 : une panne après le premier octet arrive en
+    /// `event: error` et non en chunk. Elle est mise de côté avec son message,
+    /// les chunks qui la précèdent restent rendus.
+    #[test]
+    fn un_event_error_donne_son_message_et_laisse_les_chunks() {
+        let mut decodeur = DecodeurSse::default();
+        let paquet = format!(
+            "{}event: error\ndata: {{\"detail\": \"Model is too busy\"}}\n\n",
+            evenement("a")
+        );
+
+        let chunks = decodeur.absorber(paquet.as_bytes());
+
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(decodeur.erreur.as_deref(), Some("Model is too busy"));
+    }
+
+    #[test]
+    fn un_event_error_a_la_forme_error_message_est_lu() {
+        let mut decodeur = DecodeurSse::default();
+        decodeur.absorber(
+            b"event: error\ndata: {\"error\": {\"message\": \"Internal Server Error\"}}\n\n",
+        );
+        assert_eq!(decodeur.erreur.as_deref(), Some("Internal Server Error"));
+    }
+
+    /// Une charge d'une autre forme est gardée telle quelle, jamais perdue.
+    #[test]
+    fn un_event_error_de_forme_inconnue_garde_sa_charge() {
+        let mut decodeur = DecodeurSse::default();
+        decodeur.absorber(b"event: error\ndata: panne\n\n");
+        assert_eq!(decodeur.erreur.as_deref(), Some("panne"));
     }
 }

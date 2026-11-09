@@ -22,6 +22,7 @@ use crate::interceptors::{
 };
 use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
 use serde_json::Map;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 use wiremock::matchers::{method, path};
@@ -57,7 +58,11 @@ fn cloture(finish_reason: &str) -> String {
 
 /// Sert le flux donné sur `/v1/chat/completions` et rend un backend qui vise ce
 /// serveur.
-async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
+async fn backend_servant(
+    serveur: &MockServer,
+    flux: String,
+    albert_rpm: HashMap<String, u32>,
+) -> AlbertBackend {
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(flux, "text/event-stream"))
@@ -83,7 +88,7 @@ async fn backend_servant(serveur: &MockServer, flux: String) -> AlbertBackend {
         anthropic_modeles_prefixe: true,
         alias_modeles: std::collections::HashMap::new(),
         stream_enabled: true,
-        albert_rpm: std::collections::HashMap::new(),
+        albert_rpm,
         spreader_enabled: false,
         spreader_message: false,
         spreader_lissage: 0,
@@ -132,8 +137,12 @@ fn requete() -> ChatCompletionRequest {
 /// Joue un flux Albert de bout en bout et rend les octets reçus par le client.
 async fn relayer_flux(flux: String, anthropic: bool) -> String {
     let serveur = MockServer::start().await;
-    let backend = backend_servant(&serveur, flux).await;
+    let backend = backend_servant(&serveur, flux, HashMap::new()).await;
+    relayer_sur(&backend, anthropic).await
+}
 
+/// Relaie une requête sur ce backend et rend les octets reçus par le client.
+async fn relayer_sur(backend: &AlbertBackend, anthropic: bool) -> String {
     let (reponse_amont, place) = backend
         .send_request_stream(requete(), "test")
         .await

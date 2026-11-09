@@ -11,6 +11,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Le tour de rôle entre clients au portillon. Les requêtes en cours ne comptant plus, toutes celles qui attendent partent ensemble quand la place se libère.
 
 ### Corrigé
+- Une panne qu'Albert signale en plein flux (`event: error`, OpenGateLLM 0.9) coupe maintenant la réponse : le client reçoit l'erreur au lieu d'une fin en `stop`. La fenêtre compte ce flux coupé, comme Albert.
 - Carte `empreinte` vide depuis Albert 0.9, qui envoie `usage.impacts` au lieu de `usage.carbon`. Le proxy relaie les deux champs et cumule `impacts`, sinon `carbon`.
 - La fenêtre compte désormais une requête à la fin de sa réponse, comme Albert 0.9.1, pas à son départ. Les requêtes en cours ne retiennent plus les suivantes : Albert les ignore quand il en accepte une nouvelle. Le proxy libérait la place trop tôt dès qu'une réponse durait plus de 3 s, d'où des salves de 429 sous forte charge.
 - Greffon OpenCode `albert-modeles.js` : le premier `opencode models` d'une instance neuve ne montrait que les modèles écrits dans `opencode.json`, la découverte n'arrivant qu'au passage suivant. Le greffon interroge maintenant `http://127.0.0.1:8080/v1` dès son chargement ; une autre adresse, un proxy protégé ou arrêté gardent l'ancien fonctionnement.

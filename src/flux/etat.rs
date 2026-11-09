@@ -137,6 +137,13 @@ impl<E: Emetteur> EtatFlux<E> {
             }
         }
 
+        // Une panne annoncée par Albert en plein flux coupe la réponse, comme une
+        // erreur de transport : sans cela elle passerait pour une réponse finie.
+        // Le texte déjà reçu part d'abord.
+        if let Some(message) = self.decodeur.erreur.take() {
+            sortie.extend(self.interrompre(&message));
+        }
+
         sortie
     }
 
@@ -284,7 +291,7 @@ impl<E: Emetteur> EtatFlux<E> {
             .enregistrer_erreur_client(StatusCode::BAD_GATEWAY.as_u16(), false);
         self.contexte
             .backend
-            .compter_flux_coupe(&self.contexte.modele_demande);
+            .compter_flux_coupe(&self.contexte.modele_demande, &self.contexte.place);
         self.emetteur.rendre(Evenement::Erreur(message))
     }
 }

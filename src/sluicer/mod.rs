@@ -315,6 +315,14 @@ impl Sluicer {
         self.fenetres.compte(place.modele(), place.jetons());
     }
 
+    /// Compte un flux coupé en cours de réponse. Albert 0.9 le facture à la
+    /// coupure : la place devient un compte daté de maintenant, comme une fin de
+    /// réponse, avec l'estimation pour chiffre et sans apprentissage.
+    pub fn compter_flux_coupe(&self, place: &Reservation) {
+        self.fenetres
+            .confirmer(place.modele(), place.id(), place.jetons());
+    }
+
     /// Remplace la prédiction d'une requête par le compte réel d'Albert.
     ///
     /// Un total accepté au-dessus du plafond connu relève le plafond : inutile

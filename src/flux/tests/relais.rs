@@ -1,6 +1,9 @@
 //! Un flux d'Albert joué de bout en bout, dans les deux protocoles de sortie.
 
-use super::{cloture, evenement, relayer_flux};
+use super::{backend_servant, cloture, evenement, relayer_flux, relayer_sur, requete};
+use std::collections::HashMap;
+use std::time::Duration;
+use wiremock::MockServer;
 
 #[tokio::test]
 async fn un_flux_de_texte_arrive_en_evenements_anthropic_ordonnes() {
@@ -213,6 +216,55 @@ async fn les_logprobs_suivent_leur_morceau() {
 
     let tous: Vec<String> = choix.iter().flat_map(jetons).collect();
     assert_eq!(tous, ["Hum", "Paris", "</s>"]);
+}
+
+/// Albert 0.9 signale une panne après le premier octet par `event: error`. Le
+/// client doit la recevoir et le flux ne doit pas passer pour terminé.
+fn flux_coupe_par_albert() -> String {
+    format!(
+        "{}event: error\ndata: {{\"detail\": \"Model is too busy\"}}\n\n",
+        evenement(serde_json::json!({"content": "Bonjour"}))
+    )
+}
+
+#[tokio::test]
+async fn une_panne_annoncee_par_albert_coupe_le_flux_openai() {
+    let sortie = relayer_flux(flux_coupe_par_albert(), false).await;
+
+    assert!(sortie.contains("Bonjour"), "le texte déjà reçu part");
+    assert!(sortie.contains("upstream_error"));
+    assert!(sortie.contains("Model is too busy"));
+    assert!(!sortie.contains("\"finish_reason\":\"stop\""));
+    assert!(sortie.ends_with("data: [DONE]\n\n"));
+}
+
+/// Albert 0.9 compte un flux coupé à ses plafonds. Seuls les comptes retiennent
+/// le portillon : avec 1 requête par minute, la suivante doit attendre. Sans le
+/// comptage de la coupure, elle partirait tout de suite.
+#[tokio::test]
+async fn un_flux_coupe_retient_la_requete_suivante() {
+    let serveur = MockServer::start().await;
+    let rpm = HashMap::from([("openweight-code".to_string(), 1)]);
+    let backend = backend_servant(&serveur, flux_coupe_par_albert(), rpm).await;
+    relayer_sur(&backend, false).await;
+
+    let suivante = tokio::time::timeout(
+        Duration::from_millis(300),
+        backend.send_request_stream(requete(), "test"),
+    )
+    .await;
+
+    assert!(suivante.is_err(), "la requête suivante n'a pas été retenue");
+}
+
+#[tokio::test]
+async fn une_panne_annoncee_par_albert_coupe_le_flux_anthropic() {
+    let sortie = relayer_flux(flux_coupe_par_albert(), true).await;
+
+    assert!(sortie.contains("Bonjour"));
+    assert!(sortie.contains("event: error"));
+    assert!(sortie.contains("Model is too busy"));
+    assert!(!sortie.contains("message_stop"), "pas de fin normale");
 }
 
 /// Le raisonnement arrive avant le texte et doit occuper son propre bloc, sans

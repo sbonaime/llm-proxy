@@ -163,10 +163,12 @@ impl AlbertBackend {
     }
 
     /// Compte un flux interrompu en cours de réponse, sous le nom canonique.
-    pub fn compter_flux_coupe(&self, modele_demande: &str) {
+    pub fn compter_flux_coupe(&self, modele_demande: &str, place: &Reservation) {
         let nom = self.fenetres.nom_canonique(modele_demande);
         self.metriques
             .enregistrer_flux_coupe(nom.as_deref().unwrap_or(modele_demande));
+        // Albert facture le flux coupé : la fenêtre le compte aussi.
+        self.sluicer.compter_flux_coupe(place);
     }
 
     /// Résout la fenêtre de contexte du modèle et journalise le coût de l'appel.

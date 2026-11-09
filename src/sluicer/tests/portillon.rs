@@ -85,6 +85,23 @@ async fn un_refus_compte_remplit_la_fenetre_et_retient_la_suite() {
     assert!(depart.elapsed() > Duration::from_secs(1));
 }
 
+/// Albert 0.9 facture un flux coupé à la coupure. Sans cette entrée, la
+/// fenêtre ne compte que la réservation, qui ne retient personne.
+#[tokio::test(start_paused = true)]
+async fn un_flux_coupe_est_compte_et_retient_la_suite() {
+    let sluicer = sluicer_de_test();
+    sluicer.plafonds.poser_tpm(300_000);
+
+    let coupee = sluicer.fenetres.reserver("m", 300_000, 1_200_000, CLE);
+    sluicer.compter_flux_coupe(&coupee);
+    // La réservation devient le compte : la coupure ne pèse pas deux fois.
+    assert_eq!(sluicer.fenetres.charge("m").0, 300_000);
+
+    let depart = tokio::time::Instant::now();
+    let _place = sluicer.attendre_sa_place("m", 0, CLE).await;
+    assert!(depart.elapsed() > Duration::from_secs(1));
+}
+
 /// Albert 0.9.1 ne compte plus un refus : seule la place de la requête reste.
 #[tokio::test(start_paused = true)]
 async fn un_refus_ne_coute_plus_que_sa_place() {

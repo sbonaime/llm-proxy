@@ -10,6 +10,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - Page d'état : chaque pastille des échanges récents donne au survol la date et l'heure de l'échange. Dans `/status`, `ruban` devient une liste de `{issue, unix}`. Les barres horaires de la veille portent "hier".
 
+### Corrigé
+- Vision annoncée fausse pour tous les modèles : depuis septembre, Albert les déclare tous `text-generation`. Crush refusait alors toute image. Le proxy reconnaît gemma-4-31b-it, openweight-medium et openweight-small par leur nom, en attendant que l'issue OpenGateLLM 641 donne les capacités de chaque modèle. Sur la page d'état, la pastille "vision" en contour signale cette vision déduite par le proxy.
+
 ## [0.28.0] - 2026-11-09
 
 ### Modifié

@@ -45,7 +45,7 @@ pub(crate) struct ModeleDeclare {
     /// le signale, la capacité ne se devinant pas au nom du modèle.
     pub vision: bool,
     /// Vision tirée de la table du proxy et non déclarée par Albert : la page
-    /// d'état la met en italique, pour penser à retirer la table.
+    /// d'état la dessine en contour, pour penser à retirer la table.
     pub vision_table: bool,
 }
 

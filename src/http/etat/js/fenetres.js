@@ -99,7 +99,7 @@ function pastillesFenetre(fenetre, outils, colonnes) {
     + creneauPastille(colonnes.vision, pastilleVision(fenetre));
 }
 
-/* En italique, la vision vient de la table du proxy : Albert ne la déclare plus. */
+/* En contour, la vision vient de la table du proxy : Albert ne la déclare plus. */
 function pastilleVision(fenetre) {
   if (!fenetre.vision) {
     return "";

@@ -39,6 +39,8 @@ nomme alors le routeur absent et son modèle.
 
 - [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
   par des capacités et touche au concept de routeur dont dépend l'alignement.
+  Fermée, elle permet de lire `input_modalities` et de retirer la table
+  `MODELES_VISION`. La veille (`surveiller-api.py`) suit son état.
 - [ ] Surveiller l'issue #1086 d'OpenGateLLM : elle crée `/v1/limits` et retire
   les `limits` de `/v1/me/info`, où le proxy lit ses plafonds. Commentée le
   2026-10-03 : nommer le modèle de chaque entrée, garder `limits` une version

@@ -144,6 +144,7 @@ impl Etat {
 
         let mut noms: Vec<String> = modele.aliases.clone();
         noms.push(modele.id.clone());
+        let vision = crate::http::models::est_modele_vision(&modele.model_type, &noms);
         let rang = choisir_nom(&noms);
         let nom = noms.remove(rang);
         self.modeles.push(ModeleDeclare {
@@ -152,7 +153,7 @@ impl Etat {
             fenetre,
             declaree: fenetre,
             conversation: crate::http::models::est_modele_conversationnel(&modele.model_type),
-            vision: crate::http::models::est_modele_vision(&modele.model_type),
+            vision,
         });
     }
 

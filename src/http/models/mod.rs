@@ -215,9 +215,24 @@ pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
     matches!(type_modele, "text-generation" | "image-text-to-text")
 }
 
-/// Indique si un type de modèle Albert accepte une image en entrée.
-pub(crate) fn est_modele_vision(type_modele: &str) -> bool {
+/// Modèles d'Albert qui lisent une image, mesuré le 2026-11-10.
+///
+/// Depuis septembre 2026, Albert les déclare tous `text-generation` : le type
+/// ne dit plus rien. À retirer quand le proxy lira `input_modalities`
+/// (OpenGateLLM, issue 641).
+const MODELES_VISION: &[&str] = &[
+    "gemma-4-31b-it",
+    "mistral-small-3-2-24b-instruct-2506",
+    "ministral-3-8b-instruct-2512",
+];
+
+/// Indique si un modèle Albert accepte une image en entrée, d'après son type
+/// ou l'un de ses noms.
+pub(crate) fn est_modele_vision(type_modele: &str, noms: &[String]) -> bool {
     type_modele == "image-text-to-text"
+        || noms
+            .iter()
+            .any(|nom| MODELES_VISION.contains(&nom.as_str()))
 }
 
 /// Indique si un type de modèle Albert transcrit de l'audio.
@@ -311,7 +326,7 @@ fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     let mut entree = json!({
         "key": format!("{}{}", prefixe, modele.alias),
         "display_name": modele.alias,
-        "capabilities": { "vision": est_modele_vision(&modele.model_type) },
+        "capabilities": { "vision": est_modele_vision(&modele.model_type, &modele.noms_amont) },
     });
 
     if let Some(fenetre) = modele.fenetre {

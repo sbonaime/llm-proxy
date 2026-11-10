@@ -135,6 +135,20 @@ fn entree_lmstudio_omet_la_fenetre_inconnue() {
     assert_eq!(entree["capabilities"]["vision"], true);
 }
 
+/// Albert déclare gemma `text-generation` : seule la table la dit vision.
+#[test]
+fn entree_lmstudio_reconnait_un_modele_vision_par_son_nom() {
+    let mut modele = expose("gemma-4-31b-it", None);
+    modele.model_type = "text-generation".to_string();
+    modele.noms_amont = vec![
+        "gemma-4-31b-it".to_string(),
+        "google/gemma-4-31B-it".to_string(),
+    ];
+
+    let entree = entree_lmstudio(ALIAS_MODELE_ALBERT, &modele);
+    assert_eq!(entree["capabilities"]["vision"], true);
+}
+
 /// Préfixe coupé : les deux endpoints servent les alias Albert nus.
 #[test]
 fn sans_prefixe_les_identifiants_sont_les_alias_albert() {

@@ -279,6 +279,7 @@ fn fenetre_en_json(
         "declaree": modele.declaree,
         "conversation": modele.conversation,
         "vision": modele.vision,
+        "vision_table": modele.vision_table,
         "panne": panne.map(panne_en_json),
         // Nul tant que le modèle n'a jamais été appelé : le proxy ne
         // sonde pas Albert et "inconnu" n'est pas "sain".

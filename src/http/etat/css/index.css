@@ -188,7 +188,7 @@ body {
 .ligne .suffixe { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--attenue); font-size: 0.85em; }
 
 /* Capacité du modèle en pastille :
-   `vision` est déclaré par Albert,
+   `vision` est déclaré par Albert, en italique s'il vient de la table du proxy,
    `tools` est constaté à l'usage. */
 /* Largeur de la plus large pastille, marge comprise : les trois capacités
    tiennent chacune leur colonne d'une ligne à l'autre. */
@@ -198,6 +198,7 @@ body {
   background: var(--capacite-vision); color: var(--fond); font-size: 0.85em; font-weight: 600;
 }
 .ligne .badge.outils { background: var(--capacite-outils); }
+.ligne .badge.table { font-style: italic; }
 /* L'état du modèle chez Albert, tel que le proxy l'a constaté en l'appelant.
    Rouge s'il refuse, vert s'il a répondu ; aucune pastille s'il n'a jamais
    été appelé. */

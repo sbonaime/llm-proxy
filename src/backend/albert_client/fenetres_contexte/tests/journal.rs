@@ -11,6 +11,7 @@ fn declare(nom: &str, fenetre: u32) -> ModeleDeclare {
         declaree: fenetre,
         conversation: true,
         vision: false,
+        vision_table: false,
     }
 }
 

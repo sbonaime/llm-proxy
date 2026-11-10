@@ -44,6 +44,9 @@ pub(crate) struct ModeleDeclare {
     /// Vrai pour les modèles qui acceptent une image en entrée. La page d'état
     /// le signale, la capacité ne se devinant pas au nom du modèle.
     pub vision: bool,
+    /// Vision tirée de la table du proxy et non déclarée par Albert : la page
+    /// d'état la met en italique, pour penser à retirer la table.
+    pub vision_table: bool,
 }
 
 /// Délai minimal entre deux tentatives : sans lui, un Albert injoignable
@@ -154,6 +157,7 @@ impl Etat {
             declaree: fenetre,
             conversation: crate::http::models::est_modele_conversationnel(&modele.model_type),
             vision,
+            vision_table: vision && modele.model_type != "image-text-to-text",
         });
     }
 

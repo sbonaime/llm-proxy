@@ -96,8 +96,18 @@ function pastillesFenetre(fenetre, outils, colonnes) {
     + creneauPastille(colonnes.outils, outils.has(fenetre.modele)
       ? '<span class="badge outils" title="appels d\'outils déjà servis par ce modèle">tools</span>'
       : "")
-    + creneauPastille(colonnes.vision,
-                      fenetre.vision ? '<span class="badge">vision</span>' : "");
+    + creneauPastille(colonnes.vision, pastilleVision(fenetre));
+}
+
+/* En italique, la vision vient de la table du proxy : Albert ne la déclare plus. */
+function pastilleVision(fenetre) {
+  if (!fenetre.vision) {
+    return "";
+  }
+  if (fenetre.vision_table) {
+    return '<span class="badge table" title="déduite par le proxy, Albert ne la déclare plus (issue OpenGateLLM 641)">vision</span>';
+  }
+  return '<span class="badge">vision</span>';
 }
 
 /* Seulement le nom et la fenêtre en tête : les noms partagent onze caractères

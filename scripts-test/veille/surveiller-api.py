@@ -27,6 +27,10 @@ OPENAPI = "https://albert.api.etalab.gouv.fr/openapi.json"
 RELEASE = "https://api.github.com/repos/etalab-ia/OpenGateLLM/releases/latest"
 DOSSIER = Path.home() / ".local" / "state" / "surveiller-api"
 PREFIXE_RELEASE = "release OpenGateLLM "
+# Fermée, elle annonce input_modalities : la table MODELES_VISION du proxy
+# peut partir.
+ISSUE_VISION = "https://api.github.com/repos/etalab-ia/OpenGateLLM/issues/641"
+PREFIXE_ISSUE_VISION = "issue OpenGateLLM 641 (retirer MODELES_VISION) "
 # Un message Discord est limité à 2000 caractères.
 TAILLE_MESSAGE = 1900
 DELAI = 30
@@ -59,19 +63,19 @@ def resumer(openapi):
     return lignes
 
 
-def ligne_release(ancien):
-    """Rendre la ligne de la dernière release publiée sur GitHub.
+def ligne_github(adresse, champ, prefixe, ancien):
+    """Rendre une ligne tirée d'un champ de l'API GitHub.
 
     GitHub limite les appels sans compte : en cas d'échec, la ligne du
     relevé précédent est gardée pour ne pas annoncer un faux changement.
     """
     try:
-        return PREFIXE_RELEASE + lire_json(RELEASE)["tag_name"]
+        return prefixe + lire_json(adresse)[champ]
     except Exception:
         for ligne in ancien:
-            if ligne.startswith(PREFIXE_RELEASE):
+            if ligne.startswith(prefixe):
                 return ligne
-        return PREFIXE_RELEASE + "inconnue"
+        return prefixe + "inconnue"
 
 
 def ecart(ancien, nouveau):
@@ -129,7 +133,9 @@ def main():
         ancien = fichier.read_text(encoding="utf-8").splitlines()
 
     nouveau = resumer(lire_json(OPENAPI))
-    nouveau.append(ligne_release(ancien))
+    nouveau.append(ligne_github(RELEASE, "tag_name", PREFIXE_RELEASE, ancien))
+    nouveau.append(
+        ligne_github(ISSUE_VISION, "state", PREFIXE_ISSUE_VISION, ancien))
 
     DOSSIER.mkdir(parents=True, exist_ok=True)
     fichier.write_text("\n".join(nouveau) + "\n", encoding="utf-8")

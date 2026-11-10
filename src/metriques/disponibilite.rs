@@ -29,10 +29,14 @@ const HEURES_JOUR: u32 = 24;
 /// Zéro si l'horloge est antérieure à 1970 : une date impossible ne doit pas
 /// faire paniquer une métrique.
 pub(super) fn heure_courante() -> u64 {
-    let secs = SystemTime::now()
+    maintenant_unix() / SEAU_SECS * SEAU_SECS
+}
+
+/// L'instant présent en secondes Unix, zéro avant 1970.
+pub(super) fn maintenant_unix() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |ecart| ecart.as_secs());
-    secs / SEAU_SECS * SEAU_SECS
+        .map_or(0, |ecart| ecart.as_secs())
 }
 
 /// Ce qu'une heure a vu passer, pour un modèle.

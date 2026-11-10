@@ -5,6 +5,11 @@ Toutes les modifications notables de ce projet sont documentées dans ce fichier
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+- Page d'état : chaque pastille des échanges récents donne au survol la date et l'heure de l'échange. Dans `/status`, `ruban` devient une liste de `{issue, unix}`. Les barres horaires de la veille portent "hier".
+
 ## [0.28.0] - 2026-11-09
 
 ### Modifié

@@ -68,5 +68,6 @@ async fn un_refus_sous_un_autre_nom_rejoint_la_ligne_du_modele() {
         .find(|ligne| ligne.modele == "openweight-code")
         .expect("ligne du modèle");
     assert_eq!(ligne.dispo.refus_jour, 1);
-    assert_eq!(ligne.ruban, vec![Issue::Refus, Issue::Abouti]);
+    let issues: Vec<Issue> = ligne.ruban.iter().map(|pastille| pastille.issue).collect();
+    assert_eq!(issues, vec![Issue::Refus, Issue::Abouti]);
 }

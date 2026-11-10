@@ -142,7 +142,7 @@ const DISPO_BARRES = 24;
    le libellé local tombe juste ici. */
 function heureDuRang(rang) {
   const heure = new Date().getHours() - (DISPO_BARRES - 1 - rang);
-  return String((heure + 24) % 24).padStart(2, "0") + " h";
+  return (heure < 0 ? "hier " : "") + String((heure + 24) % 24).padStart(2, "0") + " h";
 }
 
 /* Une barre : vide sans relevé, au ras du sol pour une heure enregistrée sans
@@ -203,9 +203,9 @@ function histogrammeDispo(heures) {
 }
 
 /* Le temps de réponse moyen d'une heure. Orange à partir du seuil du p95. */
-function barreLatence(heure, pic) {
+function barreLatence(heure, rang, pic) {
   if (!heure || !mesuree(heure.latence_ms)) {
-    return '<span class="vide"></span>';
+    return '<span class="vide" title="' + heureDuRang(rang) + ' : aucune mesure"></span>';
   }
   const hauteur = Math.max(2, Math.round((heure.latence_ms / pic) * 100));
   return '<span class="' + (heure.latence_ms >= SEUIL_P95_MS ? "d" : "")
@@ -224,8 +224,8 @@ function histogrammeLatence(heures) {
   const lente = mesurees.reduce(function (pire, heure) {
     return heure.latence_ms > pire.latence_ms ? heure : pire;
   });
-  return histogramme(heures, function (heure) {
-    return barreLatence(heure, lente.latence_ms || 1);
+  return histogramme(heures, function (heure, rang) {
+    return barreLatence(heure, rang, lente.latence_ms || 1);
   }, "temps de réponse moyen · au plus " + secondes(lente.latence_ms)
     + " à " + heureDuRang(lente.rang), "barres latence");
 }
@@ -239,7 +239,7 @@ const RUBAN_LIBELLE = { abouti: "abouti", refus: "refus 429", coupe: "flux coup�
 /* La légende ne compte que ce qui a mal tourné. */
 function legendeRuban(ruban) {
   const ecarts = ["refus", "panne", "coupe"].map(function (issue) {
-    const combien = ruban.filter(function (vue) { return vue === issue; }).length;
+    const combien = ruban.filter(function (vue) { return vue.issue === issue; }).length;
     return combien > 0 ? combien + " " + RUBAN_LIBELLE[issue] : "";
   }).filter(Boolean);
   return "échanges récents : " + ruban.length + " · "
@@ -255,9 +255,10 @@ function rubanAppels(ruban) {
   for (let place = ruban.length; place < RUBAN_PLACES; place += 1) {
     pastilles.push('<span class="vide"></span>');
   }
-  ruban.forEach(function (issue) {
-    pastilles.push('<span class="' + RUBAN_CLASSE[issue] + '" title="'
-      + RUBAN_LIBELLE[issue] + '"></span>');
+  ruban.forEach(function (pastille) {
+    pastilles.push('<span class="' + RUBAN_CLASSE[pastille.issue] + '" title="'
+      + momentIncident(pastille.unix) + " : " + RUBAN_LIBELLE[pastille.issue]
+      + '"></span>');
   });
   return '<figure class="courbe"><div class="barres ruban" aria-hidden="true">'
     + pastilles.join("") + "</div><figcaption>" + texte(legendeRuban(ruban))

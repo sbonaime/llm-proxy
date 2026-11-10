@@ -35,6 +35,13 @@ pub enum Issue {
     Coupe,
 }
 
+/// Une pastille du ruban : le sort de l'échange et son heure, en secondes Unix.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct Pastille {
+    pub issue: Issue,
+    pub unix: u64,
+}
+
 /// Un appel abouti à Albert, tel que le backend le rapporte.
 pub struct AppelAlbert<'a> {
     pub modele: &'a str,
@@ -135,7 +142,7 @@ pub struct InstantaneModele {
     /// compteurs que cette structure agrège, les clients n'en ayant pas.
     pub dispo: InstantaneDispo,
     /// Derniers échanges avec Albert, le plus ancien en tête.
-    pub ruban: Vec<Issue>,
+    pub ruban: Vec<Pastille>,
 }
 
 /// Instantané d'un client, pour la page d'état.

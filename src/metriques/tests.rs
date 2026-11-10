@@ -225,7 +225,7 @@ fn ruban_de(metriques: &Metriques, modele: &str) -> Vec<Issue> {
         .modeles
         .into_iter()
         .find(|ligne| ligne.modele == modele)
-        .map(|ligne| ligne.ruban)
+        .map(|ligne| ligne.ruban.iter().map(|pastille| pastille.issue).collect())
         .unwrap_or_default()
 }
 

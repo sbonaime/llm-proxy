@@ -26,8 +26,8 @@ pub mod modeles;
 pub use instantane::Instantane;
 
 use compteurs::Compteurs;
-use disponibilite::{heure_courante, Disponibilite};
-use modeles::{AppelAlbert, Issue, StatsModele};
+use disponibilite::{heure_courante, maintenant_unix, Disponibilite};
+use modeles::{AppelAlbert, Issue, Pastille, StatsModele};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -146,14 +146,17 @@ pub(crate) struct Etat {
 
     /// Derniers échanges de chaque modèle, le plus ancien en tête.
     #[serde(skip)]
-    rubans: HashMap<String, VecDeque<Issue>>,
+    rubans: HashMap<String, VecDeque<Pastille>>,
 }
 
 impl Etat {
     /// Ajoute une pastille au ruban du modèle, la plus ancienne sortant.
     fn noter_issue(&mut self, modele: &str, issue: Issue) {
         let ruban = self.rubans.entry(modele.to_string()).or_default();
-        ruban.push_back(issue);
+        ruban.push_back(Pastille {
+            issue,
+            unix: maintenant_unix(),
+        });
         while ruban.len() > RUBAN_MAX {
             ruban.pop_front();
         }

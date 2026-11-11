@@ -207,6 +207,11 @@
             Unit = {
               Description = "LLM proxy for Albert API";
               After = [ "network.target" ];
+              # Avoids the cycle drkonqi 6.8.2 (KDE) closes through basic.target.
+              # https://bugs.kde.org/show_bug.cgi?id=528003
+              DefaultDependencies = false;
+              Conflicts = [ "shutdown.target" ];
+              Before = [ "shutdown.target" ];
               # Without a window wider than RestartSec, the burst is never
               # reached: a misconfigured proxy would restart every 5 s forever.
               StartLimitIntervalSec = "60s";

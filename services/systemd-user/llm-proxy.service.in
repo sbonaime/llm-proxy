@@ -4,6 +4,11 @@
 [Unit]
 Description=llm-proxy : proxy OpenAI/Anthropic vers l'API Albert
 Documentation=https://codeberg.org/jbousquie/llm-proxy
+# Évite le cycle que drkonqi 6.8.2 (KDE) ferme par basic.target.
+# https://bugs.kde.org/show_bug.cgi?id=528003
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
 # Le proxy interroge l'API Albert par HTTPS et relit les plafonds du compte :
 # sans réseau, il démarre mais ne sert rien.
 After=network-online.target

@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- Sous KDE, le service systemd utilisateur ne démarrait parfois pas à l'ouverture de session. drkonqi 6.8.2 crée un cycle d'ordonnancement ; pour le casser, systemd supprime un job de la boucle, parfois celui de llm-proxy. L'unité ne dépend plus de `basic.target`. Régénérer les unités déjà installées.
+
 ## [0.29.0] - 2026-11-10
 
 ### Modifié

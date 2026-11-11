@@ -125,6 +125,11 @@ else
 [Unit]
 Description=Proxy local entre les clients OpenAI ou Anthropic et l'API Albert
 Documentation=https://codeberg.org/jbousquie/llm-proxy
+# Évite le cycle que drkonqi 6.8.2 (KDE) ferme par basic.target.
+# https://bugs.kde.org/show_bug.cgi?id=528003
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
 After=network-online.target
 Wants=network-online.target
 

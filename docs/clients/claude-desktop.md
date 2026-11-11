@@ -62,6 +62,10 @@ Pour l'importer :
 4. *Tester la connexion*, puis *Appliquer les modifications* et *Enregistrer
    et redémarrer*.
 
+Pour revenir au compte Claude : se déconnecter, puis choisir la connexion avec
+claude.ai (testé le 11 novembre 2026 avec la version 5.1231.2). Les
+configurations importées restent dans `~/.config/Claude-3p/configLibrary/`.
+
 ## État mesuré
 
 Une session Code fonctionne sur `openweight-large`, `flash` et `g4-31b`,

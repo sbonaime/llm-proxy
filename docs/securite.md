@@ -94,7 +94,9 @@ principal :
 - **Aucun CDN, aucune télémétrie vers un tiers, aucune mise à jour automatique**
 
 Sur un réseau filtré, le client HTTP joint ces destinations par le proxy
-sortant que désigne `HTTPS_PROXY`. Non vérifié sur un vrai proxy CONNECT. Ses
+sortant que désigne `HTTPS_PROXY`, vérifié sur un proxy CONNECT sans
+authentification : un proxy injoignable donne un 500 explicite, jamais un
+repli en direct. Ses
 identifiants vivent dans le `.env` comme la clé Albert et demandent les mêmes
 droits de fichier, `chmod 600`.
 

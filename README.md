@@ -228,10 +228,10 @@ sur <https://www.data.gouv.fr/pages/legal/licences/etalab-2.0>.
 
 ## Projets connexes
 
-- [albert-go](https://booklageolivier.forge.apps.education.fr/albert-go/) :
+- [albert-go](https://obook.github.io/albert-go/) :
   application web qui interroge Albert depuis le navigateur, sur ordinateur ou
   téléphone, pour corriger, reformuler et traduire vos textes.
-- [albert-correcteur](https://albert-ext-61360e.forge.apps.education.fr/) :
+- [albert-correcteur](https://obook.github.io/albert-correcteur/) :
   extension Firefox, Thunderbird et Brave qui corrige et traduit dans les
   champs de saisie.
 - [albert-board](https://booklageolivier.forge.apps.education.fr/albert-board/) :

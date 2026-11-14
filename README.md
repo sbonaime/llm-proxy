@@ -123,8 +123,8 @@ La configuration agent par agent est dans [docs/clients/](docs/clients/).
 | `/v1/audio/transcriptions` | OpenAI | transcription d'un fichier audio, relayée telle quelle |
 | `/v1/models` | découverte | les modèles Albert disponibles |
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
-| `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
-| `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
+| `/v1/me`, `/v1/me/info` | compte | les limites du compte Albert, relayées telles quelles |
+| `/v1/usage`, `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
 | `/v1/embeddings`, `/v1/rerank` | OpenAI, Albert | relayés par le régulateur, comme la conversation |
 | `/v1/search` | RAG | relayé par le régulateur, sur la fenêtre d'`openweight-embeddings`, sans CORS |
 | `/v1/collections`, `/v1/documents`, `/v1/chunks` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |

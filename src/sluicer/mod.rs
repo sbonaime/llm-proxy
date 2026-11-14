@@ -195,7 +195,7 @@ impl Sluicer {
     /// Retient un refus d'authentification d'Albert ou l'efface sur un succès.
     ///
     /// Appelé par les deux appels qui portent la clé sans passer par le
-    /// portillon : `/v1/models` au démarrage et `/v1/me/info` au relevé.
+    /// portillon : `/v1/models` au démarrage et `/v1/limits` au relevé.
     pub fn noter_refus_cle(&self, code: u16) {
         self.plafonds.noter_refus_cle(code);
     }
@@ -203,17 +203,12 @@ impl Sluicer {
     /// Les modèles déclarés par Albert, dans l'ordre de leur création, chacun
     /// avec ses autres noms.
     ///
-    /// Le rang rattache les plafonds RPM du compte à leur modèle (voir
-    /// `plafonds::aligner`), les alias donnent au compteur du jour de quoi
-    /// ramener au nom court ce qu'Albert lui rend en identifiants complets.
-    /// À rappeler à chaque rechargement de la liste.
+    /// Les alias ramènent au nom court ce qu'Albert nomme par identifiant,
+    /// dans `/v1/limits` comme dans le compteur du jour ; le rang rattache les
+    /// plafonds quand le compte ne nomme pas le modèle (voir
+    /// `plafonds::aligner`). À rappeler à chaque rechargement de la liste.
     pub fn declarer_modeles(&self, modeles: NomsModeles) {
-        self.plafonds.retenir_modeles(
-            modeles
-                .iter()
-                .map(|(canonique, _)| canonique.clone())
-                .collect(),
-        );
+        self.plafonds.retenir_modeles(modeles.clone());
         self.journee.retenir_alias(modeles);
     }
 

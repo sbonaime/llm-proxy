@@ -23,14 +23,15 @@ porter.
 - **Routes de l'API :** `POST /v1/chat/completions`, `POST /v1/responses`,
   `POST /v1/messages`, `POST /v1/messages/count_tokens`,
   `POST /v1/audio/transcriptions`, `GET /v1/models`, `GET /api/v1/models`,
-  `GET /v1/me/info`, `GET /v1/me/usage`, `GET /proxy/attente`,
+  `GET /v1/me`, `GET /v1/usage` et leurs anciens noms `/v1/me/info` et
+  `/v1/me/usage`, `GET /proxy/attente`,
   `POST /v1/embeddings`, `POST /v1/rerank`. Les pages locales ci-dessous n'en
   font pas partie et relèvent d'un autre régime
 - **Routes du compte :** `/v1/collections`, `/v1/documents` et `/v1/chunks`
   en toutes méthodes, `POST /v1/search`. Jeton exigé comme sur l'API, pas de
   CORS, refus (403) de toute requête portant `Origin`, clé du proxy relayée.
   Quiconque atteint le port peut lire et modifier les collections du compte
-- **Données de compte exposées :** `/v1/me/info` et `/v1/me/usage` relaient la
+- **Données de compte exposées :** `/v1/me` et `/v1/usage` relaient la
   réponse d'Albert sans la filtrer, avec la clé du proxy. Quiconque atteint le
   port peut donc lire l'adresse électronique du titulaire, les quotas et les
   coûts. Toute page ouverte dans le navigateur le peut aussi, puisque ces routes
@@ -74,8 +75,8 @@ principal :
   vérifiés contre le magasin du système. Routes appelées :
   `/v1/chat/completions`, `/v1/models`, `/v1/audio/transcriptions`,
   `/v1/embeddings`, `/v1/rerank`, `/v1/search`, `/v1/collections`,
-  `/v1/documents`, `/v1/chunks`, puis `/v1/me/info` et `/v1/me/usage` pour les
-  quotas. Clé transmise en en-tête `Authorization: Bearer`, jamais dans l'URL
+  `/v1/documents`, `/v1/chunks`, puis `/v1/limits`, `/v1/me` et `/v1/usage`
+  pour les quotas. Clé transmise en en-tête `Authorization: Bearer`, jamais dans l'URL
 - **API Anthropic** (`https://api.anthropic.com`), seulement si
   `PASSTHROUGH_ENABLED=true` et qu'une clé `ANTHROPIC_API_KEY` est fournie. Clé
   transmise en en-tête `x-api-key`
@@ -107,7 +108,7 @@ protections.
 
 | | Routes de l'API | Pages locales |
 |---|---|---|
-| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me/info`, `/v1/me/usage`, `/proxy/attente`, `/v1/embeddings`, `/v1/rerank` ; routes du compte `/v1/collections`, `/v1/documents`, `/v1/chunks`, `/v1/search` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
+| Lesquelles | `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/messages/count_tokens`, `/v1/audio/transcriptions`, `/v1/models`, `/api/v1/models`, `/v1/me`, `/v1/me/info`, `/v1/usage`, `/v1/me/usage`, `/proxy/attente`, `/v1/embeddings`, `/v1/rerank` ; routes du compte `/v1/collections`, `/v1/documents`, `/v1/chunks`, `/v1/search` | `/`, `/status`, `/chat`, `/log`, `/journal`, `/maj` |
 | Public | les clients CLI et les agents | un navigateur, sur la machine elle-même |
 | Montées | toujours | seulement si `STATUS_ENABLED=true` |
 | Pair accepté | selon `PROXY_HOST` | interface locale uniquement, 403 sinon |

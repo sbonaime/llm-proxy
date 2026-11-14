@@ -1,11 +1,109 @@
-//! Ce que `/v1/me/info` apprend : lecture des quotas, rattachement par rang et
-//! repli prudent quand la déduction est impossible.
+//! Ce que le compte apprend : lecture des quotas, rattachement par nom avec
+//! `/v1/limits` ou par rang avec `/v1/me`, repli prudent quand la déduction
+//! est impossible.
 
 use super::super::plafonds::{
     aligner, plafond_applicable, quotas_par_routeur, QuotaRouteur, SOURCE_COMPTE, SOURCE_PRUDENT,
 };
 use super::super::*;
 use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, MockServer, ResponseTemplate};
+
+/// `/v1/limits` nomme le modèle de chaque quota, par son identifiant de
+/// `/v1/models`. Forme de la PR OpenGateLLM 1334, fusionnée le 2026-11-13.
+#[test]
+fn les_quotas_de_v1_limits_nomment_le_modele() {
+    let corps = r#"{"object":"list","data":[
+        {"object":"model_limits","router_id":338,"model":"qwen3-coder-30b-a3b-instruct","limits":[
+            {"type":"rpm","value":50,"remaining":49},
+            {"type":"tpm","value":246000,"remaining":189880}]},
+        {"object":"model_limits","router_id":337,"model":"gpt-oss-120b","limits":[
+            {"type":"rpm","value":10,"remaining":10},
+            {"type":"tpm","value":null,"remaining":0}]}
+    ]}"#;
+
+    let routeurs = quotas_par_routeur(corps).expect("corps lisible");
+    assert_eq!(routeurs.len(), 2);
+    assert_eq!(routeurs[0].id, 337);
+    assert_eq!(routeurs[0].modele.as_deref(), Some("gpt-oss-120b"));
+    assert_eq!(routeurs[0].rpm, Some(10));
+    assert_eq!(routeurs[0].tpm, None);
+    assert_eq!(
+        routeurs[1].modele.as_deref(),
+        Some("qwen3-coder-30b-a3b-instruct")
+    );
+    assert_eq!(routeurs[1].tpm, Some(246_000));
+}
+
+/// Depuis la PR OpenGateLLM 1397, `/v1/models` est trié par nom et non plus
+/// par ordre de création : le rang se trompe sans le dire. Le nom du modèle
+/// prime, ramené à son nom court par les alias.
+#[test]
+fn un_compte_nomme_se_rattache_par_le_nom_et_non_le_rang() {
+    let sluicer = sluicer_de_test();
+    let nomme = |id, modele: &str, rpm, tpm| QuotaRouteur {
+        id,
+        modele: Some(modele.to_string()),
+        rpm,
+        tpm,
+        ..Default::default()
+    };
+    sluicer.plafonds.retenir_routeurs(vec![
+        nomme(337, "gpt-oss-120b", Some(10), Some(128_000)),
+        nomme(338, "qwen3-coder-30b-a3b-instruct", Some(50), Some(246_000)),
+    ]);
+    // Ordre alphabétique de /v1/models : le rang donnerait à chacun le
+    // plafond de l'autre.
+    sluicer.declarer_modeles(vec![
+        (
+            "openweight-code".to_string(),
+            vec!["qwen3-coder-30b-a3b-instruct".to_string()],
+        ),
+        (
+            "openweight-large".to_string(),
+            vec!["gpt-oss-120b".to_string()],
+        ),
+    ]);
+
+    assert!(sluicer.plafonds.aligne());
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-large"), Some(128_000));
+    assert_eq!(sluicer.plafonds.tpm_de("openweight-code"), Some(246_000));
+    assert_eq!(sluicer.plafonds.rpm_connu("openweight-large"), Some(10));
+}
+
+/// Albert 0.9.2 ne sert pas encore `/v1/limits` : le relevé retombe sur
+/// `/v1/me`, même corps que l'ancien `/v1/me/info`.
+#[tokio::test]
+async fn sans_v1_limits_le_releve_retombe_sur_v1_me() {
+    let serveur = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/limits"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&serveur)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/me"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(
+            r#"{"object":"user","limits":[{"router_id":337,"type":"tpm","value":246000}]}"#,
+        ))
+        .mount(&serveur)
+        .await;
+    let sluicer = Sluicer::depuis(
+        Client::new(),
+        format!("{}/v1", serveur.uri()),
+        "cle_de_test".to_string(),
+        true,
+        0,
+        80,
+        HashMap::new(),
+    );
+
+    let delai = sluicer.plafonds.resoudre_tpm().await;
+
+    assert_eq!(delai, plafonds::RELEVE_PLAFONDS);
+    assert_eq!(sluicer.tpm_plafond(), Some(246_000));
+}
 
 /// Le compte rend une limite par routeur et par type, `value` nul quand la
 /// limite ne s'applique pas.

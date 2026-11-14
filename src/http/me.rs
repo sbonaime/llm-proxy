@@ -1,8 +1,13 @@
-//! Routes `GET /v1/me/info` et `GET /v1/me/usage` : relais du compte Albert.
+//! Routes `GET /v1/me` et `GET /v1/usage` : relais du compte Albert, avec
+//! leurs anciens noms `/v1/me/info` et `/v1/me/usage`.
 //!
 //! Le proxy ne fabrique rien ici, il repasse le plat. Un client pointé sur le
 //! proxy au lieu d'Albert perdait l'accès aux limites et à la consommation de
 //! son compte, faute d'avoir une seconde paire clé plus URL sous la main.
+//!
+//! Albert a renommé ces routes en 0.7.0 et retire `/v1/me/info` après la
+//! 0.9.2 : le proxy garde les deux noms côté client et n'appelle que les
+//! nouveaux côté Albert.
 //!
 //! Le corps repart tel quel, sans filtrage : la parité avec l'accès direct est
 //! le but et une variante amputée obligerait chaque client à connaître deux
@@ -21,24 +26,23 @@ use super::anthropic::passthrough::relayer_reponse;
 use super::{AppError, AppState};
 use axum::{extract::RawQuery, extract::State, response::Response};
 
-/// Handler pour `GET /v1/me/info`.
+/// Handler pour `GET /v1/me` et son ancien nom `GET /v1/me/info`.
 pub(super) async fn info_handler(
     State(state): State<AppState>,
     RawQuery(requete): RawQuery,
 ) -> Result<Response, AppError> {
-    relayer(&state, "/v1/me/info", requete).await
+    relayer(&state, "/v1/me", requete).await
 }
 
-/// Handler pour `GET /v1/me/usage`.
+/// Handler pour `GET /v1/usage` et son ancien nom `GET /v1/me/usage`.
 ///
-/// La chaîne de requête est transmise : cette route est paginée côté Albert
-/// (`limit`, 10 par défaut et 100 au plus, puis `offset`) et un client qui
-/// reconstitue sa journée doit pouvoir la parcourir.
+/// La chaîne de requête est transmise : Albert exige `start_time` et
+/// `end_time` et filtre par `models`.
 pub(super) async fn usage_handler(
     State(state): State<AppState>,
     RawQuery(requete): RawQuery,
 ) -> Result<Response, AppError> {
-    relayer(&state, "/v1/me/usage", requete).await
+    relayer(&state, "/v1/usage", requete).await
 }
 
 /// Relaie une route du compte et compte l'appel dans les métriques.

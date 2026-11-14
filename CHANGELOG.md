@@ -7,6 +7,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- Le proxy relève les plafonds du compte sur `GET /v1/limits`, qui nomme le modèle de chaque quota, et retombe sur `GET /v1/me` tant qu'Albert ne la sert pas (0.9.2). Le rattachement par rang ne sert plus qu'à ce repli : la prochaine version d'Albert trie `/v1/models` par nom et le rang se serait trompé sans le dire.
+- Relais du compte : `/v1/me` et `/v1/usage` s'ajoutent à `/v1/me/info` et `/v1/me/usage`, qui restent servies. Côté Albert, le proxy n'appelle plus que les nouveaux noms : `/v1/me/info` disparaît après la 0.9.2.
+
 ### Corrigé
 - Sous KDE, le service systemd utilisateur ne démarrait parfois pas à l'ouverture de session. drkonqi 6.8.2 crée un cycle d'ordonnancement ; pour le casser, systemd supprime un job de la boucle, parfois celui de llm-proxy. L'unité ne dépend plus de `basic.target`. Régénérer les unités déjà installées.
 

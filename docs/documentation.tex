@@ -307,7 +307,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/audio/transcriptions| & Transcription d'un fichier audio, relayée telle quelle chez Albert avec la clé du proxy (\autoref{sec:endpoints:audio}). \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
-\verb|/v1/me/info| et \verb|/v1/me/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy (\autoref{sec:endpoints:compte}). \\
+\verb|/v1/me| et \verb|/v1/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy ; aussi sous leurs anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| (\autoref{sec:endpoints:compte}). \\
 \verb|/v1/embeddings|, \verb|/v1/rerank| & Relayés par le régulateur, comme la conversation (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/search| & Relayé par le régulateur, sans CORS (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
@@ -465,7 +465,7 @@ Le corps est plafonné à 25~Mo, la limite d'usage des API Whisper : il est mis 
 \section{Les routes de compte}
 \label{sec:endpoints:compte}
 
-\verb|GET /v1/me/info| et \verb|GET /v1/me/usage| relaient telles quelles les routes de compte d'Albert, sans traduction ni correction : limites déclarées d'un côté, consommation par jour de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. La chaîne de requête est transmise, ce dont \verb|/v1/me/usage| a besoin : depuis la version 0.8.0 de son API, Albert exige \verb|start_time| et \verb|end_time|, rend un total par jour et filtre par \verb|models| sur l'identifiant du modèle, pas sur son alias.
+\verb|GET /v1/me| et \verb|GET /v1/usage| relaient telles quelles les routes de compte d'Albert, sans traduction ni correction : limites déclarées d'un côté, consommation par jour de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. Les anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| restent servis par le proxy, qui n'appelle plus qu'\verb|/v1/me| et \verb|/v1/usage| chez Albert : \verb|/v1/me/info| disparaît après la version 0.9.2. La chaîne de requête est transmise, ce dont \verb|/v1/usage| a besoin : depuis la version 0.8.0 de son API, Albert exige \verb|start_time| et \verb|end_time|, rend un total par jour et filtre par \verb|models| sur l'identifiant du modèle, pas sur son alias.
 
 L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant sert au contrôle d'accès s'il y en a un, il n'est jamais relayé. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
 
@@ -567,13 +567,13 @@ Au-dessus d'un seuil d'occupation de la fenêtre, réglé par \verb|SPREADER_LIS
 
 \subsubsection{Le plafond de jetons par minute}
 
-Le relevé sur \verb|/v1/me/info| est permanent : au démarrage puis toutes les six heures, sans réglage. Un relevé raté est retenté une minute plus tard. Le compte ne nomme pas les modèles, mais le rang les rattache, comme pour les requêtes : chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Albert compte moins de jetons que le proxy : un 429 fixe donc le plafond à la charge admise avant lui, au moins au chiffre cité. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond est aussi le dénominateur des jauges de la page d'état.
+Le relevé sur le compte est permanent : au démarrage puis toutes les six heures, sans réglage. Un relevé raté est retenté une minute plus tard. Le proxy lit \verb|GET /v1/limits|, qui nomme le modèle de chaque quota ; tant qu'Albert ne sert pas cette route (404 sur la version 0.9.2, le 14 novembre 2026), il retombe sur \verb|GET /v1/me|, qui ne nomme pas les modèles : le rang les rattache alors, comme pour les requêtes, et chaque modèle prend le plafond de son routeur. Le plus bas du compte ne sert plus que si le rattachement échoue. Albert compte moins de jetons que le proxy : un 429 fixe donc le plafond à la charge admise avant lui, au moins au chiffre cité. Un total accepté au-dessus du plafond connu le relève d'autant. Ce plafond est aussi le dénominateur des jauges de la page d'état.
 
 \subsubsection{Le plafond de requêtes par minute}
 
-Le plafond de requêtes par minute se déduit du compte. \verb|/v1/me/info| le donne par \verb|router_id| sans nommer le modèle, mais chez Albert un modèle \emph{est} un routeur et les identifiants suivent l'ordre de création : le n-ième routeur du compte sert le n-ième modèle déclaré. Le proxy aligne les deux listes à chaque relevé du compte et à chaque rechargement des modèles.
+Le plafond de requêtes par minute se déduit du compte. \verb|/v1/limits| le donne par modèle, sous l'identifiant de \verb|/v1/models|, que les alias ramènent au nom court. \verb|/v1/me| le donne par \verb|router_id| sans nommer le modèle, mais chez Albert un modèle \emph{est} un routeur et les identifiants suivent l'ordre de création : le n-ième routeur du compte sert le n-ième modèle déclaré. Le proxy aligne les deux listes à chaque relevé du compte et à chaque rechargement des modèles.
 
-Un seul décalage donnerait à chaque modèle le plafond de son voisin ; le garde-fou est donc le comptage des deux listes. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| : quand les longueurs diffèrent, le proxy ne déduit rien, le dit dans le journal en nommant le routeur absent et retombe sur l'apprentissage par les refus.
+Ce rang ne tient que tant que \verb|/v1/models| suit l'ordre de création : la version d'Albert qui suit la 0.9.2 trie la liste par nom, et sert \verb|/v1/limits| en même temps. Un seul décalage donnerait à chaque modèle le plafond de son voisin ; le garde-fou est donc le comptage des deux listes. Un routeur sans backend garde son quota mais sort de \verb|/v1/models| : quand les longueurs diffèrent, le proxy ne déduit rien, le dit dans le journal en nommant le routeur absent et retombe sur l'apprentissage par les refus.
 
 Un refus l'emporte sur la déduction pendant une heure, puis la déduction reprend la main. Un refus qui contredit la valeur déduite est signalé, ce qui trahit un rang faux sans jeter le reste de la table.
 
@@ -601,7 +601,7 @@ Aucune de ces valeurs n'est définitive, Albert peut changer les quotas. Les pla
 \hline
 Plafond RPM & Cité par un refus 429 & 1 heure \\
 Fenêtre de contexte & Déclarée par \verb|/v1/models|, corrigée par un refus & 1 heure \\
-Plafond TPM & Relevé sur \verb|/v1/me/info| & 6 heures \\
+Plafond TPM & Relevé sur \verb|/v1/limits|, sinon \verb|/v1/me| & 6 heures \\
 Plafond TPM & Appris d'un refus 429 ou du trafic & 1 heure \\
 Plafonds RPM et TPM & Lus dans les en-têtes d'une réponse & 1 heure, relus à chaque réponse \\
 Dernier tour d'une conversation & Compté par Albert & 1 heure \\

@@ -249,7 +249,7 @@ fn les_seaux_s_additionnent() {
 async fn le_releve_interroge_albert_modele_par_modele() {
     let serveur = MockServer::start().await;
     Mock::given(method("GET"))
-        .and(path("/v1/me/usage"))
+        .and(path("/v1/usage"))
         .and(query_param("models", "gpt-oss-120b"))
         .respond_with(
             ResponseTemplate::new(200)

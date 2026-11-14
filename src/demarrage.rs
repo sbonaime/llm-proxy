@@ -266,8 +266,8 @@ pub fn annoncer_routes(config: &Config) {
         prefixe
     );
     info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
-    info!("     GET  /v1/me/info            (relais du compte Albert : plafonds)");
-    info!("     GET  /v1/me/usage           (relais du compte Albert : consommation)");
+    info!("     GET  /v1/me, /v1/me/info    (relais du compte Albert : plafonds)");
+    info!("     GET  /v1/usage, /v1/me/usage  (relais du compte Albert : consommation)");
     info!("     GET  /proxy/attente         (attentes de quota sur un modèle)");
     info!("     POST /v1/embeddings, /v1/rerank  (relais Albert, régulés)");
     info!("     POST /v1/search             (relais Albert, régulé, sans CORS)");

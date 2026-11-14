@@ -1,13 +1,14 @@
 //! # Les deux plafonds d'Albert et d'où ils viennent
 //!
-//! Les jetons par minute se relèvent sur le compte : `/v1/me/info` en donne la
+//! Les jetons par minute se relèvent sur le compte : `/v1/limits` en donne la
 //! valeur et une seule suffit tant qu'elle vaut pour tous les modèles.
 //!
-//! Les requêtes par minute, non : le compte les déclare par `router_id` sans
-//! dire quel routeur sert quel modèle, leurs valeurs diffèrent d'un facteur
-//! cinquante. Le rang comble ce trou, voir [`aligner`] : chez Albert un modèle
-//! est un routeur et les identifiants suivent l'ordre de création. La
-//! déduction ne vaut que si les deux listes ont la même longueur.
+//! Les requêtes par minute, non : leurs valeurs diffèrent d'un facteur
+//! cinquante. `/v1/limits` nomme le modèle de chaque quota. Tant qu'Albert ne
+//! la sert pas, `/v1/me` les déclare par `router_id` sans dire quel routeur
+//! sert quel modèle et le rang comble ce trou, voir [`aligner`] : chez Albert
+//! un modèle est un routeur et les identifiants suivent l'ordre de création.
+//! Cette déduction ne vaut que si les deux listes ont la même longueur.
 //!
 //! Le refus reste au-dessus de tout : il répond à un modèle précis et cite son
 //! plafond. Même raisonnement que la fenêtre de contexte apprise dans
@@ -22,7 +23,7 @@ mod refus;
 mod vues;
 
 pub(super) use compte::aligner;
-use compte::signaler_desaccord;
+use compte::{modeles_nommes, signaler_desaccord};
 /// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
@@ -93,11 +94,12 @@ pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 /// rattache le quota au modèle.
 pub(super) type QuotasRouteurs = Vec<QuotaRouteur>;
 
-/// Les quotas d'un routeur du compte. Le compte ne nomme pas le modèle : c'est
-/// le rang de l'identifiant qui le rattache, voir [`compte::aligner`].
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+/// Les quotas d'un routeur du compte. `/v1/limits` nomme le modèle ; sans
+/// lui, c'est le rang de l'identifiant qui le rattache, voir [`compte::aligner`].
+#[derive(Clone, Default, Debug, PartialEq)]
 pub(super) struct QuotaRouteur {
     pub(super) id: u64,
+    pub(super) modele: Option<String>,
     pub(super) rpm: Option<u32>,
     pub(super) tpm: Option<u64>,
     pub(super) rpd: Option<u64>,
@@ -148,7 +150,7 @@ pub(super) struct Plafonds {
     compte_aligne: Arc<Mutex<bool>>,
     /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
-    modeles: Arc<Mutex<Vec<String>>>,
+    modeles: Arc<Mutex<super::NomsModeles>>,
     /// Dernier rattachement réussi : sert à nommer un routeur disparu.
     rattaches: Arc<Mutex<Vec<(u64, String)>>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
@@ -257,8 +259,9 @@ impl Plafonds {
         self.deduire_plafonds();
     }
 
-    /// Retient les modèles dans l'ordre de leur création, puis recalcule.
-    pub(super) fn retenir_modeles(&self, modeles: Vec<String>) {
+    /// Retient les modèles dans l'ordre de leur création, avec leurs alias,
+    /// puis recalcule.
+    pub(super) fn retenir_modeles(&self, modeles: super::NomsModeles) {
         if let Ok(mut cache) = self.modeles.lock() {
             *cache = modeles;
         }
@@ -273,19 +276,28 @@ impl Plafonds {
         compte::routeurs_absents(&rattaches, &routeurs)
     }
 
-    /// Rattache les plafonds aux modèles dès que les deux moitiés sont là. Un
-    /// désaccord de longueur vide la table : on retombe alors sur les refus.
+    /// Rattache les plafonds aux modèles : par leur nom quand le compte le
+    /// donne, sinon par le rang dès que les deux moitiés sont là. Un désaccord
+    /// de longueur vide alors la table : on retombe sur les refus.
     fn deduire_plafonds(&self) {
-        let (Ok(routeurs), Ok(modeles), Ok(mut rattaches)) = (
+        let (Ok(routeurs), Ok(noms), Ok(mut rattaches)) = (
             self.routeurs.lock(),
             self.modeles.lock(),
             self.rattaches.lock(),
         ) else {
             return;
         };
-        if routeurs.is_empty() || modeles.is_empty() {
+        if routeurs.is_empty() {
             return;
         }
+        let modeles = match modeles_nommes(&routeurs, &noms) {
+            Some(nommes) => nommes,
+            None if noms.is_empty() => return,
+            None => noms
+                .iter()
+                .map(|(canonique, _)| canonique.clone())
+                .collect(),
+        };
 
         let rpm = aligner(&routeurs, &modeles, |r| r.rpm.map(u64::from));
         let tpm = aligner(&routeurs, &modeles, |r| r.tpm);

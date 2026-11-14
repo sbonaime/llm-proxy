@@ -41,10 +41,10 @@ nomme alors le routeur absent et son modèle.
   par des capacités et touche au concept de routeur dont dépend l'alignement.
   Fermée, elle permet de lire `input_modalities` et de retirer la table
   `MODELES_VISION`. La veille (`surveiller-api.py`) suit son état.
-- [ ] Surveiller l'issue #1086 d'OpenGateLLM : elle crée `/v1/limits` et retire
-  les `limits` de `/v1/me/info`, où le proxy lit ses plafonds. Commentée le
-  2026-10-03 : nommer le modèle de chaque entrée, garder `limits` une version
-  de plus.
+- [x] Issue #1086 d'OpenGateLLM, close le 2026-11-13 : `/v1/limits` nomme le
+  modèle de chaque quota. Le proxy la lit depuis le 2026-11-14 et retombe sur
+  `/v1/me` tant qu'Albert ne la sert pas. Quand elle sera déployée, retirer le
+  rattachement par rang (`plafonds::aligner`) et ses tests.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.
@@ -74,7 +74,7 @@ modèle disparu sort en WARN. Un alias réaffecté aussi, depuis le 2026-10-09.
 
 - [ ] Pannes courtes : la liste est relue chaque heure, le compte toutes les
   six heures. Une panne plus brève reste invisible, comme celle du 2026-10-07.
-  Avant de resserrer, mesurer si `/v1/models` et `/v1/me/info` comptent dans
+  Avant de resserrer, mesurer si `/v1/models` et `/v1/limits` comptent dans
   les quotas.
 
 ## Contournements d'Albert : lesquels servent encore

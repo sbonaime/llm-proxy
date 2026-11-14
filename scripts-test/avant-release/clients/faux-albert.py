@@ -50,11 +50,12 @@ def modeles():
 
 
 def limites():
-    """Les plafonds de /v1/me/info, un routeur par modèle."""
-    return {"limits": [
-        {"type": genre, "value": valeur, "router_id": rang}
-        for rang in range(1, len(MODELES) + 1)
-        for genre, valeur in PLAFONDS.items()]}
+    """Les plafonds de /v1/limits, un routeur par modèle, nommé."""
+    return {"object": "list", "data": [
+        {"object": "model_limits", "router_id": rang, "model": f"essai/{nom}",
+         "limits": [{"type": genre, "value": valeur, "remaining": valeur}
+                    for genre, valeur in PLAFONDS.items()]}
+        for rang, nom in enumerate(MODELES, 1)]}
 
 
 class FauxAlbert(BaseHTTPRequestHandler):
@@ -72,8 +73,8 @@ class FauxAlbert(BaseHTTPRequestHandler):
 
     def do_GET(self):
         chemin = self.path.split("?")[0]
-        reponses = {"/v1/models": modeles(), "/v1/me/info": limites(),
-                    "/v1/me/usage": {"data": []}}
+        reponses = {"/v1/models": modeles(), "/v1/limits": limites(),
+                    "/v1/usage": {"data": []}}
         if chemin not in reponses:
             self.envoyer(404, "application/json", "{}")
             return

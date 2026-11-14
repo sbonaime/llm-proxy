@@ -1,4 +1,4 @@
-//! L'appel à `/v1/me/usage` et ce qu'on en tire : le total du jour de chaque
+//! L'appel à `/v1/usage` et ce qu'on en tire : le total du jour de chaque
 //! modèle, puis la comparaison avec notre propre compte.
 
 use super::{Etat, Journee, RELEVE_JOURNEE};
@@ -32,9 +32,9 @@ struct Seau {
     total_tokens: Option<u64>,
 }
 
-/// Additionne les seaux d'une réponse de `/v1/me/usage`.
+/// Additionne les seaux d'une réponse de `/v1/usage`.
 pub(super) fn totaux(corps: &str) -> Result<Totaux> {
-    let page: PageUsage = serde_json::from_str(corps).context("Corps de /me/usage")?;
+    let page: PageUsage = serde_json::from_str(corps).context("Corps de /usage")?;
     let mut total = (0, 0);
     for seau in page.data {
         total.0 += seau.requests.unwrap_or(0);
@@ -59,10 +59,10 @@ impl Journee {
         ];
         parametres.extend(noms.iter().map(|nom| ("models", nom.clone())));
         let url = reqwest::Url::parse_with_params(
-            &crate::utils::joindre_url(&self.url_base, "me/usage"),
+            &crate::utils::joindre_url(&self.url_base, "usage"),
             &parametres,
         )
-        .context("Adresse de /me/usage")?;
+        .context("Adresse de /usage")?;
 
         let corps = self
             .client
@@ -71,12 +71,12 @@ impl Journee {
             .timeout(TIMEOUT_USAGE)
             .send()
             .await
-            .context("Appel de /me/usage")?
+            .context("Appel de /usage")?
             .error_for_status()
-            .context("Statut de /me/usage")?
+            .context("Statut de /usage")?
             .text()
             .await
-            .context("Lecture de /me/usage")?;
+            .context("Lecture de /usage")?;
 
         totaux(&corps)
     }
@@ -134,7 +134,7 @@ fn comparer(etat: &mut Etat) {
         return;
     }
 
-    // Au repos seulement : passé une période sans requête, `/me/usage` a
+    // Au repos seulement : passé une période sans requête, `/usage` a
     // rattrapé le proxy. Sans cette garde le témoin criait à chaque session.
     let au_repos = etat
         .dernier_noter

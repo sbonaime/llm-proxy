@@ -4,7 +4,7 @@
 //! part en abandon, sans reprise. Ce relevé dit où en est la journée avant d'y
 //! arriver. Il ne retient rien : attendre minuit n'aiderait personne.
 //!
-//! Deux sources. `/v1/me/usage` fait foi et voit tous les clients de la clé,
+//! Deux sources. `/v1/usage` fait foi et voit tous les clients de la clé,
 //! y compris une autre instance du proxy. Un compteur local comble l'intervalle
 //! entre deux relevés et repart à zéro à chaque passage, l'écart ne dure donc
 //! jamais plus d'un intervalle.

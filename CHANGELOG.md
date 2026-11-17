@@ -10,7 +10,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Modifié
 - Le proxy relève les plafonds du compte sur `GET /v1/limits`, qui nomme le modèle de chaque quota, et retombe sur `GET /v1/me` tant qu'Albert ne la sert pas (0.9.2). Le rattachement par rang ne sert plus qu'à ce repli : la prochaine version d'Albert trie `/v1/models` par nom et le rang se serait trompé sans le dire.
 - Relais du compte : `/v1/me` et `/v1/usage` s'ajoutent à `/v1/me/info` et `/v1/me/usage`, qui restent servies. Côté Albert, le proxy n'appelle plus que les nouveaux noms : `/v1/me/info` disparaît après la 0.9.2.
-- `scripts-test/veille/surveiller-api.py` relève aussi les modèles d'Albert et leurs champs, et la dernière release vLLM. Il imprime le relevé entier, sans webhook : hermes le compare chaque jour et n'écrit un mail que si le code doit changer (`consigne-hermes.md`).
+- `scripts-test/veille/surveiller-api.py` relève aussi les modèles d'Albert et leurs champs, et la dernière release vLLM. Il imprime le relevé entier, sans webhook : hermes le compare chaque jour et n'écrit un mail que si le code doit changer (`consigne-hermes.md`). `compte-rendu.py` dit chaque lundi si la veille a tourné.
 
 ### Corrigé
 - Sous KDE, le service systemd utilisateur ne démarrait parfois pas à l'ouverture de session. drkonqi 6.8.2 crée un cycle d'ordonnancement ; pour le casser, systemd supprime un job de la boucle, parfois celui de llm-proxy. L'unité ne dépend plus de `basic.target`. Régénérer les unités déjà installées.

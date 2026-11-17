@@ -34,6 +34,7 @@ import json
 import subprocess
 import sys
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 ALBERT = "https://albert.api.etalab.gouv.fr"
@@ -119,18 +120,36 @@ SOURCES = [
 
 
 def relever(sources, ancien):
-    """Rendre les lignes de toutes les sources, préfixées.
+    """Rendre les lignes préfixées de toutes les sources et les préfixes
+    des sources en échec.
 
     GitHub limite les appels sans compte et Albert peut ne pas répondre :
     une source en échec reprend ses lignes du relevé précédent.
     """
     lignes = []
+    echecs = []
     for prefixe, lire in sources:
         try:
             lignes += [prefixe + ligne for ligne in lire()]
         except Exception:
             lignes += [ligne for ligne in ancien if ligne.startswith(prefixe)]
-    return lignes
+            echecs.append(prefixe)
+    return lignes, echecs
+
+
+def noter_echecs(echecs):
+    """Dater les sources en échec dans echecs.txt, lu par compte-rendu.py.
+
+    Hors de la sortie, qui réveillerait hermes. Seules les 100 dernières
+    lignes sont gardées.
+    """
+    fichier = DOSSIER / "echecs.txt"
+    lignes = []
+    if fichier.exists():
+        lignes = fichier.read_text(encoding="utf-8").splitlines()
+    date = datetime.now().astimezone().isoformat(timespec="seconds")
+    lignes += [date + " " + prefixe.strip() for prefixe in echecs]
+    fichier.write_text("\n".join(lignes[-100:]) + "\n", encoding="utf-8")
 
 
 def verifier():
@@ -153,7 +172,7 @@ def verifier():
 
     ancien = ["a 1", "b 2", "b 3", "c 4"]
     sources = [("a ", lambda: ["5"]), ("b ", tombe), ("d ", tombe)]
-    assert relever(sources, ancien) == ["a 5", "b 2", "b 3"]
+    assert relever(sources, ancien) == (["a 5", "b 2", "b 3"], ["b ", "d "])
     print("Vérification passée.")
 
 
@@ -167,9 +186,11 @@ def main():
     if fichier.exists():
         ancien = fichier.read_text(encoding="utf-8").splitlines()
 
-    nouveau = relever(SOURCES, ancien)
+    nouveau, echecs = relever(SOURCES, ancien)
     DOSSIER.mkdir(parents=True, exist_ok=True)
     fichier.write_text("\n".join(nouveau) + "\n", encoding="utf-8")
+    if echecs:
+        noter_echecs(echecs)
     print("\n".join(nouveau))
 
 

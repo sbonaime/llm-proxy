@@ -31,3 +31,6 @@ docs/*.fls
 
 # VScode perso
 .vscode/settings.json
+
+# Cache Python
+__pycache__/

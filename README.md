@@ -183,6 +183,22 @@ puis lancez `./target/release/llm-proxy` depuis ce dossier.
 
 Sur Nix, voir [docs/nix.md](docs/nix.md). Sur Guix : `guix install llm-proxy`.
 
+## Ce qu'on s'engage à maintenir
+
+- Les routes du tableau ci-dessus. Une route d'Albert qui n'y est pas est
+  relayée à la demande, ouvrir un ticket.
+- Les clients de [docs/clients/](docs/clients/). Avant chaque release, ceux
+  installés sur le poste reçoivent un appel d'outil par le proxy
+  (`scripts-test/avant-release/clients.sh`).
+- Des binaires Linux x86_64, Linux ARM64 et Windows x86_64 à chaque release.
+  Pas de macOS : compiler soi-même.
+- Le suivi des changements d'Albert : modèles, plafonds, format des réponses.
+  Une veille quotidienne lit son API et prévient quand le code doit changer.
+
+Pas prévu : `/v1/completions`, Albert ne la sert pas. Avant la 1.0.0, les
+variables du `.env` et le JSON de `/status` peuvent encore changer, le
+CHANGELOG le dit à chaque fois.
+
 ## Documentation
 
 - [Documentation générale](docs/documentation.pdf) (PDF) : installation,

@@ -18,9 +18,12 @@ RACINE="$(cd "$DOSSIER/../.." && pwd)"
 CAS="$DOSSIER/cas/09-appel-outil-xml.json"
 PROXY_URL="http://localhost:8080/v1"
 
+# La clé n'est jamais affichée, sa provenance si.
+ORIGINE_CLE="l'environnement"
 if [ -z "${ALBERT_API_KEY:-}" ] && [ -f "$RACINE/.env" ]; then
     # shellcheck disable=SC1091
     set -a; source "$RACINE/.env"; set +a
+    ORIGINE_CLE="$RACINE/.env"
 fi
 # Clé encodée par ALBERT_API_KEY_CRYPT : le proxy la rend en clair.
 if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
@@ -28,6 +31,15 @@ if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
 fi
 : "${ALBERT_API_URL:?ALBERT_API_URL manque : à poser dans le .env ou dans le shell}"
 : "${ALBERT_API_KEY:?ALBERT_API_KEY manque : à poser dans le .env ou dans le shell}"
+
+# Avec une clé refusée, aucun appel direct ne se compare : on s'arrête.
+CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    -H "Authorization: Bearer $ALBERT_API_KEY" "$ALBERT_API_URL/models" || true)"
+if [ "$CODE" != "200" ]; then
+    echo "Appel direct refusé : HTTP $CODE sur $ALBERT_API_URL/models." >&2
+    echo "Vérifier ALBERT_API_KEY, lue dans $ORIGINE_CLE." >&2
+    exit 1
+fi
 
 REPONSE="$(mktemp)"
 trap 'rm -f "$REPONSE"' EXIT
@@ -59,6 +71,7 @@ fi
 echo "Demande un appel d'outil à $# modèle(s), en direct puis par le proxy,"
 echo "et dit si la correction des appels d'outil écrits en XML est nécessaire."
 echo "Durée : quelques secondes par modèle, 2 minutes au plus pour chacun."
+echo "Clé Albert lue dans $ORIGINE_CLE."
 echo
 
 ECHECS=0

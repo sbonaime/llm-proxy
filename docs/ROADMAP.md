@@ -173,8 +173,8 @@ cas 06, 07 et 08 de `scripts-test/utilite-proxy/`.
 - [x] Cas 10, 11 et 12 ajoutés pour provoquer un appel écrit en texte.
 - [ ] Rejouer les cas 10, 11 et 12 sur plusieurs passes : en direct,
   deepseek-v4-flash a accepté les trois formats sur une passe.
-- [ ] `appel-outil.sh` : contrôler la clé au départ et dire d'où elle vient,
-  comme `mesurer.sh`.
+- [x] `appel-outil.sh` : contrôler la clé au départ et dire d'où elle vient,
+  comme `mesurer.sh`. Fait le 2026-11-18.
 
 ### Arguments irréparables vus avec Cherry Studio
 
@@ -344,7 +344,7 @@ demande des jetons spéciaux qu'on ne peut pas passer par `chat/completions`.
 - [x] Proposer la PR si le signalement reste sans suite : PR 9 ouverte le
   2026-10-13, avec deux erreurs de plus (`thinkingFormat` de Pi, lien des
   clés en 404).
-- [ ] Dire dans le README ce qu'on s'engage à maintenir.
+- [x] Dire dans le README ce qu'on s'engage à maintenir. Fait le 2026-11-18.
 
 ## Démarrage automatique et clé sous Windows (#100)
 

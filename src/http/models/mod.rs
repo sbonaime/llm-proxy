@@ -192,16 +192,15 @@ fn plafonner(declaree: Option<u32>, connue: Option<u32>) -> Option<u32> {
 
 /// Convertit le dernier état connu de la table des fenêtres en modèles exposés.
 ///
-/// La table ne retient pas le type Albert : `model_type` reste vide et le champ
-/// est omis. Mieux vaut rien qu'une nature inventée, sur laquelle un client
-/// choisirait son modèle.
+/// Le type est celui qu'Albert a déclaré au dernier chargement : sans lui, un
+/// client en coupure proposait embeddings, rerank et audio dans son menu.
 fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
     connus
         .into_iter()
         .map(|declare| ModeleExpose {
             alias: declare.nom,
             fenetre: Some(declare.fenetre),
-            model_type: String::new(),
+            model_type: declare.model_type,
             noms_amont: declare.autres_noms,
         })
         .collect()

@@ -166,6 +166,7 @@ fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
         autres_noms: vec!["deepseek-ai/DeepSeek-V4-Flash-0731".to_string()],
         fenetre: 131_072,
         declaree: 524_288,
+        model_type: "text-generation".to_string(),
         conversation: true,
         vision: false,
         vision_table: false,
@@ -188,27 +189,29 @@ fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
     assert_eq!(plafonner(None, None), None);
 }
 
-/// Le repli doit porter les fenêtres du dernier chargement réussi. Sans
-/// elles, un client qui découvre pendant une coupure enregistre des
-/// fenêtres nulles et coupe sa compaction.
+/// Le repli doit porter les fenêtres et les types du dernier chargement
+/// réussi. Sans fenêtre, un client qui découvre pendant une coupure coupe sa
+/// compaction ; sans type, il propose les embeddings dans son menu.
 #[test]
-fn repli_depuis_table_conserve_les_fenetres() {
+fn repli_depuis_table_conserve_les_fenetres_et_les_types() {
     let connus = vec![
         ModeleDeclare {
             nom: "openweight-code".to_string(),
             autres_noms: vec!["openai/gpt-oss-120b".to_string()],
             fenetre: 262_144,
             declaree: 262_144,
+            model_type: "text-generation".to_string(),
             conversation: true,
             vision: false,
             vision_table: false,
         },
         ModeleDeclare {
-            nom: "openweight-small".to_string(),
+            nom: "openweight-embeddings".to_string(),
             autres_noms: Vec::new(),
-            fenetre: 128_000,
-            declaree: 128_000,
-            conversation: true,
+            fenetre: 8192,
+            declaree: 8192,
+            model_type: "text-embeddings-inference".to_string(),
+            conversation: false,
             vision: false,
             vision_table: false,
         },
@@ -219,9 +222,9 @@ fn repli_depuis_table_conserve_les_fenetres() {
     assert_eq!(exposes.len(), 2);
     assert_eq!(exposes[0].alias, "openweight-code");
     assert_eq!(exposes[0].fenetre, Some(262_144));
-    assert_eq!(exposes[1].fenetre, Some(128_000));
-    // La table ne retient pas le type Albert.
-    assert!(exposes[0].model_type.is_empty());
+    assert_eq!(exposes[0].model_type, "text-generation");
+    assert_eq!(exposes[1].fenetre, Some(8192));
+    assert_eq!(exposes[1].model_type, "text-embeddings-inference");
 }
 
 /// Table vide : rien à servir. Inventer des noms ferait démarrer une

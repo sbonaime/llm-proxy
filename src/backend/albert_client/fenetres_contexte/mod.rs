@@ -38,8 +38,11 @@ pub(crate) struct ModeleDeclare {
     /// en rouge l'écart avec celle qui est servie.
     pub declaree: u32,
     /// Nature déclarée par Albert (`text-generation`, `text-embeddings-inference`,
-    /// `automatic-speech-recognition`...). La page d'état atténue les modèles
-    /// qui ne conversent pas : ils sont connus, mais le proxy ne les sert pas.
+    /// `automatic-speech-recognition`...), rendue telle quelle par la liste de
+    /// secours de `/v1/models`.
+    pub model_type: String,
+    /// Vrai pour les natures qui conversent. La page d'état atténue les
+    /// autres : ils sont connus, mais le proxy ne les sert pas.
     pub conversation: bool,
     /// Vrai pour les modèles qui acceptent une image en entrée. La page d'état
     /// le signale, la capacité ne se devinant pas au nom du modèle.
@@ -158,6 +161,7 @@ impl Etat {
             conversation: crate::http::models::est_modele_conversationnel(&modele.model_type),
             vision,
             vision_table: vision && modele.model_type != "image-text-to-text",
+            model_type: modele.model_type,
         });
     }
 

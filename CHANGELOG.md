@@ -13,6 +13,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `scripts-test/veille/surveiller-api.py` relève aussi les modèles d'Albert et leurs champs, et la dernière release vLLM. Il imprime le relevé entier, sans webhook : hermes le compare chaque jour et n'écrit un mail que si le code doit changer (`consigne-hermes.md`). `compte-rendu.py` dit chaque lundi si la veille a tourné.
 
 ### Corrigé
+- Albert injoignable : la liste de secours de `/v1/models` sortait les modèles sans `model_type`, et un client qui découvrait les modèles à ce moment-là proposait embeddings, rerank et audio dans son menu (Albert Correcteur, maintenance du 2026-11-18). La table garde le type déclaré au dernier chargement et la liste de secours le rend.
 - Sous KDE, le service systemd utilisateur ne démarrait parfois pas à l'ouverture de session. drkonqi 6.8.2 crée un cycle d'ordonnancement ; pour le casser, systemd supprime un job de la boucle, parfois celui de llm-proxy. L'unité ne dépend plus de `basic.target`. Régénérer les unités déjà installées.
 
 ## [0.29.0] - 2026-11-10

@@ -6,6 +6,9 @@ donné avec son écart depuis la veille.
 
 Premier relevé, sans écart : réponds exactement `[SILENT]`.
 
+Le dépôt est dans `~/Documents/CodeBerg/llm-proxy`. Tes outils partent du
+dossier personnel : donne des chemins absolus.
+
 Sinon :
 
 1. `git -C ~/Documents/CodeBerg/llm-proxy pull --ff-only`, puis lis dans ce
@@ -18,11 +21,18 @@ Sinon :
    rattrapage DSML si vLLM corrige un défaut de plus), ou un champ, une route
    ou un message dont le proxy dépend qui change ou disparaît.
 
-Rien à changer dans le code : réponds exactement `[SILENT]`.
+Le proxy ne se sert de rien de ce qui a changé et la version d'Albert est la
+même : réponds exactement `[SILENT]`.
 
-Quelque chose à changer : écris en français un mail court, un paragraphe par
-point : ce qui a changé (avec le lien), le fichier ou la case de la roadmap à
-reprendre, ce qui reste incertain.
+Dans les autres cas, écris en français un mail court, un paragraphe par
+point :
+
+- le code suit déjà : ce qui a changé (avec le lien) et la version du proxy
+  qui le couvre, lue dans `CHANGELOG.md` ;
+- le code doit changer : ce qui a changé (avec le lien), le fichier ou la
+  case de la roadmap à reprendre, ce qui reste incertain.
+
+Une nouvelle version d'Albert ou une route retirée donne toujours un mail.
 
 Lecture seule : ne modifie pas le dépôt, ne compile rien, ne clone et ne
 télécharge rien d'autre que des pages ; la carte SD du pi4 est petite.

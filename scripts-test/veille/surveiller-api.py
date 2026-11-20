@@ -27,7 +27,7 @@ Installation sur le pi4 (hermes n'accepte que les scripts de son dossier) :
     hermes cron create '15 8 * * *' --name veille-llm-proxy \\
         --monitor-script veille-llm-proxy.sh --deliver email \\
         --workdir ~/Documents/CodeBerg/llm-proxy \\
-        "Applique la consigne de scripts-test/veille/consigne-hermes.md."
+        "Applique la consigne de ~/Documents/CodeBerg/llm-proxy/scripts-test/veille/consigne-hermes.md."
 """
 
 import json

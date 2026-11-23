@@ -218,6 +218,28 @@ journal compte aussi quatre arguments irréparables, tous des cas où le modèle
 avait émis autre chose que du JSON. Un client, un modèle : la preuve est la
 mesure directe, pas ce journal.
 
+## Veille amont : en attente d'un signal
+
+Relevé du 2026-11-23 : Albert est en OpenGateLLM 0.9.3 et rien n'oblige à
+changer le code. Le même jour, deepseek-v4-flash, gemma-4-31b-it et
+gpt-oss-120b ont accepté un `max_tokens` égal à leur fenêtre, comme le fait
+vLLM depuis la 0.32. Les modèles Mistral et Qwen le refusent encore : ils
+tournent sur un vLLM plus ancien et leurs contournements restent utiles.
+
+- [ ] Albert passe en 0.9.4 (mail de la veille) : passer
+  `scripts-test/avant-release/fumee.sh` et `scripts-test/utilite-proxy/`, car
+  OpenGateLLM y monte le SDK openai en version 3. Trancher alors le
+  rattrapage DSML : deepseek tourne sur un vLLM corrigé et le journal du poste
+  ne montre aucune correction depuis le 2026-11-07. S'il reste à zéro, le
+  couper par défaut avec une variable du `.env`.
+- [ ] Un 503 "Model is too busy" au journal : c'est le refus d'admission QoS
+  d'OpenGateLLM 0.9.3. Le proxy le traite comme une panne : il ignore son
+  `Retry-After` et marque le modèle en panne sur la page. Respecter ce délai
+  et ne plus compter la panne. Aucun cas vu au 2026-11-23.
+- [ ] Un ticket sur deepseek ou sur les appels d'outil : le régler avant de
+  couper le rattrapage DSML. Personne n'a vérifié le cas exact du ticket 95
+  (balise fermante seule) sur un vLLM corrigé.
+
 ## Indispensable à tout utilisateur d'Albert
 
 Objectif posé le 2026-09-13 : que le proxy vaille pour tout client de l'API

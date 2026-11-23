@@ -44,23 +44,17 @@ pub(super) fn totaux(corps: &str) -> Result<Totaux> {
 }
 
 impl Journee {
-    /// Ce qu'un modèle a consommé entre `depuis` et `fin`. Albert filtre sur
-    /// son identifiant et ignore les noms qu'il ne connaît pas : on les envoie
-    /// tous (mesuré le 2026-10-07).
-    pub(super) async fn lire_usage(
-        &self,
-        noms: &[String],
-        depuis: i64,
-        fin: i64,
-    ) -> Result<Totaux> {
-        let mut parametres = vec![
-            ("start_time", depuis.to_string()),
-            ("end_time", fin.to_string()),
-        ];
-        parametres.extend(noms.iter().map(|nom| ("models", nom.clone())));
+    /// Ce que le modèle `nom` a consommé entre `depuis` et `fin`. Albert 0.9.3
+    /// ne filtre que sur le nom de routeur, une seule valeur par appel : un
+    /// autre nom rend une liste vide (mesuré le 2026-11-24).
+    pub(super) async fn lire_usage(&self, nom: &str, depuis: i64, fin: i64) -> Result<Totaux> {
         let url = reqwest::Url::parse_with_params(
             &crate::utils::joindre_url(&self.url_base, "usage"),
-            &parametres,
+            [
+                ("start_time", depuis.to_string()),
+                ("end_time", fin.to_string()),
+                ("model", nom.to_string()),
+            ],
         )
         .context("Adresse de /usage")?;
 

@@ -37,7 +37,7 @@ pub(super) async fn info_handler(
 /// Handler pour `GET /v1/usage` et son ancien nom `GET /v1/me/usage`.
 ///
 /// La chaîne de requête est transmise : Albert exige `start_time` et
-/// `end_time` et filtre par `models`.
+/// `end_time` et filtre par `model`, nom de routeur seul.
 pub(super) async fn usage_handler(
     State(state): State<AppState>,
     RawQuery(requete): RawQuery,

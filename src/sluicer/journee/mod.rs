@@ -16,8 +16,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// Intervalle entre deux relevés, un appel par modèle. Douze appels de suite
-/// passent sans refus (mesuré le 2026-10-07).
+/// Intervalle entre deux relevés, un appel par nom de modèle. Trente et un
+/// appels de suite passent sans refus (mesuré le 2026-11-24).
 pub(super) const RELEVE_JOURNEE: Duration = Duration::from_secs(300);
 
 const SECONDES_PAR_JOUR: u64 = 86_400;
@@ -169,13 +169,19 @@ impl Journee {
         let mut releves = Vec::with_capacity(noms.len());
         for (canonique, mut tous) in noms {
             tous.push(canonique.clone());
-            match self
-                .lire_usage(&tous, minuit_utc(jour), maintenant as i64)
-                .await
-            {
-                Ok(totaux) => releves.push((canonique, totaux)),
-                Err(erreur) => return self.signaler_echec(&erreur),
+            // Le max et non la somme : si Albert acceptait un jour les alias,
+            // deux noms rendraient le même total.
+            let mut totaux = (0, 0);
+            for nom in &tous {
+                match self
+                    .lire_usage(nom, minuit_utc(jour), maintenant as i64)
+                    .await
+                {
+                    Ok(lus) => totaux = totaux.max(lus),
+                    Err(erreur) => return self.signaler_echec(&erreur),
+                }
             }
+            releves.push((canonique, totaux));
         }
 
         // Liste des modèles pas encore chargée : rien n'a été demandé.

@@ -243,18 +243,24 @@ fn les_seaux_s_additionnent() {
     assert!(totaux(r#"{"detail":[{"type":"missing"}]}"#).is_err());
 }
 
-/// Albert 0.8.0 exige `end_time` et filtre sur `models` : sans eux le relevé
-/// finissait en 422, en silence.
+/// Albert 0.8.0 exige `end_time`. Albert 0.9.3 filtre sur `model`, nom de
+/// routeur seul : un alias rend une liste vide et `models` est ignoré.
 #[tokio::test]
 async fn le_releve_interroge_albert_modele_par_modele() {
     let serveur = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1/usage"))
-        .and(query_param("models", "gpt-oss-120b"))
+        .and(query_param("model", "gpt-oss-120b"))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_string(r#"{"data":[{"requests":29,"total_tokens":458156}]}"#),
         )
+        .with_priority(1)
+        .mount(&serveur)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/v1/usage"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"data":[]}"#))
         .mount(&serveur)
         .await;
 
@@ -275,7 +281,9 @@ async fn le_releve_interroge_albert_modele_par_modele() {
     assert_eq!(vues[0].1.total_requetes(), 29);
     assert_eq!(vues[0].1.total_jetons(), 458_156);
 
+    // Un appel par nom, alias compris.
     let recues = serveur.received_requests().await.expect("requêtes gardées");
+    assert_eq!(recues.len(), 2);
     let question = recues[0].url.query().unwrap_or_default();
     assert!(question.contains("start_time=") && question.contains("end_time="));
 }

@@ -33,9 +33,9 @@ fn entree_modele_annonce_l_alias_nu() {
     assert_eq!(entree["model_type"], "text-generation");
 }
 
-/// `aliases` porte aussi l'identifiant amont d'Albert : c'est lui que portent
-/// les événements de `/v1/me/usage` et sans lui aucun client ne peut apparier
-/// sa consommation au modèle qu'il a choisi ici.
+/// `aliases` porte aussi les noms d'Albert : `/v1/usage` ne filtre que sur le
+/// nom de routeur et sans lui aucun client ne retrouve la consommation du
+/// modèle qu'il a choisi ici.
 #[test]
 fn entree_modele_annonce_l_identifiant_amont() {
     let mut modele = expose("openweight-code", None);

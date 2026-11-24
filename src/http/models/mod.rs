@@ -91,9 +91,8 @@ struct ModeleExpose {
     model_type: String,
     /// Les noms qu'Albert donne au modèle, son identifiant complet compris.
     ///
-    /// Annoncés dans `aliases` pour qu'un client puisse apparier ce modèle avec
-    /// les événements de `/v1/me/usage`, qui portent l'identifiant amont et non
-    /// l'alias servi ici.
+    /// Annoncés dans `aliases` pour qu'un client puisse filtrer `/v1/usage` :
+    /// Albert n'y accepte que le nom de routeur, pas l'alias servi ici.
     noms_amont: Vec<String>,
 }
 
@@ -304,8 +303,8 @@ fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
 
 /// L'alias d'abord, puis les noms d'Albert que la liste n'a pas déjà.
 ///
-/// Un client qui apparie `/v1/me/usage`, dont les événements portent
-/// l'identifiant amont, ne trouve le modèle que par ce champ.
+/// Un client qui filtre `/v1/usage`, où Albert n'accepte que le nom de
+/// routeur, ne trouve ce nom que dans ce champ.
 fn noms_annonces(modele: &ModeleExpose) -> Vec<String> {
     let mut noms = vec![modele.alias.clone()];
     for nom in &modele.noms_amont {

@@ -85,8 +85,9 @@ remises() {
     }'
 }
 
-echo "== /v1/me/info"
-curl -s --max-time 15 "$URL/me/info" -H "Authorization: Bearer $ALBERT_API_KEY" \
+# --fail : sans lui, un 404 passait pour un compte sans limites.
+echo "== /v1/me"
+curl -sf --max-time 15 "$URL/me" -H "Authorization: Bearer $ALBERT_API_KEY" \
     | jq -c '{limites: (.limits | length), budget: has("budget"), organisation: .organization_id}' \
     || echo "réponse illisible"
 

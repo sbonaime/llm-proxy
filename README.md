@@ -206,7 +206,7 @@ CHANGELOG le dit à chaque fois.
   dans `docs/documentation.tex`.
 - Un guide par client dans [docs/clients/](docs/clients/) : Claude Code,
   Claude Desktop, Codex, Crush, DBeaver, DeepSeek Harness, Goose, Hermes
-  Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode, VS Code.
+  Agent, jcode, Mistral Vibe, OpenCode, Pi, QwenCode, VS Code, whisper.el.
 - [Installation via Nix](docs/nix.md), avec le module home-manager
   [nix/README.md](nix/README.md).
 - [Fiche de sécurité](docs/securite.md), [notes techniques](docs/notes-techniques.md),

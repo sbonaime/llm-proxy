@@ -173,6 +173,8 @@ assert.doesNotMatch(cartes.modeles.innerHTML, /creux/);
 10 decies. Le journal des pannes : un pli sous les modèles, la plus récente en
     tête, rien du tout tant qu'Albert n'est pas tombé.
 */
+/* L'heure d'un incident ou d'un échange : "12 oct. 14 h 02". */
+const MOMENT = String.raw`\d{1,2}\s\S+ \d{2} h \d{2}`;
 afficherModeles([sain]);
 assert.doesNotMatch(cartes.modeles.innerHTML, /data-cle="incidents"/);
 const pannes = [
@@ -183,7 +185,7 @@ const pannes = [
 ];
 afficherModeles([sain], pannes);
 assert.match(cartes.modeles.innerHTML,
-             /<summary>pannes vues : 2, dernière le \d{1,2}\s\S+ \d{2} h \d{2}<\/summary>/);
+             new RegExp(`<summary>pannes vues : 2, dernière le ${MOMENT}</summary>`));
 /* Un 502 vient du frontal : la ligne nomme tout Albert, pas le modèle appelé. */
 assert.match(cartes.modeles.innerHTML,
              /<span class="val">3 min 20 s<\/span><span class="suffixe">tout Albert · 502</);
@@ -205,7 +207,6 @@ assert.match(cartes.modeles.innerHTML, /Aucun appel.*data-cle="incidents"/);
 function echanges(...issues) {
   return issues.map(function (issue) { return { issue: issue, unix: 1760270520 }; });
 }
-const MOMENT = String.raw`\d{1,2}\s\S+ \d{2} h \d{2}`;
 const rubane = modele("openweight-large", 38, 40);
 rubane.ruban = echanges("abouti", "refus", "abouti", "panne", "coupe", "abouti");
 afficherModeles([rubane]);

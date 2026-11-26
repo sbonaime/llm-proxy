@@ -183,6 +183,18 @@ cargo run --release       # depuis les sources
 
 La bannière de démarrage donne la version, l'empreinte git, la date de compilation et les réglages retenus.
 
+\subsection{Si le proxy ne joint pas Albert}
+
+Certains réseaux coupent les connexions du proxy vers Albert alors que curl passe : le journal affiche \verb|Connection reset by peer (os error 104)| et \verb|/v1/models| ne liste aucun modèle. Un pare-feu ou un boîtier d'inspection TLS rejette alors le premier message TLS du proxy (le ClientHello), probablement parce que rustls y annonce un échange de clés post-quantique (X25519MLKEM768). Le proxy le signale une fois au démarrage.
+
+Il suffit de changer de réseau ou de compiler le proxy avec la pile TLS du système : OpenSSL sous Linux, Secure Transport sous macOS, SChannel sous Windows.
+
+\begin{bash_code}
+cargo build --release --features reqwest/native-tls
+\end{bash_code}
+
+Sous Linux, le binaire obtenu dépend alors d'OpenSSL. Le ticket \#90 du dépôt retrace le diagnostic.
+
 \subsection{Démarrer le proxy avec la session}
 
 Deux scripts du dépôt installent le proxy en démarrage automatique, sans droits administrateur : \code{services/service_linux.sh} en service systemd utilisateur, \code{services/autostart_windows.ps1} en tâche planifiée Windows. Ils prennent le binaire posé à côté d'eux ou celui dont on leur donne le chemin. Absents des archives de release, ils se récupèrent sur la forge (le .sh sous Linux, le .cmd et le .ps1 sous Windows), à poser dans l'archive extraite.
@@ -799,7 +811,7 @@ Le proxy écoute par défaut sur \verb|127.0.0.1:8080|, en HTTP. Il ne termine a
 Vers l'extérieur, le proxy ne joint que ces destinations :
 
 \begin{itemize}
-\item L'API Albert, en HTTPS par rustls, certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL. L'appel s'annonce par un \verb|User-Agent| qui nomme le client d'origine puis le proxy, \verb|claude-cli/2.0.1 llm-proxy/0.11.0| par exemple : Albert apprend donc quel outil vous employez. Rien d'autre du client n'est recopié et la valeur est filtrée aux seuls ASCII imprimables.
+\item L'API Albert, en HTTPS par rustls (par la pile TLS du système si le binaire est compilé avec \verb|reqwest/native-tls|), certificats vérifiés contre le magasin du système, clé en en-tête \verb|Authorization: Bearer| et jamais dans l'URL. L'appel s'annonce par un \verb|User-Agent| qui nomme le client d'origine puis le proxy, \verb|claude-cli/2.0.1 llm-proxy/0.11.0| par exemple : Albert apprend donc quel outil vous employez. Rien d'autre du client n'est recopié et la valeur est filtrée aux seuls ASCII imprimables.
 \item L'API Anthropic si le passthrough est activé, clé en en-tête \verb|x-api-key|.
 \item Un collecteur OTLP si \verb|OTLP_ENABLED=true|, désactivé par défaut.
 \item La forge Codeberg, au clic sur le bouton \emph{màj} d'une page locale et après confirmation, par une requête \verb|GET| anonyme sans jeton, identifiant ni paramètre, \verb|User-Agent| réduit au nom du projet ; la comparaison des versions se fait dans le proxy.

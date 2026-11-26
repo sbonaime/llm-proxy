@@ -3,8 +3,42 @@
 //! Préchargée au démarrage, puis relue en tâche de fond : chaque minute tant
 //! qu'elle est vide, chaque heure ensuite.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use super::fenetres_contexte;
 use super::AlbertBackend;
+
+/// Le conseil sur le filtre TLS ne sort qu'une fois : le chargement est
+/// retenté chaque minute tant qu'Albert reste injoignable.
+static FILTRE_TLS_SIGNALE: AtomicBool = AtomicBool::new(false);
+
+/// Vrai si une erreur de connexion vers Albert s'est terminée par un reset.
+///
+/// C'est la signature d'un équipement réseau qui coupe le ClientHello de
+/// rustls alors qu'il laisse passer celui d'OpenSSL (tickets #90 et #101).
+/// Un reset pendant la lecture d'une réponse ne compte pas.
+fn coupee_a_l_ouverture(e: &anyhow::Error) -> bool {
+    let au_connect = e
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<reqwest::Error>())
+        .any(reqwest::Error::is_connect);
+    au_connect
+        && e.chain()
+            .filter_map(|cause| cause.downcast_ref::<std::io::Error>())
+            .any(est_un_reset)
+}
+
+/// Vrai si l'erreur, ou une erreur qu'elle enveloppe, est un reset.
+///
+/// hyper-util enveloppe le reset dans une io::Error `Other` et la chaîne
+/// `source()` saute l'erreur enveloppée : `get_ref` y descend.
+fn est_un_reset(io: &std::io::Error) -> bool {
+    io.kind() == std::io::ErrorKind::ConnectionReset
+        || io
+            .get_ref()
+            .and_then(|interne| interne.downcast_ref::<std::io::Error>())
+            .is_some_and(est_un_reset)
+}
 
 impl AlbertBackend {
     /// Précharge la table depuis `/v1/models`, puis la relit en tâche de fond.
@@ -52,7 +86,17 @@ impl AlbertBackend {
                     .declarer_modeles(fenetres_contexte::noms_par_creation(&modeles));
                 self.efforts.oublier(&self.fenetres.remplir(modeles));
             }
-            Err(e) => tracing::warn!("Impossible de charger les fenêtres de contexte : {:#}", e),
+            Err(e) => {
+                tracing::warn!("Impossible de charger les fenêtres de contexte : {:#}", e);
+                if coupee_a_l_ouverture(&e) && !FILTRE_TLS_SIGNALE.swap(true, Ordering::Relaxed) {
+                    tracing::warn!(
+                        "⚠  Connexion à Albert coupée dès l'ouverture. Si curl joint Albert \
+                         depuis ce poste, un filtre du réseau refuse sans doute la pile TLS \
+                         du proxy (rustls) : changer de réseau ou compiler avec \
+                         `cargo build --release --features reqwest/native-tls` (ticket #90)."
+                    );
+                }
+            }
         }
     }
 
@@ -97,5 +141,39 @@ impl AlbertBackend {
         tokio::spawn(async move {
             backend.charger_fenetres().await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{coupee_a_l_ouverture, est_un_reset};
+    use anyhow::Context;
+    use std::io::{Error, ErrorKind};
+
+    /// Même forme que l'erreur de hyper-util : le reset enveloppé dans une
+    /// io::Error `Other`.
+    fn enveloppee(kind: ErrorKind) -> Error {
+        Error::other(Error::from(kind))
+    }
+
+    #[test]
+    fn reconnait_le_reset_enveloppe() {
+        assert!(est_un_reset(&enveloppee(ErrorKind::ConnectionReset)));
+    }
+
+    #[test]
+    fn ignore_les_autres_erreurs_reseau() {
+        assert!(!est_un_reset(&enveloppee(ErrorKind::ConnectionRefused)));
+        assert!(!est_un_reset(&enveloppee(ErrorKind::TimedOut)));
+    }
+
+    #[test]
+    fn ignore_un_reset_hors_connexion() {
+        // Sans reqwest::Error de connexion dans la chaîne, par exemple un
+        // reset pendant la lecture du corps, le conseil TLS ne sort pas.
+        let e = Err::<(), _>(enveloppee(ErrorKind::ConnectionReset))
+            .context("Erreur lors de la récupération des modèles Albert")
+            .unwrap_err();
+        assert!(!coupee_a_l_ouverture(&e));
     }
 }

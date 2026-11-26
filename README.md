@@ -183,6 +183,25 @@ puis lancez `./target/release/llm-proxy` depuis ce dossier.
 
 Sur Nix, voir [docs/nix.md](docs/nix.md). Sur Guix : `guix install llm-proxy`.
 
+### Si le proxy ne joint pas Albert
+
+Certains réseaux coupent les connexions du proxy vers Albert alors que curl
+passe : le journal affiche `Connection reset by peer (os error 104)` et
+`/v1/models` ne liste aucun modèle. Un pare-feu ou un boîtier d'inspection TLS
+rejette alors le premier message TLS du proxy, probablement parce que rustls
+y annonce un échange de clés post-quantique. Le proxy le signale une fois au
+démarrage.
+
+Changez de réseau ou compilez le proxy avec la pile TLS du système (OpenSSL
+sous Linux, Secure Transport sous macOS, SChannel sous Windows) :
+
+```bash
+cargo build --release --features reqwest/native-tls
+```
+
+Sous Linux, le binaire obtenu dépend alors d'OpenSSL. Détails dans
+le ticket [#90](https://codeberg.org/jbousquie/llm-proxy/issues/90).
+
 ## Ce qu'on s'engage à maintenir
 
 - Les routes du tableau ci-dessus. Une route d'Albert qui n'y est pas est

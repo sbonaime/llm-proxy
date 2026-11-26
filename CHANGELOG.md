@@ -9,6 +9,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 - Guide de configuration de whisper.el, la dictée d'Emacs (`docs/clients/whisper-el.md`). `whisper-translate` reste à `nil` : Albert ne sert pas `/v1/audio/translations`. Configuration de csantosb. (#103)
+- Quand une connexion vers Albert est coupée dès l'ouverture, le proxy le signale une fois et conseille de changer de réseau ou de compiler avec `--features reqwest/native-tls` : certains équipements réseau rejettent le ClientHello de rustls, qui annonce probablement une clé post-quantique qu'ils ne connaissent pas. README et documentation PDF décrivent le contournement. (#90)
 
 ### Corrigé
 - Consommation du jour fausse depuis Albert 0.9.3 : la page d'état donnait à chaque modèle le total du compte. Albert ignore désormais `models` et ne filtre que sur `model`, avec le nom de routeur exact et une seule valeur par appel. Le relevé fait un appel par nom du modèle et garde le plus grand total.

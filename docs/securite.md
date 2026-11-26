@@ -71,8 +71,9 @@ principal :
 ### Destinations sortantes
 
 - **API Albert** (`ALBERT_API_URL`, par défaut
-  `https://albert.api.etalab.gouv.fr/v1`), en HTTPS par rustls, certificats
-  vérifiés contre le magasin du système. Routes appelées :
+  `https://albert.api.etalab.gouv.fr/v1`), en HTTPS par rustls (par la pile
+  TLS du système si le binaire est compilé avec `reqwest/native-tls`),
+  certificats vérifiés contre le magasin du système. Routes appelées :
   `/v1/chat/completions`, `/v1/models`, `/v1/audio/transcriptions`,
   `/v1/embeddings`, `/v1/rerank`, `/v1/search`, `/v1/collections`,
   `/v1/documents`, `/v1/chunks`, puis `/v1/limits`, `/v1/me` et `/v1/usage`

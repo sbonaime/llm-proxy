@@ -185,7 +185,7 @@ La bannière de démarrage donne la version, l'empreinte git, la date de compila
 
 \subsection{Si le proxy ne joint pas Albert}
 
-Certains réseaux coupent les connexions du proxy vers Albert alors que curl passe : le journal affiche \verb|Connection reset by peer (os error 104)| et \verb|/v1/models| ne liste aucun modèle. Un pare-feu ou un boîtier d'inspection TLS rejette alors le premier message TLS du proxy (le ClientHello), probablement parce que rustls y annonce un échange de clés post-quantique (X25519MLKEM768). Le proxy le signale une fois au démarrage.
+Certains réseaux coupent les connexions du proxy vers Albert alors que curl passe : le journal affiche \verb|Connection reset by peer (os error 104)| et \verb|/v1/models| ne liste aucun modèle. Un pare-feu ou un boîtier d'inspection TLS rejette alors le premier message TLS du proxy (le ClientHello). Le proxy le signale une fois au démarrage.
 
 Il suffit de changer de réseau ou de compiler le proxy avec la pile TLS du système : OpenSSL sous Linux, Secure Transport sous macOS, SChannel sous Windows.
 

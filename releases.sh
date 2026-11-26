@@ -292,7 +292,9 @@ if [ -f "dist/llm-proxy-linux-aarch64_v$VERSION.tar.gz" ]; then
 fi
 FOOTER="### Archives
 
-$CIBLES. Chacune contient l'exécutable, la documentation PDF de la version, le \`.env.example\` et la licence. Les empreintes sont dans \`SHA256SUMS\`."
+$CIBLES. Chacune contient l'exécutable, la documentation PDF de la version, le \`.env.example\` et la licence. Les empreintes sont dans \`SHA256SUMS\`.
+
+Les binaires Linux et Windows sont compilés avec rustls, la pile TLS embarquée dans l'exécutable. Si votre réseau coupe la connexion vers Albert (\`Connection reset by peer\` alors que curl passe), compilez le proxy avec la pile TLS du système : \`cargo build --release --features reqwest/native-tls\`. Voir \"Si le proxy ne joint pas Albert\" dans le README."
 # Deux sources possibles, dans cet ordre. Un fichier de notes écrit à la main
 # pour cette version, s'il existe : il sert quand la section du CHANGELOG est
 # trop longue. À défaut, la section du CHANGELOG, le cas courant.

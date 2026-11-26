@@ -7,6 +7,8 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.31.0] - 2026-11-26
+
 ### Ajouté
 - Guide de configuration de whisper.el, la dictée d'Emacs (`docs/clients/whisper-el.md`). `whisper-translate` reste à `nil` : Albert ne sert pas `/v1/audio/translations`. Configuration de csantosb. (#103)
 - Quand une connexion vers Albert est coupée dès l'ouverture, le proxy le signale une fois et conseille de changer de réseau ou de compiler avec `--features reqwest/native-tls` : certains équipements réseau rejettent le ClientHello de rustls, qui annonce probablement une clé post-quantique qu'ils ne connaissent pas. README et documentation PDF décrivent le contournement. (#90)

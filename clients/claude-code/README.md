@@ -18,8 +18,9 @@ cette adresse.
 LLM_PROXY_URL=http://127.0.0.1:8082 ./claude-albert.sh
 ```
 
-Le modèle se change ensuite avec `/model` dans Claude Code. La fenêtre de
-contexte, elle, reste celle du modèle de départ : relancer le script après un
-changement.
+Le modèle de départ, `openweight-large`, est écrit en dur : Claude Code lit la
+fenêtre de contexte au lancement et `/v1/models` ne désigne aucun modèle par
+défaut. Le modèle se change ensuite avec `/model`, mais la fenêtre reste celle
+d'`openweight-large`.
 
 Configuration détaillée : [docs/clients/claude-code.md](../../docs/clients/claude-code.md).

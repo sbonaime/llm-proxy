@@ -18,12 +18,11 @@ set -euo pipefail
 
 URL_PROXY="${LLM_PROXY_URL:-http://127.0.0.1:8080}"
 
-# Premier modèle proposé par le proxy (première entrée de /v1/models, champ
-# display_name). Sert de modèle actif au démarrage ; on en change ensuite avec
-# la commande /model dans Claude Code.
-# Le `|| MODELE=""` évite que `set -e`/`pipefail` ne fassent avorter le script
-# quand /v1/models ne renvoie rien (proxy indisponible ou trop ancien) : dans ce
-# cas MODELE reste vide et Claude Code utilise son défaut (repli du proxy).
+# Modèle de démarrage écrit en dur : Claude Code lit la fenêtre de contexte au
+# lancement et /v1/models ne désigne aucun modèle par défaut. Son ordre suit
+# Albert, qui met parfois un modèle d'embeddings en tête (#104).
+MODELE="openweight-large"
+
 # Pas d'en-tête si l'environnement ne pose aucun jeton.
 OPTIONS_CURL=()
 if [ -n "${PROXY_API_KEY:-}" ]; then
@@ -35,22 +34,23 @@ MODELES="$(curl -s --max-time 5 \
   ${OPTIONS_CURL[@]+"${OPTIONS_CURL[@]}"} \
   "$URL_PROXY/v1/models" 2>/dev/null)" || MODELES=""
 
-# Les deux valeurs sont tirées de la même entrée, la première de la liste : le
-# proxy omet `max_context_length` quand Albert ne le déclare pas et les lire
-# séparément donnerait la fenêtre du modèle suivant.
-PREMIER="$(printf '%s' "$MODELES" | sed 's/.*"data"[[:space:]]*:[[:space:]]*\[//; s/}.*//')" || PREMIER=""
+# L'entrée de ce modèle seule, pour ne pas lire la fenêtre d'un autre.
+# `|| ...=""` : sans lui, `set -e` et `pipefail` arrêtent le script quand
+# /v1/models ne répond pas.
+ENTREE="$(printf '%s' "$MODELES" | tr '}' '\n' \
+  | grep -E "\"display_name\"[[:space:]]*:[[:space:]]*\"$MODELE\"")" || ENTREE=""
 
-MODELE="$(printf '%s' "$PREMIER" \
-  | grep -oE '"display_name"[[:space:]]*:[[:space:]]*"[^"]+"' \
-  | head -1 | grep -oE '"[^"]+"$' | tr -d '"')" || MODELE=""
+# Proxy injoignable ou modèle retiré.
+if [[ -z "$ENTREE" ]]; then
+  MODELE=""
+fi
 
 # Fenêtre de contexte du modèle de démarrage.
 #
 # Claude Code ne connaît pas les modèles Albert : sans cette variable, il
 # suppose 200 000 jetons et ne compacte qu'à l'approche de ce seuil. Sur
-# openweight-large, qui n'en accepte que 131 072, la session casse avant. Après
-# un changement par /model, relancer le script pour la remettre à jour.
-FENETRE="$(printf '%s' "$PREMIER" \
+# openweight-large, qui n'en accepte que 131 072, la session casse avant.
+FENETRE="$(printf '%s' "$ENTREE" \
   | grep -oE '"max_context_length"[[:space:]]*:[[:space:]]*[0-9]+' \
   | head -1 | grep -oE '[0-9]+$')" || FENETRE=""
 

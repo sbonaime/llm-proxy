@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- Les lanceurs Claude Code démarrent sur openweight-large. Ils prenaient la première entrée de `/v1/models`, aujourd'hui un modèle d'embeddings de 8192 jetons : Claude Code répondait `Context limit reached` à chaque message. (#104)
+
 ## [0.31.0] - 2026-11-26
 
 ### Ajouté

@@ -23,26 +23,29 @@ $ErrorActionPreference = 'Stop'
 
 $UrlProxy = if ($env:LLM_PROXY_URL) { $env:LLM_PROXY_URL } else { 'http://127.0.0.1:8080' }
 
-# Premier modèle proposé par le proxy (première entrée de /v1/models, champ
-# display_name). Sert de modèle actif au démarrage ; on en change ensuite avec
-# la commande /model dans Claude Code.
-$Modele = ''
+# Modèle de démarrage écrit en dur : Claude Code lit la fenêtre de contexte au
+# lancement et /v1/models ne désigne aucun modèle par défaut. Son ordre suit
+# Albert, qui met parfois un modèle d'embeddings en tête (#104).
+$Modele = 'openweight-large'
 $Fenetre = 0
 $entetes = @{}
 if ($env:PROXY_API_KEY) { $entetes['x-api-key'] = $env:PROXY_API_KEY }
 try {
     $reponse = Invoke-RestMethod -Uri "$UrlProxy/v1/models" -Headers $entetes -TimeoutSec 5
-    $liste = @($reponse.data)
-    if ($liste.Count -gt 0) {
-        $Modele = [string]$liste[0].display_name
+    $entree = @($reponse.data) | Where-Object { $_.display_name -eq $Modele } | Select-Object -First 1
+    if ($entree) {
         # Absente quand Albert ne déclare pas la fenêtre.
-        if ($liste[0].PSObject.Properties['max_context_length']) {
-            $Fenetre = [int]$liste[0].max_context_length
+        if ($entree.PSObject.Properties['max_context_length']) {
+            $Fenetre = [int]$entree.max_context_length
         }
+    } else {
+        # Modèle retiré : Claude Code garde son modèle par défaut.
+        $Modele = ''
     }
 } catch {
     # Proxy injoignable : Claude Code garde son modèle par défaut, redirigé
     # par le repli du proxy.
+    $Modele = ''
 }
 
 # La découverte des modèles Albert (/model) est toujours active. Le modèle actif

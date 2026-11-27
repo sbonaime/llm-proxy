@@ -49,11 +49,14 @@ claude
 >   `clients\claude-code\claude-albert.ps1`
 >
 > Le lanceur pose les variables `ANTHROPIC_*`, active la découverte des
-> modèles, choisit comme modèle de départ le premier proposé par le proxy,
-> puis ouvre Claude Code en mode `manual` (voir "Le mode de permission
-> auto").
+> modèles, démarre sur `openweight-large`, puis ouvre Claude Code en mode
+> `manual` (voir "Le mode de permission auto").
 >
-> Pour changer ensuite de modèle, taper `/model` dans Claude Code.
+> Ce modèle est écrit en dur : Claude Code lit la fenêtre de contexte au
+> lancement et `/v1/models` ne désigne aucun modèle par défaut.
+>
+> Pour changer ensuite de modèle, taper `/model` dans Claude Code. La fenêtre
+> reste celle d'`openweight-large`.
 
 ### Les modèles Albert dans `/model`
 

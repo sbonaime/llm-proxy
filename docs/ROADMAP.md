@@ -218,6 +218,29 @@ journal compte aussi quatre arguments irréparables, tous des cas où le modèle
 avait émis autre chose que du JSON. Un client, un modèle : la preuve est la
 mesure directe, pas ce journal.
 
+## Catalogue d'Albert au 1er décembre 2026
+
+Courriel de la DINUM du 2026-11-27. Retirés : Qwen3-Coder-30B,
+Mistral-Small-3.2-24B, Qwen3-VL-Embedding-8B et LightOnOCR-2-1B.
+openweight-code passe provisoirement sur deepseek-v4-flash, openweight-medium
+sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
+
+- [ ] Lire le journal au premier démarrage après la bascule : les plafonds
+  doivent encore se rattacher aux modèles, alors que quatre routeurs
+  disparaissent et qu'un autre est créé.
+- [ ] Rejouer `scripts-test/utilite-proxy/` : medium n'est plus un Mistral.
+  Ses contournements (identifiants, `system`, pont `tool` -> `user`,
+  `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un.
+- [ ] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
+  l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
+  la laisse.
+- [ ] Mettre à jour le tableau des modèles de `docs/documentation.tex` (medium,
+  code, ocr) et recompiler le PDF dans le même commit.
+- [ ] Changer l'exemple `ALBERT_FALLBACK_SONNET=openweight-code` de
+  `.env.example` : il enverra Sonnet sur DeepSeek, puis sur un alias retiré.
+- [ ] Le jour où l'alias openweight-code disparaît (la DINUM promet un
+  préavis) : relire les guides clients et les `.env` qui le nomment.
+
 ## Veille amont : en attente d'un signal
 
 Relevé du 2026-11-23 : Albert est en OpenGateLLM 0.9.3 et rien n'oblige à

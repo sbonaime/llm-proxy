@@ -78,9 +78,11 @@ formes, quelle que soit celle que sert `/v1/models`. Les clients écrits pour
 Albert repèrent leurs modèles par `aliases` ; `type` reste à `model` pour
 Claude Code.
 
-`model_type` porte le type qu'Albert déclare : `text-generation`,
-`image-text-to-text` ou `automatic-speech-recognition`. Un client qui choisit
-son modèle par sa nature lit ce champ, puisque `type` est pris. Le proxy l'omet
+`model_type` porte le type qu'Albert déclare, comme `text-generation` ou
+`automatic-speech-recognition`. Depuis septembre 2026, un modèle qui lit les
+images est lui aussi `text-generation` : la vision se lit dans
+`capabilities.vision` de `/api/v1/models`. Un client qui choisit son modèle par
+sa nature lit ce champ, puisque `type` est pris. Le proxy l'omet
 quand il sert son dernier état connu, faute de joindre Albert.
 
 Même sous `ANTHROPIC_MODELES_PREFIXE=true`, les modèles de transcription gardent

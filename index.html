@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>llm-proxy, la compatibilité des harnais avec l'API Albert</title>
-<meta name="description" content="Compatibilité entre les harnais agentiques et l'API Albert d'Etalab : traduction Anthropic vers OpenAI, réparation des appels d'outils, régulation du quota, tous les modèles d'Albert.">
+<meta name="description" content="Passerelle HTTP locale entre les harnais agentiques et l'API Albert d'Etalab : traduction Anthropic vers OpenAI, réparation des appels d'outils, régulation du quota.">
 <meta property="og:title" content="llm-proxy, la compatibilité des harnais avec l'API Albert">
-<meta property="og:description" content="Compatibilité entre les harnais agentiques et l'API Albert d'Etalab, pour tous ses modèles.">
+<meta property="og:description" content="Passerelle HTTP locale entre les harnais agentiques et toute l'API Albert d'Etalab.">
 <meta property="og:type" content="website">
 <!-- Favicon en SVG intégré : le préfixe de span du journal, ses deux points
      bleus et la pastille verte du pouls. Aucun fichier à servir. -->
@@ -26,7 +26,8 @@
 
       <p class="prompt"><b>$</b> cat PRESENTATION.md</p>
       <p class="these">Tous vos outils de code branchés sur <b>Albert</b></p>
-      <p class="chapeau">llm-proxy est une passerelle HTTP locale entre les harnais agentiques et l'API Albert d'Etalab. Elle répare les appels d'outils, adapte les requêtes, régule le quota et traduit le format Anthropic vers OpenAI. Elle couvre toute l'API Albert : conversation, vision, OCR, audio, embeddings et reclassement.</p>
+      <p class="auteurs">par Jérôme Bousquié (Université Toulouse Capitole) et Olivier Booklage (académie de Bordeaux)</p>
+      <p class="chapeau">llm-proxy est une passerelle HTTP locale entre les harnais agentiques et l'API Albert d'Etalab. Elle répare les appels d'outils, adapte les requêtes, régule le quota et traduit le format Anthropic vers OpenAI. Elle couvre toute l'API Albert&nbsp;: conversation, vision, OCR, audio, embeddings et reclassement.</p>
       <div class="boutons">
         <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
         <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Code source</a>
@@ -106,7 +107,7 @@
         <ol class="etapes" role="list">
           <li><span class="tag i">INFO</span><span>Si l'agent parle Anthropic ou l'API Responses, le proxy traduit sa requête en OpenAI.</span></li>
           <li><span class="tag w">WARN</span><span>Si le quota de la minute est plein, le proxy retient la requête le temps qu'une place se libère.</span></li>
-          <li><span class="tag w">WARN</span><span>Si l'appel d'un outil est en XML, le proxy le corrige.</span></li>
+          <li><span class="tag w">WARN</span><span>Si le modèle écrit l'appel d'outil en XML, le proxy le reconstruit.</span></li>
           <li><span class="tag o">OK</span><span>L'agent reçoit une réponse qu'il sait lire.</span></li>
         </ol>
         <!-- <label class="pause"><input type="checkbox"> mettre l'animation en pause</label> -->
@@ -118,7 +119,7 @@
         <div class="feat">
           <span class="tag i">INFO</span>
           <h2>Votre agent est câblé en une ligne</h2>
-          <p>Le proxy écoute sur <code>127.0.0.1:8080</code>. Tout agent qui parle OpenAI, Anthropic ou l'API Responses s'y branche, sans clé Albert à gérer.</p>
+          <p>Le proxy écoute sur <code>127.0.0.1:8080</code>. Un agent qui parle OpenAI, Anthropic ou l'API Responses s'y branche sans connaître la clé Albert, que seul le proxy détient.</p>
         </div>
 
         <div class="feat">
@@ -130,11 +131,11 @@
         <div class="feat">
           <span class="tag o">OK</span>
           <h2>Le quota tient, même sous rafale</h2>
-          <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, prédit le coût du tour suivant et ne retient que ce qu'il faut. Mesuré sur la même conversation : 8 refus sans lui, 0 avec.</p>
+          <p>Le régulateur de débit compte ce qu'Albert a déjà reçu dans la minute, estime le coût du tour suivant et ne retient une requête que le temps nécessaire. Sur une même conversation, nous avons mesuré 8&nbsp;refus sans lui et aucun avec.</p>
           <pre><span class="gris">fenêtre pleine avant l'envoi</span>      la requête attend la place
-<span class="gris">fenêtre pleine après la réponse</span>   la fin de réponse attend, ping toutes les 15 s
-<span class="gris">rafale d'un agent</span>                 la cadence est lissée, pause maximale d'une quinzaine de secondes
-<span class="gris">429 malgré tout</span>                   reprise après réouverture, 6 s au moins
+<span class="gris">fenêtre pleine après la réponse</span>   la fin de la réponse attend, ping toutes les 15&nbsp;s
+<span class="gris">rafale d'un agent</span>                 la cadence est lissée au-delà de 25&nbsp;% du quota de la minute
+<span class="gris">429 malgré tout</span>                   reprise à la réouverture de la fenêtre, 6&nbsp;s au moins
 <span class="gris">quota du jour</span>                     le modèle est mis en pause jusqu'à minuit UTC</pre>
         </div>
 
@@ -152,8 +153,8 @@
 
         <div class="feat">
           <span class="tag i">INFO</span>
-          <h2>Albert est strict sur les spécifications</h2>
-          <p>Le proxy adapte chaque requête avant transmission, dans les deux sens, pour qu'un harnais écrit pour OpenAI ou Anthropic fonctionne sans modification.</p>
+          <h2>Albert applique les spécifications à la lettre</h2>
+          <p>Le proxy met en forme chaque requête avant de la transmettre et chaque réponse avant de la rendre. Un harnais écrit pour OpenAI ou Anthropic fonctionne ainsi sans modification.</p>
         </div>
 
         <div class="feat">
@@ -168,23 +169,24 @@
             <div class="r"><span>/v1/audio/transcriptions</span><span>transcription audio</span></div>
             <div class="r"><span>/v1/embeddings</span><span>RAG, par le régulateur de débit</span></div>
             <div class="r"><span>/v1/rerank</span><span>reclassement, par le régulateur de débit</span></div>
-            <div class="r"><span>/v1/collections</span><span>RAG, relayé tel quel, comme /v1/documents, /v1/chunks et /v1/search</span></div>
+            <div class="r"><span>/v1/search</span><span>recherche RAG, par le régulateur de débit</span></div>
+            <div class="r"><span>/v1/collections</span><span>RAG, relayé tel quel, comme /v1/documents et /v1/chunks</span></div>
             <div class="r"><span>/v1/models</span><span>tous les modèles d'Albert</span></div>
             <div class="r"><span>/api/v1/models</span><span>les modèles de conversation, forme LM Studio</span></div>
-            <div class="r"><span>/v1/me/info, /v1/me/usage</span><span>limites et consommation du compte</span></div>
+            <div class="r"><span>/v1/me, /v1/usage</span><span>limites et consommation du compte, anciens noms acceptés</span></div>
             <header style="border-top:1px solid var(--line)">servi si STATUS_ENABLED=true, interface locale seulement</header>
             <div class="r opt"><span>/</span><span>page d'état, rafraîchie chaque seconde</span></div>
             <div class="r opt"><span>/status</span><span>le même état, en JSON</span></div>
             <div class="r opt"><span>/chat</span><span>bac à sable, pour vérifier l'installation</span></div>
             <div class="r opt"><span>/log</span><span>le journal en direct et /journal en JSON</span></div>
-            <div class="r opt"><span>/maj</span><span>y a-t-il une version plus récente ?</span></div>
+            <div class="r opt"><span>/maj</span><span>vérifie s'il existe une version plus récente</span></div>
           </div>
         </div>
 
         <div class="feat">
           <span class="tag i">INFO</span>
           <h2>Ce que le proxy a vu passer</h2>
-          <p>La vue direct montre ce que le régulateur retient à l'instant, la saturation du quota par minute et son histogramme sur la dernière demi-heure, les appels par agent et par modèle. La vue bilan dit ce que le proxy a évité depuis son démarrage. Avec <code>ETAT_PERSISTANT=true</code>, ses cumuls survivent au redémarrage. Elle n'accepte que l'interface locale.</p>
+          <p>La page d'état a une vue direct et une vue bilan. La première montre ce que le régulateur retient à l'instant, la saturation du quota de la minute avec son histogramme sur la dernière demi-heure et les appels par agent et par modèle. La seconde compte ce que le proxy a évité depuis son démarrage&nbsp;; avec <code>ETAT_PERSISTANT=true</code>, ses cumuls survivent au redémarrage.</p>
           <figure class="capture">
             <img src="page-etat-sombre.png" loading="lazy" width="1600" height="1079"
                  alt="Vue direct de la page d'état, sous six agents actifs : le régulateur de débit qui fait attendre 25 requêtes, le quota de la minute avec son histogramme et une alerte à 92 % du plafond, la consommation du compte modèle par modèle en jetons et en requêtes par minute, les appels aboutis par modèle, les fenêtres de contexte connues et les appels par agent">
@@ -197,13 +199,13 @@
         <p class="cmd">./llm-proxy</p>
         <pre><span class="gris">INFO</span>  proxy::http: en écoute sur 127.0.0.1:8080
 <span class="gris">INFO</span>  proxy::albert: modèles du compte découverts<span class="cursor"></span></pre>
-        <p style="color:var(--muted);margin:0 0 1.4rem;">Chaque archive contient l'exécutable et la documentation de la version. Il reste à poser votre clé Albert dans un fichier <code style="color:var(--ink)">.env</code>.</p>
+        <p style="color:var(--muted);margin:0 0 1.4rem;">Chaque archive contient l'exécutable et sa documentation. Il reste à placer votre clé Albert dans un fichier <code style="color:var(--ink)">.env</code>.</p>
         <div class="boutons">
           <a class="bouton plein" href="https://codeberg.org/jbousquie/llm-proxy/releases">Télécharger la dernière version</a>
           <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy">Code source</a>
           <a class="bouton" href="https://codeberg.org/jbousquie/llm-proxy/raw/branch/master/docs/documentation.pdf">Documentation PDF</a>
         </div>
-        <p class="pied">Écrit par Jérôme Bousquié de Université Toulouse Capitole et Olivier Booklage de académie de Bordeaux. Code sous Licence Ouverte 2.0 (Etalab).</p>
+        <p class="pied">Code sous Licence Ouverte 2.0 (Etalab).</p>
       </div>
 
     </div>

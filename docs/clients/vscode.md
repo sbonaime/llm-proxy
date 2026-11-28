@@ -85,9 +85,10 @@ son alias court. La documentation générale donne la
 
 - `apiKey` : n'importe quelle valeur ou le jeton `PROXY_API_KEY` s'il est posé.
 - `url` : l'adresse complète, `/v1/chat/completions` compris.
-- `vision` : `true` seulement pour un modèle `image-text-to-text` de
-  `/v1/models`, comme `openweight-medium`. `openweight-code` ne lit pas les
-  images.
+- `vision` : `true` seulement pour un modèle que `/api/v1/models` déclare
+  `capabilities.vision`, comme `openweight-medium`. Le type de `/v1/models` ne
+  le dit plus : Albert déclare tous ses modèles `text-generation` depuis
+  septembre 2026. `openweight-code` ne lit pas les images.
 - `maxOutputTokens` : 16 384 au plus, le plafond que le proxy applique par
   défaut (`MAX_TOKENS_PLAFOND`).
 - `maxInputTokens` : la fenêtre du modèle moins `maxOutputTokens`, Albert

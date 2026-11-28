@@ -94,14 +94,15 @@ personnalisé comme celui-ci, il n'a pas de valeur par défaut à appliquer.
 
 ## Les images passent, sur les bons modèles
 
-Albert déclare quatre modèles en `image-text-to-text` : `openweight-medium`,
-`openweight-small`, `openweight-ocr` et `gemma-4-31b-it` (relevé le 1er
-septembre 2026, la liste bouge). Sur ceux-là, l'outil `view` de Crush joint
-l'image et le modèle la décrit : `openweight-medium` a décrit correctement une
-capture de 42 Ko.
+Depuis septembre 2026, Albert déclare tous ses modèles `text-generation` : son
+type ne dit plus lesquels lisent une image. Le proxy les reconnaît par leur nom
+et `/api/v1/models` le dit dans `capabilities.vision` : `openweight-medium`,
+`openweight-small` et `gemma-4-31b-it` (mesuré le 10 novembre 2026, la liste
+bouge). Sur ceux-là, l'outil `view` de Crush joint l'image et le modèle la
+décrit : `openweight-medium` a décrit correctement une capture de 42 Ko.
 
-En découverte automatique, rien à faire : `/api/v1/models` porte le drapeau
-`capabilities.vision` et Crush le reprend modèle par modèle. Cette route ne
+En découverte automatique, rien à faire : Crush reprend ce drapeau modèle par
+modèle. Cette route ne
 sert que les modèles de conversation, donc Crush ne voit pas les modèles de
 transcription audio.
 

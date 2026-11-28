@@ -23,8 +23,12 @@ Dans `init.el` :
 whisper.el refuse de partir sans clé : mettez n'importe quel texte non vide
 ou le jeton `PROXY_API_KEY` si le proxy en porte un.
 
-`whisper-language` donne la langue parlée, pas celle du texte rendu : mettez
-celle de l'enregistrement. Albert refuse `auto` (422) et whisper.el envoie
+D'après la documentation d'Albert, `whisper-language` donne la langue du
+texte rendu : si elle diffère de celle de l'enregistrement, Albert traduit.
+Dans les essais de #103, cette traduction reste incertaine : l'espagnol vers
+le français traduit presque toujours, le français vers l'anglais reste en
+français. Pour une transcription fiable, mettez la langue de
+l'enregistrement. Albert refuse `auto` (422) et whisper.el envoie
 toujours ce champ, la détection automatique n'est donc pas possible.
 
 Laissez `whisper-translate` à `nil`. Avec `t`, whisper.el appelle

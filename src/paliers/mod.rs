@@ -9,9 +9,8 @@
 //! de la boucle principale consomme des jetons pour rien.
 //!
 //! Le raisonnement est réglé par palier parce que tous les modèles ne
-//! l'acceptent pas : relevé le 19 août 2026, `openweight-medium` et
-//! `openweight-small` le refusent par un 400 `chat_template is not supported
-//! for Mistral tokenizers`.
+//! l'acceptent pas : `openweight-small` le refuse par un 400 `chat_template is
+//! not supported for Mistral tokenizers` (relevé le 1er décembre 2026).
 
 use crate::config::env_ou_defaut;
 use std::env;

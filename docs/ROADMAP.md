@@ -236,8 +236,9 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
   la laisse.
 - [ ] Mettre à jour le tableau des modèles de `docs/documentation.tex` (medium,
   code, ocr) et recompiler le PDF dans le même commit.
-- [ ] Changer l'exemple `ALBERT_FALLBACK_SONNET=openweight-code` de
+- [x] Changer l'exemple `ALBERT_FALLBACK_SONNET=openweight-code` de
   `.env.example` : il enverra Sonnet sur DeepSeek, puis sur un alias retiré.
+  Fait le 2026-12-01, l'exemple passe à `openweight-large`.
 - [ ] Le jour où l'alias openweight-code disparaît (la DINUM promet un
   préavis) : relire les guides clients et les `.env` qui le nomment.
 

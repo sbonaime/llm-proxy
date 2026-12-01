@@ -178,7 +178,7 @@ function lignesBilan(etat, comptes) {
             nombre(comptes.encaisses), comptes.detail429)
     /* Probable : refusé par le tokenizer Mistral, accepté par les autres. */
     + ligne(comptes.tokenizer > 0 ? "warn" : "info", "🧩", "adaptations tokenizer",
-            nombre(comptes.tokenizer), "utiles sur openweight-medium et -small seulement")
+            nombre(comptes.tokenizer), "utiles sur openweight-small seulement")
     /* Probable : la sortie repart sans erreur HTTP, l'échec dépend de l'usage
        que le client fait des outils. */
     + ligne(comptes.redresses > 0 ? "warn" : "info", "🔧", "redressements",

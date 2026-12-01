@@ -1,8 +1,8 @@
 # Veille amont de llm-proxy
 
 Consigne de la tâche cron hermes du pi4. Le relevé de `surveiller-api.py`
-(API et modèles d'Albert, releases OpenGateLLM et vLLM, issue 641) t'est
-donné avec son écart depuis la veille.
+(API et modèles d'Albert, releases OpenGateLLM et vLLM, issues 641 et
+1578) t'est donné avec son écart depuis la veille.
 
 Premier relevé, sans écart : réponds exactement `[SILENT]`.
 

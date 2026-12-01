@@ -3,7 +3,7 @@
 Nom du fichier : surveiller-api.py
 Description : Relève ce qui, chez Albert, OpenGateLLM ou vLLM, peut obliger
     à modifier llm-proxy : routes et paramètres de l'API, modèles et leurs
-    champs, dernières releases, état de l'issue 641.
+    champs, dernières releases, état des issues 641 et 1578.
 Auteur : O. Booklage
 Date : Octobre 2026
 Licence : MIT
@@ -116,6 +116,9 @@ SOURCES = [
     # proxy peut partir.
     ("issue OpenGateLLM 641 (retirer MODELES_VISION) ",
      lambda: etat_issue("etalab-ia/OpenGateLLM", 641)),
+    # Notre demande d'input_modalities dans /v1/models, ouverte le 2026-12-01.
+    ("issue OpenGateLLM 1578 (retirer MODELES_VISION) ",
+     lambda: etat_issue("etalab-ia/OpenGateLLM", 1578)),
 ]
 
 

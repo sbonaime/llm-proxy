@@ -225,9 +225,10 @@ Mistral-Small-3.2-24B, Qwen3-VL-Embedding-8B et LightOnOCR-2-1B.
 openweight-code passe provisoirement sur deepseek-v4-flash, openweight-medium
 sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
 
-- [ ] Lire le journal au premier démarrage après la bascule : les plafonds
+- [x] Lire le journal au premier démarrage après la bascule : les plafonds
   doivent encore se rattacher aux modèles, alors que quatre routeurs
-  disparaissent et qu'un autre est créé.
+  disparaissent et qu'un autre est créé. Lu le 2026-12-02 sur le poste et le
+  pi4 : chaque modèle a ses plafonds, aucun 503.
 - [ ] Rejouer `scripts-test/utilite-proxy/` : medium n'est plus un Mistral.
   Ses contournements (identifiants, `system`, pont `tool` -> `user`,
   `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un.

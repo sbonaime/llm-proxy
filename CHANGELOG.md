@@ -10,6 +10,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ### Corrigé
 - Les lanceurs Claude Code démarrent sur openweight-large. Ils prenaient la première entrée de `/v1/models`, aujourd'hui un modèle d'embeddings de 8192 jetons : Claude Code répondait `Context limit reached` à chaque message. (#104)
 - `openweight-ocr` est annoncé avec la vision : lightonocr-3-4b lit une image par le chat.
+- Page d'état : les infobulles de charge des modèles parlent de la limite d'Albert. Depuis OpenGateLLM 0.9.4, la couleur ne dit plus rien d'une file d'attente.
 
 ## [0.31.0] - 2026-11-26
 

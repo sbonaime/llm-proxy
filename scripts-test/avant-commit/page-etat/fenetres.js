@@ -90,9 +90,9 @@ afficherFenetres([
   { modele: "openweight-medium", fenetre: 128000, autres_noms: [], conversation: true, charge: null },
 ]);
 assert.match(cartes.fenetres.innerHTML,
-  /class="niv ok[^"]*"><span class="pastille" title="Albert : aucune requête en attente \(il y a moins d'une minute\)">/);
+  /class="niv ok[^"]*"><span class="pastille" title="Albert : sous sa limite \(il y a moins d'une minute\)">/);
 assert.match(cartes.fenetres.innerHTML,
-  /class="niv warn[^"]*"><span class="pastille" title="Albert : des requêtes attendent \(il y a 12 min\)">/);
+  /class="niv warn[^"]*"><span class="pastille" title="Albert : proche de sa limite \(il y a 12 min\)">/);
 assert.match(cartes.fenetres.innerHTML, /class="niv calme[^"]*"><span class="pastille vide"/);
 afficherFenetres([
   { modele: "openweight-large", fenetre: 131072, autres_noms: [], conversation: true, charge: null },

@@ -6,13 +6,12 @@
    `openweight-medium`, le repli par défaut, passait sous le pli. */
 const FENETRES_VISIBLES = 5;
 
-/* La couleur que donne Albert sur `/health/models`, d'après la file de vLLM.
-   Son ADR QoS annonce `orange` à la place de `yellow`. */
+/* La couleur que donne Albert sur `/health/models` : la charge du modèle face
+   à sa limite de requêtes simultanées, `yellow` à partir de 95 %. */
 const CHARGE_ALBERT = {
-  green: ["ok", "Albert : aucune requête en attente"],
-  yellow: ["warn", "Albert : des requêtes attendent"],
-  orange: ["warn", "Albert : des requêtes attendent"],
-  red: ["err", "Albert : saturé ou injoignable"],
+  green: ["ok", "Albert : sous sa limite"],
+  yellow: ["warn", "Albert : proche de sa limite"],
+  red: ["err", "Albert : saturé, fermé ou injoignable"],
 };
 
 /* L'entrée de CHARGE_ALBERT d'un modèle, absente sans lecture. */

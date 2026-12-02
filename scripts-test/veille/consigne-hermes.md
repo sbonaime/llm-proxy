@@ -4,6 +4,13 @@ Consigne de la tâche cron hermes du pi4. Le relevé de `surveiller-api.py`
 (API et modèles d'Albert, releases OpenGateLLM et vLLM, issues 641 et
 1578) t'est donné avec son écart depuis la veille.
 
+Albert est l'API LLM de la DINUM, sans rapport avec le lanceur
+`albertlauncher/albert`. Son code est dans `etalab-ia/OpenGateLLM` ; les
+notes d'une version sont à
+`https://github.com/etalab-ia/OpenGateLLM/releases/tag/<version>` (numéro
+seul, sans "v"). Dans l'écart, seules les lignes + et - ont changé. Ne cite
+qu'un lien que tu as ouvert.
+
 Premier relevé, sans écart : réponds exactement `[SILENT]`.
 
 Le dépôt est dans `~/Documents/CodeBerg/llm-proxy`. Tes outils partent du
@@ -33,6 +40,10 @@ point :
   case de la roadmap à reprendre, ce qui reste incertain.
 
 Une nouvelle version d'Albert ou une route retirée donne toujours un mail.
+Le mail traite chaque ligne de l'écart, modèles retirés compris.
+
+Ta réponse finale est le mail, hermes l'envoie : n'appelle pas
+`hermes send`.
 
 Lecture seule : ne modifie pas le dépôt, ne compile rien, ne clone et ne
 télécharge rien d'autre que des pages ; la carte SD du pi4 est petite.

@@ -235,7 +235,13 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
   `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un. Mesuré le
   2026-12-02 : identifiants et pont `tool` -> `user` ne servent plus à aucun
   des quatre modèles, `system` seulement à small. La conversion des appels
-  écrits en texte reste utile. Couper ou non les deux premiers : à décider.
+  écrits en texte reste utile. Décidé : couper les deux premiers, après une
+  seconde mesure (case suivante).
+- [ ] Vers le 2026-12-09, relancer `mesurer.sh`. Si les identifiants (cas 02,
+  06 à 08) et le pont `tool` -> `user` (cas 03) restent à zéro, les couper par
+  défaut, une variable du `.env` chacun, dans la même version. Regarder small :
+  il tourne avec le tokenizer Mistral, d'où venait la règle des neuf
+  caractères. Couper à tort donne un 400 à tout agent à outils.
 - [x] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
   l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
   la laisse. Fait le 2026-12-02 : il la lit, il est dans la table.
@@ -255,14 +261,15 @@ gpt-oss-120b ont accepté un `max_tokens` égal à leur fenêtre, comme le fait
 vLLM depuis la 0.32. Les modèles Mistral et Qwen le refusent encore : ils
 tournent sur un vLLM plus ancien et leurs contournements restent utiles.
 
-- [ ] Albert passe en 0.9.4 (mail de la veille) : passer
+- [x] Albert passe en 0.9.4 (mail de la veille) : passer
   `scripts-test/avant-release/fumee.sh` et `scripts-test/utilite-proxy/`, car
-  OpenGateLLM y monte le SDK openai en version 3. Trancher alors le
-  rattrapage DSML : deepseek tourne sur un vLLM corrigé et le journal du poste
-  ne montre aucune correction depuis le 2026-11-07. S'il reste à zéro, le
-  couper par défaut avec une variable du `.env`. `fumee.sh` et `mesurer.sh`
-  passés le 2026-12-02 (openweight-code accepte le DSML en direct, 3 passes) :
-  reste la décision.
+  OpenGateLLM y monte le SDK openai en version 3. Passés le 2026-12-02.
+  Rattrapage DSML gardé (case suivante).
+- [ ] Fin décembre, lire les journaux du poste et du pi4. Sans aucune
+  correction DSML depuis le 2026-12-01, jour où openweight-code est passé sur
+  DeepSeek, couper le rattrapage par défaut avec une variable du `.env`. La
+  mesure ne suffit pas : ses cas font imiter le format et ne disent rien du
+  ticket 95.
 - [ ] Un 503 "Model is too busy" au journal : c'est le refus d'admission QoS
   d'OpenGateLLM 0.9.3. Le proxy le traite comme une panne : il ignore son
   `Retry-After` et marque le modèle en panne sur la page. Respecter ce délai

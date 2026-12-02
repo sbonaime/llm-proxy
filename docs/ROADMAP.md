@@ -230,9 +230,12 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
   doivent encore se rattacher aux modèles, alors que quatre routeurs
   disparaissent et qu'un autre est créé. Lu le 2026-12-02 sur le poste et le
   pi4 : chaque modèle a ses plafonds, aucun 503.
-- [ ] Rejouer `scripts-test/utilite-proxy/` : medium n'est plus un Mistral.
+- [x] Rejouer `scripts-test/utilite-proxy/` : medium n'est plus un Mistral.
   Ses contournements (identifiants, `system`, pont `tool` -> `user`,
-  `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un.
+  `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un. Mesuré le
+  2026-12-02 : identifiants et pont `tool` -> `user` ne servent plus à aucun
+  des quatre modèles, `system` seulement à small. La conversion des appels
+  écrits en texte reste utile. Couper ou non les deux premiers : à décider.
 - [x] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
   l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
   la laisse. Fait le 2026-12-02 : il la lit, il est dans la table.
@@ -257,7 +260,9 @@ tournent sur un vLLM plus ancien et leurs contournements restent utiles.
   OpenGateLLM y monte le SDK openai en version 3. Trancher alors le
   rattrapage DSML : deepseek tourne sur un vLLM corrigé et le journal du poste
   ne montre aucune correction depuis le 2026-11-07. S'il reste à zéro, le
-  couper par défaut avec une variable du `.env`.
+  couper par défaut avec une variable du `.env`. `fumee.sh` et `mesurer.sh`
+  passés le 2026-12-02 (openweight-code accepte le DSML en direct, 3 passes) :
+  reste la décision.
 - [ ] Un 503 "Model is too busy" au journal : c'est le refus d'admission QoS
   d'OpenGateLLM 0.9.3. Le proxy le traite comme une panne : il ignore son
   `Retry-After` et marque le modèle en panne sur la page. Respecter ce délai

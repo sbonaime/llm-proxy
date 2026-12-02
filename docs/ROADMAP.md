@@ -63,9 +63,10 @@ toujours le cache (429 mesurés) : la fenêtre compte l'entrée entière. Voir
   de jetons est évalué (usage du moteur ou ratio de mots) et comment le cache
   pèsera sur le TPM. La prédiction au départ en dépend, pas seulement la
   confirmation.
-- [ ] Signaler à Etalab : `usage.prompt_tokens` vaut zéro dès que le contenu
+- [-] Signaler à Etalab : `usage.prompt_tokens` vaut zéro dès que le contenu
   d'un message est une liste de parties, même du texte seul. Mesuré le
-  2026-10-12 sur quatre modèles.
+  2026-10-12 sur quatre modèles. Plus rien à signaler : le 2026-12-02, les
+  quatre modèles de chat comptent une liste de texte (hors flux).
 
 ## Liste des modèles
 
@@ -428,6 +429,4 @@ l'interface sans passer en 2.0. Pas avant :
 - [ ] Recompiler `docs/documentation.pdf` : trois passes, puis vérifier la
   table des matières.
 - [ ] Dater la section `[Non publié]` du CHANGELOG.
-- [ ] Trancher trois lignes de la section `[0.24.0]` du CHANGELOG : seuil du
-  lissage, cache, feu d'un alias.
 - [ ] Passer `scripts-test/avant-release/fumee.sh` après l'installation du binaire.

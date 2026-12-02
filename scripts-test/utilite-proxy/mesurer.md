@@ -8,7 +8,7 @@ pour sa date.
 ## Lancer la mesure
 
 ```bash
-./mesurer.sh                              # six modèles, trois passes
+./mesurer.sh                              # quatre modèles, trois passes
 ./mesurer.sh --publier                    # idem, puis met à jour ce fichier
 ./mesurer.sh --modele openweight-medium   # un seul modèle
 ./mesurer.sh --aide                       # toutes les options

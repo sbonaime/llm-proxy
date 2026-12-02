@@ -23,15 +23,13 @@ set -euo pipefail
 DOSSIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RACINE="$(cd "${DOSSIER}/../.." && pwd)"
 
-# Les six modèles de conversation du catalogue Albert, relevés le 2026-09-04.
-# Les modèles OCR et audio n'acceptent pas /chat/completions.
+# Les quatre modèles de conversation du catalogue Albert, relevés le 2026-12-02.
+# L'OCR et l'audio sont écartés.
 MODELES=(
   "openweight-large"
   "openweight-medium"
   "openweight-small"
   "openweight-code"
-  "deepseek-v4-flash"
-  "gemma-4-31b-it"
 )
 
 # Réglages par défaut, tous surchargeables en option.
@@ -66,8 +64,8 @@ Usage : mesurer.sh [options]
   --attente-passe S     secondes entre deux passes (défaut : 0)
   --modele NOM          ne mesurer que ce modèle, répétable
   --proxy URL           proxy à comparer (défaut : http://127.0.0.1:8080)
-  --publier             recopier les résultats dans mesurer.md, six
-                        modèles seulement
+  --publier             recopier les résultats dans mesurer.md, tous
+                        les modèles seulement
   --aide                afficher cette aide
 
 Une passe unique ne prouve rien : Albert route derrière et une requête isolée
@@ -95,7 +93,7 @@ analyser_options() {
   if [ ${#modeles_demandes[@]} -gt 0 ]; then
     # Un tableau partiel effacerait les autres modèles de mesurer.md.
     if [ "${publier}" -eq 1 ]; then
-      echo "--publier demande les six modèles, sans --modele." >&2
+      echo "--publier demande tous les modèles, sans --modele." >&2
       exit 2
     fi
     MODELES=("${modeles_demandes[@]}")

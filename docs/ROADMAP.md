@@ -235,13 +235,10 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
   `[TOOL_CALLS]`) ne lui servent peut-être plus. small en reste un. Mesuré le
   2026-12-02 : identifiants et pont `tool` -> `user` ne servent plus à aucun
   des quatre modèles, `system` seulement à small. La conversion des appels
-  écrits en texte reste utile. Décidé : couper les deux premiers, après une
-  seconde mesure (case suivante).
-- [ ] Vers le 2026-12-09, relancer `mesurer.sh`. Si les identifiants (cas 02,
-  06 à 08) et le pont `tool` -> `user` (cas 03) restent à zéro, les couper par
-  défaut, une variable du `.env` chacun, dans la même version. Regarder small :
-  il tourne avec le tokenizer Mistral, d'où venait la règle des neuf
-  caractères. Couper à tort donne un 400 à tout agent à outils.
+  écrits en texte reste utile.
+- [ ] Vers le 2026-12-09, relancer `mesurer.sh`. Si les cas 02, 03 et 06 à 08
+  restent à zéro, couper les identifiants et le pont `tool` -> `user`, une
+  variable du `.env` chacun. Surveiller small.
 - [x] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
   l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
   la laisse. Fait le 2026-12-02 : il la lit, il est dans la table.
@@ -264,12 +261,10 @@ tournent sur un vLLM plus ancien et leurs contournements restent utiles.
 - [x] Albert passe en 0.9.4 (mail de la veille) : passer
   `scripts-test/avant-release/fumee.sh` et `scripts-test/utilite-proxy/`, car
   OpenGateLLM y monte le SDK openai en version 3. Passés le 2026-12-02.
-  Rattrapage DSML gardé (case suivante).
-- [ ] Fin décembre, lire les journaux du poste et du pi4. Sans aucune
-  correction DSML depuis le 2026-12-01, jour où openweight-code est passé sur
-  DeepSeek, couper le rattrapage par défaut avec une variable du `.env`. La
-  mesure ne suffit pas : ses cas font imiter le format et ne disent rien du
-  ticket 95.
+  Rattrapage DSML gardé.
+- [ ] Fin décembre, lire les journaux du poste et du pi4. Aucune correction
+  DSML depuis le 2026-12-01 : couper le rattrapage, avec une variable du
+  `.env`.
 - [ ] Un 503 "Model is too busy" au journal : c'est le refus d'admission QoS
   d'OpenGateLLM 0.9.3. Le proxy le traite comme une panne : il ignore son
   `Retry-After` et marque le modèle en panne sur la page. Respecter ce délai

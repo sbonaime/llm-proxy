@@ -59,12 +59,12 @@ statut="$(appeler "$URL/")"
 echo "ok  page d'état avec la vue bilan"
 
 controler "/v1/models" 200 "$(appeler "$URL/v1/models")" \
-    "d['data'] and d['data'][0].get('model_type') in ('text-generation', 'image-text-to-text') \
+    "any('openweight-large' in m.get('aliases', []) and m.get('model_type') == 'text-generation' for m in d['data']) \
      and any('bge-m3' in m.get('aliases', []) and not m['id'].startswith('anthropic-albert/') for m in d['data'])"
-PREMIER="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['data'][0]['id'])" "$CORPS")"
 
-controler "chat sur $PREMIER" 200 "$(appeler "$URL/v1/chat/completions" -H 'Content-Type: application/json' \
-    -d "{\"model\":\"$PREMIER\",\"messages\":[{\"role\":\"user\",\"content\":\"Réponds OK.\"}],\"max_tokens\":5}")" \
+# Modèle écrit en dur : le premier de la liste n'est pas un modèle de chat.
+controler "chat sur openweight-large" 200 "$(appeler "$URL/v1/chat/completions" -H 'Content-Type: application/json' \
+    -d '{"model":"openweight-large","messages":[{"role":"user","content":"Réponds OK."}],"max_tokens":5}')" \
     "d.get('choices')"
 
 controler "embeddings bge-m3" 200 "$(appeler "$URL/v1/embeddings" -H 'Content-Type: application/json' \

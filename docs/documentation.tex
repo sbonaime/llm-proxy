@@ -284,7 +284,7 @@ Claude Code envoie ses tâches de fond en Haiku : titre de conversation, résum�
 
 \verb|REASONING_POLICY| décide de ce que le proxy demande à Albert : \verb|defaut| n'envoie rien et laisse le modèle faire à sa façon, \verb|client| suit le champ \verb|thinking| de la requête Claude Code, \verb|actif| et \verb|coupe| tranchent.
 
-Attention : \verb|actif| et \verb|coupe| posent \verb|chat_template_kwargs.thinking| dans la requête. \verb|openweight-small| et \verb|openweight-medium| le refusent par un 400, leur tokenizer Mistral ne connaissant pas ce champ. D'où le réglage par palier : \verb|herite| reprend la politique générale, une valeur explicite ne vaut que pour son palier.
+Attention : \verb|actif| et \verb|coupe| posent \verb|chat_template_kwargs.thinking| dans la requête. \verb|openweight-small| le refuse par un 400, son tokenizer Mistral ne connaissant pas ce champ. D'où le réglage par palier : \verb|herite| reprend la politique générale, une valeur explicite ne vaut que pour son palier.
 
 Le nom de cette clé appartient au gabarit du modèle et non à l'API. \verb|deepseek-v4-flash| reconnaît \verb|thinking|, mais \verb|gemma-4-31b-it| attend \verb|enable_thinking| et ignore l'autre en silence : \verb|actif| n'active pas son raisonnement (mesuré le 9 octobre 2026).
 
@@ -341,7 +341,7 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 % une coupure de page pouvait les séparer.
 \begin{minipage}{\textwidth}
 \captionsetup{type=table}
-\caption{Noms des modèles de conversation exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 19 août 2026.}
+\caption{Noms des modèles de conversation exposés par le proxy et fenêtre de contexte annoncée par l'API, relevés le 2 décembre 2026.}
 \label{tab:modeles}
 \small
 \begin{tabularx}{\textwidth}{@{}lXll@{}}
@@ -349,21 +349,20 @@ Les clients compatibles OpenAI déclarent eux-mêmes les modèles qu'ils exposen
 \textbf{Nom} & \textbf{Modèle Albert} & \textbf{Usage} & \textbf{Contexte} \\
 \hline
 \verb|openweight-large| & gpt-oss-120b & raisonnement & 131072 \\
-\verb|openweight-medium| & Mistral-Small-3.2-24B & généraliste, multimodal & 128000 \\
-\verb|openweight-small| & Ministral-3-8B & léger et rapide & 262144 \\
-\verb|openweight-code| & Qwen3-Coder-30B & code & 262144 \\
-\verb|deepseek-v4-flash| & DeepSeek-V4-Flash & code, raisonnement & 131072 \\
-\verb|openweight-ocr| & LightOnOCR-2-1B & OCR, pas de conversation & 16384 \\
+\verb|openweight-medium| & Gemma-4-31B & généraliste, multimodal & 131072 \\
+\verb|openweight-small| & Ministral-3-8B & léger et rapide, multimodal & 262144 \\
+\verb|openweight-code| & DeepSeek-V4-Flash & code, raisonnement & 131072 \\
+\verb|openweight-ocr| & LightOnOCR-3-4B & OCR & 262144 \\
 \hline
 \end{tabularx}
 \end{minipage}
 \end{center}
 
-\verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que ses modèles multimodaux : il transcrit une image et, sur du texte seul, recopie l'entrée.
+\verb|openweight-ocr| figure dans la liste parce qu'Albert le déclare du même type que les modèles de conversation. Il sert à transcrire une image, même s'il répond aussi à une question en texte.
 
-Le proxy ne lit pas les pièces jointes. Albert refuse tout PDF joint à une conversation, en 400. Une image part telle quelle : un modèle sans vision l'ignore en silence et répond quand même. Pour lire un PDF ou une image, passer par un outil d'OCR côté agent.
+Le proxy ne lit pas les pièces jointes. Albert refuse tout PDF joint à une conversation, en 400. Une image part telle quelle : \verb|openweight-large| répond sans la voir, \verb|openweight-code| la refuse en 400. Pour lire un PDF ou une image, passer par un outil d'OCR côté agent.
 
-Cinq des modèles du tableau~\ref{tab:modeles} portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|deepseek-v4-flash| n'en a pas : c'est l'alias court de \verb|deepseek-v4-flash-0731|, un modèle servi à titre expérimental.
+Les modèles du tableau~\ref{tab:modeles} portent un alias \verb|openweight-*|, nom court qu'Albert garde d'une version du modèle à l'autre. \verb|openweight-code| désigne pour l'instant \verb|deepseek-v4-flash-0731|, que \verb|deepseek-v4-flash| désigne aussi. La DINUM annonce ce choix comme provisoire.
 
 \textbf{Ces données peuvent avoir changé quand vous lirez ce document.} Albert ajoute, retire ou renomme des modèles : un client qui vise un nom disparu reçoit un \verb|404 Model not found|. Le proxy relit la liste chaque heure et dit dans le journal quel modèle a disparu ou est apparu. Mieux vaut laisser le client découvrir la liste que la recopier : Claude Code et jcode le font par \verb|GET /v1/models|, qui relaie la fenêtre annoncée par Albert (champ \verb|max_context_length|) et sa nature (champ \verb|model_type|), OpenCode avec le greffon \verb|opencode/albert-modeles.js| du dépôt, Crush par \verb|GET /api/v1/models|. Pour la lire soi-même, la carte \emph{models} de la page d'état (\autoref{sec:journal:page}), \verb|curl -s| \url{http://127.0.0.1:8080/v1/models} ou la page des modèles d'Albert, \url{https://guides.ia.numerique.gouv.fr/albert-api/modeles/available-models}.
 
@@ -875,7 +874,6 @@ Côté données personnelles : aucun appel réseau en dehors des destinations ci
 \item \textbf{Aucune action sur la latence d'Albert}, qui domine tout le reste : le premier tour d'une session coûte de quelques secondes à plus d'une minute selon la taille du contexte et l'état du cache de préfixe d'Albert, les suivants tombant sous la seconde.
 \item \textbf{Rien hors de \texttt{/v1}} : le proxy prend en charge tous les modèles d'Albert, conversation, vision, OCR, audio, embeddings et reclassement. L'OCR passe par le chat, image en data URL : \verb|/v1/ocr| n'a pas de raison d'être relayé. Les routes d'Albert hors \verb|/v1| ne le sont pas (\autoref{sec:endpoints:rag}).
 \item \textbf{Un cache au corps exact} : deux clients qui écrivent le même JSON autrement, ordre des champs ou espaces, font deux entrées et deux appels à Albert (\autoref{sec:endpoints:rag}).
-\item \textbf{Pas de jetons comptés sur l'OCR} : sur \verb|openweight-ocr|, Albert rend \verb|prompt_tokens| à zéro. La fenêtre TPM ne garde que la prédiction du départ, ramenée à zéro à la réponse : le RPM est la seule limite qui retienne ce modèle.
 \item \textbf{Deux backends seulement}, Albert et le passthrough Anthropic ; aucun autre fournisseur n'est prévu.
 \item \textbf{Pas de TLS} entre le client et le proxy, qui écoute en HTTP sur la boucle locale : l'usage visé est celui d'un poste de travail.
 \item \textbf{Un couplage à l'état observé de l'API} : les adaptations de requête répondent à des refus constatés à une date donnée. Un champ inconnu étant relayé fidèlement, une option que le modèle refuse fait échouer la requête, ainsi \verb|chat_template_kwargs| sur les modèles Mistral.

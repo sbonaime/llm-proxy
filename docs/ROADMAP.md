@@ -234,8 +234,8 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
 - [x] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
   l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
   la laisse. Fait le 2026-12-02 : il la lit, il est dans la table.
-- [ ] Mettre à jour le tableau des modèles de `docs/documentation.tex` (medium,
-  code, ocr) et recompiler le PDF dans le même commit.
+- [x] Mettre à jour le tableau des modèles de `docs/documentation.tex` (medium,
+  code, ocr) et recompiler le PDF dans le même commit. Fait le 2026-12-02.
 - [x] Changer l'exemple `ALBERT_FALLBACK_SONNET=openweight-code` de
   `.env.example` : il enverra Sonnet sur DeepSeek, puis sur un alias retiré.
   Fait le 2026-12-01, l'exemple passe à `openweight-large`.

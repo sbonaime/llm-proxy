@@ -32,11 +32,11 @@ pub(crate) struct ModeleDeclare {
     /// Les autres noms du même modèle, identifiant complet compris.
     pub autres_noms: Vec<String>,
     /// Fenêtre retenue : celle qu'Albert déclare ou celle qu'un refus a
-    /// corrigée.
-    pub fenetre: u32,
+    /// corrigée. Absente quand Albert n'en annonce pas, comme pour l'audio.
+    pub fenetre: Option<u32>,
     /// Fenêtre annoncée par Albert, jamais corrigée : la page d'état signale
     /// en rouge l'écart avec celle qui est servie.
-    pub declaree: u32,
+    pub declaree: Option<u32>,
     /// Nature déclarée par Albert (`text-generation`, `text-embeddings-inference`,
     /// `automatic-speech-recognition`...), rendue telle quelle par la liste de
     /// secours de `/v1/models`.
@@ -138,18 +138,17 @@ impl Etat {
     }
 
     /// Inscrit un modèle déclaré par Albert, sous tous ses noms. Un modèle sans
-    /// fenêtre annoncée, comme l'audio, n'entre pas dans la table.
+    /// fenêtre annoncée, comme l'audio, est listé sans entrée dans `table`.
     fn inscrire(&mut self, modele: ModelEntry) {
-        let Some(fenetre) = modele.max_context_length else {
-            return;
-        };
-        for alias in &modele.aliases {
-            self.table.insert(alias.clone(), fenetre);
-        }
-        self.table.insert(modele.id.clone(), fenetre);
-
+        let fenetre = modele.max_context_length;
         let mut noms: Vec<String> = modele.aliases.clone();
         noms.push(modele.id.clone());
+        if let Some(fenetre) = fenetre {
+            for nom in &noms {
+                self.table.insert(nom.clone(), fenetre);
+            }
+        }
+
         let vision = crate::http::models::est_modele_vision(&modele.model_type, &noms);
         let rang = choisir_nom(&noms);
         let nom = noms.remove(rang);

@@ -116,10 +116,10 @@ fn les_alias_et_l_identifiant_donnent_la_meme_fenetre() {
     assert_eq!(table.fenetre_de("inconnu"), None);
 }
 
-/// Un modèle sans fenêtre annoncée ne doit pas entrer dans la table, mais il
-/// ne doit pas empêcher les autres d'y entrer.
+/// Un modèle sans fenêtre annoncée n'a rien dans la table des fenêtres, mais il
+/// reste listé, en dernier.
 #[test]
-fn un_modele_sans_fenetre_est_ignore() {
+fn un_modele_sans_fenetre_reste_liste_sans_fenetre() {
     let table = TableFenetres::default();
     table.remplir(vec![
         ModelEntry {
@@ -140,6 +140,18 @@ fn un_modele_sans_fenetre_est_ignore() {
 
     assert_eq!(table.fenetre_de("audio"), None);
     assert_eq!(table.fenetre_de("texte"), Some(1024));
+    let listes: Vec<(String, Option<u32>)> = table
+        .instantane()
+        .into_iter()
+        .map(|modele| (modele.nom, modele.fenetre))
+        .collect();
+    assert_eq!(
+        listes,
+        [
+            ("texte".to_string(), Some(1024)),
+            ("audio".to_string(), None)
+        ]
+    );
 }
 
 /// La table est partagée entre les clones du backend : un remplissage fait

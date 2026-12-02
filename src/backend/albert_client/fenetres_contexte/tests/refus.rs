@@ -68,7 +68,7 @@ fn le_refus_corrige_la_fenetre_sous_tous_les_noms() {
         Some(131_072)
     );
     // La page d'état lit `instantane`, pas la table plate.
-    assert_eq!(table.instantane()[0].fenetre, 131_072);
+    assert_eq!(table.instantane()[0].fenetre, Some(131_072));
 
     // Refus suivant : la table tient déjà la valeur, rien à signaler.
     assert_eq!(
@@ -122,8 +122,8 @@ fn n_importe_quel_modele_est_corrige_par_son_refus() {
         .into_iter()
         .find(|m| m.nom == "openweight-medium")
         .expect("modèle présent");
-    assert_eq!(medium.fenetre, 32_768);
-    assert_eq!(medium.declaree, 128_000);
+    assert_eq!(medium.fenetre, Some(32_768));
+    assert_eq!(medium.declaree, Some(128_000));
 }
 
 /// Un refus sur un modèle absent de la table reste exploitable : sa valeur

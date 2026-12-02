@@ -99,6 +99,16 @@ afficherFenetres([
 ]);
 assert.doesNotMatch(cartes.fenetres.innerHTML, /class="niv/);
 
+/* Sans fenêtre annoncée, comme l'audio : le modèle est listé, sans nombre ni
+   écart. */
+afficherFenetres([
+  { modele: "openweight-audio", fenetre: null, declaree: null, autres_noms: [],
+    conversation: false },
+]);
+assert.match(cartes.fenetres.innerHTML, /openweight-audio/);
+assert.match(cartes.fenetres.innerHTML, /hors conversation/);
+assert.doesNotMatch(cartes.fenetres.innerHTML, /null|class="ecart"/);
+
 /*
 La page ne demande la couleur que carte modèles ouverte : `relire` à
 l'ouverture, puis `charge` seul. Repliée puis rouverte, elle relit.

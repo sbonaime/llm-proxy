@@ -7,8 +7,8 @@ fn declare(nom: &str, fenetre: u32) -> ModeleDeclare {
     ModeleDeclare {
         nom: nom.to_string(),
         autres_noms: Vec::new(),
-        fenetre,
-        declaree: fenetre,
+        fenetre: Some(fenetre),
+        declaree: Some(fenetre),
         model_type: "text-generation".to_string(),
         conversation: true,
         vision: false,

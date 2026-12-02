@@ -169,10 +169,13 @@ fn exposer(modeles: Vec<ModelEntry>, corrigees: &HashMap<String, u32>) -> Vec<Mo
 fn fenetres_connues(connus: Vec<ModeleDeclare>) -> HashMap<String, u32> {
     let mut connues = HashMap::new();
     for declare in connus {
+        let Some(fenetre) = declare.fenetre else {
+            continue;
+        };
         for nom in declare.autres_noms {
-            connues.insert(nom, declare.fenetre);
+            connues.insert(nom, fenetre);
         }
-        connues.insert(declare.nom, declare.fenetre);
+        connues.insert(declare.nom, fenetre);
     }
     connues
 }
@@ -198,7 +201,7 @@ fn repli_depuis_table(connus: Vec<ModeleDeclare>) -> Vec<ModeleExpose> {
         .into_iter()
         .map(|declare| ModeleExpose {
             alias: declare.nom,
-            fenetre: Some(declare.fenetre),
+            fenetre: declare.fenetre,
             model_type: declare.model_type,
             noms_amont: declare.autres_noms,
         })

@@ -25,7 +25,7 @@ impl Etat {
     pub fn ecrire_fenetre(&mut self, modele: &str, fenetre: u32) -> String {
         let (canonique, noms) = match self.rang(modele).map(|rang| &mut self.modeles[rang]) {
             Some(declare) => {
-                declare.fenetre = fenetre;
+                declare.fenetre = Some(fenetre);
                 let mut noms = declare.autres_noms.clone();
                 noms.push(declare.nom.clone());
                 (declare.nom.clone(), noms)

@@ -164,8 +164,8 @@ fn la_fenetre_annoncee_ne_depasse_pas_celle_que_la_table_tient_pour_vraie() {
     let connues = fenetres_connues(vec![ModeleDeclare {
         nom: "deepseek-v4-flash".to_string(),
         autres_noms: vec!["deepseek-ai/DeepSeek-V4-Flash-0731".to_string()],
-        fenetre: 131_072,
-        declaree: 524_288,
+        fenetre: Some(131_072),
+        declaree: Some(524_288),
         model_type: "text-generation".to_string(),
         conversation: true,
         vision: false,
@@ -198,8 +198,8 @@ fn repli_depuis_table_conserve_les_fenetres_et_les_types() {
         ModeleDeclare {
             nom: "openweight-code".to_string(),
             autres_noms: vec!["openai/gpt-oss-120b".to_string()],
-            fenetre: 262_144,
-            declaree: 262_144,
+            fenetre: Some(262_144),
+            declaree: Some(262_144),
             model_type: "text-generation".to_string(),
             conversation: true,
             vision: false,
@@ -208,8 +208,8 @@ fn repli_depuis_table_conserve_les_fenetres_et_les_types() {
         ModeleDeclare {
             nom: "openweight-embeddings".to_string(),
             autres_noms: Vec::new(),
-            fenetre: 8192,
-            declaree: 8192,
+            fenetre: Some(8192),
+            declaree: Some(8192),
             model_type: "text-embeddings-inference".to_string(),
             conversation: false,
             vision: false,

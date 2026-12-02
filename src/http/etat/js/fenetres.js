@@ -118,7 +118,7 @@ function ligneFenetre(fenetre, outils, colonnes) {
   if (ecart) {
     valeur += '<span class="ecart" title="annoncé ' + nombre(fenetre.declaree) + '">'
       + nombre(fenetre.fenetre) + "</span>";
-  } else {
+  } else if (fenetre.fenetre !== null) {
     valeur += nombre(fenetre.fenetre);
   }
 
@@ -182,12 +182,13 @@ function afficherFenetres(fenetres, modeles, cleRefusee) {
     return ligneFenetre(fenetre, outils, colonnes);
   };
 
-  /* La liste arrive déjà triée par fenêtre décroissante. */
+  /* La liste arrive triée par fenêtre décroissante, ceux sans fenêtre en
+     dernier. */
   const reste = fenetres.slice(FENETRES_VISIBLES);
   let pliReste = "";
   if (reste.length > 0) {
     pliReste = '<details data-cle="reste"><summary>... ' + reste.length
-      + " modèles plus étroits</summary>" + reste.map(rendre).join("") + "</details>";
+      + " autres modèles</summary>" + reste.map(rendre).join("") + "</details>";
   }
 
   ecrire(cible, "innerHTML",

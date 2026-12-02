@@ -75,6 +75,12 @@ fn tries(noms: &[String]) -> Vec<String> {
     tries
 }
 
+/// Une fenêtre telle que le journal l'écrit, "aucune" quand Albert n'en
+/// annonce pas.
+fn en_texte(fenetre: Option<u32>) -> String {
+    fenetre.map_or_else(|| "aucune".to_string(), |jetons| jetons.to_string())
+}
+
 /// Les changements entre deux chargements, un par ligne, `true` en tête pour
 /// ceux qui méritent une alerte.
 pub(super) fn ecarts(
@@ -88,10 +94,12 @@ pub(super) fn ecarts(
         match avant.iter().find(|ancien| ancien.nom == modele.nom) {
             None => lignes.push((
                 false,
-                format!(
-                    "📊 Modèle apparu : {} ({} tokens)",
-                    modele.nom, modele.fenetre
-                ),
+                match modele.fenetre {
+                    Some(fenetre) => {
+                        format!("📊 Modèle apparu : {} ({fenetre} tokens)", modele.nom)
+                    }
+                    None => format!("📊 Modèle apparu : {}", modele.nom),
+                },
             )),
             Some(ancien) if ancien.fenetre == modele.fenetre => {}
             // Une correction perdue fait remonter la fenêtre à une valeur
@@ -101,14 +109,18 @@ pub(super) fn ecarts(
                 format!(
                     "📊 Correction de {} oubliée au rechargement : {} -> {} tokens, \
                      réapprise au prochain refus d'Albert.",
-                    modele.nom, ancien.fenetre, modele.fenetre
+                    modele.nom,
+                    en_texte(ancien.fenetre),
+                    en_texte(modele.fenetre)
                 ),
             )),
             Some(ancien) => lignes.push((
                 false,
                 format!(
                     "📊 Fenêtre de {} : {} -> {} tokens",
-                    modele.nom, ancien.fenetre, modele.fenetre
+                    modele.nom,
+                    en_texte(ancien.fenetre),
+                    en_texte(modele.fenetre)
                 ),
             )),
         }

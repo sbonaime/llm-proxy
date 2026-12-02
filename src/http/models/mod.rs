@@ -213,7 +213,7 @@ pub(crate) fn est_modele_conversationnel(type_modele: &str) -> bool {
     matches!(type_modele, "text-generation" | "image-text-to-text")
 }
 
-/// Modèles d'Albert qui lisent une image, mesuré le 2026-11-10.
+/// Modèles d'Albert qui lisent une image, mesurés les 2026-11-10 et 2026-12-02.
 ///
 /// Depuis septembre 2026, Albert les déclare tous `text-generation` : le type
 /// ne dit plus rien. À retirer quand le proxy lira `input_modalities`
@@ -222,6 +222,7 @@ const MODELES_VISION: &[&str] = &[
     "gemma-4-31b-it",
     "mistral-small-3-2-24b-instruct-2506",
     "ministral-3-8b-instruct-2512",
+    "lightonocr-3-4b",
 ];
 
 /// Indique si un modèle Albert accepte une image en entrée, d'après son type

@@ -55,7 +55,7 @@ pub(super) const PIED: &str = concat!(
     " (",
     env!("GIT_SHA"),
     ")</span>",
-    "<span>Jérôme Bousquié (ut-capitole), Olivier Booklage (ac-bordeaux)</span>",
+    "<span>Olivier Booklage (ac-bordeaux), Jérôme Bousquié (ut-capitole)</span>",
     "</footer>"
 );
 

@@ -2,7 +2,7 @@
 
 _Brancher les agents et clients du marché sur les modèles de l'API Albert_
 
-llm-proxy est un proxy HTTP local écrit par Jérôme Bousquié (ut-capitole) et Olivier Booklage (ac-bordeaux) écrit en Rust.
+llm-proxy est un proxy HTTP local en Rust, écrit par Olivier Booklage (ac-bordeaux) et Jérôme Bousquié (ut-capitole).
 
 Il s'interpose entre les clients OpenAI ou Anthropic et l'API Albert (Etalab).
 
@@ -239,8 +239,8 @@ CHANGELOG le dit à chaque fois.
 
 ## Auteurs
 
-- Jérôme Bousquié (ut-capitole)
 - Olivier Booklage (ac-bordeaux)
+- Jérôme Bousquié (ut-capitole)
 
 ## Licence
 

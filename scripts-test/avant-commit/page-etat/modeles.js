@@ -142,7 +142,7 @@ assert.strictEqual(combien(barres, "<span"), 24);
 assert.strictEqual(combien(barres, 'class="vide"'), 21);
 assert.strictEqual(combien(barres, 'class="panne"'), 1);
 assert.match(barres, /rien d'enregistré, trafic nul ou proxy arrêté/);
-assert.match(cartes.modeles.innerHTML, /pannes à (hier )?\d\d h/);
+assert.match(cartes.modeles.innerHTML, /pannes : (hier )?\d\d h/);
 /* La barre la plus haute est à cent pour cent, les autres à l'échelle. */
 assert.match(barres, /height:100%/);
 assert.match(barres, /height:67%/);

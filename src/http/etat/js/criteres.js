@@ -172,7 +172,7 @@ function legendeDispo(heures, pic) {
     return heureDuRang(heure.rang);
   });
   const reste = cassees.length - quand.length;
-  return "24 h heure par heure · pannes à " + quand.join(", ")
+  return "24 h heure par heure · pannes : " + quand.join(", ")
     + (reste > 0 ? " et " + reste + " autres heures" : "");
 }
 

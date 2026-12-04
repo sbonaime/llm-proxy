@@ -67,7 +67,7 @@ pas par `claude` ou `anthropic`.
 Le sélecteur `/model` liste les modèles de conversation d'Albert sous leur
 alias court quand ils en ont un (`openweight-large`, `openweight-medium`,
 `openweight-small`, `openweight-code`, `openweight-ocr`) et sous leur
-nom le plus court sinon (`deepseek-v4-flash`), étiquetés "From gateway".
+nom le plus court sinon, étiquetés "From gateway".
 
 La route `GET /v1/models` du proxy interroge Albert et expose chaque modèle
 sous la forme `anthropic-albert/<nom>` ; le proxy retire ce préfixe avant
@@ -177,23 +177,23 @@ locale, approximative pour un modèle Claude, sans interroger l'API Anthropic.
 Les quotas d'Albert comptent les jetons d'entrée par minute et une session
 Claude Code en consomme beaucoup plus que la difficulté des questions ne le
 laisse croire. Le plafond dépend du modèle visé et du rôle du compte : il
-vaut 246 000 jetons par minute pour tous les rôles sur `DeepSeek-V4-Flash`.
+vaut 246 000 jetons par minute pour tous les rôles sur `openweight-code`.
 Les autres se lisent sur la [page des tarifs et
 limites](https://ia.numerique.gouv.fr/outils-ia/albert-api/tarifs-et-limites/)
 et dans la [documentation des
 quotas](https://guides.ia.numerique.gouv.fr/albert-api/compte-and-usage/quotas).
 
 > [!NOTE]
-> Depuis le 27 juillet 2026, `DeepSeek-V4-Flash` n'a plus de limite de
-> requêtes ni de jetons par jour : seule la limite par minute subsiste. Le
-> motif tient à l'usage agentique, qui renvoie le contexte à chaque tour,
-> alors que les prompts et les appels d'outils servis depuis le cache étaient
-> malgré tout décomptés des quotas. Le modèle reste en expérimentation
-> jusqu'au 1er décembre 2026 : ses quotas peuvent encore évoluer. Les autres
-> modèles gardent leurs limites journalières. Le proxy tient compte de cette
-> divergence : son cooldown de quota long ne vise que le modèle qui a reçu
-> le 429, sans quoi un repli à bout de quota journalier bloquerait aussi les
-> requêtes vers un modèle qui n'en a plus.
+> Depuis le 27 juillet 2026, `openweight-code` (DeepSeek-V4-Flash) n'a plus
+> de limite de requêtes ni de jetons par jour : seule la limite par minute
+> subsiste. Le motif tient à l'usage agentique, qui renvoie le contexte à
+> chaque tour, alors que les prompts et les appels d'outils servis depuis le
+> cache étaient malgré tout décomptés des quotas. Le modèle reste en
+> expérimentation jusqu'au 1er décembre 2026 : ses quotas peuvent encore
+> évoluer. Les autres modèles gardent leurs limites journalières. Le proxy
+> tient compte de cette divergence : son cooldown de quota long ne vise que
+> le modèle qui a reçu le 429, sans quoi un repli à bout de quota journalier
+> bloquerait aussi les requêtes vers un modèle qui n'en a plus.
 
 ### Le mode de permission "auto"
 

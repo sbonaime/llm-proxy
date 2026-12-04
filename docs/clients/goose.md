@@ -40,18 +40,18 @@ providers:
 
 Pour une session :
 ```bash
-goose session --model deepseek-v4-flash
+goose session --model openweight-large
 ```
 
 Pour toutes les sessions : `model` sous `providers.openai`.
 
 ## Faire confirmer les écritures
 
-Par défaut Goose agit sans demander. Avec `openweight-code` c'est risqué : le
-modèle appelle un outil `read` que Goose n'a pas, reçoit
-`Tool 'read' was not advertised` et peut alors récrire le fichier avec `write`
-au lieu de le lire. Vu le 9 octobre 2026 : un `README.md` remplacé par un texte
-inventé.
+Par défaut Goose agit sans demander. Avec `openweight-code`, alors
+Qwen3-Coder, c'était risqué : le modèle appelait un outil `read` que Goose
+n'a pas, recevait `Tool 'read' was not advertised` et pouvait alors récrire
+le fichier avec `write` au lieu de le lire. Vu le 9 octobre 2026 : un
+`README.md` remplacé par un texte inventé. Pas encore testé avec DeepSeek.
 
 Pour que Goose demande avant d'écrire, dans `~/.config/goose/config.yaml` :
 

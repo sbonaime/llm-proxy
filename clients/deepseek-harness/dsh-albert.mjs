@@ -25,9 +25,11 @@ const SORTIE_MAX = 32768;
 
 const TYPES_CONVERSATION = ["text-generation", "image-text-to-text"];
 
-/* Le prompt de dsh pèse 8 000 jetons avant le premier message. En dessous,
-   openweight-ocr (16 384) refuse de plus les outils. */
+/* Le prompt de dsh pèse 8 000 jetons avant le premier message. */
 const FENETRE_MIN = 32768;
+
+/* Refuse les outils (400) et sa fenêtre ne l'écarte plus. */
+const SANS_OUTILS = ["openweight-ocr"];
 
 /* dsh 0.1.5 exige import.meta.main (Node 24.2) et sort muet sans lui. */
 const [majeur, mineur] = process.versions.node.split(".").map(Number);
@@ -67,7 +69,8 @@ function versModeleDsh(entree) {
 function convientADsh(entree) {
   const converse = !entree.model_type || TYPES_CONVERSATION.includes(entree.model_type);
   const assezGrand = !entree.max_context_length || entree.max_context_length >= FENETRE_MIN;
-  return converse && assezGrand;
+  const outils = !(entree.aliases ?? [entree.id]).some((nom) => SANS_OUTILS.includes(nom));
+  return converse && assezGrand && outils;
 }
 
 const modeles = (await lireModeles()).filter(convientADsh).map(versModeleDsh);

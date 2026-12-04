@@ -21,12 +21,8 @@ Claude Desktop n'accepte un identifiant que s'il contient `claude` ou
 `ANTHROPIC_MODELES_PREFIXE`. Une mise à jour de Claude Desktop peut durcir ce
 filtre.
 
-`deepseek-v4-flash` et `gemma-4-31b-it` restent refusés : le `.env` du proxy
-leur donne un autre nom, `flash` et `g4-31b`.
-
-```dotenv
-ALIAS_MODELES=deepseek-v4-flash:flash,gemma-4-31b-it:g4-31b
-```
+`deepseek-v4-flash` et `gemma-4-31b-it` restent refusés : on les choisit
+sous leurs alias, `openweight-code` et `openweight-medium`.
 
 ## Configurer la passerelle
 
@@ -43,8 +39,6 @@ configuration :
     "anthropic-albert/openweight-code",
     "anthropic-albert/openweight-medium",
     "anthropic-albert/openweight-small",
-    "anthropic-albert/flash",
-    "anthropic-albert/g4-31b",
     "anthropic-albert/openweight-ocr"
   ]
 }
@@ -68,15 +62,16 @@ configurations importées restent dans `~/.config/Claude-3p/configLibrary/`.
 
 ## État mesuré
 
-Une session Code fonctionne sur `openweight-large`, `flash` et `g4-31b`,
+Une session Code fonctionne sur `openweight-large`, DeepSeek et Gemma,
 appels d'outils compris (31 octobre 2026). Cowork exige l'accès à
 `/dev/kvm` (groupe `kvm`). Le mode Chat n'a pas été testé.
 
 ## Limites
 
 - Claude Desktop suppose 200 000 jetons de contexte pour un modèle Albert, qui
-  en accepte 128 000 à 131 072 : le compactage arrive trop tard.
-  `openweight-ocr` (16 384 jetons) est trop petit pour une session Code.
+  en accepte 131 072 ou 262 144 : le compactage arrive trop tard.
+- `openweight-ocr` refuse les appels d'outils (400) : inutilisable en
+  session Code.
 - Une session Code charge `~/.claude` et démarre en mode "Auto" : contexte et
   consommation élevés, voir
   [Claude Code](claude-code.md#le-mode-de-permission-auto).

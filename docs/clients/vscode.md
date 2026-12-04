@@ -11,7 +11,7 @@ Ils marchent sans compte GitHub ni abonnement Copilot, pour le chat et les
 agents. La complétion dans l'éditeur n'en profite pas.
 
 Version en place au 21 octobre 2026 : 1.142.0. Chat et mode *Agent* testés
-avec `openweight-code`, lecture d'une image avec `openweight-medium`, avec et sans compte GitHub.
+avec `openweight-code`, alors Qwen3-Coder, lecture d'une image avec `openweight-medium`, avec et sans compte GitHub.
 
 ## Déclarer les modèles
 
@@ -32,7 +32,7 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "url": "http://127.0.0.1:8080/v1/chat/completions",
                 "toolCalling": true,
                 "vision": false,
-                "maxInputTokens": 245760,
+                "maxInputTokens": 114688,
                 "maxOutputTokens": 16384
             },
             {
@@ -41,7 +41,7 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "url": "http://127.0.0.1:8080/v1/chat/completions",
                 "toolCalling": true,
                 "vision": true,
-                "maxInputTokens": 111616,
+                "maxInputTokens": 114688,
                 "maxOutputTokens": 16384
             },
             {
@@ -60,15 +60,6 @@ personnalisé. VS Code ouvre alors `chatLanguageModels.json` :
                 "toolCalling": true,
                 "vision": true,
                 "maxInputTokens": 245760,
-                "maxOutputTokens": 16384
-            },
-            {
-                "id": "deepseek-v4-flash",
-                "name": "Deepseek v4 flash",
-                "url": "http://127.0.0.1:8080/v1/chat/completions",
-                "toolCalling": true,
-                "vision": false,
-                "maxInputTokens": 114688,
                 "maxOutputTokens": 16384
             }
         ]
@@ -92,9 +83,8 @@ son alias court. La documentation générale donne la
 - `maxOutputTokens` : 16 384 au plus, le plafond que le proxy applique par
   défaut (`MAX_TOKENS_PLAFOND`).
 - `maxInputTokens` : la fenêtre du modèle moins `maxOutputTokens`, Albert
-  comptant les deux ensemble. Pour `openweight-code`, 262 144 moins
-  16 384, soit 245 760 (mesuré le 21 octobre 2026). Pour `openweight-medium`,
-  128 000 annoncés moins 16 384, fenêtre servie non mesurée.
+  comptant les deux ensemble : 131 072 moins 16 384, soit 114 688, pour
+  code, medium et large ; 245 760 pour small (relevé le 4 décembre 2026).
 
 ## À savoir
 

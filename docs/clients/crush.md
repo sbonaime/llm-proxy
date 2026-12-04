@@ -25,8 +25,10 @@ model small albert/openweight-small
 ```
 
 Aucun modèle à déclarer : Crush lit la liste sur `/v1/models` et va chercher
-les fenêtres de contexte et la capacité vision sur `/api/v1/models`, une route
-que le proxy sert dans la forme native de LM Studio pour ce client.
+les fenêtres de contexte et la capacité vision sur `/api/v1/models`, une
+route que le proxy sert dans la forme native de LM Studio pour ce client.
+Les modèles s'y choisissent sous leur alias : `albert/openweight-code`, pas
+`albert/deepseek-v4-flash`.
 
 Le type `lmstudio` ne pilote que la découverte : pour les appels, Crush traite
 ces providers comme de l'openai-compat.
@@ -47,13 +49,13 @@ présente. Si le proxy porte `PROXY_API_KEY`, mettez ce jeton.
 provider add albert --name "Albert (llm-proxy)" --type openai-compat \
     --base-url "http://127.0.0.1:8080/v1" --api-key "none"
 
-model add albert/deepseek-v4-flash --name "Albert DeepSeek" \
+model add albert/openweight-code --name "Albert Code" \
     --context-window 108000 --default-max-tokens 32768
 
 model add albert/openweight-small --name "Albert Small" \
     --context-window 262144 --default-max-tokens 8192
 
-model large albert/deepseek-v4-flash
+model large albert/openweight-code
 model small albert/openweight-small
 ```
 
@@ -61,7 +63,7 @@ Les fenêtres viennent de la [documentation générale](../documentation.pdf) ou
 `curl -sS http://127.0.0.1:8080/v1/models`. Toute erreur ou tout oubli se paie,
 voir la section suivante.
 
-Albert déclare 131 072 jetons pour `deepseek-v4-flash` (relevé le 1er octobre
+Albert déclare 131 072 jetons pour `openweight-code` (relevé le 4 décembre
 2026) et compte la sortie demandée dans cette fenêtre. Le proxy ramène
 `max_tokens` à 16 384 : il reste environ 114 700 jetons pour le contexte, d'où
 108 000 avec une marge.
@@ -94,12 +96,13 @@ personnalisé comme celui-ci, il n'a pas de valeur par défaut à appliquer.
 
 ## Les images passent, sur les bons modèles
 
-Depuis septembre 2026, Albert déclare tous ses modèles `text-generation` : son
-type ne dit plus lesquels lisent une image. Le proxy les reconnaît par leur nom
-et `/api/v1/models` le dit dans `capabilities.vision` : `openweight-medium`,
-`openweight-small` et `gemma-4-31b-it` (mesuré le 10 novembre 2026, la liste
-bouge). Sur ceux-là, l'outil `view` de Crush joint l'image et le modèle la
-décrit : `openweight-medium` a décrit correctement une capture de 42 Ko.
+Depuis septembre 2026, Albert déclare tous ses modèles `text-generation` :
+son type ne dit plus lesquels lisent une image. Le proxy les reconnaît par
+leur nom et `/api/v1/models` le dit dans `capabilities.vision` :
+`openweight-medium`, `openweight-small` et `openweight-ocr` (4 décembre
+2026, la liste bouge). Sur ceux-là, l'outil `view` de Crush joint l'image et le
+modèle la décrit : `openweight-medium`, alors Mistral-Small, a décrit
+correctement une capture de 42 Ko.
 
 En découverte automatique, rien à faire : Crush reprend ce drapeau modèle par
 modèle. Cette route ne

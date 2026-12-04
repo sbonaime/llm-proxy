@@ -35,8 +35,8 @@ node clients/deepseek-harness/dsh-albert.mjs --profile headless "tâche"
 Les modèles Albert arrivent sur une route `Albert (llm-proxy)` à part, servie
 par l'adaptateur `dsh-llm-pi-ai`. La route DeepSeek garde ses modèles, qui
 demandent une vraie clé `DEEPSEEK_API_KEY`. Le lanceur écarte les modèles hors
-conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
-`openweight-ocr` refuse d'ailleurs les appels d'outils (400).
+conversation, ceux dont la fenêtre fait moins de 32 768 jetons et
+`openweight-ocr`, qui refuse les appels d'outils (400).
 
 ## Configurer à la main
 
@@ -46,14 +46,14 @@ conversation et ceux dont la fenêtre fait moins de 32 768 jetons :
 - id: agent-default-model
   config:
     provider: deepseek-official
-    model: deepseek-v4-flash
+    model: openweight-code
 - id: llm-deepseek
   config:
     baseURL: http://127.0.0.1:8080/v1
     maxTokens: 32000
     defaultContextWindow: 131072
     models:
-      - id: deepseek-v4-flash
+      - id: openweight-code
         contextWindow: 131072
 ```
 
@@ -87,7 +87,7 @@ Sans patch, `dsh` demande `deepseek-flash` : `404 Model not found`.
 ### Plafond de sortie trop haut
 
 `maxTokens` vaut 256 000 par défaut, au-delà des 131 072 jetons de
-`deepseek-v4-flash`. Le proxy le ramène à `MAX_TOKENS_PLAFOND` (16 384 par
+`openweight-code`. Le proxy le ramène à `MAX_TOKENS_PLAFOND` (16 384 par
 défaut), sans quoi Albert répondrait 400. Déclarer `contextWindow` dans
 `models` ne le réduit pas, seul `maxTokens` le fait.
 

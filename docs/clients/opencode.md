@@ -58,8 +58,6 @@ Pour vérifier, listez les modèles du provider :
 
 ```bash
 $ opencode models | grep llm-proxy
-llm-proxy/deepseek-v4-flash
-llm-proxy/gemma-4-31b-it
 llm-proxy/openweight-code
 llm-proxy/openweight-large
 llm-proxy/openweight-medium

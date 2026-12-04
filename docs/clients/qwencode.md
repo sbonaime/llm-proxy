@@ -32,7 +32,7 @@ Dans le fichier `.qwen/settings.json`, ajoutez l'objet `"modelProviders"` dans l
          "timeout": 60000,
          "maxRetries": 3,
          "enableCacheControl": true,
-         "contextWindowSize": 128000
+         "contextWindowSize": 131072
        }
      },
      {
@@ -56,7 +56,7 @@ Dans le fichier `.qwen/settings.json`, ajoutez l'objet `"modelProviders"` dans l
          "timeout": 60000,
          "maxRetries": 3,
          "enableCacheControl": true,
-         "contextWindowSize": 262144
+         "contextWindowSize": 131072
        }
      }
    ]

@@ -81,8 +81,8 @@ explicite.
 ### Deux modèles absents de la liste affichée
 
 jcode découvre `openweight-ocr` et le garde en cache, mais ne l'affiche pas.
-Hypothèse non vérifiée : ses 16 384 jetons de contexte passent sous un seuil
-minimal.
+Hypothèse : ses 16 384 jetons de contexte passaient sous un seuil minimal.
+Il en annonce 262 144 depuis le 1er décembre 2026, à revérifier.
 
 `openweight-audio` manque aussi, sans doute parce qu'il n'annonce aucune
 fenêtre de contexte. C'est un modèle de transcription : son absence ne gêne

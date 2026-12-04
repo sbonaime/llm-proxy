@@ -29,10 +29,9 @@ Le mode flux est actif par défaut. Il se désactive dans `AI` >
 
 Le bouton à droite du champ `Model` recharge la liste depuis `/v1/models`.
 DBeaver devine au nom du modèle s'il sait converser : son heuristique
-n'accepte qu'un identifiant commençant par `gpt-` ou par `o`. La liste garde
-donc les alias `openweight-*` mais écarte `deepseek-v4-flash`, alors que la
-réponse du proxy est correcte. Saisir le nom du modèle à la main contourne le
-filtre.
+n'accepte qu'un identifiant commençant par `gpt-` ou par `o`. Les alias
+`openweight-*` passent, un nom comme `deepseek-v4-flash` serait écarté.
+Saisir le nom du modèle à la main contourne le filtre.
 
 Sur un proxy réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`,
 tous les identifiants commencent par `anthropic-albert/` : la liste revient
@@ -40,9 +39,9 @@ vide, avec le message "The engine returned no models.". Saisir alors le modèle
 à la main ou retirer ce réglage au prix du sélecteur de Claude Code.
 
 `openweight-large` donne les meilleurs résultats sur les questions qui
-appellent des outils. `openweight-medium` invente des fonctions inexistantes,
-comme `db_executeStatement`, que DBeaver rejette en boucle avec `Invalid
-function call(s)`.
+appellent des outils. `openweight-medium`, alors Mistral-Small, inventait
+des fonctions comme `db_executeStatement`, que DBeaver rejetait en boucle
+avec `Invalid function call(s)`. Pas encore testé avec Gemma.
 
 ## La fenêtre de contexte
 
@@ -58,10 +57,10 @@ que le proxy expose pourtant sur `/v1/models`. À renseigner soi-même :
 
 | Modèle | Fenêtre |
 |--------|---------|
-| `openweight-code` | 262144 |
 | `openweight-small` | 262144 |
 | `openweight-large` | 131072 |
-| `openweight-medium` | 128000 |
+| `openweight-medium` | 131072 |
+| `openweight-code` | 131072 |
 
 Les valeurs du jour se relèvent avec :
 

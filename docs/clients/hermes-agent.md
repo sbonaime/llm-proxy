@@ -32,7 +32,7 @@ providers:
     api_key: "none"
 ```
 
-Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous les modèles qu'Albert expose au moment de l'appel, `openweight-ocr` et `deepseek-v4-flash` compris. `openweight-audio` y figure aussi, servi sans préfixe : c'est un modèle de transcription, le choisir pour converser ne donne rien.
+Le sélecteur `hermes model` montre alors une ligne `custom:llm-proxy` avec tous les modèles qu'Albert expose au moment de l'appel, `openweight-ocr` compris. `openweight-audio` y figure aussi, servi sans préfixe : c'est un modèle de transcription, le choisir pour converser ne donne rien.
 
 Les identifiants arrivent sous la forme que sert `/v1/models`, nue par défaut. Sur un proxy réglé pour Claude Code, avec `ANTHROPIC_MODELES_PREFIXE=true`, ils portent le préfixe `anthropic-albert/`. Le proxy retire ce préfixe à la réception, donc `model.main` et `model.default` acceptent les deux formes.
 

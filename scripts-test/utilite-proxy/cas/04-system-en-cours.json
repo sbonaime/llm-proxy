@@ -2,7 +2,7 @@
   "model": "MODELE",
   "max_tokens": 1,
   "messages": [
-    { "role": "system", "content": "Tu es concis." },
+    { "role": "system", "content": "Soyez concis." },
     { "role": "user", "content": "Bonjour." },
     { "role": "assistant", "content": "Bonjour." },
     { "role": "system", "content": "Rappel inséré en cours de conversation." },

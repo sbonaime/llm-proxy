@@ -7,14 +7,16 @@ Auteur : O. Booklage
 Date : Novembre 2026
 Licence : MIT
 
-Lancé chaque lundi par le cron du pi4, hors d'hermes : si la passerelle
-hermes tombe, la veille s'arrête sans mail d'échec, ce compte rendu le dit.
-Seule l'absence du mail signale un pi4 éteint.
+Lancé chaque lundi par le cron de la machine de veille (voir README.md),
+hors d'hermes : si la passerelle hermes tombe, la veille s'arrête sans mail
+d'échec, ce compte rendu le dit. Seule l'absence du mail signale une machine
+éteinte.
 
     compte-rendu.py             écrit le compte rendu
     compte-rendu.py --verifier  vérifie le script sur un petit exemple
 
-Installation sur le pi4, une ligne de crontab :
+Installation sur la machine de veille, une ligne de crontab (adresse à
+remplacer) :
 
     0 9 * * 1 python3 $HOME/Documents/CodeBerg/llm-proxy/scripts-test/veille/compte-rendu.py | mail -a "Content-Type: text/plain; charset=UTF-8" -s "Veille llm-proxy : compte rendu" obooklage@free.fr
 """

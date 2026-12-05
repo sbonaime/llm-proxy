@@ -10,9 +10,25 @@ Rangés par moment d'usage. Chaque script décrit son usage en tête de fichier.
 | `avant-release/fumee.sh` | après l'installation d'une release | contrôle version, pages, modèles, chat, embeddings, rerank | un proxy en service, Albert |
 | `utilite-proxy/mesurer.sh` | quand Albert change ses modèles | envoie chaque cas de `cas/` en direct puis par le proxy, `--publier` recopie les résultats dans `mesurer.md` | un proxy en service, Albert, environ 20 minutes |
 | `utilite-proxy/appel-outil.sh` | pour un contrôle rapide | même comparaison sur le seul appel d'outil, une requête par voie | un proxy en service, Albert |
-| `veille/surveiller-api.py` | chaque jour, par hermes sur le pi4 | relève l'API et les modèles d'Albert, les releases OpenGateLLM et vLLM ; hermes juge l'écart et écrit un mail s'il faut toucher au code (`veille/consigne-hermes.md`) | `llm-proxy --key` |
-| `veille/compte-rendu.py` | chaque lundi, par le cron du pi4 | dit par mail si la veille a tourné : passages, échecs, sources injoignables | hermes, `mail` |
+| `veille/surveiller-api.py` | chaque jour, par hermes sur la machine de veille | relève l'API et les modèles d'Albert, les releases OpenGateLLM et vLLM ; hermes juge l'écart et écrit un mail s'il faut toucher au code (`veille/consigne-hermes.md`) | `llm-proxy --key` |
+| `veille/compte-rendu.py` | chaque lundi, par le cron de la machine de veille | dit par mail si la veille a tourné : passages, échecs, sources injoignables | hermes, `mail` |
 | `veille/remise-cache.sh` | quand Albert change son limiteur | lit dans les en-têtes la part du cache retirée du TPM, compte les blocs d'usage en flux | Albert 0.9.1 ou suivant ; remplit le TPM du modèle une minute |
+
+## La machine de veille
+
+La machine de veille est un Raspberry Pi 4 allumé en continu, nommé "pi4"
+dans la roadmap et `releases.sh`. Les scripts de `veille/` y tournent pour que
+la veille ne dépende pas du poste de développement. Toute machine Linux
+convient si elle a :
+
+- le dépôt cloné dans `~/Documents/CodeBerg/llm-proxy`, chemin écrit dans la
+  consigne et les commandes d'installation ;
+- llm-proxy installé, pour `llm-proxy --key` ;
+- Hermes Agent (`docs/clients/hermes-agent.md`), configuré pour envoyer des
+  mails ;
+- la commande `mail`, pour le compte rendu du lundi.
+
+Les commandes d'installation sont en tête de chaque script.
 
 ## Lire un verdict d'utilité
 

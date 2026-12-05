@@ -20,14 +20,15 @@ changement. La clé Albert est lue par `llm-proxy --key`.
     surveiller-api.py             relève
     surveiller-api.py --verifier  vérifie le script sans appeler personne
 
-Installation sur le pi4 (hermes n'accepte que les scripts de son dossier) :
+Installation sur la machine de veille, voir README.md (hermes n'accepte que
+les scripts de son dossier) :
 
     echo 'exec python3 ~/Documents/CodeBerg/llm-proxy/scripts-test/veille/surveiller-api.py' \\
         > ~/.hermes/scripts/veille-llm-proxy.sh
     hermes cron create '15 8 * * *' --name veille-llm-proxy \\
         --monitor-script veille-llm-proxy.sh --deliver email \\
         --workdir ~/Documents/CodeBerg/llm-proxy \\
-        "Applique la consigne de ~/Documents/CodeBerg/llm-proxy/scripts-test/veille/consigne-hermes.md."
+        "Appliquez la consigne de ~/Documents/CodeBerg/llm-proxy/scripts-test/veille/consigne-hermes.md."
 """
 
 import json

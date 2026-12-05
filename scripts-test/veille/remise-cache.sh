@@ -10,7 +10,7 @@
 #            (deepseek-v4-flash, plus rarement, mesuré le 2026-11-02)
 #   LIGNES : taille du texte envoyé, défaut 3300 (environ 60 000 jetons)
 #
-# Attention : remplit le TPM du modèle pour tout le compte (poste et pi4)
+# Attention : remplit le TPM du modèle pour toutes les clés du compte Albert
 # pendant une minute au plus.
 #
 # Auteur : O. Booklage
@@ -104,7 +104,7 @@ sleep 61
 
 # Première ligne propre à ce lancement : le premier appel ne trouve rien en cache.
 {
-    echo "Mesure $(date +%s%N) : lis ce relevé puis réponds OK."
+    echo "Mesure $(date +%s%N) : lisez ce relevé puis répondez OK."
     seq -f 'Ligne %05.0f : contrôle du portillon, aucune anomalie signalée.' "$LIGNES"
 } > "$TRAVAIL/texte.txt"
 # En flux : avant la 0.9.1, seul le bloc d'usage de vLLM rapporte le cache.

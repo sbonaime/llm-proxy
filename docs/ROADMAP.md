@@ -78,6 +78,15 @@ modèle disparu sort en WARN. Un alias réaffecté aussi, depuis le 2026-10-09.
   Avant de resserrer, mesurer si `/v1/models` et `/v1/limits` comptent dans
   les quotas.
 
+## Pastille "reasoning" sur la page d'état (PR 105)
+
+- [ ] Vers le 2026-12-23 : sans nouvelle d'alnguyen, invité le 2026-12-09
+  dans la PR 105, la coder nous-mêmes. Même chemin que `tools` :
+  `compter_outils` repère aussi un `reasoning` ou `reasoning_content` non
+  vide, compteur `reponses_raisonnement` (`#[serde(default)]`, état
+  persistant), filtre `> 0` côté page, couleur à elle. Aucune table de noms :
+  la pastille dit "a déjà raisonné", pas "sait raisonner".
+
 ## Contournements d'Albert : lesquels servent encore
 
 Albert change ses modèles, le proxy garde des corrections écrites pour des

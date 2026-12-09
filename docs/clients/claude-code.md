@@ -56,7 +56,9 @@ claude
 > lancement et `/v1/models` ne désigne aucun modèle par défaut.
 >
 > Pour changer ensuite de modèle, taper `/model` dans Claude Code. La fenêtre
-> reste celle d'`openweight-large`.
+> reste celle d'`openweight-large`. `/model` enregistre aussi ce choix dans
+> `~/.claude/settings.json` : un `claude` lancé sans le lanceur le reprend
+> et demande alors un modèle Albert à Anthropic.
 
 ### Les modèles Albert dans `/model`
 

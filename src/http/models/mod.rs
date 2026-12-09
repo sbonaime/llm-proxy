@@ -228,6 +228,27 @@ const MODELES_VISION: &[&str] = &[
     "lightonocr-3-4b",
 ];
 
+/// Modèles dont la doc Albert annonce la capacité Reasoning (page
+/// « Modèles disponibles »). Le type étant `text-generation` pour tous,
+/// le matching se fait sur les noms uniquement, alias compris.
+const MODELES_RAISONNEMENT: &[&str] = &[
+    "gemma-4-31b-it",        // alias openweight-medium
+    "deepseek-v4-flash",     // ids/alias : deepseek-v4-flash-0731, openweight-code
+    "deepseek-v4-flash-0731",
+    "gpt-oss-120b",          // alias openweight-large
+    "mistral-medium-3-5",
+];
+
+/// Modèles dont la doc Albert annonce Function calling / Tool calling.
+const MODELES_TOOL_CALL: &[&str] = &[
+    "gemma-4-31b-it",
+    "deepseek-v4-flash",
+    "deepseek-v4-flash-0731",
+    "gpt-oss-120b",
+    "mistral-medium-3-5",
+    "ministral-3-8b-instruct-2512", // alias openweight-small : tool call oui, reasoning non
+];
+
 /// Indique si un modèle Albert accepte une image en entrée, d'après son type
 /// ou l'un de ses noms.
 pub(crate) fn est_modele_vision(type_modele: &str, noms: &[String]) -> bool {
@@ -237,6 +258,17 @@ pub(crate) fn est_modele_vision(type_modele: &str, noms: &[String]) -> bool {
             .any(|nom| MODELES_VISION.contains(&nom.as_str()))
 }
 
+/// Indique si un modèle Albert sait raisonner (thinking), d'après ses noms.
+pub(crate) fn est_modele_raisonnement(noms: &[String]) -> bool {
+    noms.iter()
+        .any(|nom| MODELES_RAISONNEMENT.contains(&nom.as_str()))
+}
+
+/// Indique si un modèle Albert sait appeler des outils, d'après ses noms.
+pub(crate) fn est_modele_outils(noms: &[String]) -> bool {
+    noms.iter()
+        .any(|nom| MODELES_TOOL_CALL.contains(&nom.as_str()))
+}
 /// Indique si un type de modèle Albert transcrit de l'audio.
 pub(crate) fn est_modele_transcription(type_modele: &str) -> bool {
     type_modele == "automatic-speech-recognition"
@@ -302,6 +334,15 @@ fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
         entree["model_type"] = json!(modele.model_type);
     }
 
+    // Capacités du modèle, d'après ses noms (id + alias) : un client qui
+    // découvre les modèles ici sait s'il peut raisonner ou appeler des outils.
+    entree["capabilities"] = json!({
+        "vision": est_modele_vision(&modele.model_type, &modele.noms_amont),
+        "reasoning": est_modele_raisonnement(&modele.noms_amont),
+        "tool_call": est_modele_outils(&modele.noms_amont),
+    });
+
+
     entree
 }
 
@@ -328,7 +369,11 @@ fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     let mut entree = json!({
         "key": format!("{}{}", prefixe, modele.alias),
         "display_name": modele.alias,
-        "capabilities": { "vision": est_modele_vision(&modele.model_type, &modele.noms_amont) },
+        "capabilities": { 
+            "vision": est_modele_vision(&modele.model_type, &modele.noms_amont),
+            "reasoning": est_modele_raisonnement(&modele.noms_amont),
+            "tool_call": est_modele_outils(&modele.noms_amont)
+        },
     });
 
     if let Some(fenetre) = modele.fenetre {

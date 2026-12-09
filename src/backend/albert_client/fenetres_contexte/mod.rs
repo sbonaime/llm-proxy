@@ -50,7 +50,12 @@ pub(crate) struct ModeleDeclare {
     /// Vision tirée de la table du proxy et non déclarée par Albert : la page
     /// d'état la dessine en contour, pour penser à retirer la table.
     pub vision_table: bool,
+    /// Vrai pour les modèles dont la doc Albert annonce Reasoning (table du proxy).
+    pub raisonnement: bool,
+    /// Vrai pour les modèles dont la doc Albert annonce Function calling.
+    pub tool_call: bool,
 }
+
 
 /// Délai minimal entre deux tentatives : sans lui, un Albert injoignable
 /// ferait interroger `/v1/models` à chaque requête, pour rien.
@@ -150,6 +155,8 @@ impl Etat {
         }
 
         let vision = crate::http::models::est_modele_vision(&modele.model_type, &noms);
+        let raisonnement = crate::http::models::est_modele_raisonnement(&noms);  // ← AJOUTER (ligne 156)
+        let tool_call = crate::http::models::est_modele_outils(&noms);
         let rang = choisir_nom(&noms);
         let nom = noms.remove(rang);
         self.modeles.push(ModeleDeclare {
@@ -161,6 +168,8 @@ impl Etat {
             vision,
             vision_table: vision && modele.model_type != "image-text-to-text",
             model_type: modele.model_type,
+            raisonnement,
+            tool_call,
         });
     }
 

@@ -49,6 +49,7 @@ pub(super) fn preparer_corps(
 
     let mut corrections = adapter_messages(request, retirer_tool_calls_vides);
     corrections.extend(ajuster_outils(request));
+    corrections.extend(activer_raisonnement_modele(request));
     corrections.extend(borner_max_tokens(request, plafond_max_tokens));
 
     tracing::debug!("Envoi requête vers Albert: {}", url);
@@ -171,6 +172,25 @@ pub(super) fn ajuster_outils(request: &mut ChatCompletionRequest) -> Vec<&'stati
         return vec!["tool_choice_auto_ajoute"];
     }
 
+    Vec::new()
+}
+
+/// Active le raisonnement des modèles qui l'exigent par chat_template_kwargs.
+fn activer_raisonnement_modele(request: &mut ChatCompletionRequest) -> Vec<&'static str> {
+    let m = &request.model; // alias déjà résolu (src/http/openai.rs ligne 41)
+    let cle = if m.contains("gemma-4-31b") || m == "openweight-medium" {
+        Some("enable_thinking")   // clé Gemma 4 (doc Albert)
+    } else if m.contains("deepseek-v4-flash") || m == "openweight-code" {
+        Some("thinking")          // clé DeepSeek-V4-Flash (config OpenCode équipe Albert)
+    } else { None };
+    let Some(cle) = cle else { return Vec::new() };
+    let kw = request.extra.entry("chat_template_kwargs".to_string())
+        .or_insert_with(|| serde_json::json!({}));
+    if kw.get(cle).is_none() {
+        kw[cle] = serde_json::json!(true);
+        tracing::debug!("🧠 chat_template_kwargs.{cle}=true ajouté pour {m}");
+        return vec!["raisonnement_actif"];
+    }
     Vec::new()
 }
 

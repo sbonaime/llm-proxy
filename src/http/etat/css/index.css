@@ -192,10 +192,10 @@ body {
    `tools` est constaté à l'usage. */
 /* Largeur de la plus large pastille, marge comprise : les trois capacités
    tiennent chacune leur colonne d'une ligne à l'autre. */
-.ligne .creneau { display: inline-block; width: 4em; }
+.ligne .creneau { display: inline-block; width: 5.4em; }
 .ligne .badge {
   margin-right: 0.4rem; padding: 0 0.4em; border-radius: 0.7em;
-  background: var(--capacite-vision); color: var(--fond); font-size: 0.85em; font-weight: 600;
+  background: var(--capacite-vision); color: var(--fond); font-size: 0.75em; font-weight: 600;
 }
 .ligne .badge.outils { background: var(--capacite-outils); }
 /* Contour tracé en ombre intérieure : une bordure élargirait la pastille. */

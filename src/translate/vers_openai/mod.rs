@@ -48,9 +48,11 @@ pub fn anthropic_to_openai(
 
     let mut extra = Map::new();
     if let Some(actif) = encoder_raisonnement(raisonnement, req.thinking.as_ref()) {
+        // Le nom de la clé dépend du gabarit : thinking pour DeepSeek,
+        // enable_thinking pour gemma. Chacun ignore l'autre (mesuré le 2026-12-09).
         extra.insert(
             "chat_template_kwargs".to_string(),
-            json!({ "thinking": actif }),
+            json!({ "thinking": actif, "enable_thinking": actif }),
         );
     }
 

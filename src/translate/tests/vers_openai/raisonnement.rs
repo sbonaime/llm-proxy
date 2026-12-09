@@ -24,12 +24,13 @@ fn requete_avec_thinking(thinking: &str) -> ant::MessagesRequest {
 }
 
 /// Lit l'option de raisonnement effectivement transmise à Albert.
+///
+/// Les deux clés (DeepSeek, gemma) doivent porter la même valeur.
 fn option_thinking(requete: &oai::ChatCompletionRequest) -> Option<bool> {
-    requete
-        .extra
-        .get("chat_template_kwargs")
-        .and_then(|kwargs| kwargs.get("thinking"))
-        .and_then(|valeur| valeur.as_bool())
+    let kwargs = requete.extra.get("chat_template_kwargs");
+    let cle = |nom: &str| kwargs.and_then(|k| k.get(nom)).and_then(|v| v.as_bool());
+    assert_eq!(cle("thinking"), cle("enable_thinking"));
+    cle("thinking")
 }
 
 #[test]

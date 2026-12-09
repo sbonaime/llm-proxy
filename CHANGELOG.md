@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- `REASONING_POLICY=actif` ou `coupe` agit enfin sur gemma (openweight-medium) : le proxy pose `enable_thinking` à côté de `thinking`, que gemma ignorait.
+
 ## [0.31.1] - 2026-12-02
 
 ### Modifié

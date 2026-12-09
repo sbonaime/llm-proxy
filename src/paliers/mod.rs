@@ -25,7 +25,8 @@ const MODELE_REPLI: &str = "openweight-large";
 /// Trois faits distincts se cachent derrière "le raisonnement est actif" : qui
 /// décide (le proxy ou le client), ce qui est demandé (activé ou coupé) et à
 /// quelle intensité. Albert n'expose aujourd'hui qu'un interrupteur booléen,
-/// `chat_template_kwargs.thinking`, sans réglage d'intensité : cette
+/// `thinking` ou `enable_thinking` dans `chat_template_kwargs` selon le
+/// modèle, sans réglage d'intensité : cette
 /// énumération ne modélise donc que les deux premiers faits. Le budget de
 /// jetons éventuellement envoyé par Claude Code n'est lu que pour son signe
 /// (voir `crate::translate`).

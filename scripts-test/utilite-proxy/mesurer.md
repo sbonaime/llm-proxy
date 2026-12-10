@@ -47,7 +47,7 @@ exige un appel d'outil dans `tool_calls`.
 
 ## Résultats
 
-Mesuré le 2026-12-02_22-45, 3 passe(s) par couple cas/modèle,
+Mesuré le 2026-12-10_19-23, 3 passe(s) par couple cas/modèle,
 en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127.0.0.1:8080.
 
 - inutile : accepté en direct.
@@ -70,9 +70,9 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 | `07-identifiant-tiret` | inutile | inutile | inutile | inutile | 0/4, inutile |
 | `08-identifiant-huit` | inutile | inutile | inutile | inutile | 0/4, inutile |
 | `09-appel-outil-xml` | inutile | inutile | inutile | inutile | 0/4, inutile |
-| `10-appel-texte-xml` | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | 3/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
-| `11-appel-texte-crochets` | instable direct 1/3 proxy 3/3 | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | inutile | 1/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
-| `12-appel-texte-dsml` | instable direct 2/3 proxy 3/3 | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | 2/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
+| `10-appel-texte-xml` | instable direct 1/3 proxy 3/3 | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | 2/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
+| `11-appel-texte-crochets` | instable direct 2/3 proxy 3/3 | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | inutile | 1/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
+| `12-appel-texte-dsml` | instable direct 1/3 proxy 3/3 | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> | inutile | 2/4, <mark><span style="color:#1a8f3c"><b>nécessaire</b></span></mark> |
 
 ### Motifs des refus, tels que le serveur les écrit
 
@@ -88,6 +88,6 @@ en direct sur https://albert.api.etalab.gouv.fr/v1, puis par le proxy http://127
 - `12-appel-texte-dsml` / `openweight-medium` / direct : filtre .jq non satisfait, contenu : <｜DSML｜tool_calls> <｜DSML｜invoke name="write_file"> <｜DSML｜par
 - `12-appel-texte-dsml` / `openweight-small` / direct : filtre .jq non satisfait, contenu : <｜DSML｜tool_calls> <｜DSML｜invoke name="write_file"> <｜DSML｜par
 
-Réponses brutes dans `resultats/2026-12-02_22-45/`, hors du dépôt.
+Réponses brutes dans `resultats/2026-12-10_19-23/`, hors du dépôt.
 Un refus ne se lit qu'avec son motif : il peut porter sur le cas
 testé comme sur un défaut du scénario.

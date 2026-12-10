@@ -12,6 +12,8 @@ use std::hash::{Hash, Hasher};
 /// identifiant conforme passe intact, les autres sont hachés en neuf
 /// caractères hexadécimaux. Le hachage est déterministe, sinon un appel et
 /// sa réponse porteraient des identifiants différents.
+///
+/// Coupé par défaut (`TOOL_CALL_ID_REWRITE`) : Albert l'accepte depuis le 2026-12-02.
 pub(super) fn conformer_id(id: &str) -> String {
     let deja_conforme = id.len() == 9 && id.bytes().all(|b| b.is_ascii_alphanumeric());
     if deja_conforme {
@@ -64,11 +66,18 @@ pub(super) fn a_des_tool_calls_vides(msg: &Message) -> bool {
 ///
 /// Corrections appliquées :
 /// - `tool_calls: []` vide → supprimé si `retirer_tool_calls_vides`
-/// - `tool_calls[].id` non conforme → remplacé par neuf caractères
-/// - `tool_call_id` non conforme → remplacé par neuf caractères
-pub(super) fn sanitize_message(mut msg: Message, retirer_tool_calls_vides: bool) -> Message {
+/// - `tool_calls[].id` non conforme → remplacé par neuf caractères si `conformer`
+/// - `tool_call_id` non conforme → remplacé par neuf caractères si `conformer`
+pub(super) fn sanitize_message(
+    mut msg: Message,
+    retirer_tool_calls_vides: bool,
+    conformer: bool,
+) -> Message {
     if retirer_tool_calls_vides && a_des_tool_calls_vides(&msg) {
         msg.tool_calls = None;
+    }
+    if !conformer {
+        return msg;
     }
 
     // Conformer les IDs de tool calls individuels
@@ -95,6 +104,8 @@ pub(super) fn sanitize_message(mut msg: Message, retirer_tool_calls_vides: bool)
 ///
 /// Le message pont porte une simple espace : un contenu vide n'est pas accepté
 /// non plus et une espace reste invisible pour le modèle.
+///
+/// Coupé par défaut (`TOOL_USER_BRIDGE`) : Albert l'accepte depuis le 2026-12-02.
 pub(super) fn bridge_tool_to_user(messages: Vec<Message>) -> Vec<Message> {
     let mut result: Vec<Message> = Vec::with_capacity(messages.len());
     for msg in messages {

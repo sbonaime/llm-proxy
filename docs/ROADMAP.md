@@ -245,9 +245,12 @@ sur gemma-4-31b-it, openweight-ocr sur lightonocr-3-4b.
   2026-12-02 : identifiants et pont `tool` -> `user` ne servent plus à aucun
   des quatre modèles, `system` seulement à small. La conversion des appels
   écrits en texte reste utile.
-- [ ] Vers le 2026-12-09, relancer `mesurer.sh`. Si les cas 02, 03 et 06 à 08
+- [x] Vers le 2026-12-09, relancer `mesurer.sh`. Si les cas 02, 03 et 06 à 08
   restent à zéro, couper les identifiants et le pont `tool` -> `user`, une
-  variable du `.env` chacun. Surveiller small.
+  variable du `.env` chacun. Fait le 2026-12-10 : `TOOL_CALL_ID_REWRITE` et
+  `TOOL_USER_BRIDGE`, coupées par défaut.
+- [ ] Surveiller small (Mistral) : sur un 400 d'identifiant ou de `user` après
+  `tool`, rétablir la correction par sa variable.
 - [x] Mesurer si lightonocr-3-4b lit une image par le chat, puis décider de
   l'ajouter à `MODELES_VISION`. L'entrée de Mistral-Small y devient inerte : on
   la laisse. Fait le 2026-12-02 : il la lit, il est dans la table.

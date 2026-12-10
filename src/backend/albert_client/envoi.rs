@@ -32,13 +32,7 @@ impl AlbertBackend {
     ) -> Result<ChatCompletionResponse> {
         let url = self.config.albert_completions_url();
         self.efforts.ajuster(&mut request);
-        let prepare = preparer_corps(
-            &mut request,
-            &url,
-            Mode::Complet,
-            self.config.max_tokens_plafond,
-            self.config.retrait_tool_calls_vides,
-        )?;
+        let prepare = preparer_corps(&mut request, &url, Mode::Complet, &self.config)?;
 
         // Corrections et requête sont comptées avant l'appel, qu'Albert
         // réponde ou non. Rapporté aux seuls appels aboutis, le taux de
@@ -99,13 +93,7 @@ impl AlbertBackend {
     ) -> Result<(reqwest::Response, Reservation)> {
         let url = self.config.albert_completions_url();
         self.efforts.ajuster(&mut request);
-        let prepare = preparer_corps(
-            &mut request,
-            &url,
-            Mode::Flux,
-            self.config.max_tokens_plafond,
-            self.config.retrait_tool_calls_vides,
-        )?;
+        let prepare = preparer_corps(&mut request, &url, Mode::Flux, &self.config)?;
 
         self.metriques.enregistrer_requete_traitee();
         self.metriques

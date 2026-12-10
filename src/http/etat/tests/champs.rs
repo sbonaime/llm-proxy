@@ -40,6 +40,8 @@ fn corps_de_reference() -> CorpsStatus {
             "plafond_max_tokens": 0,
             "etat_persistant": false,
             "retrait_tool_calls_vides": false,
+            "tool_call_id_rewrite": false,
+            "tool_user_bridge": false,
             "correction_appels_texte": false,
             "spreader": false,
             "lissage": 0,

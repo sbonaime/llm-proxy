@@ -137,6 +137,27 @@ verifier_cle() {
 }
 
 
+# Arrête la mesure si le proxy a des corrections coupées : un cas refusé des
+# deux côtés passerait pour "sans effet" au lieu de "nécessaire". Une clé
+# absente de /status vient d'une version où la correction est toujours active.
+verifier_corrections() {
+  local coupees
+  coupees="$(curl -s --max-time 5 "${proxy}/status" | jq -r '.config
+    | {RETRAIT_TOOL_CALLS_VIDES: .retrait_tool_calls_vides,
+       TOOL_CALL_ID_REWRITE: .tool_call_id_rewrite,
+       TOOL_USER_BRIDGE: .tool_user_bridge}
+    | to_entries | map(select(.value == false) | .key) | join(" ")')" || {
+    echo "Lecture de ${proxy}/status impossible : lancer le proxy avec STATUS_ENABLED=true." >&2
+    exit 1
+  }
+  if [ -n "${coupees}" ]; then
+    echo "Corrections coupées sur le proxy : ${coupees}." >&2
+    echo "Relancer le proxy avec chacune à true." >&2
+    exit 1
+  fi
+}
+
+
 # Envoie un cas par une voie, direct ou proxy. Affiche le code HTTP, ou
 # "contenu" si le filtre .jq échoue.
 envoyer_cas() {
@@ -372,6 +393,7 @@ main() {
   verifier_cle
   curl -s -o /dev/null --max-time 5 "${proxy}/v1/models" \
     || { echo "Pas de proxy sur ${proxy}." >&2; exit 1; }
+  verifier_corrections
 
   local horodatage dossier_resultats releve resume
   horodatage="$(date +%Y-%m-%d_%H-%M)"

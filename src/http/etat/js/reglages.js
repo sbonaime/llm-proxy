@@ -235,4 +235,10 @@ function rangerInterrupteurs(config, backend, actifs, coupes) {
   ranger(config.retrait_tool_calls_vides,
          ligne("info", "🧹", "tool_calls vides",
                config.retrait_tool_calls_vides ? "retirés" : "laissés"));
+  ranger(config.tool_call_id_rewrite,
+         ligne("info", "🆔", "identifiants d'appel d'outil",
+               config.tool_call_id_rewrite ? "réécrits" : "laissés"));
+  ranger(config.tool_user_bridge,
+         ligne("info", "🌉", "tour assistant entre tool et user",
+               config.tool_user_bridge ? "inséré" : "non"));
 }

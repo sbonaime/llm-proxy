@@ -12,6 +12,7 @@ use super::message_sanitize::{
     a_des_identifiants_a_conformer, a_des_tool_calls_vides, bridge_tool_to_user,
     fold_inline_system, sanitize_message,
 };
+use crate::config::Config;
 use crate::models::openai::{ChatCompletionRequest, ToolChoice};
 use anyhow::{Context, Result};
 
@@ -41,15 +42,14 @@ pub(super) fn preparer_corps(
     request: &mut ChatCompletionRequest,
     url: &str,
     mode: Mode,
-    plafond_max_tokens: u32,
-    retirer_tool_calls_vides: bool,
+    config: &Config,
 ) -> Result<CorpsPrepare> {
     request.stream = Some(mode == Mode::Flux);
     regler_stream_options(request, mode);
 
-    let mut corrections = adapter_messages(request, retirer_tool_calls_vides);
+    let mut corrections = adapter_messages(request, config);
     corrections.extend(ajuster_outils(request));
-    corrections.extend(borner_max_tokens(request, plafond_max_tokens));
+    corrections.extend(borner_max_tokens(request, config.max_tokens_plafond));
 
     tracing::debug!("Envoi requête vers Albert: {}", url);
     tracing::trace!("Requête: {:?}", request);
@@ -90,25 +90,24 @@ fn regler_stream_options(request: &mut ChatCompletionRequest, mode: Mode) {
 }
 
 /// Nettoie les champs qu'Albert refuse, replie les `system` en cours de
-/// conversation et pontifie les enchaînements `tool` interdits. Rend les
+/// conversation et pose le pont `tool` -> `user` si demandé. Rend les
 /// étiquettes de correction, observées autour de chaque étape.
-fn adapter_messages(
-    request: &mut ChatCompletionRequest,
-    retirer_tool_calls_vides: bool,
-) -> Vec<&'static str> {
+fn adapter_messages(request: &mut ChatCompletionRequest, config: &Config) -> Vec<&'static str> {
     let mut corrections: Vec<&'static str> = Vec::new();
     let messages = std::mem::take(&mut request.messages);
+    let retirer_tool_calls_vides = config.retrait_tool_calls_vides;
+    let conformer = config.tool_call_id_rewrite;
 
     if retirer_tool_calls_vides && messages.iter().any(a_des_tool_calls_vides) {
         corrections.push("tool_calls_vides_retires");
     }
-    if messages.iter().any(a_des_identifiants_a_conformer) {
+    if conformer && messages.iter().any(a_des_identifiants_a_conformer) {
         corrections.push("identifiants_conformes");
     }
 
     let nettoyes: Vec<_> = messages
         .into_iter()
-        .map(|message| sanitize_message(message, retirer_tool_calls_vides))
+        .map(|message| sanitize_message(message, retirer_tool_calls_vides, conformer))
         .collect();
     let avant_repli = nettoyes.len();
 
@@ -118,7 +117,11 @@ fn adapter_messages(
     }
     let avant_pont = replies.len();
 
-    request.messages = bridge_tool_to_user(replies);
+    request.messages = if config.tool_user_bridge {
+        bridge_tool_to_user(replies)
+    } else {
+        replies
+    };
     if request.messages.len() != avant_pont {
         corrections.push("tour_assistant_insere");
     }

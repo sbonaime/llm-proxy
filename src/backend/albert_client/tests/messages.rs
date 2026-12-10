@@ -3,8 +3,10 @@
 use super::super::message_sanitize::{
     bridge_tool_to_user, conformer_id, fold_inline_system, sanitize_message,
 };
-use super::{msg, msg_txt, roles, texte};
-use crate::models::openai::{Message, MessageContent};
+use super::super::preparation::{preparer_corps, Mode};
+use super::{config_vers, msg, msg_txt, roles, texte};
+use crate::config::Config;
+use crate::models::openai::{ChatCompletionRequest, Message, MessageContent};
 
 /// Seul un identifiant qui passe déjà `^[a-zA-Z0-9]{9}$` sort intact.
 #[test]
@@ -45,11 +47,11 @@ fn test_sanitize_message_empty_tool_calls() {
         reasoning: None,
         reasoning_content: None,
     };
-    let sanitized = sanitize_message(msg.clone(), true);
+    let sanitized = sanitize_message(msg.clone(), true, false);
     assert!(sanitized.tool_calls.is_none());
 
     // Réglage coupé, le tableau vide part tel quel.
-    let intact = sanitize_message(msg, false);
+    let intact = sanitize_message(msg, false, false);
     assert_eq!(intact.tool_calls.map(|appels| appels.len()), Some(0));
 }
 
@@ -64,8 +66,12 @@ fn test_sanitize_message_long_tool_call_id() {
         reasoning: None,
         reasoning_content: None,
     };
-    let sanitized = sanitize_message(msg, false);
+    let sanitized = sanitize_message(msg.clone(), false, true);
     assert_eq!(sanitized.tool_call_id.unwrap().len(), 9);
+
+    // Réglage coupé, l'identifiant part tel quel.
+    let intact = sanitize_message(msg.clone(), false, false);
+    assert_eq!(intact.tool_call_id, msg.tool_call_id);
 }
 
 #[test]
@@ -199,4 +205,47 @@ fn fold_then_bridge_handles_tool_then_system() {
     let result = bridge_tool_to_user(fold_inline_system(messages));
     assert_eq!(roles(&result), ["assistant", "tool", "assistant", "user"]);
     assert_eq!(texte(&result[3]), "rappel\nsuite");
+}
+
+/// Prépare un tour `tool` -> `user` à identifiant long, rend le corps envoyé
+/// et les corrections comptées.
+fn preparer_tour_outil(config: &Config) -> (serde_json::Value, Vec<&'static str>) {
+    let mut requete: ChatCompletionRequest = serde_json::from_value(serde_json::json!({
+        "model": "m",
+        "messages": [
+            {"role": "assistant", "content": null, "tool_calls": [{"id": "call_tres_long",
+                "type": "function", "function": {"name": "lire", "arguments": "{}"}}]},
+            {"role": "tool", "tool_call_id": "call_tres_long", "content": "ok"},
+            {"role": "user", "content": "suite"}
+        ]
+    }))
+    .expect("requête de test valide");
+    let prepare =
+        preparer_corps(&mut requete, "u", Mode::Complet, config).expect("préparation réussie");
+    let corps = serde_json::from_slice(&prepare.corps).expect("corps JSON");
+    (corps, prepare.corrections)
+}
+
+/// Les deux variables du `.env` gouvernent bien la requête envoyée.
+#[test]
+fn identifiants_et_pont_suivent_leur_variable() {
+    let mut config = config_vers("http://127.0.0.1:9");
+
+    let (corps, corrections) = preparer_tour_outil(&config);
+    assert_eq!(corps["messages"].as_array().map(Vec::len), Some(3));
+    assert_eq!(corps["messages"][1]["tool_call_id"], "call_tres_long");
+    assert!(!corrections.contains(&"identifiants_conformes"));
+    assert!(!corrections.contains(&"tour_assistant_insere"));
+
+    config.tool_call_id_rewrite = true;
+    config.tool_user_bridge = true;
+    let (corps, corrections) = preparer_tour_outil(&config);
+    assert_eq!(corps["messages"].as_array().map(Vec::len), Some(4));
+    assert_eq!(corps["messages"][2]["role"], "assistant");
+    assert_eq!(
+        corps["messages"][1]["tool_call_id"].as_str().map(str::len),
+        Some(9)
+    );
+    assert!(corrections.contains(&"identifiants_conformes"));
+    assert!(corrections.contains(&"tour_assistant_insere"));
 }

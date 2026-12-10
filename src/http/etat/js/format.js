@@ -58,10 +58,9 @@ const REJET_ALBERT = [
    scripts-test/utilite-proxy/resultats/. Le retrait reste utile par
    prudence, mais il n'évite plus de 400. */
 
-/* Refusées par le tokenizer Mistral, acceptées ailleurs : depuis le
-   2026-12-01, seul openweight-small en a un. La correction s'applique partout,
-   elle ne sert que sur lui et le proxy ne sait pas quel modèle il sert sans
-   nommer les modèles. */
+/* Refusées autrefois par le tokenizer Mistral, coupées par défaut depuis la
+   mesure du 2026-12-10. La liste reste pour que les anciens cumuls ne passent
+   pas en redressements. */
 const REJET_TOKENIZER = [
   "tour_assistant_insere",      // "Unexpected role 'user' after role 'tool'"
   "identifiants_conformes"      // identifiant de tool call hors ^[a-zA-Z0-9]{9}$

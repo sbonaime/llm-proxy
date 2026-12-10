@@ -267,6 +267,8 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|SPREADER_MESSAGE| & Annonce au client d'une retenue de plus de 15 secondes par une ligne de texte, expérimental & \verb|false| \\
 \verb|STATUS_ENABLED| & Pages locales : état sur \verb|/| et \verb|/status|, bac à sable sur \verb|/chat|, journal sur \verb|/log| et \verb|/journal|, réservées à l'interface locale & \verb|false| \\
 \verb|STREAM_ENABLED| & Relais de la réponse d'Albert au fil de l'eau quand le client demande un flux & \verb|true| \\
+\verb|TOOL_CALL_ID_REWRITE| & Réécrire en neuf caractères les identifiants d'appel d'outil avant l'envoi à Albert & \verb|false| \\
+\verb|TOOL_USER_BRIDGE| & Insérer un tour \verb|assistant| entre un résultat d'outil et un message \verb|user| & \verb|false| \\
 \verb|TPM_REMISE_CACHE| & Part des jetons en cache qu'Albert ne compte pas dans son TPM, en pourcentage ; \verb|0| compte le cache en entier & \verb|80| \\
 \hline
 \end{xltabular}
@@ -441,8 +443,8 @@ Sur les tool calls déjà structurés, le proxy écarte ceux dont le \verb|funct
 L'API Albert attend des requêtes bien formées. Un client en mode agent en produit d'autres, chacun avec ses habitudes. Le client backend (\code{src/backend/albert_client/}) les met en conformité avant l'envoi.
 
 \begin{itemize}
-\item \textbf{Ordre des rôles} : Albert refuse un message \verb|user| qui suit un résultat d'outil (\texttt{400 Unexpected role 'user' after role 'tool'}), séquence qui arrive dès qu'on écrit une instruction après un tour d'outil. \verb|bridge_tool_to_user| glisse à cette frontière un message \verb|assistant| réduit à une espace.
-\item \textbf{Identifiants et champs vides} : \verb|sanitize_message| réécrit les identifiants de tool calls non conformes. Sous \verb|RETRAIT_TOOL_CALLS_VIDES=true|, il supprime aussi les tableaux \verb|tool_calls| vides ; les six modèles les acceptent depuis le 4 septembre 2026.
+\item \textbf{Ordre des rôles} : Albert refusait un message \verb|user| qui suit un résultat d'outil (\texttt{400 Unexpected role 'user' after role 'tool'}), séquence qui arrive dès qu'on écrit une instruction après un tour d'outil. Les quatre modèles de conversation l'acceptent depuis le 2 décembre 2026. Sous \verb|TOOL_USER_BRIDGE=true|, \verb|bridge_tool_to_user| glisse à cette frontière un message \verb|assistant| réduit à une espace.
+\item \textbf{Identifiants et champs vides} : sous \verb|TOOL_CALL_ID_REWRITE=true|, \verb|sanitize_message| réécrit les identifiants de tool calls non conformes ; les quatre modèles les acceptent depuis le 2 décembre 2026. Sous \verb|RETRAIT_TOOL_CALLS_VIDES=true|, il supprime aussi les tableaux \verb|tool_calls| vides ; les six modèles les acceptent depuis le 4 septembre 2026.
 \item \textbf{Messages système repliés} : \verb|fold_inline_system| replie dans un message voisin tout message \verb|system| situé en cours de conversation, par exemple un \verb|<system-reminder>| inséré par Claude Code, Albert n'acceptant ce rôle qu'en tête.
 \item \textbf{Tableau d'outils vide} : \verb|tools: []|, que Claude Code envoie sur ses requêtes auxiliaires, est refusé en 400 (\verb|`tools` must not be an empty array|). La fonction \verb|ajuster_outils| le retire, avec la stratégie d'appel qui n'a plus d'objet.
 \item \textbf{Stratégie sans outils} : symétriquement, un \verb|tool_choice| transmis sans \verb|tools| est refusé (\verb|When using `tool_choice`, `tools` must be set|) et retiré de même.
@@ -699,7 +701,7 @@ La carte \emph{empreinte} affiche des chiffres qui viennent d'Albert, joints à 
 
 Sous la carte du quota, une ligne donne la part du proxy dans ce que la clé consomme. Le plafond porte sur la clé entière : une extension ou l'interface web d'Albert peuvent saturer un quota que la page montre au repos. La page demande \verb|GET /v1/me/usage| une fois par minute et additionne les totaux par jour qu'Albert rend.
 
-La carte \emph{bilan} classe ses lignes par certitude de l'échec évité. Certain : les corrections qu'Albert sanctionne d'un 400 (liste d'outils vide, rôles hors séquence, identifiant trop long) et les passes de traduction. Probable : les adaptations au tokenizer Mistral, que \verb|openweight-large| et \verb|-code| acceptent ; les redressements de sortie, qui ne gênent qu'un client à outils. Possible : ce que la régulation a retenu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
+La carte \emph{bilan} classe ses lignes par certitude de l'échec évité. Certain : les corrections qu'Albert sanctionne d'un 400 (liste d'outils vide, rôles hors séquence) et les passes de traduction. Probable : les adaptations au tokenizer Mistral, coupées par défaut depuis le 10 décembre 2026 ; les redressements de sortie, qui ne gênent qu'un client à outils. Possible : ce que la régulation a retenu. Tout à zéro, la carte écrit que le direct aurait fait aussi bien.
 
 Les cumuls ne gardent que des totaux : pour une tendance sur plusieurs mois, il faut l'export OTLP (\autoref{sec:journal:otlp}).
 

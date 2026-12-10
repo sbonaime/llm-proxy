@@ -554,7 +554,9 @@ L'API répond alors :
 400 Bad Request: Unexpected role 'user' after role 'tool'
 ```
 
-Avant l'envoi à Albert, la fonction `bridge_tool_to_user` (dans
+Les quatre modèles de conversation acceptent cette séquence depuis le
+2 décembre 2026. Sous `TOOL_USER_BRIDGE=true`, avant l'envoi à Albert, la
+fonction `bridge_tool_to_user` (dans
 `src/backend/albert_client/message_sanitize.rs`) insère un message `assistant`
 minimal à chaque frontière de ce type. Son contenu est une simple espace
 `" "` : Albert refuse aussi un `content` vide et l'espace reste invisible pour
@@ -607,5 +609,4 @@ structure JSON OpenAI standard :
 }
 ```
 
-Le proxy génère des identifiants de 9 caractères hexadécimaux, sans préfixe :
-Albert rejette les identifiants plus longs.
+Le proxy génère des identifiants de 9 caractères hexadécimaux, sans préfixe.

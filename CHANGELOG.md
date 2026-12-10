@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- Par défaut, le proxy ne réécrit plus les identifiants d'appel d'outil ni n'insère de tour assistant entre `tool` et `user`. Les quatre modèles de conversation d'Albert acceptent les deux depuis le 2 décembre (`scripts-test/utilite-proxy/mesurer.md`). `TOOL_CALL_ID_REWRITE=true` et `TOOL_USER_BRIDGE=true` les rétablissent.
+
 ### Corrigé
 - `REASONING_POLICY=actif` ou `coupe` agit enfin sur gemma (openweight-medium) : le proxy pose `enable_thinking` à côté de `thinking`, que gemma ignorait.
 

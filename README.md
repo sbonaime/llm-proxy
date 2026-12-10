@@ -19,8 +19,8 @@ Il s'interpose entre les clients OpenAI ou Anthropic et l'API Albert (Etalab).
   réponse pour que le tour suivant, dont il prédit le coût, trouve sa place ;
 - livrer au client les appels d'outils dans le JSON qu'il attend, quand le
   modèle les a écrits en XML ou dans le fil du texte ;
-- corriger dans les requêtes ce qu'Albert refuserait, comme les identifiants
-  d'appel d'outil ou un `max_tokens` trop grand ;
+- corriger dans les requêtes ce qu'Albert refuserait, comme un message
+  `system` en cours de conversation ou un `max_tokens` trop grand ;
 - traduire le format Anthropic vers OpenAI et retour, pour Claude Code et Claude Desktop.
 
 ```mermaid

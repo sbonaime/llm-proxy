@@ -138,6 +138,8 @@ fn config_en_json(state: &AppState) -> serde_json::Value {
         "plafond_max_tokens": state.backend.config.max_tokens_plafond,
         "etat_persistant": state.backend.config.etat_persistant,
         "retrait_tool_calls_vides": state.backend.config.retrait_tool_calls_vides,
+        "tool_call_id_rewrite": state.backend.config.tool_call_id_rewrite,
+        "tool_user_bridge": state.backend.config.tool_user_bridge,
         "correction_appels_texte": state.backend.config.correction_appels_texte,
         // Réglage à portée de sécurité : hors de la boucle locale, le proxy
         // sert la clé Albert à qui atteint le port.

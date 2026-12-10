@@ -18,6 +18,11 @@ Il faut un proxy en service (par défaut sur `http://127.0.0.1:8080`) et une
 clé Albert, lue dans l'environnement ou dans le `.env` du dépôt. Le script
 annonce sa durée au départ.
 
+Le proxy doit tourner avec `STATUS_ENABLED=true` et toutes ses corrections
+actives : `RETRAIT_TOOL_CALLS_VIDES`, `TOOL_CALL_ID_REWRITE` et
+`TOOL_USER_BRIDGE` à `true`. Sinon un cas refusé des deux côtés passerait pour
+"sans effet". Le script le vérifie dans `/status` et s'arrête sinon.
+
 Seul `--publier` réécrit la partie "Résultats" de ce fichier. Il refuse
 `--modele` : un tableau partiel effacerait les autres modèles. Chaque mesure
 laisse ses réponses brutes et son résumé daté dans `resultats/`, hors du

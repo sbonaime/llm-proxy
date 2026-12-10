@@ -97,6 +97,8 @@ async fn backend_servant(
         max_tokens_plafond: 16_384,
         etat_persistant: false,
         retrait_tool_calls_vides: false,
+        tool_call_id_rewrite: false,
+        tool_user_bridge: false,
         correction_appels_texte: true,
         refus_dans_fenetre: false,
     };

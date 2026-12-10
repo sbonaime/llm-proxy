@@ -208,6 +208,14 @@ pub struct Config {
     /// `RETRAIT_TOOL_CALLS_VIDES` : retirer un `tool_calls: []`. Défaut false.
     pub retrait_tool_calls_vides: bool,
 
+    /// `TOOL_CALL_ID_REWRITE` : réécrire en neuf caractères les identifiants
+    /// d'appel d'outil. Défaut false.
+    pub tool_call_id_rewrite: bool,
+
+    /// `TOOL_USER_BRIDGE` : insérer un tour assistant entre `tool` et `user`.
+    /// Défaut false.
+    pub tool_user_bridge: bool,
+
     /// `CORRECTION_APPELS_OUTIL_TEXTE` : convertir un appel d'outil écrit
     /// dans le texte. Défaut true.
     pub correction_appels_texte: bool,
@@ -272,6 +280,8 @@ impl Config {
             max_tokens_plafond: parse_jetons_env("MAX_TOKENS_PLAFOND", 16384),
             etat_persistant: parse_bool_env("ETAT_PERSISTANT", false),
             retrait_tool_calls_vides: parse_bool_env("RETRAIT_TOOL_CALLS_VIDES", false),
+            tool_call_id_rewrite: parse_bool_env("TOOL_CALL_ID_REWRITE", false),
+            tool_user_bridge: parse_bool_env("TOOL_USER_BRIDGE", false),
             correction_appels_texte: parse_bool_env("CORRECTION_APPELS_OUTIL_TEXTE", true),
             refus_dans_fenetre: parse_bool_env("REFUS_DANS_FENETRE", false),
         })

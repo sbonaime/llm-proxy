@@ -52,8 +52,6 @@ pub(crate) struct ModeleDeclare {
     pub vision_table: bool,
     /// Vrai pour les modèles dont la doc Albert annonce Reasoning (table du proxy).
     pub raisonnement: bool,
-    /// Vrai pour les modèles dont la doc Albert annonce Function calling.
-    pub tool_call: bool,
 }
 
 
@@ -156,7 +154,6 @@ impl Etat {
 
         let vision = crate::http::models::est_modele_vision(&modele.model_type, &noms);
         let raisonnement = crate::http::models::est_modele_raisonnement(&noms);  // ← AJOUTER (ligne 156)
-        let tool_call = crate::http::models::est_modele_outils(&noms);
         let rang = choisir_nom(&noms);
         let nom = noms.remove(rang);
         self.modeles.push(ModeleDeclare {
@@ -169,7 +166,6 @@ impl Etat {
             vision_table: vision && modele.model_type != "image-text-to-text",
             model_type: modele.model_type,
             raisonnement,
-            tool_call,
         });
     }
 

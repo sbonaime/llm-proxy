@@ -81,9 +81,6 @@ function colonnesPastilles(fenetres, outils) {
     raisonnement: fenetres.some(function (fenetre) { 
         return fenetre.raisonnement; 
     }),
-    tool_call: fenetres.some(function (fenetre) { 
-        return fenetre.tool_call; 
-    }),
   };
 }
 
@@ -103,7 +100,6 @@ function pastillesFenetre(fenetre, outils, colonnes) {
       : "")
     + creneauPastille(colonnes.vision, pastilleVision(fenetre))
     + creneauPastille(colonnes.raisonnement, pastilleRaisonnement(fenetre))
-    + creneauPastille(colonnes.tool_call, pastilleToolCall(fenetre));
 }
 
 /* En contour, la vision vient de la table du proxy : Albert ne la déclare plus. */
@@ -122,11 +118,7 @@ function pastilleRaisonnement(fenetre) {
     ? '<span class="badge table" title="capacité Reasoning, déduite par le proxy (doc Albert)">reasoning</span>'
     : "";
 }
-function pastilleToolCall(fenetre) {
-  return fenetre.tool_call
-    ? '<span class="badge table" title="capacité Function calling, déduite par le proxy (doc Albert)">tool_call</span>'
-    : "";
-}
+
 /* Seulement le nom et la fenêtre en tête : les noms partagent onze caractères
    de préfixe et se tronquaient. Une fenêtre plus étroite que celle annoncée
    passe en rouge, elle vient d'un refus et non d'une déclaration. */

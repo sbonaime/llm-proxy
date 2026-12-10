@@ -239,16 +239,6 @@ const MODELES_RAISONNEMENT: &[&str] = &[
     "mistral-medium-3-5",
 ];
 
-/// Modèles dont la doc Albert annonce Function calling / Tool calling.
-const MODELES_TOOL_CALL: &[&str] = &[
-    "gemma-4-31b-it",
-    "deepseek-v4-flash",
-    "deepseek-v4-flash-0731",
-    "gpt-oss-120b",
-    "mistral-medium-3-5",
-    "ministral-3-8b-instruct-2512", // alias openweight-small : tool call oui, reasoning non
-];
-
 /// Indique si un modèle Albert accepte une image en entrée, d'après son type
 /// ou l'un de ses noms.
 pub(crate) fn est_modele_vision(type_modele: &str, noms: &[String]) -> bool {
@@ -264,11 +254,6 @@ pub(crate) fn est_modele_raisonnement(noms: &[String]) -> bool {
         .any(|nom| MODELES_RAISONNEMENT.contains(&nom.as_str()))
 }
 
-/// Indique si un modèle Albert sait appeler des outils, d'après ses noms.
-pub(crate) fn est_modele_outils(noms: &[String]) -> bool {
-    noms.iter()
-        .any(|nom| MODELES_TOOL_CALL.contains(&nom.as_str()))
-}
 /// Indique si un type de modèle Albert transcrit de l'audio.
 pub(crate) fn est_modele_transcription(type_modele: &str) -> bool {
     type_modele == "automatic-speech-recognition"
@@ -339,7 +324,6 @@ fn entree_modele(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
     entree["capabilities"] = json!({
         "vision": est_modele_vision(&modele.model_type, &modele.noms_amont),
         "reasoning": est_modele_raisonnement(&modele.noms_amont),
-        "tool_call": est_modele_outils(&modele.noms_amont),
     });
 
 
@@ -372,7 +356,6 @@ fn entree_lmstudio(prefixe: &str, modele: &ModeleExpose) -> serde_json::Value {
         "capabilities": { 
             "vision": est_modele_vision(&modele.model_type, &modele.noms_amont),
             "reasoning": est_modele_raisonnement(&modele.noms_amont),
-            "tool_call": est_modele_outils(&modele.noms_amont)
         },
     });
 

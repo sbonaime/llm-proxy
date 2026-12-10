@@ -118,7 +118,8 @@ charger_configuration() {
   if [[ "${ALBERT_API_KEY:-}" == crypt:* ]]; then
     ALBERT_API_KEY="$(cd "${RACINE}" && cargo run --quiet -- --key)"
   fi
-  : "${ALBERT_API_URL:?ALBERT_API_URL manque : à poser dans le .env ou dans le shell}"
+  # Même défaut que le proxy (src/config/mod.rs).
+  ALBERT_API_URL="${ALBERT_API_URL:-https://albert.api.etalab.gouv.fr/v1}"
   : "${ALBERT_API_KEY:?ALBERT_API_KEY manque : à poser dans le .env ou dans le shell}"
 }
 

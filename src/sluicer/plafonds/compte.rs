@@ -4,7 +4,7 @@
 use super::{
     Plafonds, QuotaRouteur, QuotasRouteurs, RELEVE_PLAFONDS, RELEVE_PLAFONDS_ECHEC, TIMEOUT_LIMITES,
 };
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
 use std::time::Duration;
 
 /// Le corps de `/v1/limits`.
@@ -31,6 +31,7 @@ struct LimitesModele {
 /// Lit les plafonds d'un corps de `/v1/limits`, un jeu par modèle.
 pub fn quotas_par_routeur(corps: &str) -> Result<QuotasRouteurs> {
     let compte: LimitesCompte = serde_json::from_str(corps).context("Corps de /limits")?;
+    ensure!(!compte.data.is_empty(), "Aucun modèle dans /limits");
 
     let mut routeurs = QuotasRouteurs::new();
     for modele in compte.data {

@@ -83,10 +83,12 @@ async fn le_releve_lit_v1_limits() {
     assert_eq!(sluicer.plafonds.tpm_de("gpt-oss-120b"), Some(246_000));
 }
 
+/// Une liste vide est un relevé raté : les plafonds connus restent en place.
 #[test]
-fn un_corps_illisible_ne_donne_pas_de_plafond() {
+fn un_corps_sans_quota_est_un_echec() {
     assert!(quotas_par_routeur("pas du json").is_err());
     assert!(quotas_par_routeur(r#"{"object":"userInfo"}"#).is_err());
+    assert!(quotas_par_routeur(r#"{"data":[]}"#).is_err());
 }
 
 /// Chaque modèle prend son propre plafond. Valeurs mesurées le 2026-09-02.

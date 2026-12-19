@@ -61,6 +61,53 @@ async fn un_503_est_repris_comme_un_502() {
     assert_eq!(server.received_requests().await.unwrap().len(), 3);
 }
 
+/// Vu le 2026-12-08 sur openweight-large.
+#[tokio::test(start_paused = true)]
+async fn un_modele_sature_est_repris_sans_compter_de_panne() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(
+            ResponseTemplate::new(503)
+                .insert_header("Retry-After", "2")
+                .set_body_string(r#"{"detail":"Model is too busy, please try again later."}"#),
+        )
+        .up_to_n_times(3)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("OK"))
+        .mount(&server)
+        .await;
+    let client = Client::new();
+    let throttle = ThrottleState::new();
+    let metriques = crate::metriques::Metriques::new();
+    let sante = SanteBackend::new();
+    let delais = std::sync::Mutex::new(Vec::new());
+    let retenir = |prevue: std::time::Duration| {
+        delais.lock().expect("délais").push(prevue.as_secs());
+        assert!(sante.instantane().is_empty(), "saturé n'est pas en panne");
+        retenir_de_test(prevue)
+    };
+    let retenir_panne = |_| panic!("une saturation n'est pas une panne");
+
+    let result = execute_with_retry(
+        &client,
+        &url_for(&server),
+        en_tetes(),
+        empty_body(),
+        SuiviModele {
+            retenir: &retenir,
+            retenir_panne: &retenir_panne,
+            ..suivi_de_panne(&throttle, &metriques, &sante, PALIER_PANNE_TEST)
+        },
+    )
+    .await;
+
+    assert!(result.is_ok());
+    assert_eq!(*delais.lock().expect("délais"), vec![2, 6, 12]);
+    assert!(sante.incidents().is_empty());
+}
+
 /// Un 504 dit que le backend a reçu la requête : la reprendre la ferait
 /// générer puis facturer deux fois. Elle remonte donc telle quelle.
 #[tokio::test(start_paused = true)]

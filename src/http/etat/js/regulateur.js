@@ -115,7 +115,7 @@ function lignesCumulees(compteurs, vie) {
     + ligne("ok", "⏳", "requêtes retenues", nombre(compteurs.portillon),
             cumul + parPlafond, "portillon")
     + ligne("ok", "🪣", "réponses différées", nombre(compteurs.spreader), null, "spreader")
-    + ligne("ok", "🔁", "reprises après 429", nombre(compteurs.reprise), null, "reprise")
+    + ligne("ok", "🔁", "reprises après refus", nombre(compteurs.reprise), null, "reprise")
     /* En dernier : c'est le compteur qui reste à zéro le plus souvent. */
     + ligne("ok", "🔌", "reprises sur panne", nombre(compteurs.panne), null, "panne")
     /* Sa propre ligne : la part couvre les quatre natures. */

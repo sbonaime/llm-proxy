@@ -223,6 +223,33 @@ fn seuls_502_et_503_sont_des_pannes_reprisables() {
     assert!(!est_panne_amont(200));
 }
 
+#[test]
+fn seul_le_503_too_busy_est_une_saturation() {
+    let sature = r#"{"detail":"Model is too busy, please try again later."}"#;
+    assert!(est_saturation(503, sature));
+    assert!(!est_saturation(502, sature));
+    assert!(!est_saturation(
+        503,
+        r#"{"detail":"Model is temporarily unavailable."}"#
+    ));
+}
+
+#[test]
+fn la_saturation_suit_le_delai_d_albert() {
+    let delais = |retry_after| -> Vec<u64> {
+        (1..=6)
+            .map(|n| delai_saturation(n, retry_after, Duration::from_secs(60)).as_secs())
+            .collect()
+    };
+    assert_eq!(delais(Some("2")), [2, 6, 12, 24, 48, 60]);
+    assert_eq!(delais(Some("20")), [20, 20, 20, 24, 48, 60]);
+    // Bornes : jamais zéro, jamais des heures.
+    assert_eq!(delais(Some("0"))[0], 1);
+    assert_eq!(delais(Some("86400"))[0], MAX_RETRY_AFTER_SECONDS);
+    // Sans délai lisible, les marches habituelles.
+    assert_eq!(delais(None), [6, 12, 24, 48, 60, 60]);
+}
+
 /// Les quatre premières attentes reprennent les marches du 429.
 #[test]
 fn les_premieres_attentes_suivent_le_backoff() {

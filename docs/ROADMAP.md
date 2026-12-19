@@ -273,10 +273,8 @@ tournent sur un vLLM plus ancien et leurs contournements restent utiles.
 - [ ] Fin décembre, lire les journaux du poste et du pi4. Aucune correction
   DSML depuis le 2026-12-01 : couper le rattrapage, avec une variable du
   `.env`.
-- [ ] Un 503 "Model is too busy" au journal : c'est le refus d'admission QoS
-  d'OpenGateLLM 0.9.3. Le proxy le traite comme une panne : il ignore son
-  `Retry-After` et marque le modèle en panne sur la page. Respecter ce délai
-  et ne plus compter la panne. Aucun cas vu au 2026-11-23.
+- [x] Un 503 "Model is too busy" : respecter le `Retry-After` et ne plus
+  compter de panne. Vu le 2026-12-08, corrigé le 2026-12-19.
 - [ ] Un ticket sur deepseek ou sur les appels d'outil : le régler avant de
   couper le rattrapage DSML. Personne n'a vérifié le cas exact du ticket 95
   (balise fermante seule) sur un vLLM corrigé.

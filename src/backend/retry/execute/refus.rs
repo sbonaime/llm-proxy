@@ -5,7 +5,8 @@
 //! La boucle d'envoi, elle, vit dans [`super`].
 
 use super::super::classify::{
-    classify_429, delai_panne_amont, extract_detail, LimitKind, RetryDecision, MAX_RETRIES,
+    classify_429, delai_panne_amont, delai_saturation, extract_detail, LimitKind, RetryDecision,
+    MAX_RETRIES,
 };
 use super::super::throttle::{
     format_duration_human, ThrottleState, RECENT_429_BACKOFF_OFFSET, RECENT_429_WINDOW,
@@ -64,6 +65,15 @@ pub(super) fn decalage_backoff(model: &str, throttle: &ThrottleState) -> u32 {
     RECENT_429_BACKOFF_OFFSET
 }
 
+/// L'en-tête `Retry-After` d'une réponse, s'il est lisible.
+pub(super) fn lire_retry_after(response: &reqwest::Response) -> Option<String> {
+    response
+        .headers()
+        .get("Retry-After")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string)
+}
+
 /// Classe un 429 reçu et applique la décision : attente puis `Ok(())`, ou
 /// abandon en renvoyant l'erreur à remonter au client.
 pub(super) async fn traiter_429(
@@ -72,11 +82,7 @@ pub(super) async fn traiter_429(
     backoff_offset: u32,
     suivi: SuiviModele<'_>,
 ) -> Result<()> {
-    let retry_after = response
-        .headers()
-        .get("Retry-After")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
+    let retry_after = lire_retry_after(&response);
     let body = response.text().await.unwrap_or_default();
 
     // Le corps est rendu ici et nulle part ailleurs : une reprise réussie le
@@ -127,18 +133,17 @@ pub(super) async fn traiter_429(
 /// Ne rend jamais d'erreur : la reprise sur panne ne s'arrête pas d'elle-même.
 /// Seul le retour d'Albert ou le client qui raccroche sort de la boucle.
 pub(super) async fn traiter_panne_amont(
-    response: reqwest::Response,
+    statut: reqwest::StatusCode,
+    corps: &str,
     attempt: u32,
     suivi: SuiviModele<'_>,
 ) {
-    let statut = response.status();
     let delai = delai_panne_amont(attempt, suivi.intervalle_panne);
 
     // Le 503 d'Albert porte un `detail` lisible ; le 502 vient de nginx et sert
     // une page HTML, dont l'aperçu tronqué nomme au moins le frontal.
-    let corps = response.text().await.unwrap_or_default();
-    let motif = extract_detail(&corps)
-        .unwrap_or_else(|| format_body_preview(&corps, APERCU_ERREUR_MAX_CHARS));
+    let motif = extract_detail(corps)
+        .unwrap_or_else(|| format_body_preview(corps, APERCU_ERREUR_MAX_CHARS));
 
     suivi
         .sante
@@ -169,6 +174,23 @@ pub(super) async fn traiter_panne_amont(
     }
 
     let _garde = (suivi.retenir_panne)(delai);
+    tokio::time::sleep(delai).await;
+}
+
+/// Attend avant de réessayer un modèle saturé, sans noter de panne.
+pub(super) async fn attendre_modele_sature(
+    attempt: u32,
+    retry_after: Option<&str>,
+    suivi: SuiviModele<'_>,
+) {
+    let delai = delai_saturation(attempt, retry_after, suivi.intervalle_panne);
+    tracing::warn!(
+        "🔁 {} saturé chez Albert, tentative {} → reprise dans {}s",
+        suivi.model,
+        attempt,
+        delai.as_secs()
+    );
+    let _garde = (suivi.retenir)(delai);
     tokio::time::sleep(delai).await;
 }
 

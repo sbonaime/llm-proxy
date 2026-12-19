@@ -19,7 +19,7 @@ static PROCHAINE_ATTENTE: AtomicU64 = AtomicU64::new(0);
 pub(super) enum Nature {
     /// Avant l'envoi : la requête n'est pas encore partie.
     Portillon,
-    /// Après un 429 : la requête repart quand la fenêtre rouvre.
+    /// Après un refus : 429 ou modèle saturé.
     Reprise,
     /// Après un 502 ou un 503 : Albert est tombé, la requête repart tant qu'il
     /// n'est pas revenu. Séparée de [`Nature::Reprise`] parce qu'elle ne

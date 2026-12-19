@@ -12,7 +12,7 @@
 
 mod refus;
 
-use super::classify::est_panne_amont;
+use super::classify::{est_panne_amont, est_saturation};
 use super::throttle::ThrottleState;
 use crate::backend::sante::STATUT_RESEAU;
 use crate::sluicer::GardeAttente;
@@ -20,8 +20,8 @@ use crate::utils::format_body_preview;
 use anyhow::{Context, Result};
 use bytes::Bytes;
 use refus::{
-    decalage_backoff, erreur_statut_amont, refus_par_cooldown, traiter_429, traiter_panne_amont,
-    APERCU_ERREUR_MAX_CHARS,
+    attendre_modele_sature, decalage_backoff, erreur_statut_amont, lire_retry_after,
+    refus_par_cooldown, traiter_429, traiter_panne_amont, APERCU_ERREUR_MAX_CHARS,
 };
 use reqwest::{Client, Response, StatusCode};
 
@@ -136,6 +136,7 @@ pub async fn execute_with_retry(
     let backoff_offset = decalage_backoff(suivi.model, suivi.throttle);
     let mut attempt: u32 = 0;
     let mut pannes: u32 = 0;
+    let mut saturations: u32 = 0;
 
     loop {
         let response = client
@@ -152,11 +153,17 @@ pub async fn execute_with_retry(
         let status = response.status();
 
         if est_panne_amont(status.as_u16()) {
-            // Compteur distinct de celui des 429 : les deux backoffs ne
-            // comptent pas les mêmes tentatives. `saturating_add` parce que
-            // cette boucle-ci n'a pas de fin.
-            pannes = pannes.saturating_add(1);
-            traiter_panne_amont(response, pannes, suivi).await;
+            let retry_after = lire_retry_after(&response);
+            let corps = response.text().await.unwrap_or_default();
+            // Un compteur par cause, chacune a son backoff. `saturating_add` :
+            // cette boucle n'a pas de fin.
+            if est_saturation(status.as_u16(), &corps) {
+                saturations = saturations.saturating_add(1);
+                attendre_modele_sature(saturations, retry_after.as_deref(), suivi).await;
+            } else {
+                pannes = pannes.saturating_add(1);
+                traiter_panne_amont(status, &corps, pannes, suivi).await;
+            }
             continue;
         }
 

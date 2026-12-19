@@ -17,6 +17,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - Par défaut, le proxy ne réécrit plus les identifiants d'appel d'outil ni n'insère de tour assistant entre `tool` et `user`. Les quatre modèles de conversation d'Albert acceptent les deux depuis le 2 décembre (`scripts-test/utilite-proxy/mesurer.md`). `TOOL_CALL_ID_REWRITE=true` et `TOOL_USER_BRIDGE=true` les rétablissent.
 
 ### Corrigé
+- Un modèle saturé (503 "Model is too busy") n'est plus montré en panne. Le proxy attend le délai donné par Albert avant de réessayer.
 - `REASONING_POLICY=actif` ou `coupe` agit enfin sur gemma (openweight-medium) : le proxy pose `enable_thinking` à côté de `thinking`, que gemma ignorait.
 - `dsh-albert.mjs` écarte `openweight-ocr` par son nom : sa fenêtre ne l'écarte plus et Albert lui refuse les outils (400).
 - Page d'état : la légende des 24 h écrit "pannes : hier 20 h" au lieu de "pannes à hier 20 h".

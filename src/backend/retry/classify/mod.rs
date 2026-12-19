@@ -242,5 +242,23 @@ pub fn delai_panne_amont(attempt: u32, palier: Duration) -> Duration {
     }
 }
 
+/// Un 503 "too busy" : le modèle est saturé, pas en panne.
+pub fn est_saturation(statut: u16, corps: &str) -> bool {
+    statut == 503 && corps.to_lowercase().contains("too busy")
+}
+
+/// Délai avant de réessayer un modèle saturé : celui d'Albert, puis les marches
+/// de la panne, car un modèle fermé répond aussi "too busy".
+pub fn delai_saturation(attempt: u32, retry_after: Option<&str>, palier: Duration) -> Duration {
+    let Some(secondes) = retry_after.and_then(|valeur| valeur.trim().parse::<u64>().ok()) else {
+        return delai_panne_amont(attempt, palier);
+    };
+    let demande = Duration::from_secs(secondes.clamp(1, MAX_RETRY_AFTER_SECONDS));
+    if attempt <= 1 {
+        return demande;
+    }
+    demande.max(delai_panne_amont(attempt - 1, palier))
+}
+
 #[cfg(test)]
 mod tests;

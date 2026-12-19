@@ -489,6 +489,9 @@ Le proxy la renvoie après 6, 12, 24 puis 48 secondes, ensuite toutes les
 contrairement aux 429 : jusqu'à ce qu'Albert réponde ou que le client
 raccroche. `RETRY_ENABLED=false` la coupe avec le reste.
 
+Un 503 "Model is too busy" n'est pas une panne : le modèle est saturé. Le proxy
+attend le `Retry-After` d'Albert, puis suit les mêmes marches.
+
 Cette reprise n'arme pas de cooldown : indexé par modèle comme le quota qui le
 déclenche, il ferait refuser localement, avec un 429 mensonger, un modèle qui
 n'y est pour rien.

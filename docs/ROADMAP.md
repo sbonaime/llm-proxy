@@ -432,8 +432,8 @@ l'interface sans passer en 2.0. Pas avant :
 - [ ] Découpler le JSON de `/status` des structures internes : renommer un
   champ interne le change aujourd'hui.
 - [ ] Tenir un mois sans changement cassant de configuration ni de `/status`
-  (compteur reparti le 16 septembre 2026 avec la 0.21.0 : deux défauts et deux
-  champs de `/status` changés le même jour ; pas de 1.0.0 avant la mi-octobre).
+  (compteur reparti le 2026-12-19 : `/status` a perdu `tpm_plafond` et
+  `sluicer.plafonds.tpm` ; pas de 1.0.0 avant le 2027-01-19).
 - [ ] Attendre qu'Albert se stabilise : comptage du cache et plafonds du compte
   changent encore sans prévenir.
 

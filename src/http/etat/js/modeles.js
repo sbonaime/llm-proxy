@@ -214,9 +214,8 @@ function partCompte(appelsProxy, total) {
     return "";
   }
   const part = Math.min(100, Math.round((appelsProxy / total) * 100));
-  const texte = "Le proxy pèse " + part + " % des " + nombre(total)
-    + " appel(s) passés par la clé " + libelleDepuis;
-  return part < 50 ? texte + " : le reste du quota part ailleurs." : phrase(texte);
+  return phrase("Le proxy pèse " + part + " % des " + nombre(total)
+    + " appel(s) passés par la clé " + libelleDepuis);
 }
 
 /* Même début que les cumuls, en secondes, sinon la part dépasse 100 %. */

@@ -30,7 +30,7 @@ assert.match(cartes.compte.innerHTML,
              /requêtes, RPD <span class="saturation chaud">85 %<\/span>, 900\s000\s\/\s1\s280\s000 jetons, TPD <span class="saturation tiede">70 %<\/span>/);
 /* Et le niveau de la ligne suit les mêmes paliers. */
 assert.match(cartes.compte.innerHTML, /niv err[^>]*>🗓<\/span><span class="cle"[^>]*>openweight-large/);
-/* Compte non rattaché : le quota manquant se dit inconnu, pas absent. */
+/* Compte pas encore lu : le quota manquant se dit inconnu, pas absent. */
 assert.match(cartes.compte.innerHTML, /deepseek-v4-flash<\/span>.*?RPD inconnu/);
 /* "du jour" ne se répète plus par modèle : il est dans la bulle de la clé. */
 assert.match(cartes.compte.innerHTML,
@@ -151,7 +151,7 @@ afficherSluicer({ ...base, backend: { panne: null } });
 assert.doesNotMatch(cartes.sluicer.innerHTML, /Albert injoignable/);
 
 /*
-Compte rattaché et modèle sans quota du jour : "sans RPD" et non "inconnu".
+Compte lu et modèle sans quota du jour : "sans RPD" et non "inconnu".
 Les deux se ressemblaient et n'appellent pas la même correction.
 */
 afficherCompte({
@@ -250,7 +250,7 @@ afficherCompte({
 assert.ok(!cartes.compte.innerHTML.includes('class="segments"'));
 
 /*
-Compte rattaché et modèle sans quota : la rangée reste, éteinte. Une ligne
+Compte lu et modèle sans quota : la rangée reste, éteinte. Une ligne
 sans rangée au milieu de cinq qui en ont se lisait comme un oubli.
 */
 afficherCompte({

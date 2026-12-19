@@ -17,7 +17,7 @@ function alertesCompte(plafonds) {
   if (plafonds.compte_aligne) {
     return "";
   }
-  return ligne("warn", "📉", "plafonds du compte", "inconnus", "pas encore relevés");
+  return ligne("warn", "📉", "plafonds du compte", "inconnus", "non relevés");
 }
 
 /* Part d'un plafond occupée, -1 quand il n'y en a pas : les modèles sans limite
@@ -31,8 +31,7 @@ function partJour(conso) {
 }
 
 /* Ce que la ligne dit d'une limite : la part occupée ou pourquoi il n'y en a
-   pas. Rattaché sans quota se dit "illimité", non rattaché "inconnu" : les deux
-   se ressemblaient et n'appellent pas la même correction. */
+   pas : "illimité" si le compte est lu, "inconnu" sinon. */
 function partDuJour(occupee, aligne, grandeur) {
   if (occupee < 0) {
     return grandeur + (aligne ? " illimité" : " inconnu");
@@ -41,7 +40,7 @@ function partDuJour(occupee, aligne, grandeur) {
     + occupee + " %</span>";
 }
 
-/* La rangée d'une ligne du jour. Sans quota mais le compte rattaché, elle reste
+/* La rangée d'une ligne du jour. Sans quota mais le compte lu, elle reste
    et s'éteint : on sait qu'il n'y a pas de limite. Quota inconnu, rien à
    montrer. */
 function segmentsDuJour(consomme, quota, aligne, grandeur) {

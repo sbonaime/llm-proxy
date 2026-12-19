@@ -386,7 +386,7 @@ function segments(consomme, plafond) {
   return rangeeSegments(segmentsAllumes(consomme, plafond), "segments", "");
 }
 
-/* Modèle sans cette limite alors que le compte est rattaché : la rangée reste,
+/* Modèle sans cette limite alors que le compte est lu : la rangée reste,
    éteinte et pâlie. Une ligne sans rangée au milieu de celles qui en ont se
    lisait comme un oubli. */
 function segmentsLibres(grandeur) {

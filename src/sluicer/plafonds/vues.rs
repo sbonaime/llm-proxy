@@ -18,8 +18,7 @@ impl Plafonds {
 
     /// Retient un refus d'authentification ou l'efface dès qu'un relevé passe.
     ///
-    /// Albert répond 401 sur `/models` et 403 sur `/me/info` pour la même clé
-    /// invalide : les deux codes disent la même chose.
+    /// Albert répond 401 ou 403 selon la route pour la même clé invalide.
     pub fn noter_refus_cle(&self, code: u16) {
         let Ok(mut refus) = self.refus_cle.lock() else {
             return;

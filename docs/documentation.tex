@@ -236,7 +236,7 @@ Toute la configuration passe par des variables d'environnement, lues dans le fic
 \verb|ALBERT_API_URL| & URL de base de l'API Albert & \url{https://albert.api.etalab.gouv.fr/v1} \\
 \verb|ALBERT_FALLBACK_MODEL| & Modèle Albert de repli si un modèle Claude est demandé sans passthrough & \verb|openweight-large| \\
 \verb|ALBERT_FALLBACK_|\textit{palier} & Modèle de repli propre à un palier & (le général) \\
-\verb|ALBERT_RPM| & Plafonds de requêtes par minute posés à la main, \verb|modele:valeur,...|, quand la déduction du compte se trompe & \emph{vide} \\
+\verb|ALBERT_RPM| & Plafonds de requêtes par minute posés à la main, \verb|modele:valeur,...| ; ils l'emportent sur le compte & \emph{vide} \\
 \verb|ALBERT_TIMEOUT_SECS| & Délai maximal d'un appel à Albert, en secondes & \verb|300| \\
 \verb|ALIAS_MODELES| & Autres noms de modèle acceptés en entrée, \verb|modele:alias,...|, pour Claude Desktop & \emph{vide} \\
 \verb|ANTHROPIC_API_KEY| & Clé d'API Anthropic (en-tête \verb|x-api-key|), requise si le passthrough est actif & \emph{vide} \\

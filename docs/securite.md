@@ -31,11 +31,12 @@ porter.
   en toutes méthodes, `POST /v1/search`. Jeton exigé comme sur l'API, pas de
   CORS, refus (403) de toute requête portant `Origin`, clé du proxy relayée.
   Quiconque atteint le port peut lire et modifier les collections du compte
-- **Données de compte exposées :** `/v1/me`, `/v1/limits` et `/v1/usage` relaient la
-  réponse d'Albert sans la filtrer, avec la clé du proxy. Quiconque atteint le
-  port peut donc lire l'adresse électronique du titulaire, les quotas et les
-  coûts. Toute page ouverte dans le navigateur le peut aussi, puisque ces routes
-  portent le CORS permissif. À peser si le proxy dépasse la boucle locale
+- **Données de compte exposées :** `/v1/me`, `/v1/limits` et `/v1/usage`
+  relaient la réponse d'Albert sans la filtrer, avec la clé du proxy. Quiconque
+  atteint le port peut donc lire l'adresse électronique du titulaire, les
+  quotas et les coûts. Toute page ouverte dans le navigateur le peut aussi,
+  puisque ces routes portent le CORS permissif. À peser si le proxy dépasse la
+  boucle locale
 - **Envoi de fichiers :** `/v1/audio/transcriptions` accepte un fichier audio et
   le relaie à Albert avec la clé du proxy. Comme les autres routes de l'API,
   elle porte le CORS permissif : une page ouverte dans le navigateur peut donc

@@ -7,7 +7,7 @@
 
 Le protocole [Agent Client Protocol](https://agentclientprotocol.com/get-started/introduction) (ACP) permet l'échange d'informations entre le serveur [Claude Agent ACP](https://github.com/agentclientprotocol/claude-agent-acp) et des éditeurs de code ou des IDE. Ce guide explique comment utiliser ce serveur avec `llm-proxy`.
 
-Testé avec la version `0.117.0` dans [ce dépôt](https://github.com/agentclientprotocol/claude-agent-acp/releases/tag/v0.117.1) 
+Testé avec la version `0.117.0` dans [ce dépôt](https://github.com/agentclientprotocol/claude-agent-acp/releases/tag/v0.117.0)
 (`Claude Code 2.1.341` et `claude-agent-acp 0.117.0`).
 
 Pour connecter Claude Agent ACP au proxy, exportez les mêmes variables d'environnement 

@@ -1,4 +1,4 @@
-/* Les plafonds du compte : par modèle, ou communs avant le premier relevé. */
+/* Les plafonds du compte, par modèle. */
 
 const { assert, cartes, base } = require("./commun");
 
@@ -11,21 +11,18 @@ afficherCompte({
   sluicer: {
     ...base.sluicer,
     plafonds: {
-      tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 3720 },
       compte_aligne: false, tpm_modeles: [],
       rpm: [{ modele: "deepseek-v4-flash", valeur: 50, source: "cité par un refus", depuis_secs: 1740 }],
       rpd: [], tpd: [],
     },
   },
 });
-/* Le plafond commun reste hors du pli : il vaut pour tous les modèles. */
-assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">246\s000</);
-assert.match(cartes.compte.innerHTML, /compte il y a 1 h 2 min/);
-/* Une ligne par modèle, ses quatre grandeurs en suffixe. Le TPM reprend le
-   repli commun, qui est ce que le régulateur applique ; sans rattachement, un
+/* Le compte n'est pas encore lu : la carte le dit. */
+assert.match(cartes.compte.innerHTML, /plafonds du compte<\/span><span class="val">inconnus</);
+/* Une ligne par modèle, ses quatre grandeurs en suffixe. Avant le relevé, un
    quota absent se dit "inconnu" et non "illimité". */
 assert.match(cartes.compte.innerHTML,
-             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM 246\s000 · RPD inconnu · TPD inconnu/);
+             /class="cle"[^>]*>deepseek-v4-flash<\/span><span class="val"><\/span><span class="suffixe">RPM 50 · TPM inconnu · RPD inconnu · TPD inconnu/);
 /* Un plafond appris d'un refus garde sa provenance dans l'infobulle. */
 assert.match(cartes.compte.innerHTML, /title="Plafonds du compte, cité par un refus"/);
 /*
@@ -37,16 +34,12 @@ la consommation change à chaque appel. Seul leur âge mérite le résumé.
 assert.match(cartes.compte.innerHTML,
              /<summary>plafonds du compte : 1 modèle\(s\), refus il y a 29 min<\/summary>/);
 
-/*
-14 ter. Rattachés à leur modèle, les plafonds de jetons se lisent comme ceux
-de requêtes et le plafond commun n'a plus lieu d'être affiché.
-*/
+/* 14 ter. Les plafonds de jetons se lisent comme ceux de requêtes. */
 afficherCompte({
   ...base,
   sluicer: {
     ...base.sluicer,
     plafonds: {
-      tpm: { valeur: 128000, source: "plus bas plafond du compte", depuis_secs: 10 },
       compte_aligne: true,
       tpm_modeles: [
         { modele: "deepseek-v4-flash", valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 },
@@ -63,22 +56,11 @@ assert.match(cartes.compte.innerHTML,
 /* Le modèle sans RPM le dit, au lieu de laisser un trou. */
 assert.match(cartes.compte.innerHTML,
              /openweight-medium<\/span><span class="val"><\/span><span class="suffixe">RPM illimité · TPM 128\s000/);
-/* Le commun ne paraît plus : chaque modèle a le sien. */
-assert.ok(!cartes.compte.innerHTML.includes("plafond TPM commun"));
+/* Le compte est lu : plus d'alerte. */
+assert.ok(!cartes.compte.innerHTML.includes("inconnus"));
 
-/* 14 quater. Sans rattachement, le plus bas plafond revient, pour tous. */
-afficherCompte({
-  ...base,
-  sluicer: {
-    ...base.sluicer,
-    plafonds: {
-      tpm: { valeur: 128000, source: "plus bas plafond du compte", depuis_secs: 10 },
-      compte_aligne: false, tpm_modeles: [], rpm: [], rpd: [], tpd: [],
-    },
-  },
-});
-assert.match(cartes.compte.innerHTML, /plafond TPM commun<\/span><span class="val">128\s000<\/span>/);
-/* Aucun plafond par modèle : pas de pli des plafonds, la ligne commune suffit. */
+/* 14 quater. Aucun plafond connu : pas de pli des plafonds. */
+afficherCompte(base);
 assert.ok(!cartes.compte.innerHTML.includes('data-cle="plafonds"'));
 
 /*
@@ -112,8 +94,8 @@ assert.strictEqual(cartes["carte-retry"].hidden, true);
    vide au rythme du compte à rebours. Chaque rangée se lit [pleins, sortants
    encore allumés, éteints]. */
 const plafondsSortie = {
-  tpm: { valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 },
-  compte_aligne: false, tpm_modeles: [], rpd: [], tpd: [],
+  compte_aligne: true, rpd: [], tpd: [],
+  tpm_modeles: [{ modele: "deepseek-v4-flash", valeur: 246000, source: "relevé sur le compte", depuis_secs: 10 }],
   rpm: [{ modele: "deepseek-v4-flash", valeur: 100, source: "relevé sur le compte", depuis_secs: 10 }],
 };
 const fenetreSortie = {

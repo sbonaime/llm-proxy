@@ -42,24 +42,11 @@ function afficherBandeau(etat) {
   pouls.textContent = "● online";
 }
 
-/* Le repli commun ne sert que si les plafonds ne sont pas rattachés. Sur un
-   compte rattaché, un modèle sans TPM sur son routeur n'en a pas du tout et
-   le sluicer ne le retient pas : lui prêter le repli inventerait une part. */
-function poserPlafondsDuReleve(etat) {
-  if (!etat.sluicer) {
-    poserPlafonds(etat.tpm_plafond, []);
-    return;
-  }
-  const plafonds = etat.sluicer.plafonds;
-  const repli = plafonds.compte_aligne ? null : etat.tpm_plafond;
-  poserPlafonds(repli, plafonds.tpm_modeles);
-}
-
 function afficher(etat) {
   cartesReecrites = false;
   libelleDepuis = depuisLibelle(etat);
   afficherBandeau(etat);
-  poserPlafondsDuReleve(etat);
+  poserPlafonds(etat.sluicer ? etat.sluicer.plafonds.tpm_modeles : []);
   afficherSluicer(etat);
   afficherCompte(etat);
   /* La fenêtre du régulateur, pas les métriques : c'est sur elle que le proxy
@@ -178,7 +165,7 @@ quotaRestaurer(Date.now());
 restaurerCartes();
 /* Le seul tracé qui ne suive pas un point neuf : ensuite la courbe n'est
    redessinée qu'aux trente secondes, pour ne pas tuer l'infobulle au survol. */
-afficherCourbeQuota(PLAFOND);
+afficherCourbeQuota();
 appliquerVue();
 window.addEventListener("hashchange", appliquerVue);
 

@@ -146,7 +146,7 @@ const base = {
   fonctionnement_cumule_secs: 3600,
   compte_depuis: null,
   sluicer: {
-    plafonds: { tpm: null, tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [],
+    plafonds: { tpm_modeles: [], rpm: [], compte_aligne: false, rpd: [], tpd: [],
                 cle_refusee: null },
     fenetres: [],
     en_cours: [],

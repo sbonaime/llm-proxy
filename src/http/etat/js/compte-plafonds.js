@@ -2,23 +2,14 @@
    les montre. Séparé de la carte : ces valeurs ne bougent pas d'un jour à
    l'autre, là où la consommation change à chaque appel. */
 
-/* D'où vient un plafond et depuis quand, en abrégé : le libellé complet ne
-   tenait pas dans une colonne de trois cartes et se coupait sur l'ancienneté,
-   qui dit pourtant si le chiffre est frais. Il reste au survol. */
+/* D'où vient un plafond, en abrégé. Le libellé complet reste au survol. */
 const SOURCE_COURTE = {
   "relevé sur le compte": "compte",
   "cité par un refus": "refus",
   "accepté par Albert": "accepté",
   "lu dans les en-têtes": "en-têtes",
-  "plus bas plafond du compte": "le plus bas",
   "posé en configuration": "configuré",
 };
-
-function provenance(plafond) {
-  const courte = SOURCE_COURTE[plafond.source] || plafond.source;
-  return '<span title="' + texte(plafond.source) + '">'
-    + texte(courte) + " " + anciennete(plafond.depuis_secs) + "</span>";
-}
 
 /* Le plafond d'un modèle dans une liste du relevé, s'il y figure. */
 function plafondDuModele(liste, modele) {
@@ -31,16 +22,6 @@ function plafondDuModele(liste, modele) {
 function valeurDuModele(liste, modele) {
   const pose = plafondDuModele(liste, modele);
   return pose ? pose.valeur : null;
-}
-
-/* Le TPM d'un modèle : le sien, sinon le plafond commun tant que le compte n'a
-   rien donné. Le régulateur fait pareil. */
-function tpmDuModele(plafonds, modele) {
-  const pose = valeurDuModele(plafonds.tpm_modeles, modele);
-  if (pose) {
-    return pose;
-  }
-  return plafonds.compte_aligne || !plafonds.tpm ? null : plafonds.tpm.valeur;
 }
 
 /* Les quatre tables du relevé avec leur sigle, dans l'ordre d'affichage. */
@@ -69,9 +50,7 @@ function modelesPlafonnes(plafonds) {
    nulle part ailleurs, c'est ici que son quota se lit. */
 function suffixePlafonds(plafonds, modele) {
   return listesPlafonds(plafonds).map(function (entree) {
-    const valeur = entree[0] === "TPM"
-      ? tpmDuModele(plafonds, modele)
-      : valeurDuModele(entree[1], modele);
+    const valeur = valeurDuModele(entree[1], modele);
     if (valeur) {
       return entree[0] + " " + nombre(valeur);
     }

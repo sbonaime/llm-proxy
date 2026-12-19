@@ -97,11 +97,6 @@ impl PlafondParModele {
             .map(|pose| pose.valeur)
     }
 
-    /// La seule valeur déduite du compte, sans les autres provenances.
-    pub fn deduit(&self, modele: &str) -> Option<u64> {
-        Some(self.compte.lock().ok()?.get(modele)?.valeur)
-    }
-
     fn pose(&self, modele: &str) -> Option<Pose> {
         let appris = self.appris.lock().ok().and_then(|table| {
             table

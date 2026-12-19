@@ -2,8 +2,7 @@
    Séparée du régulateur : ces lignes grandissent avec le nombre de modèles, là
    où les siennes sont fixes. */
 
-/* Ce qui passe avant les plis : la clé refusée, puis le plafond TPM commun
-   quand les plafonds ne sont pas rattachés à leurs modèles. */
+/* Ce qui passe avant les plis : la clé refusée, puis le compte pas encore lu. */
 function alertesCompte(plafonds) {
   /* La clé refusée passe avant tout le reste : sans elle, un compte vide se
      lit comme un proxy qui vient de démarrer. */
@@ -18,11 +17,7 @@ function alertesCompte(plafonds) {
   if (plafonds.compte_aligne) {
     return "";
   }
-  if (plafonds.tpm === null) {
-    return ligne("warn", "📉", "plafond TPM", "inconnu", "aucun contrôle appliqué");
-  }
-  return ligne("ok", "📉", "plafond TPM commun", nombre(plafonds.tpm.valeur),
-               "TPM, " + provenance(plafonds.tpm));
+  return ligne("warn", "📉", "plafonds du compte", "inconnus", "pas encore relevés");
 }
 
 /* Part d'un plafond occupée, -1 quand il n'y en a pas : les modèles sans limite
@@ -89,7 +84,7 @@ function rangeesLimites(limites, aligne) {
    minute, sur la fenêtre du régulateur. `lissage` est le seuil en pourcentage,
    0 quand il est coupé. */
 function ligneMinute(fenetre, plafonds, aligne, retenue, lissage) {
-  const tpm = tpmDuModele(plafonds, fenetre.modele);
+  const tpm = valeurDuModele(plafonds.tpm_modeles, fenetre.modele);
   const rpm = valeurDuModele(plafonds.rpm, fenetre.modele);
 
   /* Un point gris devant le modèle, le feu quand le régulateur le retient. */

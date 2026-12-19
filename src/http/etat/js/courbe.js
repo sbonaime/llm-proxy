@@ -145,21 +145,20 @@ Une barre par relevé, à la part de son propre plafond. Sans plafond connu la
 hauteur suit le pic observé et la couleur se tait : une barre haute ne dirait
 alors que "le plus chargé des relevés", pas "près de la limite".
 */
-function barresQuota(echelle, plafond) {
+function barresQuota(echelle) {
   return quotaPoints.map(function (point) {
     const connue = point.p !== null && point.p !== undefined;
     const part = connue
       ? Math.min(100, point.p)
       : Math.min(100, Math.round((point.v / echelle) * 100));
-    /* La couleur demande un dénominateur réel : celui du point ou, à défaut,
-       le plafond commun passé à la courbe. Les cinq tranches de la page servent
+    /* La couleur demande une part connue. Les cinq tranches de la page servent
        aussi ici, à raison de vingt points chacune. */
     /* Sous 1 %, la barre a la hauteur du trait de base : même couleur, sinon la
        ligne se mouchette. L'infobulle garde le compte exact. */
     let tranche = "";
     if (part < 1) {
       tranche = "zero";
-    } else if (connue || plafond) {
+    } else if (connue) {
       tranche = TRANCHES[Math.min(19, Math.floor(part / 5))];
     }
     return '<span class="' + tranche + '" style="height:' + Math.max(2, part)
@@ -167,10 +166,7 @@ function barresQuota(echelle, plafond) {
   });
 }
 
-/* Le plafond est passé plutôt que lu dans le global : la fonction devient
-   vérifiable sans monter toute la page. Il ne sert plus que d'échelle de
-   secours, chaque point portant la part de son propre modèle. */
-function afficherCourbeQuota(plafond) {
+function afficherCourbeQuota() {
   const figure = document.getElementById("courbe-quota");
   const trace = document.getElementById("trace-quota");
   const legende = document.getElementById("legende-quota");
@@ -186,8 +182,7 @@ function afficherCourbeQuota(plafond) {
   /* Sans plafond connu, l'échelle suit la plus grosse barre, pas le pic : ce
      dernier est choisi à la part et peut être plus petit en jetons, ce qui
      écrêtait les barres au-dessus de lui. */
-  const echelle = plafond || plusGrosseBarre() || 1;
-  const remplies = barresQuota(echelle, plafond);
+  const remplies = barresQuota(plusGrosseBarre() || 1);
 
   /*
   Les emplacements non relevés sont rendus vides plutôt qu'omis, puis posés à
@@ -197,15 +192,11 @@ function afficherCourbeQuota(plafond) {
   const vides = new Array(QUOTA_POINTS - remplies.length)
     .fill('<span class="vide"></span>').join("");
   trace.innerHTML = vides + remplies.join("");
-  legende.textContent = legendeCourbe(pic, echelle, plafond);
+  legende.textContent = legendeCourbe(pic);
 }
 
 /* La légende sous la courbe : durée couverte, pic et modèles qui l'ont tenu. */
-function legendeCourbe(pic, echelle, plafond) {
-  let partPic = pic.part;
-  if (pic.part === null && plafond) {
-    partPic = Math.round((pic.jetons / echelle) * 100);
-  }
+function legendeCourbe(pic) {
   const minutes = Math.round((quotaPoints.length - 1) * QUOTA_PAS_MS / 60000);
 
   let legende = minutes < 1 ? "moins d'une minute" : minutes + " min";
@@ -213,8 +204,8 @@ function legendeCourbe(pic, echelle, plafond) {
   if (pic.heure) {
     legende += " à " + pic.heure;
   }
-  if (partPic !== null) {
-    legende += " (" + partPic + " % du plafond)";
+  if (pic.part !== null) {
+    legende += " (" + pic.part + " % du plafond)";
   }
   const qui = modelesDeLaCourbe();
   if (qui) {

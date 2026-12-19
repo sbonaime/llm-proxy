@@ -6,12 +6,12 @@ relevé à l'autre. Trois choses doivent tenir : la cadence d'un point toutes le
 
 const { assert, cartes } = require("./commun");
 
-const PLAFOND_TEST = 100000;
+poserPlafonds([{ modele: "m", valeur: 100000 }]);
 let horloge = 1000000;
 const releve = (jetons) => {
   horloge += 30000;
-  releverQuota([{ jetons_minute: jetons }], horloge);
-  afficherCourbeQuota(PLAFOND_TEST);
+  releverQuota([{ modele: "m", jetons_minute: jetons }], horloge);
+  afficherCourbeQuota();
 };
 /* Une barre par relevé : sa hauteur en pourcentage, sa classe pour la tranche,
    son titre pour dire quand, qui et combien. */
@@ -30,8 +30,8 @@ assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé seul ne fait
 Un relevé arrivé 5 s après le précédent ne doit pas créer de barre : la
 mesure porte sur une fenêtre de 60 s, six barres par minute la redessinent.
 */
-releverQuota([{ jetons_minute: 50000 }], horloge + 5000);
-afficherCourbeQuota(PLAFOND_TEST);
+releverQuota([{ modele: "m", jetons_minute: 50000 }], horloge + 5000);
+afficherCourbeQuota();
 assert.strictEqual(cartes["courbe-quota"].hidden, true, "un relevé trop rapproché a créé une barre");
 
 releve(50000);
@@ -67,15 +67,6 @@ assert.match(cartes["legende-quota"].textContent,
 releve(300000);
 assert.strictEqual(barres()[2].hauteur, 100, "un dépassement déborde du cadre");
 assert.strictEqual(barres()[2].tranche, "e");
-
-/*
-Sans plafond, la hauteur suit le pic observé mais la couleur se tait : une
-barre haute ne dirait alors que "le plus chargé", pas "près de la limite".
-*/
-afficherCourbeQuota(null);
-assert.strictEqual(barres()[2].hauteur, 100);
-assert.strictEqual(barres()[2].tranche, "", "la couleur ment sans plafond connu");
-afficherCourbeQuota(PLAFOND_TEST);
 
 /*
 L'historique survit au passage sur une autre page locale : sans cela, un
@@ -119,7 +110,7 @@ part et la légende classe les modèles par nombre de points.
 const releveModele = (nom, jetons) => {
   horloge += 30000;
   releverQuota([{ modele: nom, jetons_minute: jetons, requetes_minute: 1 }], horloge);
-  afficherCourbeQuota(PLAFOND_TEST);
+  afficherCourbeQuota();
 };
 releveModele("deepseek-v4-flash", 80000);
 releveModele("deepseek-v4-flash", 90000);
@@ -130,6 +121,9 @@ releveModele("openweight-large", 20000);
 const dernieres = barres().slice(-3);
 assert.match(dernieres[0].titre, /^\d\d:\d\d · deepseek-v4-flash · 80\s000 jetons$/);
 assert.match(dernieres[2].titre, /openweight-large · 20\s000 jetons/);
+/* La hauteur suit alors le plus gros relevé et la couleur se tait. */
+assert.strictEqual(dernieres[1].hauteur, 100);
+assert.strictEqual(dernieres[1].tranche, "", "la couleur ment sans plafond connu");
 assert.match(cartes["legende-quota"].textContent,
              /deepseek-v4-flash 2 point\(s\), openweight-large 1 point\(s\)/);
 

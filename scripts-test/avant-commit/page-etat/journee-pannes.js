@@ -77,8 +77,8 @@ afficherCompte({
   },
 });
 assert.match(cartes.compte.innerHTML, /compté ici seulement/);
-/* Le plafond TPM inconnu reste affiché : c'est un avertissement. */
-assert.match(cartes.compte.innerHTML, /plafond TPM<\/span><span class="val">inconnu<\/span>/);
+/* Le compte pas encore lu s'affiche en avertissement. */
+assert.match(cartes.compte.innerHTML, /plafonds du compte<\/span><span class="val">inconnus<\/span>/);
 
 /* 13 quater. Rien en attente : la carte le dit au lieu de rester vide. */
 afficherSluicer(base);

@@ -167,7 +167,7 @@ impl Sluicer {
         let sluicer = self.clone();
         tokio::spawn(async move {
             loop {
-                let delai = sluicer.plafonds.resoudre_tpm().await;
+                let delai = sluicer.plafonds.relever().await;
                 tokio::time::sleep(delai).await;
             }
         });
@@ -185,11 +185,6 @@ impl Sluicer {
                 tokio::time::sleep(RELEVE_JOURNEE).await;
             }
         });
-    }
-
-    /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
-    pub fn tpm_plafond(&self) -> Option<u64> {
-        self.plafonds.tpm()
     }
 
     /// Retient un refus d'authentification d'Albert ou l'efface sur un succès.

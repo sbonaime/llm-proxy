@@ -125,7 +125,7 @@ function afficherQuota(fenetres, modeles) {
      la courbe. La courbe n'est redessinée que sur un point neuf, sans quoi le
      relevé de chaque seconde efface l'infobulle sous le curseur. */
   if (releverQuota(fenetres, Date.now())) {
-    afficherCourbeQuota(PLAFOND);
+    afficherCourbeQuota();
   }
 
   const suivis = suivisParPartDuQuota(fenetres, modeles);

@@ -1,9 +1,6 @@
-//! Les quotas du compte : lecture de `/v1/limits`, rangement par modèle et
-//! plafond commun.
+//! Les quotas du compte : lecture de `/v1/limits` et rangement par modèle.
 
-use super::super::plafonds::{
-    plafond_applicable, quotas_par_routeur, SOURCE_COMPTE, SOURCE_PRUDENT,
-};
+use super::super::plafonds::quotas_par_routeur;
 use super::super::*;
 use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 use wiremock::matchers::{method, path};
@@ -78,9 +75,11 @@ async fn le_releve_lit_v1_limits() {
         HashMap::new(),
     );
 
-    let delai = sluicer.plafonds.resoudre_tpm().await;
+    assert!(!sluicer.plafonds.aligne());
+    let delai = sluicer.plafonds.relever().await;
 
     assert_eq!(delai, plafonds::RELEVE_PLAFONDS);
+    assert!(sluicer.plafonds.aligne());
     assert_eq!(sluicer.plafonds.tpm_de("gpt-oss-120b"), Some(246_000));
 }
 
@@ -99,45 +98,11 @@ fn chaque_modele_prend_son_plafond_de_jetons() {
         routeur("deepseek-v4-flash", Some(50), Some(246_000)),
         routeur("openweight-embeddings", Some(500), None),
     ]);
-    sluicer.declarer_modeles(vec![
-        ("openweight-medium".to_string(), Vec::new()),
-        ("deepseek-v4-flash".to_string(), Vec::new()),
-        ("openweight-embeddings".to_string(), Vec::new()),
-    ]);
 
     assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
     assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
     // Sans plafond de jetons, aucune retenue.
     assert_eq!(sluicer.plafonds.tpm_de("openweight-embeddings"), None);
-}
-
-/// Un modèle sans plafond de jetons ne prend pas celui des autres.
-#[test]
-fn un_modele_sans_jetons_ne_retombe_pas_sur_le_plafond_commun() {
-    let sluicer = sluicer_de_test();
-    sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
-    sluicer.plafonds.retenir_routeurs(vec![
-        routeur("openweight-medium", Some(50), Some(128_000)),
-        routeur("openweight-embeddings", Some(500), None),
-    ]);
-    sluicer.declarer_modeles(vec![
-        ("openweight-medium".to_string(), Vec::new()),
-        ("openweight-embeddings".to_string(), Vec::new()),
-    ]);
-
-    assert!(sluicer.plafonds.aligne());
-    assert_eq!(sluicer.plafonds.tpm_de("openweight-embeddings"), None);
-    assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
-}
-
-/// Avant le premier relevé, le plafond commun vaut pour tous.
-#[test]
-fn avant_le_releve_le_plafond_commun_sert_a_tous() {
-    let sluicer = sluicer_de_test();
-    sluicer.plafonds.retenir_tpm(128_000, SOURCE_PRUDENT);
-
-    assert!(!sluicer.plafonds.aligne());
-    assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(128_000));
 }
 
 /// `ALBERT_RPM` l'emporte sur le compte.
@@ -159,25 +124,10 @@ fn le_compte_cede_a_la_configuration() {
     assert!(sources.contains(&plafonds::SOURCE_CONFIG));
 }
 
-/// Depuis que le compte est hétérogène, abandonner tout contrôle laissait
-/// partir les requêtes vers un 429 TPM. Le plus bas plafond est prudent : il ne
-/// dépasse jamais le vrai, quel que soit le modèle visé.
-#[test]
-fn plusieurs_plafonds_donnent_le_plus_bas() {
-    assert_eq!(
-        plafond_applicable(&[128000, 246000]),
-        (Some(128000), SOURCE_PRUDENT)
-    );
-    // Valeur unique : elle vaut pour tous, sans réserve à afficher.
-    assert_eq!(plafond_applicable(&[246000]), (Some(246000), SOURCE_COMPTE));
-    // Compte muet : rien à appliquer et la page doit le dire.
-    assert_eq!(plafond_applicable(&[]), (None, SOURCE_PRUDENT));
-}
-
 /// Un relevé raté au démarrage (réseau pas prêt) attendait six heures.
 #[tokio::test]
 async fn un_releve_manque_se_retente_dans_la_minute() {
     let sluicer = sluicer_de_test();
-    let delai = sluicer.plafonds.resoudre_tpm().await;
+    let delai = sluicer.plafonds.relever().await;
     assert!(delai <= std::time::Duration::from_secs(60));
 }

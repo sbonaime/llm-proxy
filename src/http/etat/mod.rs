@@ -75,8 +75,6 @@ pub(super) async fn status_handler(
         }),
         backend: backend_en_json(&state),
         config: config_en_json(&state),
-        // Dénominateur des jauges de quota. Nul, la page n'en affiche aucune.
-        tpm_plafond: json!(state.backend.tpm_plafond()),
         sluicer: state.backend.instantane_sluicer(),
         throttle: state.backend.instantane_throttle(),
         fenetres_contexte: fenetres_en_json(&state, demande),
@@ -161,7 +159,6 @@ struct CorpsStatus {
     proxy: serde_json::Value,
     backend: serde_json::Value,
     config: serde_json::Value,
-    tpm_plafond: serde_json::Value,
     /// Ce que le portillon retient à l'instant et ce qu'il a retenu.
     sluicer: crate::sluicer::InstantaneSluicer,
     throttle: Vec<crate::backend::retry::InstantaneThrottle>,

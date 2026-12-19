@@ -19,7 +19,7 @@ use compte::nom_court;
 /// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
-pub(super) use compte::{plafond_applicable, quotas_par_routeur};
+pub(super) use compte::quotas_par_routeur;
 pub(super) use entetes::plafonds_des_entetes;
 pub(super) use par_modele::PlafondParModele;
 pub(super) use refus::{rpd_cite, rpm_cite, tpd_cite, tpm_cite};
@@ -73,10 +73,6 @@ pub(super) const SOURCE_REFUS: &str = "cité par un refus";
 pub(super) const SOURCE_TRAFIC: &str = "accepté par Albert";
 pub(super) const SOURCE_ENTETES: &str = "lu dans les en-têtes";
 
-/// Le compte en déclare plusieurs : c'est le plus bas, donc prudent et faux
-/// pour les modèles mieux dotés.
-pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
-
 /// Posé à la main par `ALBERT_RPM`.
 pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 
@@ -123,12 +119,9 @@ pub(super) struct RefusCle {
     pub(super) depuis: Instant,
 }
 
-/// Plafonds connus : celui du compte pour les jetons, ceux appris des refus
-/// pour les requêtes.
+/// Les plafonds connus, par modèle.
 #[derive(Clone)]
 pub(super) struct Plafonds {
-    /// Plafond de jetons commun, tant que les quotas par modèle manquent.
-    tpm: Arc<Mutex<Option<Pose>>>,
     /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,
     tpm_par_modele: PlafondParModele,
@@ -154,7 +147,6 @@ impl Plafonds {
         rpm_config: HashMap<String, u32>,
     ) -> Self {
         Plafonds {
-            tpm: Arc::new(Mutex::new(None)),
             rpm: PlafondParModele::new(
                 rpm_config
                     .into_iter()
@@ -175,50 +167,11 @@ impl Plafonds {
         }
     }
 
-    /// Pose un plafond de jetons sans passer par le compte, pour les tests.
+    /// Pose le plafond de jetons du modèle témoin "m", pour les tests.
     #[cfg(test)]
     pub(super) fn poser_tpm(&self, valeur: u64) {
-        *self.tpm.lock().expect("verrou des plafonds") = Some(Pose {
-            valeur,
-            source: "posé en test",
-            depuis: Instant::now(),
-        });
-    }
-
-    /// Retient un plafond de jetons observé, à la hausse comme à la baisse.
-    ///
-    /// Remplace la valeur connue plutôt que de la borner : un refus dit ce
-    /// qu'Albert applique maintenant, un appel accepté au-dessus du plafond
-    /// prouve que la valeur connue est fausse. `source` nomme d'où vient le
-    /// chiffre, pour la ligne de journal.
-    ///
-    /// Depuis le relevé permanent, seuls les tests posent ce plafond commun :
-    /// en service, c'est `resoudre_tpm` qui l'écrit après lecture du compte.
-    #[cfg(test)]
-    pub(super) fn retenir_tpm(&self, valeur: u64, source: &'static str) {
-        if !TPM_VRAISEMBLABLE.contains(&valeur) {
-            SIGNALER_INVRAISEMBLABLE.call_once(|| {
-                tracing::warn!(
-                    "⚠  Plafond TPM invraisemblable ({}) {}, ignoré",
-                    valeur,
-                    source
-                );
-            });
-            return;
-        }
-
-        let Ok(mut courant) = self.tpm.lock() else {
-            return;
-        };
-        if courant.is_some_and(|pose| pose.valeur == valeur) {
-            return;
-        }
-        tracing::warn!("📉 Plafond TPM fixé à {} jetons/min ({}).", valeur, source);
-        *courant = Some(Pose {
-            valeur,
-            source,
-            depuis: Instant::now(),
-        });
+        self.tpm_par_modele
+            .poser_compte(HashMap::from([("m".to_string(), valeur)]), "📉", "TPM");
     }
 
     /// Retient un plafond RPM pour un modèle. Rend vrai si la valeur est

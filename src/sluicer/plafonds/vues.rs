@@ -6,30 +6,9 @@
 use super::{Plafonds, Pose, SIGNALER_INVRAISEMBLABLE, SOURCE_TRAFIC, TPM_VRAISEMBLABLE};
 
 impl Plafonds {
-    /// Plafond de jetons commun, le plus bas du compte, ou `None` avant le
-    /// premier relevé.
-    pub fn tpm(&self) -> Option<u64> {
-        self.tpm_pose().map(|pose| pose.valeur)
-    }
-
-    /// Le plafond de jetons avec sa provenance, pour la page d'état.
-    pub fn tpm_pose(&self) -> Option<Pose> {
-        *self.tpm.lock().ok()?
-    }
-
-    /// Le plafond de jetons du modèle : celui du refus, sinon celui du compte.
-    /// Si le compte n'en déclare pas pour ce modèle, aucune retenue.
+    /// Le plafond de jetons du modèle. `None` : aucune retenue.
     pub fn tpm_de(&self, modele: &str) -> Option<u64> {
-        if let Some(valeur) = self.tpm_par_modele.appris(modele) {
-            return Some(valeur);
-        }
-        if let Some(valeur) = self.tpm_par_modele.deduit(modele) {
-            return Some(valeur);
-        }
-        if self.aligne() {
-            return None;
-        }
-        self.tpm()
+        self.tpm_par_modele.connu(modele)
     }
 
     /// Le dernier refus d'authentification, pour la page d'état.

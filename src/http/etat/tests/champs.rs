@@ -46,7 +46,6 @@ fn corps_de_reference() -> CorpsStatus {
             "spreader": false,
             "lissage": 0,
         }),
-        tpm_plafond: json!(null),
         sluicer: crate::sluicer::Sluicer::pour_test().instantane(),
         throttle: Vec::new(),
         fenetres_contexte: Vec::new(),

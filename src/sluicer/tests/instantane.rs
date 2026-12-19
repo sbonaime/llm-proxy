@@ -172,14 +172,10 @@ fn une_fenetre_garde_ses_six_cles_dans_le_json() {
     assert_eq!(objet["jetons_liberes"], 60_000);
 }
 
-/// L'occupation se rapporte au plafond du modèle. Sur le plafond commun, la
-/// fenêtre paraissait deux fois plus pleine.
+/// L'occupation se rapporte au plafond du modèle.
 #[test]
 fn l_occupation_suit_le_plafond_du_modele() {
     let sluicer = sluicer_de_test();
-    sluicer
-        .plafonds
-        .retenir_tpm(128_000, "plus bas plafond du compte");
     sluicer.plafonds.retenir_routeurs(vec![
         routeur("deepseek-v4-flash", Some(50), Some(246_000)),
         routeur("openweight-medium", Some(50), Some(128_000)),
@@ -191,7 +187,7 @@ fn l_occupation_suit_le_plafond_du_modele() {
     assert_eq!(
         vue.fenetres[0].occupation_pct,
         Some(25),
-        "62 797 sur 246 000 et non sur le repli à 128 000"
+        "62 797 sur 246 000 et non sur les 128 000 du voisin"
     );
 }
 

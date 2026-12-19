@@ -1,17 +1,12 @@
-/*
-La carte du quota. Le dénominateur est le plafond du modèle, jamais le repli
-commun : les deux diffèrent d'un facteur deux sur deepseek-v4-flash, où la
-carte annonçait un 429 certain à 44 % du quota réel.
-*/
+/* La carte du quota. Le dénominateur est le plafond du modèle. */
 
 const { assert, cartes } = require("./commun");
 
-/* Le proxy sert ces deux valeurs séparément, la page les gardait confondues. */
 const PAR_MODELE = [
   { modele: "deepseek-v4-flash", valeur: 246000 },
   { modele: "openweight-medium", valeur: 128000 },
 ];
-poserPlafonds(128000, PAR_MODELE);
+poserPlafonds(PAR_MODELE);
 
 /* La carte lit la fenêtre du régulateur : `jetons_minute`, pas la métrique. */
 function actif(nom, jetons) {
@@ -22,12 +17,12 @@ function actif(nom, jetons) {
 assert.strictEqual(partQuota(actif("deepseek-v4-flash", 108800)), 44);
 assert.strictEqual(partQuota(actif("openweight-medium", 108800)), 85);
 
-/* 49. Modèle inconnu du compte : le repli commun sert de dénominateur. */
-assert.strictEqual(partQuota(actif("modele-neuf", 64000)), 50);
+/* 49. Modèle inconnu du compte : pas de part. */
+assert.strictEqual(partQuota(actif("modele-neuf", 64000)), 0);
 
 /*
 50. Le verdict rouge annonce un refus certain. Il ne doit pas tomber sur un
-modèle à moins de la moitié de son quota, ce que faisait le repli commun.
+modèle à moins de la moitié de son quota.
 */
 assert.doesNotMatch(verdictQuota(actif("deepseek-v4-flash", 108800)), /Albert répondra 429/);
 assert.match(verdictQuota(actif("openweight-medium", 108800)), /Albert répondra 429/);
@@ -41,7 +36,7 @@ assert.match(verdictDeepseek, /deepseek-v4-flash à 44 % du plafond de 246\s000 
 assert.match(verdictDeepseek, /reste 137\s200 jetons ≈ 5 appels de cette taille/);
 
 /* 52. Sans aucun plafond connu, il n'y a rien à situer et le verdict le dit. */
-poserPlafonds(null, []);
+poserPlafonds([]);
 assert.match(verdictQuota(actif("modele-neuf", 64000)), /Aucun plafond connu/);
 
 /*
@@ -49,7 +44,7 @@ assert.match(verdictQuota(actif("modele-neuf", 64000)), /Aucun plafond connu/);
 plus bavard. deepseek consomme deux fois plus de jetons et occupe deux fois
 moins son quota.
 */
-poserPlafonds(128000, PAR_MODELE);
+poserPlafonds(PAR_MODELE);
 const avant = quotaRelevesStockes(Date.now()) || { points: [] };
 releverQuota([actif("deepseek-v4-flash", 120000), actif("openweight-medium", 100000)],
              Date.now() + 30000 * 200);
@@ -66,7 +61,7 @@ La carte lit la fenêtre du régulateur, pas les métriques : c'est sur elle que
 le proxy retient. Les deux comptages divergent, la fixture les met en
 désaccord et c'est la fenêtre qui doit gagner.
 */
-poserPlafonds(128000, PAR_MODELE);
+poserPlafonds(PAR_MODELE);
 const fenetre = { modele: "deepseek-v4-flash", jetons_minute: 108800, requetes_minute: 4 };
 const metrique = { modele: "deepseek-v4-flash", jetons_entree_minute: 1, requetes_minute: 1 };
 afficherQuota([fenetre], [metrique]);
@@ -92,7 +87,7 @@ assert.match(cartes.verdict.textContent, /Quota reconstitué : aucun appel/);
 Le compte à rebours de la fenêtre : la plus ancienne requête sort des 60 s et
 rend ses jetons. La marge plus ces jetons donnent le nombre d'appels.
 */
-poserPlafonds(128000, PAR_MODELE);
+poserPlafonds(PAR_MODELE);
 afficherQuota([{
   modele: "deepseek-v4-flash", jetons_minute: 200000, requetes_minute: 4,
   liberation_secs: 12, jetons_liberes: 48000,
@@ -133,7 +128,7 @@ Sans aucun plafond connu, la carte doit dire qu'elle ne sait pas situer la
 charge. Le filtre sur les modèles plafonnés la faisait annoncer "aucun modèle
 appelé" avec des jetons en vol.
 */
-poserPlafonds(null, []);
+poserPlafonds([]);
 afficherQuota([{ modele: "modele-neuf", jetons_minute: 50000, requetes_minute: 2 }],
               [{ modele: "modele-neuf" }]);
 assert.match(cartes.verdict.innerHTML, /Aucun plafond connu/);
@@ -144,7 +139,7 @@ c'est le plus chargé qui doit parler. Par ordre alphabétique, deepseek passait
 devant avec sa fenêtre vide et la carte annonçait un quota reconstitué alors
 que l'autre avait des jetons en vol.
 */
-poserPlafonds(128000, PAR_MODELE);
+poserPlafonds(PAR_MODELE);
 afficherQuota([actif("openweight-medium", 300), actif("deepseek-v4-flash", 0)],
               [metrique]);
 assert.match(cartes.verdict.innerHTML, /openweight-medium à 0 % du plafond/);

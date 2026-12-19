@@ -5,7 +5,6 @@
 //! n'étant ni des refus ni des erreurs.
 
 use super::fenetre::{AllureModele, ChargeFenetre};
-use super::plafonds::Pose;
 use super::Sluicer;
 
 /// L'état du sluicer à un instant, sérialisé dans `/status`.
@@ -28,13 +27,11 @@ pub struct InstantaneSluicer {
 
 #[derive(serde::Serialize)]
 pub struct VuePlafonds {
-    /// Plafond de jetons commun, le plus bas du compte.
-    pub tpm: Option<VuePlafond>,
     /// Les plafonds de jetons par modèle.
     pub tpm_modeles: Vec<VuePlafondModele>,
     pub rpm: Vec<VuePlafondModele>,
-    /// Vrai dès que le compte a donné ses quotas par modèle : la page n'affiche
-    /// plus `tpm`.
+    /// Vrai dès que le compte a donné ses quotas : un quota absent veut alors
+    /// dire "illimité".
     pub compte_aligne: bool,
     /// Quotas journaliers, connus seulement des modèles qui en ont déjà refusé
     /// un. Vides tant qu'aucun refus n'en a cité.
@@ -64,18 +61,11 @@ pub struct VueJournee {
 }
 
 #[derive(serde::Serialize)]
-pub struct VuePlafond {
-    pub valeur: u64,
-    /// D'où vient le chiffre : relevé, cité par un refus, lu dans les en-têtes
-    /// ou constaté.
-    pub source: String,
-    pub depuis_secs: u64,
-}
-
-#[derive(serde::Serialize)]
 pub struct VuePlafondModele {
     pub modele: String,
     pub valeur: u64,
+    /// D'où vient le chiffre : relevé, cité par un refus, lu dans les en-têtes
+    /// ou constaté.
     pub source: String,
     pub depuis_secs: u64,
 }
@@ -196,14 +186,13 @@ impl Sluicer {
 
     /// L'état du portillon, pour la page d'état.
     pub fn instantane(&self) -> InstantaneSluicer {
-        let tpm = self.plafonds.tpm_pose();
         let (attentes, compteurs) = self.registre.instantane();
         let (derniere_ecart_pct, tours_connus) = self.prediction.instantane();
         let rpd = self.plafonds.rpd_poses();
         let tpd = self.plafonds.tpd_poses();
 
         InstantaneSluicer {
-            plafonds: self.vue_plafonds(tpm, &rpd, &tpd),
+            plafonds: self.vue_plafonds(&rpd, &tpd),
             fenetres: self.vue_fenetres(),
             allures: self.fenetres.allures(),
             en_cours: attentes
@@ -242,14 +231,9 @@ impl Sluicer {
         }
     }
 
-    /// Les plafonds en vigueur, global et par modèle.
-    fn vue_plafonds(&self, tpm: Option<Pose>, rpd: &[VuePose], tpd: &[VuePose]) -> VuePlafonds {
+    /// Les plafonds en vigueur, par modèle.
+    fn vue_plafonds(&self, rpd: &[VuePose], tpd: &[VuePose]) -> VuePlafonds {
         VuePlafonds {
-            tpm: tpm.map(|pose| VuePlafond {
-                valeur: pose.valeur,
-                source: pose.source.to_string(),
-                depuis_secs: pose.depuis.elapsed().as_secs(),
-            }),
             tpm_modeles: vues_par_modele(&self.plafonds.tpm_poses()),
             rpm: vues_par_modele(&self.plafonds.rpm_poses()),
             compte_aligne: self.plafonds.aligne(),
@@ -263,8 +247,6 @@ impl Sluicer {
     }
 
     /// Ce que porte la minute écoulée, modèle par modèle.
-    ///
-    /// L'occupation se calcule sur le plafond du modèle, pas sur le global.
     fn vue_fenetres(&self) -> Vec<VueFenetre> {
         self.fenetres
             .instantane()

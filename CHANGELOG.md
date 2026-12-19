@@ -13,6 +13,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ### Modifié
 - Le proxy ne lit plus les plafonds du compte que sur `/v1/limits`. Le repli sur `/v1/me` et le rattachement par rang sont retirés.
+- Le plafond TPM commun à tous les modèles est retiré. `/status` perd `tpm_plafond` et `sluicer.plafonds.tpm` ; les plafonds par modèle restent dans `sluicer.plafonds.tpm_modeles`.
 - Par défaut, le proxy ne réécrit plus les identifiants d'appel d'outil ni n'insère de tour assistant entre `tool` et `user`. Les quatre modèles de conversation d'Albert acceptent les deux depuis le 2 décembre (`scripts-test/utilite-proxy/mesurer.md`). `TOOL_CALL_ID_REWRITE=true` et `TOOL_USER_BRIDGE=true` les rétablissent.
 
 ### Corrigé

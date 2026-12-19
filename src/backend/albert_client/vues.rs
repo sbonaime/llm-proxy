@@ -15,11 +15,6 @@ impl AlbertBackend {
         self.sluicer.surveiller_journee();
     }
 
-    /// Plafond de jetons par minute relevé sur le compte, pour la page d'état.
-    pub fn tpm_plafond(&self) -> Option<u64> {
-        self.sluicer.tpm_plafond()
-    }
-
     /// Temps pendant lequel retenir la fin d'une réponse, pour que la requête
     /// suivante trouve la place libre. Voir `crate::sluicer::spreader`.
     pub fn retenue(&self, place: &Reservation) -> Option<(Duration, &'static str)> {

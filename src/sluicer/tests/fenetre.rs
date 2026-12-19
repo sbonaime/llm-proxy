@@ -46,10 +46,7 @@ fn un_total_accepte_au_dessus_du_plafond_le_releve() {
     let place = sluicer.fenetres.reserver("m", 0, 0, CLE);
     sluicer.confirmer(&place, 150_000, 0, 0);
 
-    // Relevé sous le modèle servi : un autre modèle n'a rien à voir avec ce
-    // qu'Albert vient d'accepter ici.
     assert_eq!(sluicer.plafonds.tpm_de("m"), Some(150_000));
-    assert_eq!(sluicer.tpm_plafond(), Some(100_000));
 }
 
 const REFUS_TPM: &str = r#"{"detail":"246000 input tokens per minute exceeded (remaining: 0)."}"#;

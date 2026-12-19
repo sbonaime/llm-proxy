@@ -13,12 +13,8 @@ use super::{routeur, sluicer_avec_rpm, sluicer_de_test};
 fn un_refus_de_jetons_ne_bride_que_son_modele() {
     let sluicer = sluicer_de_test();
     sluicer.plafonds.retenir_routeurs(vec![
-        routeur(1, Some(50), Some(128_000)),
-        routeur(2, Some(50), Some(246_000)),
-    ]);
-    sluicer.declarer_modeles(vec![
-        ("openweight-medium".to_string(), Vec::new()),
-        ("deepseek-v4-flash".to_string(), Vec::new()),
+        routeur("openweight-medium", Some(50), Some(128_000)),
+        routeur("deepseek-v4-flash", Some(50), Some(246_000)),
     ]);
 
     sluicer.apprendre_du_refus(
@@ -28,7 +24,7 @@ fn un_refus_de_jetons_ne_bride_que_son_modele() {
     assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(100_000));
     assert_eq!(sluicer.plafonds.tpm_de("deepseek-v4-flash"), Some(246_000));
 
-    // Le refus périmé, la déduction du compte reprend la main.
+    // Le refus périmé, le plafond du compte reprend la main.
     sluicer.plafonds.perimer_tpm("openweight-medium");
     assert_eq!(sluicer.plafonds.tpm_de("openweight-medium"), Some(128_000));
     // Le voisin n'a jamais bougé.
@@ -119,8 +115,7 @@ fn un_refus_journalier_n_apprend_rien() {
     assert_eq!(rpm_cite(corps), None);
 }
 
-/// Le même refus lu par le bon motif donne le quota du jour. C'est la seule
-/// source qui nomme le modèle : /v1/me/info ne parle qu'en numéros de routeur.
+/// Le même refus lu par le bon motif donne le quota du jour.
 #[test]
 fn un_refus_journalier_donne_le_quota_du_jour() {
     let corps = r#"{"detail":"500 requests per day exceeded (remaining: 0)."}"#;

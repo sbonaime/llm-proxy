@@ -1,14 +1,7 @@
 //! # Les deux plafonds d'Albert et d'où ils viennent
 //!
-//! Les jetons par minute se relèvent sur le compte : `/v1/limits` en donne la
-//! valeur et une seule suffit tant qu'elle vaut pour tous les modèles.
-//!
-//! Les requêtes par minute, non : leurs valeurs diffèrent d'un facteur
-//! cinquante. `/v1/limits` nomme le modèle de chaque quota. Tant qu'Albert ne
-//! la sert pas, `/v1/me` les déclare par `router_id` sans dire quel routeur
-//! sert quel modèle et le rang comble ce trou, voir [`aligner`] : chez Albert
-//! un modèle est un routeur et les identifiants suivent l'ordre de création.
-//! Cette déduction ne vaut que si les deux listes ont la même longueur.
+//! Les jetons et les requêtes par minute se relèvent sur le compte :
+//! `/v1/limits` les donne pour chaque modèle, par son nom.
 //!
 //! Le refus reste au-dessus de tout : il répond à un modèle précis et cite son
 //! plafond. Même raisonnement que la fenêtre de contexte apprise dans
@@ -22,8 +15,7 @@ mod par_modele;
 mod refus;
 mod vues;
 
-pub(super) use compte::aligner;
-use compte::{modeles_nommes, signaler_desaccord};
+use compte::nom_court;
 /// La lecture du compte s'appelle depuis [`compte`] lui-même ; seuls les tests
 /// la sollicitent de l'extérieur.
 #[cfg(test)]
@@ -57,9 +49,9 @@ pub(super) const RELEVE_PLAFONDS: Duration = Duration::from_secs(6 * 3600);
 /// Délai avant de retenter un relevé raté.
 const RELEVE_PLAFONDS_ECHEC: Duration = Duration::from_secs(60);
 
-/// Délai de l'appel à `/v1/me/info`, court : la réponse tient en un objet et
-/// le relevé ne doit pas retarder le démarrage.
-const TIMEOUT_ME_INFO: Duration = Duration::from_secs(10);
+/// Délai de l'appel à `/v1/limits`, court : la réponse est petite et le relevé
+/// ne doit pas retarder le démarrage.
+const TIMEOUT_LIMITES: Duration = Duration::from_secs(10);
 
 /// Durée de validité d'un plafond RPM appris. Albert change ses quotas sans
 /// préavis ; passé ce délai, la valeur est remise en jeu.
@@ -88,18 +80,14 @@ pub(super) const SOURCE_PRUDENT: &str = "plus bas plafond du compte";
 /// Posé à la main par `ALBERT_RPM`.
 pub(super) const SOURCE_CONFIG: &str = "posé en configuration";
 
-/// Les plafonds du compte, un par routeur, dans l'ordre des `router_id` :
-/// identifiant, requêtes par minute, jetons par minute. `None` quand le routeur
-/// ne déclare pas la grandeur ; sa place compte quand même, c'est le rang qui
-/// rattache le quota au modèle.
+/// Les plafonds du compte. Chez Albert, un modèle est un routeur.
 pub(super) type QuotasRouteurs = Vec<QuotaRouteur>;
 
-/// Les quotas d'un routeur du compte. `/v1/limits` nomme le modèle ; sans
-/// lui, c'est le rang de l'identifiant qui le rattache, voir [`compte::aligner`].
-#[derive(Clone, Default, Debug, PartialEq)]
+/// Les quotas d'un modèle, sous le nom que lui donne Albert. `None` quand le
+/// compte ne déclare pas la grandeur.
+#[derive(Clone, Default)]
 pub(super) struct QuotaRouteur {
-    pub(super) id: u64,
-    pub(super) modele: Option<String>,
+    pub(super) modele: String,
     pub(super) rpm: Option<u32>,
     pub(super) tpm: Option<u64>,
     pub(super) rpd: Option<u64>,
@@ -139,20 +127,15 @@ pub(super) struct RefusCle {
 /// pour les requêtes.
 #[derive(Clone)]
 pub(super) struct Plafonds {
-    /// Plafond de jetons commun, quand la déduction par rang n'a pas pu se
-    /// faire : relevé du compte ou plus bas plafond prudent.
+    /// Plafond de jetons commun, tant que les quotas par modèle manquent.
     tpm: Arc<Mutex<Option<Pose>>>,
     /// Les deux plafonds par minute, même chaîne de provenances.
     rpm: PlafondParModele,
     tpm_par_modele: PlafondParModele,
-    /// Distingue "ce modèle n'a pas de plafond" de "on ne sait pas encore" :
-    /// sans lui, les embeddings prendraient le plus bas plafond des autres.
-    compte_aligne: Arc<Mutex<bool>>,
-    /// Les deux moitiés du calcul : elles n'arrivent pas ensemble.
+    /// Les quotas et les noms courts, gardés tous les deux : ils n'arrivent pas
+    /// ensemble.
     routeurs: Arc<Mutex<QuotasRouteurs>>,
     modeles: Arc<Mutex<super::NomsModeles>>,
-    /// Dernier rattachement réussi : sert à nommer un routeur disparu.
-    rattaches: Arc<Mutex<Vec<(u64, String)>>>,
     /// Quotas journaliers, appris des refus eux aussi. Sans péremption : ils ne
     /// bougent qu'avec le compte et un refus journalier est rare.
     rpd: Arc<Mutex<HashMap<String, Pose>>>,
@@ -179,10 +162,8 @@ impl Plafonds {
                     .collect(),
             ),
             tpm_par_modele: PlafondParModele::new(HashMap::new()),
-            compte_aligne: Arc::new(Mutex::new(false)),
             routeurs: Arc::new(Mutex::new(Vec::new())),
             modeles: Arc::new(Mutex::new(Vec::new())),
-            rattaches: Arc::new(Mutex::new(Vec::new())),
             rpd: Arc::new(Mutex::new(HashMap::new())),
             tpd: Arc::new(Mutex::new(HashMap::new())),
             refus_cle: Arc::new(Mutex::new(None)),
@@ -259,8 +240,7 @@ impl Plafonds {
         self.deduire_plafonds();
     }
 
-    /// Retient les modèles dans l'ordre de leur création, avec leurs alias,
-    /// puis recalcule.
+    /// Retient les modèles et leurs alias, puis recalcule.
     pub(super) fn retenir_modeles(&self, modeles: super::NomsModeles) {
         if let Ok(mut cache) = self.modeles.lock() {
             *cache = modeles;
@@ -268,58 +248,27 @@ impl Plafonds {
         self.deduire_plafonds();
     }
 
-    /// Les routeurs absents du compte, pour les tests.
-    #[cfg(test)]
-    pub(super) fn routeurs_absents(&self) -> Vec<String> {
-        let routeurs = self.routeurs.lock().expect("verrou des plafonds");
-        let rattaches = self.rattaches.lock().expect("verrou des plafonds");
-        compte::routeurs_absents(&rattaches, &routeurs)
-    }
-
-    /// Rattache les plafonds aux modèles : par leur nom quand le compte le
-    /// donne, sinon par le rang dès que les deux moitiés sont là. Un désaccord
-    /// de longueur vide alors la table : on retombe sur les refus.
+    /// Range les quotas du compte sous le nom court de chaque modèle.
     fn deduire_plafonds(&self) {
-        let (Ok(routeurs), Ok(noms), Ok(mut rattaches)) = (
-            self.routeurs.lock(),
-            self.modeles.lock(),
-            self.rattaches.lock(),
-        ) else {
+        let (Ok(routeurs), Ok(noms)) = (self.routeurs.lock(), self.modeles.lock()) else {
             return;
         };
         if routeurs.is_empty() {
             return;
         }
-        let modeles = match modeles_nommes(&routeurs, &noms) {
-            Some(nommes) => nommes,
-            None if noms.is_empty() => return,
-            None => noms
+        let par_modele = |grandeur: fn(&QuotaRouteur) -> Option<u64>| -> HashMap<String, u64> {
+            routeurs
                 .iter()
-                .map(|(canonique, _)| canonique.clone())
-                .collect(),
+                .filter_map(|quota| Some((nom_court(&quota.modele, &noms), grandeur(quota)?)))
+                .collect()
         };
 
-        let rpm = aligner(&routeurs, &modeles, |r| r.rpm.map(u64::from));
-        let tpm = aligner(&routeurs, &modeles, |r| r.tpm);
-        let rpd = aligner(&routeurs, &modeles, |r| r.rpd);
-        let tpd = aligner(&routeurs, &modeles, |r| r.tpd);
-        if rpm.is_some() {
-            *rattaches = routeurs
-                .iter()
-                .map(|routeur| routeur.id)
-                .zip(modeles.iter().cloned())
-                .collect();
-        } else {
-            signaler_desaccord(&rattaches, &routeurs, modeles.len());
-        }
-
-        if let Ok(mut aligne) = self.compte_aligne.lock() {
-            *aligne = rpm.is_some();
-        }
-        self.rpm.poser_compte(rpm, "🚦", "RPM");
-        self.tpm_par_modele.poser_compte(tpm, "📉", "TPM");
-        self.poser_rpd_compte(rpd);
-        self.poser_tpd_compte(tpd);
+        self.rpm
+            .poser_compte(par_modele(|quota| quota.rpm.map(u64::from)), "🚦", "RPM");
+        self.tpm_par_modele
+            .poser_compte(par_modele(|quota| quota.tpm), "📉", "TPM");
+        self.poser_rpd_compte(par_modele(|quota| quota.rpd));
+        self.poser_tpd_compte(par_modele(|quota| quota.tpd));
     }
 
     /// Vieillit le plafond RPM appris pour ce modèle au-delà de la péremption,

@@ -36,7 +36,6 @@ async fn un_refus_sous_un_autre_nom_rejoint_la_ligne_du_modele() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(393_216),
-        created: 0,
     }]);
 
     let requete = ChatCompletionRequest {

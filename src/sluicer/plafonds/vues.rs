@@ -6,11 +6,8 @@
 use super::{Plafonds, Pose, SIGNALER_INVRAISEMBLABLE, SOURCE_TRAFIC, TPM_VRAISEMBLABLE};
 
 impl Plafonds {
-    /// Plafond de jetons relevé sur le compte ou `None` tant qu'il n'y en a
-    /// pas.
-    ///
-    /// Une seule valeur pour tous les modèles : le compte donne un chiffre, pas
-    /// la liste des modèles auxquels il s'applique.
+    /// Plafond de jetons commun, le plus bas du compte, ou `None` avant le
+    /// premier relevé.
     pub fn tpm(&self) -> Option<u64> {
         self.tpm_pose().map(|pose| pose.valeur)
     }
@@ -20,8 +17,8 @@ impl Plafonds {
         *self.tpm.lock().ok()?
     }
 
-    /// Le plafond de jetons du modèle : le refus, puis la déduction. Déduction
-    /// muette sur ce modèle, son routeur n'en déclare pas : aucune retenue.
+    /// Le plafond de jetons du modèle : celui du refus, sinon celui du compte.
+    /// Si le compte n'en déclare pas pour ce modèle, aucune retenue.
     pub fn tpm_de(&self, modele: &str) -> Option<u64> {
         if let Some(valeur) = self.tpm_par_modele.appris(modele) {
             return Some(valeur);
@@ -64,9 +61,9 @@ impl Plafonds {
         }
     }
 
-    /// Vrai quand le dernier relevé a rattaché les quotas à leurs modèles.
+    /// Vrai dès que le compte a donné ses quotas.
     pub fn aligne(&self) -> bool {
-        self.compte_aligne.lock().map(|etat| *etat).unwrap_or(false)
+        self.routeurs.lock().is_ok_and(|quotas| !quotas.is_empty())
     }
 
     /// Retient le plafond de jetons cité par un refus, pour ce modèle seul.

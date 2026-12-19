@@ -318,16 +318,11 @@ pub(crate) fn nom_affiche(modele: &ModelEntry) -> String {
     noms.swap_remove(rang)
 }
 
-/// Tous les modèles dans l'ordre de leur création, nom canonique puis alias.
-///
-/// L'ordre rattache les quotas à leur modèle (`sluicer::plafonds::aligner`),
-/// les alias servent au compteur du jour. Garde les modèles sans fenêtre, qui
-/// occupent leur rang sans être servis.
-pub(super) fn noms_par_creation(modeles: &[ModelEntry]) -> crate::sluicer::NomsModeles {
-    let mut ordonnes: Vec<&ModelEntry> = modeles.iter().collect();
-    ordonnes.sort_by_key(|modele| modele.created);
-    ordonnes
-        .into_iter()
+/// Tous les modèles, nom canonique puis alias, y compris ceux sans fenêtre :
+/// eux aussi ont des quotas.
+pub(super) fn noms_des_modeles(modeles: &[ModelEntry]) -> crate::sluicer::NomsModeles {
+    modeles
+        .iter()
         .map(|modele| {
             let mut noms: Vec<String> = modele.aliases.clone();
             noms.push(modele.id.clone());

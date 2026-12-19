@@ -10,7 +10,6 @@ fn entree_qwen() -> ModelEntry {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(262_144),
-        created: 0,
     }
 }
 
@@ -63,7 +62,6 @@ fn un_alias_qui_change_de_modele_perd_son_plancher() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(262_144),
-        created: 0,
     }]);
 
     assert_eq!(
@@ -156,7 +154,6 @@ fn un_refus_explicable_par_la_sortie_demandee_ne_rabat_rien() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-medium".to_string()],
         max_context_length: Some(128_000),
-        created: 0,
     }]);
     table.observer("openweight-medium", 90_000);
 
@@ -183,7 +180,6 @@ fn une_entree_petite_prouve_que_la_fenetre_citee_est_fausse() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-medium".to_string()],
         max_context_length: Some(128_000),
-        created: 0,
     }]);
     table.observer("openweight-medium", 90_000);
 

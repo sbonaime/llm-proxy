@@ -28,14 +28,13 @@ pub struct InstantaneSluicer {
 
 #[derive(serde::Serialize)]
 pub struct VuePlafonds {
-    /// Un seul plafond de jetons pour tous les modèles : le compte n'en nomme
-    /// aucun.
+    /// Plafond de jetons commun, le plus bas du compte.
     pub tpm: Option<VuePlafond>,
-    /// Les plafonds de jetons par modèle, quand la déduction les a rattachés.
+    /// Les plafonds de jetons par modèle.
     pub tpm_modeles: Vec<VuePlafondModele>,
     pub rpm: Vec<VuePlafondModele>,
-    /// Vrai quand la déduction a réussi : `tpm` ne sert plus alors que de
-    /// repli et la page n'a pas à l'afficher.
+    /// Vrai dès que le compte a donné ses quotas par modèle : la page n'affiche
+    /// plus `tpm`.
     pub compte_aligne: bool,
     /// Quotas journaliers, connus seulement des modèles qui en ont déjà refusé
     /// un. Vides tant qu'aucun refus n'en a cité.
@@ -265,8 +264,7 @@ impl Sluicer {
 
     /// Ce que porte la minute écoulée, modèle par modèle.
     ///
-    /// L'occupation se calcule sur le plafond du modèle, pas sur le global :
-    /// depuis la déduction par rang, deux modèles n'ont pas le même.
+    /// L'occupation se calcule sur le plafond du modèle, pas sur le global.
     fn vue_fenetres(&self) -> Vec<VueFenetre> {
         self.fenetres
             .instantane()

@@ -33,9 +33,8 @@ function valeurDuModele(liste, modele) {
   return pose ? pose.valeur : null;
 }
 
-/* Le TPM qui s'applique vraiment à un modèle : le sien, sinon le repli commun
-   quand le rattachement a échoué. Même chaîne que le régulateur, qui n'applique
-   rien à un modèle sans plafond sur un compte rattaché. */
+/* Le TPM d'un modèle : le sien, sinon le plafond commun tant que le compte n'a
+   rien donné. Le régulateur fait pareil. */
 function tpmDuModele(plafonds, modele) {
   const pose = valeurDuModele(plafonds.tpm_modeles, modele);
   if (pose) {
@@ -70,15 +69,13 @@ function modelesPlafonnes(plafonds) {
    nulle part ailleurs, c'est ici que son quota se lit. */
 function suffixePlafonds(plafonds, modele) {
   return listesPlafonds(plafonds).map(function (entree) {
-    /* Le TPM retombe sur le repli commun quand le rattachement a échoué :
-       c'est celui-là que le régulateur applique. */
     const valeur = entree[0] === "TPM"
       ? tpmDuModele(plafonds, modele)
       : valeurDuModele(entree[1], modele);
     if (valeur) {
       return entree[0] + " " + nombre(valeur);
     }
-    /* Rattaché sans quota, c'est illimité ; non rattaché, on ne sait pas. */
+    /* Compte lu et pas de quota : illimité. Compte pas encore lu : inconnu. */
     return entree[0] + (plafonds.compte_aligne ? " illimité" : " inconnu");
   }).join(" · ");
 }

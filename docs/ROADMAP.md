@@ -29,22 +29,16 @@ directe comme en flux. Le journal du proxy montre un tunnel par client
 Livré le 2026-09-01 : prise de place sous verrou unique, quotas journaliers
 appris des refus, relevé de la consommation du jour, plafond TPM en dur.
 
-Le plafond RPM au démarrage est livré : le proxy le déduit du compte en
-alignant les routeurs sur les modèles par rang de création. `ALBERT_RPM` ne
-sert plus qu'à corriger une déduction fausse.
-
-Le TPM par modèle est livré : même rang, même garde-fou. L'avertissement sur
-les plafonds sans nom de modèle ne sort plus que si le rattachement échoue. Il
-nomme alors le routeur absent et son modèle.
+Les plafonds RPM et TPM par modèle sont livrés : le proxy les lit sur
+`/v1/limits`. `ALBERT_RPM` corrige un plafond à la main.
 
 - [ ] Surveiller l'issue #641 d'OpenGateLLM : elle remplace le système de types
-  par des capacités et touche au concept de routeur dont dépend l'alignement.
-  Fermée, elle permet de lire `input_modalities` et de retirer la table
-  `MODELES_VISION`. La veille (`surveiller-api.py`) suit son état.
+  par des capacités. Fermée, elle permet de lire `input_modalities` et de
+  retirer la table `MODELES_VISION`. La veille (`surveiller-api.py`) suit son
+  état.
 - [x] Issue #1086 d'OpenGateLLM, close le 2026-11-13 : `/v1/limits` nomme le
-  modèle de chaque quota. Le proxy la lit depuis le 2026-11-14 et retombe sur
-  `/v1/me` tant qu'Albert ne la sert pas. Quand elle sera déployée, retirer le
-  rattachement par rang (`plafonds::aligner`) et ses tests.
+  modèle de chaque quota. Albert la sert depuis la 0.9.6. Rattachement par rang
+  et repli sur `/v1/me` retirés le 2026-12-19.
 - [x] Relayer `/v1/limits` aux clients, comme `/v1/me` et `/v1/usage`. Fait le
   2026-12-19, pour l'extension Albert Correcteur.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code

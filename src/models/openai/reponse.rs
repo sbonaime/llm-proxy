@@ -171,9 +171,4 @@ pub struct ModelEntry {
     /// pour les modèles de conversation ; absente pour certains (audio...).
     #[serde(default)]
     pub max_context_length: Option<u32>,
-    /// Date de création, horodatage Unix. Chez Albert, un modèle est un
-    /// routeur : cette date suit l'ordre des `router_id`, seule façon de
-    /// rattacher un quota du compte à son modèle.
-    #[serde(default)]
-    pub created: i64,
 }

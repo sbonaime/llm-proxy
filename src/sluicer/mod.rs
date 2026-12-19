@@ -23,8 +23,8 @@ mod spreader;
 #[cfg(test)]
 mod tests;
 
-/// Les modèles d'Albert : nom canonique et autres noms, dans l'ordre de
-/// création. Voir [`Sluicer::declarer_modeles`].
+/// Les modèles d'Albert : nom canonique et autres noms. Voir
+/// [`Sluicer::declarer_modeles`].
 pub type NomsModeles = Vec<(String, Vec<String>)>;
 
 pub(crate) use attentes::Compteurs as CompteursRetenues;
@@ -200,13 +200,11 @@ impl Sluicer {
         self.plafonds.noter_refus_cle(code);
     }
 
-    /// Les modèles déclarés par Albert, dans l'ordre de leur création, chacun
-    /// avec ses autres noms.
+    /// Les modèles déclarés par Albert, chacun avec ses autres noms.
     ///
     /// Les alias ramènent au nom court ce qu'Albert nomme par identifiant,
-    /// dans `/v1/limits` comme dans le compteur du jour ; le rang rattache les
-    /// plafonds quand le compte ne nomme pas le modèle (voir
-    /// `plafonds::aligner`). À rappeler à chaque rechargement de la liste.
+    /// dans `/v1/limits` comme dans le compteur du jour. À rappeler à chaque
+    /// rechargement de la liste.
     pub fn declarer_modeles(&self, modeles: NomsModeles) {
         self.plafonds.retenir_modeles(modeles.clone());
         self.journee.retenir_alias(modeles);
@@ -214,9 +212,7 @@ impl Sluicer {
 
     /// Retient les plafonds cités par un refus, pour ne pas y revenir.
     ///
-    /// `nom` est le nom canonique du modèle, résolu par l'appelant : le refus
-    /// répond à un modèle précis et c'est là tout son intérêt sur une
-    /// déclaration de compte qui ne nomme personne.
+    /// `nom` est le nom canonique du modèle, résolu par l'appelant.
     pub fn apprendre_du_refus(&self, nom: &str, corps: &str) {
         if let Some(plafond) = plafonds::rpm_cite(corps) {
             if self.plafonds.retenir_rpm(nom, plafond) {

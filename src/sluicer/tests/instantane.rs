@@ -172,9 +172,8 @@ fn une_fenetre_garde_ses_six_cles_dans_le_json() {
     assert_eq!(objet["jetons_liberes"], 60_000);
 }
 
-/// L'occupation se rapporte au plafond du modèle, pas au global : depuis la
-/// déduction par rang, le repli prudent est plus bas que le vrai plafond et
-/// affichait une fenêtre deux fois plus pleine qu'elle ne l'est.
+/// L'occupation se rapporte au plafond du modèle. Sur le plafond commun, la
+/// fenêtre paraissait deux fois plus pleine.
 #[test]
 fn l_occupation_suit_le_plafond_du_modele() {
     let sluicer = sluicer_de_test();
@@ -182,12 +181,8 @@ fn l_occupation_suit_le_plafond_du_modele() {
         .plafonds
         .retenir_tpm(128_000, "plus bas plafond du compte");
     sluicer.plafonds.retenir_routeurs(vec![
-        routeur(1, Some(50), Some(246_000)),
-        routeur(2, Some(50), Some(128_000)),
-    ]);
-    sluicer.declarer_modeles(vec![
-        ("deepseek-v4-flash".to_string(), Vec::new()),
-        ("openweight-medium".to_string(), Vec::new()),
+        routeur("deepseek-v4-flash", Some(50), Some(246_000)),
+        routeur("openweight-medium", Some(50), Some(128_000)),
     ]);
     sluicer.fenetres.compte("deepseek-v4-flash", 62_797);
 

@@ -16,20 +16,20 @@ use super::*;
 /// Conversation témoin, quand le test ne s'intéresse pas à la prédiction.
 const CLE: u64 = 7;
 
-/// Un routeur du compte avec ses seuls quotas par minute, le cas courant.
-fn routeur(id: u64, rpm: Option<u32>, tpm: Option<u64>) -> plafonds::QuotaRouteur {
+/// Les quotas par minute d'un modèle.
+fn routeur(modele: &str, rpm: Option<u32>, tpm: Option<u64>) -> plafonds::QuotaRouteur {
     plafonds::QuotaRouteur {
-        id,
+        modele: modele.to_string(),
         rpm,
         tpm,
         ..Default::default()
     }
 }
 
-/// Un routeur qui déclare aussi un quota de requêtes par jour.
-fn routeur_jour(id: u64, rpm: Option<u32>, rpd: Option<u64>) -> plafonds::QuotaRouteur {
+/// Les quotas de requêtes d'un modèle, par minute et par jour.
+fn routeur_jour(modele: &str, rpm: Option<u32>, rpd: Option<u64>) -> plafonds::QuotaRouteur {
     plafonds::QuotaRouteur {
-        id,
+        modele: modele.to_string(),
         rpm,
         rpd,
         ..Default::default()

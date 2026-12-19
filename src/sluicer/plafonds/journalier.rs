@@ -24,7 +24,7 @@ fn retenir(
     if let Some(pose) = connu {
         if pose.source == SOURCE_COMPTE && pose.valeur != plafond {
             tracing::warn!(
-                "⚠  Quota du jour de {} : le compte annonce {}, Albert applique {}, rang faux ?",
+                "⚠  Quota du jour de {} : le compte annonce {}, Albert applique {}",
                 modele,
                 pose.valeur,
                 plafond
@@ -55,13 +55,11 @@ fn poses(table: &Mutex<HashMap<String, Pose>>) -> Vec<(String, Pose)> {
     connus
 }
 
-/// Pose les quotas déduits du compte, sans toucher à ceux qu'un refus a appris.
-///
-/// Le refus l'emporte : il dit ce qu'Albert applique vraiment, là où la valeur
-/// du compte dépend d'un rattachement par rang qui peut être faux.
+/// Pose les quotas du compte, sans toucher à ceux qu'un refus a appris : le
+/// refus dit ce qu'Albert applique vraiment.
 fn poser_compte(
     table: &Mutex<HashMap<String, Pose>>,
-    deduits: Option<HashMap<String, u64>>,
+    deduits: HashMap<String, u64>,
     grandeur: &str,
 ) {
     let Ok(mut table) = table.lock() else {
@@ -70,7 +68,7 @@ fn poser_compte(
     let ancien = valeurs(&table);
     table.retain(|_, pose| pose.source != SOURCE_COMPTE);
 
-    for (modele, valeur) in deduits.unwrap_or_default() {
+    for (modele, valeur) in deduits {
         if table.contains_key(&modele) {
             continue;
         }
@@ -87,13 +85,13 @@ fn poser_compte(
 }
 
 impl Plafonds {
-    /// Pose les quotas de requêtes du jour rattachés aux modèles par le rang.
-    pub fn poser_rpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
+    /// Pose les quotas de requêtes du jour, par modèle.
+    pub fn poser_rpd_compte(&self, deduits: HashMap<String, u64>) {
         poser_compte(&self.rpd, deduits, "RPD");
     }
 
-    /// Pose les quotas de jetons du jour rattachés aux modèles par le rang.
-    pub fn poser_tpd_compte(&self, deduits: Option<HashMap<String, u64>>) {
+    /// Pose les quotas de jetons du jour, par modèle.
+    pub fn poser_tpd_compte(&self, deduits: HashMap<String, u64>) {
         poser_compte(&self.tpd, deduits, "TPD");
     }
 

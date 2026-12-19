@@ -12,6 +12,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 - `/status` expose `tool_call_id_rewrite` et `tool_user_bridge` dans `config`. La page d'état les affiche avec les autres réglages.
 
 ### Modifié
+- Le proxy ne lit plus les plafonds du compte que sur `/v1/limits`. Le repli sur `/v1/me` et le rattachement par rang sont retirés.
 - Par défaut, le proxy ne réécrit plus les identifiants d'appel d'outil ni n'insère de tour assistant entre `tool` et `user`. Les quatre modèles de conversation d'Albert acceptent les deux depuis le 2 décembre (`scripts-test/utilite-proxy/mesurer.md`). `TOOL_CALL_ID_REWRITE=true` et `TOOL_USER_BRIDGE=true` les rétablissent.
 
 ### Corrigé

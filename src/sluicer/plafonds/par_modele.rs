@@ -54,7 +54,7 @@ pub struct PlafondParModele {
     /// Appris d'un refus, périmé au bout d'une heure : Albert change ses quotas
     /// sans préavis.
     appris: Arc<Mutex<HashMap<String, Pose>>>,
-    /// Déduit du compte par rang de création, recalculé à chaque relevé.
+    /// Lu sur le compte, remplacé à chaque relevé.
     compte: Arc<Mutex<HashMap<String, Pose>>>,
     /// Posé à la main, jamais périmé : c'est une correction délibérée.
     config: Arc<HashMap<String, Pose>>,
@@ -135,9 +135,7 @@ impl PlafondParModele {
             .or(repli)
             .map(|pose| pose.valeur);
 
-        // Un refus qui contredit la déduction prouve qu'au moins un rang est
-        // faux. Le refus l'emporte pour ce modèle ; le reste de la table est
-        // probablement bon, on ne la jette pas.
+        // Un refus qui contredit le compte l'emporte, pour ce modèle seulement.
         if let Some(pose) = repli {
             if pose.source == SOURCE_COMPTE && pose.valeur != valeur {
                 tracing::warn!(
@@ -209,13 +207,12 @@ impl PlafondParModele {
     }
 
     /// Remplace la table déduite et annonce ce qui a changé.
-    pub fn poser_compte(&self, deduits: Option<HashMap<String, u64>>, icone: &str, grandeur: &str) {
+    pub fn poser_compte(&self, deduits: HashMap<String, u64>, icone: &str, grandeur: &str) {
         let Ok(mut table) = self.compte.lock() else {
             return;
         };
         let ancien = valeurs(&table);
         *table = deduits
-            .unwrap_or_default()
             .into_iter()
             .map(|(modele, valeur)| {
                 (

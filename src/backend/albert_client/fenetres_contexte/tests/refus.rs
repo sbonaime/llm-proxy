@@ -53,7 +53,6 @@ fn le_refus_corrige_la_fenetre_sous_tous_les_noms() {
         model_type: "text-generation".to_string(),
         aliases: vec!["deepseek-ai/DeepSeek-V4-Flash-0731".to_string()],
         max_context_length: Some(524_288),
-        created: 0,
     }]);
 
     let citee = fenetre_citee(REFUS_ALBERT).expect("fenêtre citée");
@@ -88,14 +87,12 @@ fn n_importe_quel_modele_est_corrige_par_son_refus() {
             model_type: "image-text-to-text".to_string(),
             aliases: vec!["openweight-medium".to_string()],
             max_context_length: Some(128_000),
-            created: 1,
         },
         ModelEntry {
             id: "openai/gpt-oss-120b".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec!["openweight-large".to_string()],
             max_context_length: Some(131_072),
-            created: 2,
         },
     ]);
 

@@ -75,7 +75,6 @@ fn chargee_ne_devient_vraie_qu_apres_un_remplissage() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(1024),
-        created: 0,
     }]);
     assert!(table.chargee());
 }
@@ -90,7 +89,6 @@ fn une_liste_vide_ne_vide_pas_la_table() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(1024),
-        created: 0,
     }]);
 
     table.remplir(Vec::new());
@@ -105,7 +103,6 @@ fn les_alias_et_l_identifiant_donnent_la_meme_fenetre() {
         model_type: "text-generation".to_string(),
         aliases: vec!["openweight-code".to_string()],
         max_context_length: Some(393_216),
-        created: 0,
     }]);
 
     assert_eq!(
@@ -127,14 +124,12 @@ fn un_modele_sans_fenetre_reste_liste_sans_fenetre() {
             model_type: "automatic-speech-recognition".to_string(),
             aliases: vec![],
             max_context_length: None,
-            created: 1,
         },
         ModelEntry {
             id: "texte".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec![],
             max_context_length: Some(1024),
-            created: 2,
         },
     ]);
 
@@ -165,7 +160,6 @@ fn la_table_est_partagee_entre_les_clones() {
         model_type: "text-generation".to_string(),
         aliases: vec![],
         max_context_length: Some(42),
-        created: 0,
     }]);
 
     assert_eq!(table.fenetre_de("m"), Some(42));
@@ -182,21 +176,18 @@ fn seuls_les_modeles_de_conversation_sont_marques_comme_tels() {
             model_type: "text-generation".to_string(),
             aliases: vec![],
             max_context_length: Some(131072),
-            created: 1,
         },
         ModelEntry {
             id: "openweight-ocr".to_string(),
             model_type: "image-text-to-text".to_string(),
             aliases: vec![],
             max_context_length: Some(16384),
-            created: 2,
         },
         ModelEntry {
             id: "openweight-embeddings".to_string(),
             model_type: "text-embeddings-inference".to_string(),
             aliases: vec![],
             max_context_length: Some(8192),
-            created: 3,
         },
     ]);
 

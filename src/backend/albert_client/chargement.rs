@@ -79,11 +79,9 @@ impl AlbertBackend {
     async fn charger_fenetres(&self) {
         match self.list_models().await {
             Ok(modeles) => {
-                // Avant `remplir`, qui consomme la liste : le portillon a
-                // besoin de tous les modèles, y compris ceux sans fenêtre, qui
-                // occupent leur rang dans les quotas du compte.
+                // Avant `remplir`, qui consomme la liste.
                 self.sluicer
-                    .declarer_modeles(fenetres_contexte::noms_par_creation(&modeles));
+                    .declarer_modeles(fenetres_contexte::noms_des_modeles(&modeles));
                 self.efforts.oublier(&self.fenetres.remplir(modeles));
             }
             Err(e) => {

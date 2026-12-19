@@ -244,7 +244,6 @@ fn le_nom_expose_est_celui_de_la_page_d_etat() {
         model_type: "text-generation".to_string(),
         aliases: aliases.iter().map(|alias| alias.to_string()).collect(),
         max_context_length: Some(131_072),
-        created: 0,
     };
     let liste = exposer(
         vec![

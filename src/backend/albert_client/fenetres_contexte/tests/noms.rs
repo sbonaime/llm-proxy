@@ -1,4 +1,4 @@
-//! Le choix du nom canonique et l'ordre dans lequel les modèles sont rendus.
+//! Le choix du nom canonique et la liste des noms.
 
 use super::super::*;
 
@@ -15,7 +15,6 @@ fn tous_les_noms_d_un_modele_ramenent_a_son_alias() {
             "Qwen/Qwen3-Coder-30B-A3B-Instruct".to_string(),
         ],
         max_context_length: Some(393216),
-        created: 0,
     }]);
 
     for demande in [
@@ -55,41 +54,28 @@ fn a_defaut_le_nom_le_plus_court_est_retenu() {
     assert_eq!(noms[choisir_nom(&noms)], "qwen3-vl-embedding-8b");
 }
 
-/// L'ordre de création porte le rattachement des quotas du compte. La liste
-/// garde les modèles sans fenêtre, qui occupent leur rang sans être servis.
+/// Un modèle sans fenêtre garde sa place dans la liste : il a des quotas.
 #[test]
-fn les_noms_suivent_l_ordre_de_creation() {
+fn tous_les_modeles_sont_nommes_meme_sans_fenetre() {
     let modeles = vec![
         ModelEntry {
             id: "openai/gpt-oss-120b".to_string(),
             model_type: "text-generation".to_string(),
             aliases: vec!["openweight-large".to_string()],
             max_context_length: Some(128_000),
-            created: 300,
         },
         ModelEntry {
             id: "whisper-large-v3".to_string(),
             model_type: "automatic-speech-recognition".to_string(),
             aliases: vec![],
             max_context_length: None,
-            created: 100,
-        },
-        ModelEntry {
-            id: "bge-m3".to_string(),
-            model_type: "text-embeddings-inference".to_string(),
-            aliases: vec![],
-            max_context_length: None,
-            created: 200,
         },
     ];
 
-    let noms = noms_par_creation(&modeles);
+    let noms = noms_des_modeles(&modeles);
     let canoniques: Vec<&str> = noms.iter().map(|(nom, _)| nom.as_str()).collect();
-    assert_eq!(
-        canoniques,
-        vec!["whisper-large-v3", "bge-m3", "openweight-large"]
-    );
-    // L'identifiant complet accompagne le nom court : le compteur du jour en a
-    // besoin pour ramener ce qu'Albert lui rend.
-    assert_eq!(noms[2].1, vec!["openai/gpt-oss-120b".to_string()]);
+    assert_eq!(canoniques, vec!["openweight-large", "whisper-large-v3"]);
+    // L'identifiant complet accompagne le nom court : Albert s'en sert dans
+    // `/v1/limits`.
+    assert_eq!(noms[0].1, vec!["openai/gpt-oss-120b".to_string()]);
 }

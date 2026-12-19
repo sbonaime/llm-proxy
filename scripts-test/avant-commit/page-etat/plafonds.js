@@ -1,5 +1,4 @@
-/* Les plafonds du compte : par modèle quand le rang les a rattachés, communs
-   sinon. */
+/* Les plafonds du compte : par modèle, ou communs avant le premier relevé. */
 
 const { assert, cartes, base } = require("./commun");
 

@@ -10,7 +10,7 @@ comme dénominateur que pour un modèle dont on ignore le sien.
 */
 let PLAFOND = null;
 
-/* Les plafonds rattachés à leur modèle, quand la déduction par rang a réussi. */
+/* Les plafonds par modèle. */
 let PLAFONDS_MODELES = {};
 
 /* Pose les deux d'un coup, à chaque relevé. Une fonction plutôt qu'une

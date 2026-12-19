@@ -22,7 +22,7 @@ claude-agent-acp
 
 Il est possible d'exécuter Claude Agent ACP via un script de lancement, à l'instar de Claude Code (voir `claude-code.md`). Pour ce faire, copiez le script `./clients/claude-code/claude-albert.sh` vers `./clients/claude-code/claude-albert-acp.sh` et effectuez les modifications suivantes :
 
-- Envoyer le message `echo "..."` vers la sortie d'erreur via `echo "..." >&2` (le traitement de la sortie d’erreur dépendra du client ACP).
+- Envoyer le message `echo "..."` vers la sortie d'erreur via `echo "..." >&2` (le traitement de la sortie d'erreur dépendra du client ACP).
 
 - Remplacer le dernier appel à Claude Code
 
@@ -30,7 +30,7 @@ Il est possible d'exécuter Claude Agent ACP via un script de lancement, à l'in
 claude --permission-mode manual --disallowedTools WebSearch "$@"
 ```
 
-par l’exécution du serveur ACP
+par l'exécution du serveur ACP
 
 ``` shell
 claude-agent-acp "$@"
@@ -72,4 +72,4 @@ Il suffit d'ajouter dans son `init.el` :
         (list "~/chemin/vers/claude-albert-acp.sh")))
 ```
 
-À noter qu’`agent-shell` affichera la sortie d’erreur dans la section "Notices", en précisant le modèle, la fenêtre et le seuil de compactage.
+À noter qu'`agent-shell` affichera la sortie d'erreur dans la section "Notices", en précisant le modèle, la fenêtre et le seuil de compactage.

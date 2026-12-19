@@ -34,6 +34,28 @@ async fn une_route_nue_repasse_la_requete() {
     assert_eq!(recu.status(), 204);
 }
 
+/// Le corps repart tel quel, CORS ouvert comme sur `/v1/me`.
+#[tokio::test]
+async fn les_limites_du_compte_sont_relayees() {
+    let corps = r#"{"object":"list","data":[{"router_id":337,"model":"gpt-oss-120b"}]}"#;
+    let serveur = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/limits"))
+        .and(header("authorization", "Bearer cle_de_test"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(corps, "application/json"))
+        .mount(&serveur)
+        .await;
+    let (adresse, _) = proxy(&serveur).await;
+
+    let recu = reqwest::get(format!("{adresse}/v1/limits"))
+        .await
+        .expect("réponse du proxy");
+
+    assert_eq!(recu.status(), 200);
+    assert_eq!(recu.text().await.expect("corps"), corps);
+    assert!(cors_accorde(&adresse, "/v1/limits").await);
+}
+
 #[tokio::test]
 async fn un_chemin_hors_table_rend_404() {
     let serveur = MockServer::start().await;

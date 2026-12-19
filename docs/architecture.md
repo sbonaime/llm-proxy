@@ -5,7 +5,7 @@ schémas : envoyer puis recevoir. La carte des modules et le pipeline
 d'intercepteurs sont dans `documentation.pdf`, section "L'architecture".
 
 Les autres routes ne suivent pas ces trajets : `/v1/messages/count_tokens` est
-estimée sans appel à Albert, `/v1/me` et `/v1/usage` sont relayées
+estimée sans appel à Albert, `/v1/me`, `/v1/limits` et `/v1/usage` sont relayées
 telles quelles, `/v1/models`, `/status` et `/proxy/attente` sont servies par
 le proxy.
 

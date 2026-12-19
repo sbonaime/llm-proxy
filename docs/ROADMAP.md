@@ -45,11 +45,8 @@ nomme alors le routeur absent et son modèle.
   modèle de chaque quota. Le proxy la lit depuis le 2026-11-14 et retombe sur
   `/v1/me` tant qu'Albert ne la sert pas. Quand elle sera déployée, retirer le
   rattachement par rang (`plafonds::aligner`) et ses tests.
-- [ ] Relayer `/v1/limits` aux clients, comme `/v1/me` et `/v1/usage`. Vu le
-  2026-12-13 : Albert 0.9.6 sert `/v1/limits` et ne met plus les plafonds dans
-  `/v1/me`. Un client pointé sur le proxy n'en voit donc plus aucun :
-  l'extension Albert Correcteur affiche "Aucune limite déclarée" et ne règle
-  plus son délai sur le RPM.
+- [x] Relayer `/v1/limits` aux clients, comme `/v1/me` et `/v1/usage`. Fait le
+  2026-12-19, pour l'extension Albert Correcteur.
 - [ ] Libellé du TPD. Aucun refus journalier n'a encore été vu : le code
   accepte deux formes plausibles, `input tokens per day` et `tokens per day`.
   À réduire à une seule dès qu'un vrai refus en montre une.

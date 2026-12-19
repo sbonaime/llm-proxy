@@ -134,6 +134,7 @@ fn routes_api() -> Router<AppState> {
         .route("/api/v1/models", get(models::api_models_handler))
         .route("/v1/me", get(me::info_handler))
         .route("/v1/me/info", get(me::info_handler))
+        .route("/v1/limits", get(me::limites_handler))
         .route("/v1/usage", get(me::usage_handler))
         .route("/v1/me/usage", get(me::usage_handler))
         .route("/proxy/attente", get(attente::attente_handler))

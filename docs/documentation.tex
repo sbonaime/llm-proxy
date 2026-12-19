@@ -321,7 +321,7 @@ Le proxy écoute par défaut sur \verb|http://127.0.0.1:8080|.
 \verb|/v1/audio/transcriptions| & Transcription d'un fichier audio, relayée telle quelle chez Albert avec la clé du proxy (\autoref{sec:endpoints:audio}). \\
 \verb|/v1/models| & Découverte des modèles Albert disponibles. \\
 \verb|/api/v1/models| & Même liste dans la forme native de LM Studio, avec fenêtre de contexte et capacité vision, pour les clients qui ne les lisent pas sur \verb|/v1/models| (Crush). \\
-\verb|/v1/me| et \verb|/v1/usage| & Limites et consommation du compte Albert, relayées telles quelles avec la clé du proxy ; aussi sous leurs anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| (\autoref{sec:endpoints:compte}). \\
+\verb|/v1/me|, \verb|/v1/limits|, \verb|/v1/usage| & Titulaire, plafonds et consommation du compte Albert, relayés tels quels avec la clé du proxy ; les anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| marchent aussi (\autoref{sec:endpoints:compte}). \\
 \verb|/v1/embeddings|, \verb|/v1/rerank| & Relayés par le régulateur, comme la conversation (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/search| & Relayé par le régulateur, sans CORS (\autoref{sec:endpoints:rag}). \\
 \verb|/v1/collections|, \verb|/v1/documents|, \verb|/v1/chunks| & Relayés tels quels, sans CORS (\autoref{sec:endpoints:rag}). \\
@@ -478,7 +478,7 @@ Le corps est plafonné à 25~Mo, la limite d'usage des API Whisper : il est mis 
 \section{Les routes de compte}
 \label{sec:endpoints:compte}
 
-\verb|GET /v1/me| et \verb|GET /v1/usage| relaient telles quelles les routes de compte d'Albert, sans traduction ni correction : limites déclarées d'un côté, consommation par jour de l'autre. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. Les anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| restent servis par le proxy, qui n'appelle plus qu'\verb|/v1/me| et \verb|/v1/usage| chez Albert : \verb|/v1/me/info| disparaît après la version 0.9.2. La chaîne de requête est transmise, ce dont \verb|/v1/usage| a besoin : depuis la version 0.8.0 de son API, Albert exige \verb|start_time| et \verb|end_time|, rend un total par jour et filtre par \verb|models| sur l'identifiant du modèle, pas sur son alias.
+\verb|GET /v1/me|, \verb|GET /v1/limits| et \verb|GET /v1/usage| relaient telles quelles les routes de compte d'Albert, sans traduction ni correction : le titulaire, les plafonds par modèle et la consommation par jour. Un client n'a ainsi qu'une seule paire clé plus adresse à connaître, celle du proxy. Les anciens noms \verb|/v1/me/info| et \verb|/v1/me/usage| restent servis par le proxy, qui n'appelle plus qu'\verb|/v1/me| et \verb|/v1/usage| chez Albert : \verb|/v1/me/info| disparaît après la version 0.9.2. La chaîne de requête est transmise, ce dont \verb|/v1/usage| a besoin : depuis la version 0.8.0 de son API, Albert exige \verb|start_time| et \verb|end_time|, rend un total par jour et filtre par \verb|models| sur l'identifiant du modèle, pas sur son alias.
 
 L'appel part avec la clé du proxy et non celle que le client présente : un en-tête \verb|Authorization| entrant sert au contrôle d'accès s'il y en a un, il n'est jamais relayé. Et ces routes portent le CORS permissif des autres routes d'API, donc toute page ouverte dans le navigateur peut lire l'adresse électronique du compte, ses quotas et ses coûts. C'est un écart assumé, les routes de conversation étant elles-mêmes servies sans authentification (\autoref{sec:securite}) ; il vaut d'être pesé si le proxy est joignable au-delà de la machine qui l'héberge.
 

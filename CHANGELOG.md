@@ -8,6 +8,7 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Le proxy relaie `GET /v1/limits`, les plafonds du compte par modèle. Albert les a retirés de `/v1/me` dans sa version 0.9.6.
 - `/status` expose `tool_call_id_rewrite` et `tool_user_bridge` dans `config`. La page d'état les affiche avec les autres réglages.
 
 ### Modifié

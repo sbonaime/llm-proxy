@@ -1,5 +1,5 @@
-//! Routes `GET /v1/me` et `GET /v1/usage` : relais du compte Albert, avec
-//! leurs anciens noms `/v1/me/info` et `/v1/me/usage`.
+//! Routes `GET /v1/me`, `GET /v1/limits` et `GET /v1/usage` : relais du compte
+//! Albert, avec les anciens noms `/v1/me/info` et `/v1/me/usage`.
 //!
 //! Le proxy ne fabrique rien ici, il repasse le plat. Un client pointé sur le
 //! proxy au lieu d'Albert perdait l'accès aux limites et à la consommation de
@@ -32,6 +32,15 @@ pub(super) async fn info_handler(
     RawQuery(requete): RawQuery,
 ) -> Result<Response, AppError> {
     relayer(&state, "/v1/me", requete).await
+}
+
+/// Handler pour `GET /v1/limits` : les plafonds, absents de `/v1/me` depuis
+/// Albert 0.9.6.
+pub(super) async fn limites_handler(
+    State(state): State<AppState>,
+    RawQuery(requete): RawQuery,
+) -> Result<Response, AppError> {
+    relayer(&state, "/v1/limits", requete).await
 }
 
 /// Handler pour `GET /v1/usage` et son ancien nom `GET /v1/me/usage`.

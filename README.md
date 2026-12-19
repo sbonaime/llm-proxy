@@ -33,8 +33,8 @@ Il s'interpose entre les clients OpenAI ou Anthropic et l'API Albert (Etalab).
   "clusterBkg": "#e1e1e1",
   "clusterBorder": "#5b5b5b",
   "edgeLabelBackground": "#ffffff",
-  "fontSize": "14px"
-}, "themeCSS": "marker[id$=pointStart-margin__16a34a] polygon { fill: #16a34a; } marker[id$=pointStart-margin__d97706] polygon { fill: #d97706; }"
+  "fontSize": "11px"
+}, "flowchart": {"nodeSpacing": 35, "rankSpacing": 25, "padding": 8}, "themeCSS": "marker[id$=pointStart-margin__16a34a] polygon { fill: #16a34a; } marker[id$=pointStart-margin__d97706] polygon { fill: #d97706; }"
 }}%%
 flowchart TD
     cli["<b>Client OpenAI</b><br/><i>OpenCode, Crush, QwenCode, Hermes, jcode...</i>"]

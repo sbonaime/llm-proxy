@@ -131,6 +131,8 @@ fn routes_api() -> Router<AppState> {
             post(audio::transcriptions_handler),
         )
         .route("/v1/models", get(models::models_handler))
+        // Un nom d'Albert peut contenir une barre oblique.
+        .route("/v1/models/{*nom}", get(models::modele_handler))
         .route("/api/v1/models", get(models::api_models_handler))
         .route("/v1/me", get(me::info_handler))
         .route("/v1/me/info", get(me::info_handler))

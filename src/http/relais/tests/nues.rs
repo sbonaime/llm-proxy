@@ -56,6 +56,43 @@ async fn les_limites_du_compte_sont_relayees() {
     assert!(cors_accorde(&adresse, "/v1/limits").await);
 }
 
+/// Le modèle se demande sous n'importe lequel de ses noms, barre oblique et
+/// préfixe compris.
+#[tokio::test]
+async fn un_modele_se_lit_seul() {
+    let serveur = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/v1/models"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(
+            r#"{"data":[{"id":"gpt-oss-120b","type":"text-generation",
+                "aliases":["openweight-large","openai/gpt-oss-120b"]}]}"#,
+            "application/json",
+        ))
+        .mount(&serveur)
+        .await;
+    let (adresse, _) = proxy(&serveur).await;
+
+    for nom in [
+        "openweight-large",
+        "gpt-oss-120b",
+        "openai/gpt-oss-120b",
+        "openai%2Fgpt-oss-120b",
+        "anthropic-albert/openweight-large",
+    ] {
+        let recu = reqwest::get(format!("{adresse}/v1/models/{nom}"))
+            .await
+            .expect("réponse du proxy");
+        assert_eq!(recu.status(), 200, "{nom}");
+        let modele: serde_json::Value = recu.json().await.expect("JSON");
+        assert_eq!(modele["id"], "anthropic-albert/openweight-large", "{nom}");
+    }
+
+    let inconnu = reqwest::get(format!("{adresse}/v1/models/inconnu"))
+        .await
+        .expect("réponse du proxy");
+    assert_eq!(inconnu.status(), 404);
+}
+
 #[tokio::test]
 async fn un_chemin_hors_table_rend_404() {
     let serveur = MockServer::start().await;

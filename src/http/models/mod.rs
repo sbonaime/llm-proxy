@@ -10,11 +10,12 @@
 //! réception, donc les deux formes marchent. `ANTHROPIC_MODELES_PREFIXE=false`
 //! l'enlève de la liste annoncée.
 
-use super::{AppState, ALIAS_MODELE_ALBERT};
+use super::{nom_albert, AppState, ALIAS_MODELE_ALBERT};
 use crate::backend::albert_client::{nom_affiche, ModeleDeclare};
 use crate::models::openai::ModelEntry;
 use axum::{
-    extract::State,
+    extract::{Path, State},
+    http::StatusCode,
     response::{IntoResponse, Response},
     Json,
 };
@@ -43,6 +44,21 @@ pub(super) async fn models_handler(State(state): State<AppState>) -> Response {
 
     info!("📚 /v1/models: {} modèle(s) exposé(s)", data.len());
     Json(json!({ "data": data, "has_more": false })).into_response()
+}
+
+/// Handler pour `GET /v1/models/{nom}` : l'entrée d'un seul modèle.
+pub(super) async fn modele_handler(
+    State(state): State<AppState>,
+    Path(nom): Path<String>,
+) -> Response {
+    state.backend.metriques().enregistrer_endpoint("/v1/models");
+
+    let nom = nom_albert(&state.backend.config.alias_modeles, &nom);
+    let modeles = modeles_exposes(&state).await;
+    match modeles.iter().find(|m| noms_annonces(m).contains(&nom)) {
+        Some(m) => Json(entree_modele(prefixe_du_modele(prefixe(&state), m), m)).into_response(),
+        None => (StatusCode::NOT_FOUND, "Modèle inconnu d'Albert.").into_response(),
+    }
 }
 
 /// Handler pour `GET /api/v1/models`, la forme native de LM Studio.

@@ -27,12 +27,11 @@ enum Famille {
 }
 
 /// Les routes relayées. Tout autre chemin reste 404.
-const RELAIS: [(&str, Famille); 5] = [
+const RELAIS: [(&str, Famille); 4] = [
     ("/v1/embeddings", Famille::Regule),
     ("/v1/rerank", Famille::Regule),
     ("/v1/collections", Famille::Nu),
     ("/v1/documents", Famille::Nu),
-    ("/v1/chunks", Famille::Nu),
 ];
 
 /// La recherche lit les collections, comme les routes nues, mais facture des

@@ -265,6 +265,7 @@ pub fn annoncer_routes(config: &Config) {
         "     GET  /v1/models             (découverte des modèles Albert, {} préfixe anthropic)",
         prefixe
     );
+    info!("{}", "     GET  /v1/models/{*nom}      (un seul modèle)");
     info!("     GET  /api/v1/models         (même liste, sous le chemin d'Albert)");
     info!("     GET  /v1/me, /v1/me/info    (relais du compte Albert : titulaire)");
     info!("     GET  /v1/limits             (relais du compte Albert : plafonds)");
@@ -272,7 +273,7 @@ pub fn annoncer_routes(config: &Config) {
     info!("     GET  /proxy/attente         (attentes de quota sur un modèle)");
     info!("     POST /v1/embeddings, /v1/rerank  (relais Albert, régulés)");
     info!("     POST /v1/search             (relais Albert, régulé, sans CORS)");
-    info!("     *    /v1/collections, /v1/documents, /v1/chunks  (relais Albert, sans CORS)");
+    info!("     *    /v1/collections, /v1/documents  (relais Albert, sans CORS)");
 
     if !config.status_enabled {
         return;

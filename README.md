@@ -122,14 +122,14 @@ La configuration agent par agent est dans [docs/clients/](docs/clients/).
 | `/v1/messages` | Anthropic | conversation traduite vers OpenAI et retour, pour Claude Code et Claude Desktop |
 | `/v1/messages/count_tokens` | Anthropic | estimation du nombre de jetons d'une requête |
 | `/v1/audio/transcriptions` | OpenAI | transcription d'un fichier audio, relayée telle quelle |
-| `/v1/models` | découverte | les modèles Albert disponibles |
+| `/v1/models`, `/v1/models/{nom}` | découverte | les modèles Albert disponibles, tous ou un seul |
 | `/api/v1/models` | découverte | forme native de LM Studio : fenêtres de contexte et capacité vision, pour les clients qui ne les lisent pas sur `/v1/models` (Crush) |
 | `/v1/me`, `/v1/me/info` | compte | le titulaire du compte Albert |
 | `/v1/limits` | compte | ses plafonds, par modèle |
 | `/v1/usage`, `/v1/me/usage` | compte | sa consommation, relayée telle quelle |
 | `/v1/embeddings`, `/v1/rerank` | OpenAI, Albert | relayés par le régulateur, comme la conversation |
 | `/v1/search` | RAG | relayé par le régulateur, sur la fenêtre d'`openweight-embeddings`, sans CORS |
-| `/v1/collections`, `/v1/documents`, `/v1/chunks` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
+| `/v1/collections`, `/v1/documents` | RAG | relayés tels quels, sans CORS ; les collections sont partagées par tous les clients du proxy |
 | `/proxy/attente?model=X` | proxy | les attentes de quota en cours sur un modèle, toutes requêtes confondues, pour afficher un décompte ; `X` est un nom de modèle (préfixé ou non par `anthropic-albert/`) ou un alias d'`ALIAS_MODELES` |
 
 ## Tableau de bord

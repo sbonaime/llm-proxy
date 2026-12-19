@@ -7,7 +7,10 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.32.0] - 2026-12-19
+
 ### Ajouté
+- Guide de configuration de Claude Agent ACP, pour les éditeurs compatibles ACP (`docs/clients/claude-agent-acp.md`). Écrit par csantosb. (#107)
 - Le proxy relaie `GET /v1/limits`, les plafonds du compte par modèle. Albert les a retirés de `/v1/me` dans sa version 0.9.6.
 - `GET /v1/models/{nom}` rend un seul modèle, sous n'importe lequel de ses noms.
 - `/status` expose `tool_call_id_rewrite` et `tool_user_bridge` dans `config`. La page d'état les affiche avec les autres réglages.

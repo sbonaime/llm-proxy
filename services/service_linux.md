@@ -51,6 +51,34 @@ disponible. Il redémarre cinq secondes après un échec et tourne sous limites 
 200 Mo de mémoire, 50 % d'un cœur, disque en lecture seule sauf
 `~/.local/share/llm-proxy`, pas d'élévation de privilèges.
 
+## KDE : connexion automatique en échec ou proxy non démarré
+
+Une unité installée avant la version 0.30.0 peut former un cycle de dépendances
+avec celles de KDE. À l'ouverture de session, le proxy ne démarre pas ou la
+connexion automatique revient à l'écran de connexion. Pour le vérifier :
+
+```bash
+journalctl --user -b | grep -E 'ordering cycle|Unable to break cycle|llm-proxy'
+```
+
+Relancer `service_linux.sh` ne suffit pas : sur un service déjà installé, il ne
+remplace que le binaire. Dans `~/.config/systemd/user/llm-proxy.service`,
+retirer `graphical-session.target` de la ligne `After=` et compléter la section
+`[Unit]` :
+
+```ini
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+After=network-online.target
+```
+
+Puis recharger systemd :
+
+```bash
+systemctl --user daemon-reload
+```
+
 ## Journal
 
 Le proxy n'écrit aucun fichier de log : journald collecte sa sortie.

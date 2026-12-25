@@ -7,6 +7,9 @@ et ce projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Documentation
+- `services/service_linux.md` : corriger à la main une unité installée avant la 0.30.0, dont le cycle de dépendances peut aussi faire échouer la connexion automatique de KDE. Relancer `service_linux.sh` ne met pas l'unité à jour, contrairement à ce qu'indiquait la 0.27.0.
+
 ## [0.32.0] - 2026-12-19
 
 ### Ajouté
